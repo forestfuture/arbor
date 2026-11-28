@@ -78,6 +78,7 @@ describe("D1's 100 bound values a statement", { timeout: 20_000 }, () => {
     await expect(failing).rejects.toThrow(TooManyBoundValues);
     expect(events).toEqual([]);
     expect(await db().model(Attachment).count()).toBe(0);
+    expect(await db().model(WideRow).count()).toBe(0);
   });
 
   test("a statement of exactly 100 values is sent (guard)", async () => {
