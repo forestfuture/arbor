@@ -41,8 +41,8 @@ export interface BulkInsert {
 
 /**
  * `INSERT` of several rows, all with the attributes `names`, bound as one JSON parameter, which
- * the dialect reads them from: one statement and one bound value, whatever the number of rows,
- * within D1's limit of 100 bound parameters per statement. Rows whose JSON would pass the
+ * the dialect reads them from: one statement and one bound value for the rows, whatever their
+ * number, besides the values a conflict's `onDuplicate` binds (#531). Rows whose JSON would pass the
  * dialect's `maxValueBytes` take several statements, and a row whose JSON alone would pass it
  * binds each of its values apart, as `compileInsert` does (#392).
  */
