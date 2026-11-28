@@ -17,6 +17,10 @@ class WideRow extends Model.define({
   static table = "wide_rows";
 }
 
+class Attachment extends Model.define({ id: { type: "integer", null: false }, name: "string" }) {
+  static table = "attachments";
+}
+
 const schema = new URL("../../fixtures/sqlite/conformance.sql", import.meta.url);
 
 /** A wide row whose JSON alone passes D1's cap on one value, so its 99 values are bound apart. */
@@ -25,6 +29,9 @@ const largeRow = () => ({
   name: "x".repeat(2_000_000),
   ...Object.fromEntries(extraNames.map((name) => [name, name])),
 });
+
+/** `onDuplicate` binding one value, which takes the large row's statement to exactly 100. */
+const oneValue = { onDuplicate: { name: sql`${column("name")} || ${"a"}` } };
 
 /** `onDuplicate` binding two values, which take the large row's statement to 101. */
 const twoValues = { onDuplicate: { name: sql`${column("name")} || ${"a"} || ${"b"}` } };
@@ -45,6 +52,7 @@ describe("a statement past D1's 100 bound values", { timeout: 20_000 }, () => {
   afterAll(() => dispose());
   beforeEach(async () => {
     await binding.prepare("DELETE FROM wide_rows").run();
+    await binding.prepare("DELETE FROM attachments").run();
     events = [];
   });
 
@@ -59,5 +67,24 @@ describe("a statement past D1's 100 bound values", { timeout: 20_000 }, () => {
     );
     expect(events).toEqual([]);
     expect(await db().model(WideRow).count()).toBe(0);
+  });
+
+  test("in db.batch, no entry is written when one statement passes the limit", async () => {
+    const failing = db().batch((b) => [
+      b.insert(Attachment, { id: 1, name: "small" }),
+      b.upsert(WideRow, largeRow(), twoValues),
+    ]);
+
+    await expect(failing).rejects.toThrow(TooManyBoundValues);
+    expect(events).toEqual([]);
+    expect(await db().model(Attachment).count()).toBe(0);
+  });
+
+  test("a statement of exactly 100 values is sent (guard)", async () => {
+    await db().model(WideRow).upsert(largeRow(), oneValue);
+
+    expect(events.map(({ params }) => params.length)).toEqual([100]);
+    const row = await db().model(WideRow).find(1);
+    expect(row.name?.length).toBe(2_000_000);
   });
 });
