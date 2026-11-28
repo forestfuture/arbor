@@ -29,6 +29,7 @@ class Plant extends Model.define({ id: { type: "integer", null: false } }) {
   samplesNarrowToWide = hasMany(Sample, { through: "meters", source: "narrowToWide" });
   samplesExactToNarrow = hasMany(Sample, { through: "meters", source: "exactToNarrow" });
   samplesNarrowToExact = hasMany(Sample, { through: "meters", source: "narrowToExact" });
+  samplesExactToWide = hasMany(Sample, { through: "meters", source: "exactToWide" });
 }
 
 // A meter's ratio, as a 4-byte float4 real, a double precision real and a decimal, and the
@@ -43,6 +44,7 @@ class Meter extends Model.define({
   narrowToWideCount: "integer",
   exactToNarrowCount: "integer",
   narrowToExactCount: "integer",
+  exactToWideCount: "integer",
 }) {
   static table = "meters";
 
@@ -52,6 +54,7 @@ class Meter extends Model.define({
   exactToNarrow = hasMany(Sample, { foreignKey: "exact", primaryKey: "narrow" });
   narrowToExact = hasMany(Sample, { foreignKey: "narrow", primaryKey: "exact" });
   wideToExact = hasMany(Sample, { foreignKey: "wide", primaryKey: "exact" });
+  exactToWide = hasMany(Sample, { foreignKey: "exact", primaryKey: "wide" });
 }
 
 class Sample extends Model.define({
@@ -68,6 +71,22 @@ class Point extends Model.define({ id: { type: "integer", null: false }, ratio: 
   static table = "point";
 
   samples = hasMany(Sample, { foreignKey: "wide", primaryKey: "ratio" });
+}
+
+// A sample whose double precision ratio is declared a decimal, linked to its meter's of each width.
+class LooseSample extends Model.define({ id: { type: "integer", null: false }, wide: "decimal" }) {
+  static table = "samples";
+}
+
+class LooseMeter extends Model.define({
+  id: { type: "integer", null: false },
+  narrow: "real",
+  wide: "real",
+}) {
+  static table = "meters";
+
+  samples = hasMany(LooseSample, { foreignKey: "wide", primaryKey: "wide" });
+  narrowSamples = hasMany(LooseSample, { foreignKey: "wide", primaryKey: "narrow" });
 }
 
 // A sample counted on its meter by each link of its ratios to the meter's of another width.
@@ -99,6 +118,11 @@ class CountedSample extends Model.define({
     primaryKey: "exact",
     counterCache: "narrowToExactCount",
   });
+  exactToWide = belongsTo(Meter, {
+    foreignKey: "exact",
+    primaryKey: "wide",
+    counterCache: "exactToWideCount",
+  });
 }
 
 // A number linked to a float4 real, or a float4 linked to a number of another width or type, is
@@ -116,7 +140,8 @@ describe("a real linked to a number of another width or type", () => {
           exact NUMERIC, plant_id BIGINT, wide_to_narrow_count BIGINT NOT NULL DEFAULT 0,
           narrow_to_wide_count BIGINT NOT NULL DEFAULT 0,
           exact_to_narrow_count BIGINT NOT NULL DEFAULT 0,
-          narrow_to_exact_count BIGINT NOT NULL DEFAULT 0);
+          narrow_to_exact_count BIGINT NOT NULL DEFAULT 0,
+          exact_to_wide_count BIGINT NOT NULL DEFAULT 0);
         CREATE INDEX meters_narrow ON meters (narrow);
         CREATE INDEX meters_wide ON meters (wide);
         CREATE INDEX meters_exact ON meters (exact);
@@ -133,8 +158,9 @@ describe("a real linked to a number of another width or type", () => {
       text: `TRUNCATE plants, meters, samples;
         INSERT INTO plants (id) VALUES (1);
         INSERT INTO meters (id, narrow, wide, exact, plant_id, wide_to_narrow_count,
-          narrow_to_wide_count, exact_to_narrow_count, narrow_to_exact_count)
-          VALUES (1, 0.1, 0.1, 0.1, 1, 1, 1, 1, 1);
+          narrow_to_wide_count, exact_to_narrow_count, narrow_to_exact_count,
+          exact_to_wide_count)
+          VALUES (1, 0.1, 0.1, 0.1, 1, 1, 1, 1, 1, 1);
         INSERT INTO samples (id, narrow, wide, exact) VALUES (1, 0.1, 0.1, 0.1);`,
     });
   });
@@ -230,6 +256,7 @@ describe("a real linked to a number of another width or type", () => {
     "samplesNarrowToWide",
     "samplesExactToNarrow",
     "samplesNarrowToExact",
+    "samplesExactToWide",
   ] as const)(
     "a through association, %s, finds the sample by its meter's ratio (guard)",
     async (association) => {
@@ -250,7 +277,8 @@ describe("a real linked to a number of another width or type", () => {
       meter.narrowToWideCount,
       meter.exactToNarrowCount,
       meter.narrowToExactCount,
-    ]).toEqual([0, 0, 0, 0]);
+      meter.exactToWideCount,
+    ]).toEqual([0, 0, 0, 0, 0]);
   });
 
   test.each([
@@ -258,10 +286,101 @@ describe("a real linked to a number of another width or type", () => {
     ["narrowToWide", "meters_wide"],
     ["narrowToExact", "meters_exact"],
     ["wideToExact", "meters_exact"],
+    ["exactToWide", "meters_wide"],
   ] as const)("a join through %s searches %s", async (association, index) => {
     const plan = await planOf(schema, db().model(Meter).joins(association).toSql());
 
     expect(plan).toMatch(new RegExp(`Index (Only )?Scan using ${index} on meters`));
+  });
+
+  // A decimal linked to a double precision is cast to one only when a double holds it (#628).
+  test.each(["1e400", "-1e400", "1e-400", "1e131030"])(
+    "a decimal past a double precision's range, %s, links nothing rather than failing",
+    async (exact) => {
+      await schema.pool.query({ text: "UPDATE samples SET exact = $1", values: [exact] });
+
+      expect(await db().model(Meter).joins("exactToWide").pluck("id")).toEqual([]);
+    },
+  );
+
+  test.each([
+    "1.7976931348623157e308",
+    "-1.7976931348623157e308",
+    "5e-324",
+    "0",
+    "NaN",
+    "Infinity",
+    "-Infinity",
+  ])("a join finds the meter by a decimal %s a double precision holds (guard)", async (exact) => {
+    await schema.pool.query({ text: "UPDATE meters SET wide = $1", values: [exact] });
+    await schema.pool.query({ text: "UPDATE samples SET exact = $1", values: [exact] });
+
+    expect(await db().model(Meter).joins("exactToWide").pluck("id")).toEqual([1]);
+  });
+
+  // A double's cast bounds, exactly: the midpoint of its greatest value and 2 ** 1024, and half
+  // its least subnormal, 2 ** -1075. Each rounds past a double, so the cast refuses it.
+  const midpointPastGreatest = 2n ** 1024n - 2n ** 970n;
+  const halfLeastSubnormal = `0.${String(5n ** 1075n).padStart(1075, "0")}`;
+
+  test.each([
+    ["just below the midpoint past a double's greatest value", String(midpointPastGreatest - 1n)],
+    ["just past half a double's least subnormal", `${halfLeastSubnormal}1`],
+  ])("a join finds the meter by a decimal %s (guard)", async (_, exact) => {
+    await schema.pool.query({ text: "UPDATE meters SET wide = $1", values: [exact] });
+    await schema.pool.query({ text: "UPDATE samples SET exact = $1", values: [exact] });
+
+    expect(await db().model(Meter).joins("exactToWide").pluck("id")).toEqual([1]);
+  });
+
+  test.each([
+    ["at the midpoint past a double's greatest value", String(midpointPastGreatest)],
+    ["at half a double's least subnormal", halfLeastSubnormal],
+  ])("a decimal %s links nothing rather than failing (guard)", async (_, exact) => {
+    await schema.pool.query({ text: "UPDATE samples SET exact = $1", values: [exact] });
+
+    expect(await db().model(Meter).joins("exactToWide").pluck("id")).toEqual([]);
+  });
+
+  test("a decimal declared over a double precision column links to a double precision", async () => {
+    expect(await db().model(LooseMeter).joins("samples").pluck("id")).toEqual([1]);
+  });
+
+  test("a decimal declared over a double precision column links a double's greatest value", async () => {
+    const greatest = "1.7976931348623157e308";
+    await schema.pool.query({ text: "UPDATE meters SET wide = $1", values: [greatest] });
+    await schema.pool.query({ text: "UPDATE samples SET wide = $1", values: [greatest] });
+
+    expect(await db().model(LooseMeter).joins("samples").pluck("id")).toEqual([1]);
+  });
+
+  test("a decimal declared over a double precision column links a float4 just below its midpoint", async () => {
+    await schema.pool.query({ text: "UPDATE meters SET narrow = 3.4028235e38" });
+    await schema.pool.query({ text: "UPDATE samples SET wide = 3.4028235677973362e38" });
+
+    expect(await db().model(LooseMeter).joins("narrowSamples").pluck("id")).toEqual([1]);
+  });
+
+  test("a decimal declared over a double precision column at half a float4's least subnormal links nothing", async () => {
+    await schema.pool.query({ text: "UPDATE samples SET wide = 7.006492321624085e-46" });
+
+    expect(await db().model(LooseMeter).joins("narrowSamples").pluck("id")).toEqual([]);
+  });
+
+  test("a through association links nothing by a decimal a double can't hold", async () => {
+    await schema.pool.query({ text: "UPDATE samples SET exact = 1e400" });
+    const plant = await db().model(Plant).find(1);
+
+    expect(await plant.samplesExactToWide().pluck("id")).toEqual([]);
+  });
+
+  test("a counter cache counts nothing out of the meter by a stored decimal a double can't hold", async () => {
+    const sample = await db().model(CountedSample).find(1);
+    await schema.pool.query({ text: "UPDATE samples SET exact = 1e400" });
+
+    await sample.destroy();
+
+    expect((await db().model(Meter).find(1)).exactToWideCount).toBe(1);
   });
 
   test.each(["narrowToExact", "wideToExact"] as const)(

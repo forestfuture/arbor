@@ -23,6 +23,9 @@ const isNumber = ({ storedType }: Attribute) =>
 /** A 4-byte `real`'s (`float4`) magnitudes (#623). */
 const float4Magnitudes: Magnitudes = { lowest: 150n, highest: 128n, step: 103n };
 
+/** A `double precision`'s (`float8`) magnitudes (#628). */
+const float8Magnitudes: Magnitudes = { lowest: 1075n, highest: 1024n, step: 970n };
+
 /**
  * Whether `number`, a `numeric`, is within `magnitudes`, compared exactly. The least bound is
  * compared as its product with `2 ** lowest`, a whole number, since a `numeric` holds a fraction
@@ -34,10 +37,6 @@ function isWithin(number: string, { lowest, highest, step }: Magnitudes): string
   return `CASE WHEN ABS(${number}) < ${limit} THEN ABS(${number}) * ${2n ** lowest} > 1 ELSE false END`;
 }
 
-/** Whether a cast of `number`, a `numeric`, accepts it: zero, or within `magnitudes`. */
-const isHeld = (number: string, magnitudes: Magnitudes) =>
-  `${number} = 0 OR ${isWithin(number, magnitudes)}`;
-
 /**
  * `selected` from a query of `table`, already quoted, that finds no row: NULL, of the type
  * `selected` has in the table. A query names the table as a table, where a cast to its row type
@@ -46,6 +45,17 @@ const isHeld = (number: string, magnitudes: Magnitudes) =>
  */
 const noRowOf = (table: string, selected: string) =>
   `(SELECT ${selected} FROM ${table} WHERE false)`;
+
+/**
+ * Whether a cast of `decimal`, a `numeric`, to a binary floating-point type accepts it: zero,
+ * within `magnitudes`, or an infinity or NaN, which a `numeric` orders past every number.
+ */
+const isCastableDecimal = (decimal: string, magnitudes: Magnitudes) =>
+  `${decimal} = 0 OR ${isWithin(decimal, magnitudes)} OR ABS(${decimal}) >= 'Infinity'`;
+
+/** `key` cast to `type` when `isCastable` holds; otherwise NULL, which links nothing. */
+const castWhen = (isCastable: string, key: string, type: string) =>
+  `CASE WHEN ${isCastable} THEN CAST(${key} AS ${type}) END`;
 
 /**
  * Whether `attribute`'s column is a 4-byte `real` (`float4`). Its type is read from a query of
@@ -71,14 +81,14 @@ function isRealDouble(number: string, { lowest, highest, step }: Magnitudes): st
 /**
  * A `double precision` or decimal key as a `real`, when a `real` holds it; otherwise NULL, which
  * links nothing. A decimal is compared as a `numeric`, exactly, since it may hold a number past a
- * `double precision`'s range; its infinities and NaN, which a `numeric` orders past every number, link.
+ * `double precision`'s range; its infinities and NaN link.
  */
 function asReal(key: string, { storedType }: Attribute): string {
-  const holds =
+  const isCastable =
     storedType === "real"
       ? isRealDouble(key, float4Magnitudes)
-      : `${isHeld(key, float4Magnitudes)} OR ABS(${key}) >= 'Infinity'`;
-  return `CASE WHEN ${holds} THEN CAST(${key} AS REAL) END`;
+      : isCastableDecimal(key, float4Magnitudes);
+  return castWhen(isCastable, key, "REAL");
 }
 
 /**
@@ -87,6 +97,19 @@ function asReal(key: string, { storedType }: Attribute): string {
  * record reads the same text under any setting, so the link compares the value the record holds.
  */
 const throughText = (key: string, type: string) => `CAST(CAST(${key} AS TEXT) AS ${type})`;
+
+/**
+ * A real or decimal key as a `double precision`. A decimal is cast only when a `double precision`
+ * holds it; otherwise it's NULL, which links nothing rather than failing the query (#628). Its
+ * infinities and NaN link. It's compared as a `numeric` read through its text, which is exact for
+ * a `numeric` column and, for a decimal attribute declared over a `real` column, reads back as the
+ * same value, so every value that column holds links: a `numeric` cast would keep 15 digits only.
+ */
+function asDouble(key: string, { storedType }: Attribute): string {
+  if (storedType === "real") return `CAST(${key} AS DOUBLE PRECISION)`;
+  const isCastable = isCastableDecimal(throughText(key, "NUMERIC"), float8Magnitudes);
+  return castWhen(isCastable, key, "DOUBLE PRECISION");
+}
 
 /** Whether `attribute` alone is a `float4`: `other`, when it's a real too, isn't one. */
 function isOnlyFloat4(attribute: Attribute, other: Attribute): string {
@@ -101,9 +124,10 @@ function isOnlyFloat4(attribute: Attribute, other: Attribute): string {
  * it reads its value, and a `float4` linked to a `double precision` is read through its text, as
  * its record holds it. A real of either width linked to a decimal is read through its text as a
  * `numeric`, so the decimal's index is searched and a decimal of any size compares without
- * failing. Every other link compares as a `double precision`, which
- * Postgres widens a `float4` column to exactly, so the CASE's branches agree on one type. An
- * integer on either side is left as it is: a `float4` that equals an integer widens to it exactly.
+ * failing. Every other link compares as a `double precision`, which Postgres widens a `float4`
+ * column to exactly, so the CASE's branches agree on one type, and a decimal a `double precision`
+ * can't hold links nothing (#628). An integer on either side is left as it is: a `float4` that
+ * equals an integer widens to it exactly.
  */
 function linkedWidth(key: string, keyAttribute: Attribute, linked: Attribute): string {
   if (keyAttribute.storedType === "integer" || linked.storedType === "integer") return key;
@@ -116,7 +140,7 @@ function linkedWidth(key: string, keyAttribute: Attribute, linked: Attribute): s
     const shortest = throughText(key, "DOUBLE PRECISION");
     cases.push(`WHEN ${isOnlyFloat4(keyAttribute, linked)} THEN ${shortest}`);
   }
-  return `CASE ${cases.join(" ")} ELSE CAST(${key} AS DOUBLE PRECISION) END`;
+  return `CASE ${cases.join(" ")} ELSE ${asDouble(key, keyAttribute)} END`;
 }
 
 /** A quoted identifier; embedded double quotes are doubled. */
