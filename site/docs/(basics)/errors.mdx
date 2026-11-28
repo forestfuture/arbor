@@ -66,6 +66,7 @@ A usage error means the code needs to change:
 | `UnknownModelName`     | a polymorphic association’s stored type that names none of the Models it lists  |
 | `IncompatibleRelation` | two Relations or writes can’t be used together (below)                          |
 | `IrreversibleOrder`    | `last()` on a Relation ordered by an `sql` fragment                             |
+| `TooManyBoundValues`   | a statement binds more values than its database takes in one, such as D1’s 100  |
 | `DeleteRestriction`    | destroying an owner whose `restrictWithException` association still has records |
 | `NoDatabase`           | using a record made with `new` rather than `build`                              |
 | `NoSession`            | `db.bookmark()` on a Database opened without a session                          |

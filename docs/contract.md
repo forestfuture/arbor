@@ -1776,6 +1776,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   `where({ x: [1, 2] })` binds the whole list as one value (converted like the attribute's own values), so a list of any length fits a statement's limits on bound values.
   (D1) On D1 that's `"x" IN (SELECT value FROM json_each(?))`, within its 100 bound parameters.
   (Postgres) On Postgres it's `"x" = ANY($1)`, the list bound as an array.
+  A statement that would bind more values than its adapter takes in one throws `TooManyBoundValues` before anything in its batch is sent (#540).
   `where({ x: [] })` → `1 = 0`.
   `whereNot({ x: [] })` → `1 = 1`.
   `where({ x: [1, null] })` → `(<the list> OR "x" IS NULL)`.
@@ -2133,6 +2134,7 @@ await db.model(Post).updateAll(sql`${column("views")} = ${column("views")} + ${1
   (D1) On D1 that's `INSERT … SELECT … FROM json_each(?)`, within its 100 bound parameters.
   D1 caps one value at 2,000,000 bytes (UTF-8): rows whose JSON would pass it are packed, in order, into several such statements, sent as one atomic batch (inside a `db.batch` too) and resolving to one `WriteResult` (`rowsAffected` summed, every statement's returned rows).
   A row whose JSON alone passes the cap is its own `INSERT … VALUES (?, …)`, each value bound as `create` binds it, so a bulk write takes any row `create` takes (#392).
+  (D1) D1 holds at most 100 columns a table, so such a row's own values fit its 100 bound parameters; the values an upsert's `onDuplicate` binds (once, and again to compare for `updatedAt`) can take its statement past them, and it then throws `TooManyBoundValues` before anything is sent (#540).
   The same holds for `insert`, `upsert` and `upsertAll`.
   Miniflare's cap is higher than D1's.
   Rows with no attributes at all can't be inserted together or with an `onDuplicate` or upsert (`TypeError`, as Rails raises); a lone `insert({})` writes the table's `DEFAULT VALUES`.
@@ -2229,7 +2231,7 @@ _Code:_ `arbor/src/errors.ts`.
 Everything extends `ArborError`:
 
 - **Lifecycle:** `RecordNotFound`, `RecordInvalid` (`.record`), `RecordNotSaved`, `RecordNotDestroyed`, `RecordDestroyed`, `StaleRecord` (`.record`, `.action`; #357), `ReadonlyRecord` (`.record`, `.action`; #358), `ReadonlyAttribute` (`.attribute`; #358), `CallbackAbort` (from `abort()`), `AbortAfterPersistence` (`.callback`, `.reason`)
-- **Usage:** `UnknownAssociation`, `InvalidModel` (a problem in a Model's declaration, detected the first time it's used), `UnknownAttribute`, `MissingAttribute`, `IncompatibleRelation`, `IrreversibleOrder`, `DeleteRestriction`, `AssociationNotLoaded`, `UnknownModelName` (a polymorphic belongsTo's stored type that names none of its Models), `NoDatabase`, `NoSession`
+- **Usage:** `UnknownAssociation`, `InvalidModel` (a problem in a Model's declaration, detected the first time it's used), `UnknownAttribute`, `MissingAttribute`, `IncompatibleRelation`, `IrreversibleOrder`, `TooManyBoundValues` (a statement binding more values than its adapter takes in one, D1's 100 or Postgres's 65,535, thrown before anything in its batch is sent; #540), `DeleteRestriction`, `AssociationNotLoaded`, `UnknownModelName` (a polymorphic belongsTo's stored type that names none of its Models), `NoDatabase`, `NoSession`
 - **Names are a Model's own (#84).**
   Attributes and associations are looked up in Maps, so a name every object inherits (`constructor`, `__proto__`, `toString`, `hasOwnProperty`), from a URL's `?include=` or a JSON key say, is an `UnknownAttribute` or `UnknownAssociation` like any other unknown name, from every method that takes one.
   Reading an unknown attribute is `UnknownAttribute`; `MissingAttribute` is only for a declared attribute that `select` didn't load.
