@@ -2133,7 +2133,8 @@ await db.model(Post).updateAll(sql`${column("views")} = ${column("views")} + ${1
   (D1) On D1 that's `INSERT … SELECT … FROM json_each(?)`: one bound value for the rows, within its 100 bound parameters.
   D1 caps one value at 2,000,000 bytes (UTF-8): rows whose JSON would pass it are packed, in order, into several such statements, sent as one atomic batch (inside a `db.batch` too) and resolving to one `WriteResult` (`rowsAffected` summed, every statement's returned rows).
   A row whose JSON alone passes the cap is its own `INSERT … VALUES (?, …)`, each value bound as `create` binds it, so a bulk write takes any row `create` takes (#392).
-  (D1) D1 holds at most 100 columns a table, so a row bound apart fits its 100 bound parameters too. The values an upsert's `onDuplicate` binds (once, and again to compare for `updatedAt`) are added to every statement, rows bound as JSON or apart, and can take one past them: it then throws `TooManyBoundValues` before anything is sent (#540).
+  (D1) D1 holds at most 100 columns a table, so a row bound apart fits its 100 bound parameters too.
+  The values an upsert's `onDuplicate` binds (once, and again to compare for `updatedAt`) are added to every statement, rows bound as JSON or apart, and can take one past them: it then throws `TooManyBoundValues` before anything is sent (#540).
   The same holds for `insert`, `upsert` and `upsertAll`.
   Miniflare's cap is higher than D1's.
   Rows with no attributes at all can't be inserted together or with an `onDuplicate` or upsert (`TypeError`, as Rails raises); a lone `insert({})` writes the table's `DEFAULT VALUES`.
