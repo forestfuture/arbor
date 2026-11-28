@@ -1776,7 +1776,6 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   `where({ x: [1, 2] })` binds the whole list as one value (converted like the attribute's own values), so a list of any length fits a statement's limits on bound values.
   (D1) On D1 that's `"x" IN (SELECT value FROM json_each(?))`, within its 100 bound parameters.
   (Postgres) On Postgres it's `"x" = ANY($1)`, the list bound as an array.
-  A statement that would bind more values than its adapter takes in one throws `TooManyBoundValues` before anything in its batch is sent (#540).
   `where({ x: [] })` → `1 = 0`.
   `whereNot({ x: [] })` → `1 = 1`.
   `where({ x: [1, null] })` → `(<the list> OR "x" IS NULL)`.
