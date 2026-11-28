@@ -5,7 +5,7 @@ import type { Adapter } from "./adapter.ts";
 import { translateConstraintError } from "./constraints.ts";
 import { type Dialect, withPlaceholders } from "./dialect.ts";
 import type { Driver, StatementResult } from "./driver.ts";
-import { IncompatibleRelation } from "./errors.ts";
+import { IncompatibleRelation, TooManyBoundValues } from "./errors.ts";
 import type { ModelClass } from "./model.ts";
 import type { RequestCache } from "./request-cache.ts";
 import { clearRequestCaches, requestStore } from "./request-store.ts";
@@ -217,8 +217,18 @@ export class DatabaseExecutor implements Executor {
     return this.#together(statements, () => this.#driver.read(statements, this.#scope()));
   }
 
-  /** `query` as it's sent and reported: with its database's placeholders. */
+  /**
+   * `query` as it's sent and reported: with its database's placeholders. Throws
+   * `TooManyBoundValues` when it binds more values than the database takes (#540).
+   */
   #sendable(query: CompiledSql): CompiledSql {
+    const { name, maxBoundValues } = this.adapter;
+    const count = query.params.length;
+    if (count > maxBoundValues) {
+      throw new TooManyBoundValues(
+        `${name} binds at most ${maxBoundValues} values a statement; this one binds ${count}`,
+      );
+    }
     return withPlaceholders(this.dialect, query);
   }
 

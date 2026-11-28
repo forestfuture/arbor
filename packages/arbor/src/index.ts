@@ -49,6 +49,7 @@ export {
   type StaleAction,
   type ReadonlyAction,
   StrictValidationFailed,
+  TooManyBoundValues,
   UnknownAssociation,
   UnknownAttribute,
   UnknownModelName,
