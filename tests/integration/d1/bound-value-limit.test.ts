@@ -31,13 +31,13 @@ const largeRow = () => ({
 });
 
 /** `onDuplicate` binding one value, which takes the large row's statement to exactly 100. */
-const oneValue = { onDuplicate: { name: sql`${column("name")} || ${"a"}` } };
+const upTo100 = { onDuplicate: { name: sql`${column("name")} || ${"a"}` } };
 
 /** `onDuplicate` binding two values, which take the large row's statement to 101. */
-const twoValues = { onDuplicate: { name: sql`${column("name")} || ${"a"} || ${"b"}` } };
+const pastThe100 = { onDuplicate: { name: sql`${column("name")} || ${"a"} || ${"b"}` } };
 
 // Megabytes through Miniflare take seconds under coverage, or beside other suites.
-describe("a statement past D1's 100 bound values", { timeout: 20_000 }, () => {
+describe("D1's 100 bound values a statement", { timeout: 20_000 }, () => {
   let binding: TestDatabase;
   let dispose: () => Promise<void>;
   let events: QueryEvent[];
@@ -58,8 +58,8 @@ describe("a statement past D1's 100 bound values", { timeout: 20_000 }, () => {
 
   const db = () => connect(binding, { onQuery: (event) => events.push(event) });
 
-  test("an upsert whose onDuplicate takes it past the limit throws before anything is sent", async () => {
-    const upsert = db().model(WideRow).upsert(largeRow(), twoValues);
+  test("an upsert whose onDuplicate takes it past them throws before anything is sent", async () => {
+    const upsert = db().model(WideRow).upsert(largeRow(), pastThe100);
 
     await expect(upsert).rejects.toThrow(TooManyBoundValues);
     await expect(upsert).rejects.toThrow(
@@ -69,10 +69,10 @@ describe("a statement past D1's 100 bound values", { timeout: 20_000 }, () => {
     expect(await db().model(WideRow).count()).toBe(0);
   });
 
-  test("in db.batch, no entry is written when one statement passes the limit", async () => {
+  test("in db.batch, no entry is written when one statement passes them", async () => {
     const failing = db().batch((b) => [
       b.insert(Attachment, { id: 1, name: "small" }),
-      b.upsert(WideRow, largeRow(), twoValues),
+      b.upsert(WideRow, largeRow(), pastThe100),
     ]);
 
     await expect(failing).rejects.toThrow(TooManyBoundValues);
@@ -81,7 +81,7 @@ describe("a statement past D1's 100 bound values", { timeout: 20_000 }, () => {
   });
 
   test("a statement of exactly 100 values is sent (guard)", async () => {
-    await db().model(WideRow).upsert(largeRow(), oneValue);
+    await db().model(WideRow).upsert(largeRow(), upTo100);
 
     expect(events.map(({ params }) => params.length)).toEqual([100]);
     const row = await db().model(WideRow).find(1);
