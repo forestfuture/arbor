@@ -283,3 +283,11 @@ export class UnknownModelName extends ArborError {
 export class AssociationNotLoaded extends ArborError {
   override name = "AssociationNotLoaded";
 }
+
+/**
+ * A statement that binds more values than its database takes in one (#540): D1's 100. Thrown
+ * before anything in its batch is sent.
+ */
+export class TooManyBoundValues extends ArborError {
+  override name = "TooManyBoundValues";
+}
