@@ -261,6 +261,43 @@ describe("an attribute alias", () => {
       ]);
     });
 
+    test("doesn't return a clashing row when uniqueBy names it and nothing else is given", async () => {
+      await harness.exec("INSERT INTO users (id, email) VALUES (1, 'jane@example.com')");
+      const visitors = db().model(Visitor);
+      const row = [{ login: "jane@example.com" }];
+
+      const byAlias = await visitors.upsertAll(row, { uniqueBy: ["login"], returning: ["id"] });
+      const byAttribute = await visitors.upsertAll(row, { uniqueBy: ["email"], returning: ["id"] });
+
+      expect(byAlias.rows).toEqual([]);
+      expect(byAttribute.rows).toEqual([]);
+    });
+
+    test("doesn't return a clashing row when uniqueBy names it, nothing else is given, and the Model has timestamps", async () => {
+      const users = db().model(User);
+      await users.create({ login: "jane@example.com" });
+
+      const { rows } = await users.upsertAll([{ login: "jane@example.com" }], {
+        uniqueBy: ["login"],
+        returning: ["id"],
+      });
+
+      expect(rows).toEqual([]);
+    });
+
+    test("in uniqueBy, refuses updateOnly naming its attribute", async () => {
+      const upsert = db()
+        .model(User)
+        .upsert(
+          { login: "jane@example.com", years: 31 },
+          { uniqueBy: ["login"], updateOnly: ["email"] },
+        );
+
+      await expect(upsert).rejects.toThrow(
+        new TypeError("upsert() updateOnly can't name email, which uniqueBy matches on"),
+      );
+    });
+
     test("fills in what the row doesn't give under either name", async () => {
       const users = db().model(User);
 

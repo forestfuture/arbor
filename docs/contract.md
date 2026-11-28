@@ -255,6 +255,9 @@ class User extends ApplicationRecord.define({
   A declared table that's missing is D1's own error.
 - Attributes are camelCase and map automatically to snake_case columns (ADR-0004), using Rails' `underscore` rule, which treats a run of capitals as one word: `createdAt` → `created_at`, `externalAccountId` → `external_account_id`, `htmlURL` → `html_url`, `userID` → `user_id`, `sha256Hash` → `sha256_hash`.
   `column` overrides the mapping for one attribute.
+  Each column has one attribute (#575): two stored attributes on one column, through `column` or through names that map to one (`userId` and `userID`), are an `InvalidModel` when `define` is called, since the checks that keep a column on a write (the primary key, a read-only attribute, what an upsert's clash keeps) go by attribute.
+  Columns are compared without regard to case, as SQLite matches them, so `define` refuses `id` and `ID` on Postgres too, though Postgres keeps them apart.
+  An alias gives a column a second name.
 - Types: `string`, `integer`, `real`, `boolean` (0/1), `datetime` (a `Date`, stored as ISO-8601 TEXT; text with no zone, such as SQLite's `CURRENT_TIMESTAMP` writes, reads as UTC in any time zone; or, with `storage`, as an integer Unix time), `json` (stored as JSON text, in a `TEXT` column as D1 recommends; adding `CHECK (json_valid(column))` makes D1 reject invalid JSON).
   A column declared `JSON` also works: SQLite stores number-like values in it as numbers, and they still read back as the value written.
   `binary` (#20): bytes, a `Uint8Array`, in a `BLOB` column (`bytea` on Postgres).
@@ -759,7 +762,7 @@ See ADR-0014.
 _Portable._
 
 _Guide:_ [querying](<../site/docs/(basics)/querying.mdx>), [models](<../site/docs/(basics)/models.mdx>).
-_Code:_ `arbor/src/scoped-relation.ts`.
+_Code:_ `arbor/src/scoped-relation.ts`, `arbor/src/scope-names.ts`.
 
 - Declared one static each, as Rails' `scope :active, -> { … }`: `static active = this.scope((q, ...args) => q…)`.
   A scope receives the current Relation and its arguments and returns a changed Relation of the **same Model**; anything else throws `TypeError` naming the scope.
@@ -774,7 +777,7 @@ _Code:_ `arbor/src/scoped-relation.ts`.
   The parent never gains the subclass's.
   Scopes on the app's base class (`ApplicationRecord`) are every Model's.
 - A scope whose body names its own class needs its type written out, as any self-reference does: `static elsewhere: ScopeStatic<[]> = this.scope(…)` (`ScopeStatic<[...arguments]>`).
-- A scope can't use any name a Relation already has: its methods (`where`, `count`, …), the standard object ones (`constructor`, `toString`, …), or `then`, which would make Relations awaitable; nor a Model static's (`validates`, `beforeSave`, `scope`, `all`, …).
+- A scope can't use any name a Relation already has: its methods (`where`, `count`, …), the standard object ones (`constructor`, `toString`, …), or `then`, which would make Relations awaitable; nor a Model static's (`validates`, `beforeSave`, `scope`, `all`, …), nor a Function method's (`bind`, `call`, `apply`, …), which every class has and the scope would hide.
   `db.model(X)` throws `InvalidModel` for such a name.
 - Scopes are fixed once a Model is used: replacing one afterwards (`User.active = User.scope(…)`) makes `db.model(X)` throw `InvalidModel`.
 - **Default scopes (#25):** `this.defaultScope((q) => q…)` in `static {}`, as Rails' `default_scope`, declared with callbacks and validations (sealed at first use, `InvalidModel` after).
@@ -1128,6 +1131,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
   A `double precision` or a decimal linked to a `float4` is rounded to a `real`, as a condition reads its value, and matches nothing past a `real`'s range.
   A `float4` linked to a `double precision` is read as its text (`0.1`), the value its record holds.
   A real of either width linked to a decimal is read as its text too, as a `numeric`, so the decimal's index is searched and a decimal past a `double precision`'s range matches nothing rather than failing: a `double precision` `0.3` finds no decimal `0.30000000000000001`.
+  A decimal linked to a `double precision` real is cast to one, and matches nothing past a `double precision`'s range (`1e400`, `1e-400`) rather than failing; its `NaN` and infinities link to the real's (#628).
   An integer on either side is compared as it is, since a `float4` that equals an integer widens to it exactly.
   D1 holds every real at 8 bytes, so it has no such case.
   Records are attached by the key cast as a condition's (#94), so an integer key matches a text key's digits only, text matches an integer key only as its own digits (#596), and a `datetime` kept as a Unix time links as the integer it stores (#592, see `storage`), and compared as stored, so a `json`, `datetime` or `binary` key, which a record holds as an object, matches the records whose key holds the same value (#591).

@@ -251,17 +251,18 @@ export function returnedNames(
 }
 
 /**
- * An upsert's conflict: update, matching on `uniqueBy` (the primary key by default), a row
- * that already has the new row's `ownedBy` values (#451), only `updateOnly`'s attributes when
- * it's given (#36).
+ * An upsert's conflict: update a row that clashes on `uniqueBy` (the primary key by default) and
+ * already has the new row's `ownedBy` values (#451), only `updateOnly`'s attributes when it's
+ * given (#36). It holds `uniqueBy` by its attributes' own names, an alias resolved (#532).
  */
 export function updateOn<M>(
   model: ModelClass,
   options: UpsertOptions<M>,
   { ownedBy, method }: { ownedBy: readonly string[]; method: UpsertMethod },
 ): Conflict {
-  const uniqueBy = [options.uniqueBy ?? model.primaryKey].flat() as string[];
-  for (const name of uniqueBy) columnOf(model, name);
+  const given = [options.uniqueBy ?? model.primaryKey].flat() as string[];
+  for (const name of given) columnOf(model, name);
+  const uniqueBy = given.map((name) => attributeName(model, name));
   if (options.onDuplicate !== undefined) {
     if (options.updateOnly !== undefined) {
       throw new TypeError(`${method}() takes updateOnly or onDuplicate, not both`);
@@ -270,8 +271,12 @@ export function updateOn<M>(
     return { kind: "update", uniqueBy, ownedBy, set };
   }
   if (options.updateOnly === undefined) return { kind: "update", uniqueBy, ownedBy };
-  const given = [options.updateOnly].flat();
-  const update = updatedNames(model, given, { uniqueBy, method, option: "updateOnly", kept: [] });
+  const update = updatedNames(model, [options.updateOnly].flat(), {
+    uniqueBy,
+    method,
+    option: "updateOnly",
+    kept: [],
+  });
   return { kind: "update", uniqueBy, ownedBy, update };
 }
 
@@ -318,6 +323,7 @@ function onDuplicateSets(
 /**
  * The attributes `updateOnly` or `onDuplicate` names, by their own names, checked: each one an
  * attribute an update can write, not one of the owner's `kept` keys, and at least one (#36, #531).
+ * `uniqueBy` holds its attributes' own names, as `updateOn` resolves them (#532).
  */
 function updatedNames(
   model: ModelClass,
@@ -340,20 +346,25 @@ function updatedNames(
       `${method}() ${option} names no attributes; to leave a clashing row as it is, use ${skip}, { onDuplicate: "skip" })`,
     );
   }
-  const matched = new Set(uniqueBy.map((name) => attributeName(model, name)));
+  const matched = new Set(uniqueBy);
   return given.map((name) => {
     const own = attributeName(model, name);
     const refusal = kept.includes(own)
       ? "which its owner's records keep"
-      : updateRefusal(model, own, matched);
+      : clashKeeps(model, own, matched);
     if (refusal !== undefined)
       throw new TypeError(`${method}() ${option} can't name ${name}, ${refusal}`);
     return own;
   });
 }
 
-/** Why an upsert can't update `name` on a clash, if it can't. */
-function updateRefusal(
+/**
+ * Why a clashing row keeps `name` rather than taking an upsert's value, if it does: it's
+ * read-only (#358), an attribute `matched` (`uniqueBy`'s, by their own names) holds, the primary
+ * key (#533), or `createdAt`. The default update leaves each of them out, and `updateOnly` and
+ * `onDuplicate` can't name one. It goes by attribute, which is a column's only one (#575).
+ */
+export function clashKeeps(
   model: ModelClass,
   name: string,
   matched: ReadonlySet<string>,
