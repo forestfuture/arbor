@@ -87,6 +87,13 @@ The generators follow `rails generate model` and `rails generate migration`. A c
 - Scopes preloaded with `limit` throw, where Rails silently gives wrong results.
 - The query cache is on only inside `withDatabase`, and a Model’s queries on the binding alone are never cached. `db.clearRequestCache()` is `clear_query_cache`, and `connect(env.DB, { cache: { request: false } })` turns it off. See [Caching identical reads](./connecting#caching-identical-reads).
 
+## Left out on purpose
+
+- **`transaction do … end`, `lock`, and `with_lock`.** D1 can’t hold a transaction open across awaits, so neither database has them. Prepare writes that must land together in a [batch](#writing-atomically). [Optimistic locking](./optimistic-locking) is built.
+- **A migration DSL.** There’s no `create_table` or `add_column`. Migrations are plain SQL files, which [`arbor migrate`](./command-line#arbor-migrate) applies and `arbor schema` reads. See [Schema changes](./change-a-table).
+- **Single-table inheritance.** A [subclass shares its parent’s table](./models#defining-models), with no `type` column to tell them apart.
+- **`eager_load`.** [Preloading](./preloading) reads the whole tree in one D1 round trip, so loading records through a JOIN saves nothing and repeats rows. To filter by an association, use [`joins`](./joins) and preload it too.
+
 ## Not built yet
 
 `has_many :through`, `where` keyed by an association, `where.missing`, `eager_load`, single-table inheritance, `destroy_async`, and error messages in other languages.
