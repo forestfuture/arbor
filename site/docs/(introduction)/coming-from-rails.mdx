@@ -89,7 +89,7 @@ The generators follow `rails generate model` and `rails generate migration`. A c
 
 ## Left out on purpose
 
-- **`transaction do … end`, `lock`, and `with_lock`.** Batches take their place on both databases, as [Writing atomically](#writing-atomically) explains. [Optimistic locking](./optimistic-locking) with `lockVersion` is built.
+- **`transaction do … end`, `lock`, and `with_lock`.** D1 can’t hold a transaction open across awaits, and the API is the same on both databases, so neither has them. A [batch](#writing-atomically) takes the place of a transaction, and [optimistic locking](./optimistic-locking) with `lockVersion` takes the place of a row lock.
 - **A migration DSL.** There’s no `create_table` or `add_column`. Migrations are plain SQL files, which [`arbor migrate`](./command-line#arbor-migrate) applies and `arbor schema` reads. See [Schema changes](./change-a-table).
 - **Single-table inheritance.** A [subclass shares its parent’s table](./models#defining-models). A record’s class comes from the query, not a `type` column, so each table’s attributes have one Model’s types.
 - **`eager_load`.** A JOIN repeats each record’s row for every associated one, and on D1 [preloading](./preloading) already sends the whole tree in one round trip. To filter by an association, use [`joins`](./joins) and preload it too.
