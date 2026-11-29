@@ -107,6 +107,19 @@ describe("an enum's method names, when the Model is first used (#340)", () => {
     );
   });
 
+  test("a name that gives a static Model inherits is an InvalidModel", () => {
+    class Link extends Model.define({
+      id: "integer",
+      source: { type: "string", enum: ["signingSecret"] },
+    }) {}
+
+    expect(firstUse(Link)).toThrow(
+      new InvalidModel(
+        'Link\'s enum source gives a scope named "signingSecret", which is the name of a Relation method or a Model static; give source a prefix or a suffix',
+      ),
+    );
+  });
+
   test.each([
     [
       ["new"],

@@ -21,7 +21,7 @@ export const scopeBodies = new WeakMap<object, Scope<Model>>();
 // Module-level, but not request state (ADR-0003): what this module needs from model.ts,
 // handed over once it has loaded, so this module imports neither it nor associations.ts.
 
-/** The library's base class: where a Model's scopes stop, and whose statics no scope may take. */
+/** The library's base class: where a Model's scopes stop, and whose statics (inherited ones too) no scope may take. */
 let base: { root: object; statics: ReadonlySet<string> } | undefined;
 
 /** Makes a Model ready on first use (verified, its accessors installed, its declarations sealed). */
@@ -29,8 +29,21 @@ let ready: ((model: ModelClass) => void) | undefined;
 
 /** @internal Called once by model.ts, after Model and its statics are defined. */
 export function useModelBase(root: object, readyModel: (model: ModelClass) => void): void {
-  base = { root, statics: new Set(Object.getOwnPropertyNames(root)) };
+  base = { root, statics: staticNames(root) };
   ready = readyModel;
+}
+
+/**
+ * The statics of `root` and of each class it extends, read once: later additions to `root`, such
+ * as the enum scopes `defineSchema` lists, aren't taken. A Function's are `scopeNameClash`'s.
+ */
+function staticNames(root: object): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const each of ancestors(root)) {
+    if (each === Function.prototype) break;
+    for (const name of Object.getOwnPropertyNames(each)) names.add(name);
+  }
+  return names;
 }
 
 /** What model.ts handed over; missing means a load order bug, not a user's. */
