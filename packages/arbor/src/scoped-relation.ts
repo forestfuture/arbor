@@ -85,8 +85,8 @@ export function scopeName(model: ModelClass, scoped: object): string {
 
 /**
  * Whether no scope may be named `name`: a Function method (see `scopeNameClash`), a Relation
- * method or a Model static, or "then", which would make Relations awaitable. A Model's own
- * statics are taken too, besides the Relation methods it mirrors.
+ * method or a Model static, or "then", which would make Relations awaitable. A Model static,
+ * inherited ones included, is taken too, besides the Relation methods it mirrors.
  */
 export function isReservedScopeName(name: string): boolean {
   return scopeNameClash(name, isTakenName) !== undefined;
