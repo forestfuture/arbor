@@ -117,6 +117,10 @@ describe("an enum's method names, when the Model is first used (#340)", () => {
       'Step\'s enum place gives a scope named "bind", which is the name of a Function method; give place a prefix or a suffix',
     ],
     [
+      ["then"],
+      'Step\'s enum place gives a scope named "then", which would make its Relations awaitable; give place a prefix or a suffix',
+    ],
+    [
       ["in-progress"],
       'Step\'s enum place gives a method named "isIn-progress", which isn\'t a name TypeScript can declare; name it with letters, digits, _ and $, and map it to the value it\'s stored as ({ inProgress: "in-progress" })',
     ],
