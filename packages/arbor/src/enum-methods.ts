@@ -191,7 +191,7 @@ export interface TakenNames {
   isRecordName(name: string): boolean;
   /**
    * Whether a scope can't be named `name`: a Relation method or a Model static. It may answer yes
-   * for a Function's names too, which `scopeNameClash` checks first, with "then".
+   * for a Function's names and "then" too, which `scopeNameClash` checks first.
    */
   isReservedStatic(name: string): boolean;
   /** How the Model (or a class it extends below the library's) declares the static `name`. */
