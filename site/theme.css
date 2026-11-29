@@ -34,3 +34,43 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/*
+ * Bogue Light, by Mika Melvas, is licensed from Fontspring for this site's web pages
+ * (https://www.fontspring.com/licenses/mika-melvas/webfont). The license forbids distributing the
+ * font with the site's source code, so its files live in the forestfuture-fonts R2 bucket, served
+ * at fonts.forestfuture.dev, whose CORS rule lets only this site and local development load them
+ * (docs/agents/cloudflare-tokens.md#the-fonts-bucket). Without them, headings fall back to a serif.
+ */
+@font-face {
+  font-family: "Bogue";
+  src:
+    url("https://fonts.forestfuture.dev/bogue/bogue-light-webfont.woff2") format("woff2"),
+    url("https://fonts.forestfuture.dev/bogue/bogue-light-webfont.woff") format("woff");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Blume's display font, which sets the headings and the site's name (components/HomeHeader.astro
+   and HeaderLogo.astro). Doubled, so it outweighs the default Blume declares on :root. */
+:root:root {
+  --blume-font-display-src: "Bogue", ui-serif, Georgia, serif;
+}
+
+/*
+ * Bogue Light is the only face loaded. So every heading keeps its weight, in place of the bolder
+ * weights the prose styles give, which the browser would fake by thickening the light face. Its
+ * letters keep their own spacing, since the tighter tracking Blume gives headings crowds this
+ * serif.
+ */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.prose :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 300;
+  letter-spacing: normal;
+}
