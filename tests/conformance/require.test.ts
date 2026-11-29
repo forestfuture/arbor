@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { ParameterMissing, type QueryEvent } from "../../packages/arbor/src/index.ts";
 import { User } from "../fixtures/models/user.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -24,4 +25,60 @@ describe("Model.require", () => {
     const user = await users().create(required);
     expect([user.email, user.isActive, user.role]).toEqual(["jane@example.com", true, null]);
   });
+
+  test.each([
+    ["absent", {}],
+    ["null", { email: null }],
+    ["empty", { email: "" }],
+    ["only whitespace", { email: " \t\n" }],
+  ])("a named attribute that's %s is ParameterMissing", (_, body) => {
+    const error = catchError(() => User.require(body, "email"));
+
+    expect(error).toBeInstanceOf(ParameterMissing);
+    expect(error).toMatchObject({ message: 'User.require(): missing "email"', missing: ["email"] });
+  });
+
+  test("ParameterMissing names every missing attribute, in the order given, and its Model", () => {
+    const error = catchError(() =>
+      User.require({ email: "jane@example.com", role: " " }, "role", "email", "age", "isActive"),
+    );
+
+    expect(error).toBeInstanceOf(ParameterMissing);
+    expect(error).toMatchObject({
+      message: 'User.require(): missing "role", "age" and "isActive"',
+      model: User,
+      missing: ["role", "age", "isActive"],
+    });
+  });
+
+  test("false and 0 are present", () => {
+    expect(User.require({ isActive: false, age: 0 }, "isActive", "age")).toEqual({
+      isActive: false,
+      age: 0,
+    });
+  });
+
+  test("an empty value is missing before it's cast, so it isn't a TypeError", () => {
+    expect(() => User.require({ age: "" }, "age")).toThrow(ParameterMissing);
+  });
+
+  test("an empty body sends no query to a find-or-create method", async () => {
+    const events: QueryEvent[] = [];
+    const db = harness.connect({ onQuery: (event) => events.push(event) });
+    await harness.exec("INSERT INTO users (email) VALUES (?)", ["jane@example.com"]);
+
+    await expect(async () =>
+      db.model(User).findOrCreateBy(User.require({}, "email")),
+    ).rejects.toThrow(ParameterMissing);
+    expect(events).toEqual([]);
+  });
 });
+
+function catchError(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected it to throw");
+}

@@ -1,5 +1,5 @@
 // Every error class the library throws on purpose, all extending `ArborError`.
-import type { Model } from "./model.ts";
+import type { Model, ModelClass } from "./model.ts";
 
 /** Base class for every error the library throws on purpose. */
 export class ArborError extends Error {
@@ -42,6 +42,30 @@ export class SoleRecordExceeded extends ArborError {
 /** Reading an attribute that wasn't loaded, e.g. one left out of `select(...)`. */
 export class MissingAttribute extends ArborError {
   override name = "MissingAttribute";
+}
+
+/**
+ * Untrusted input given to `Model.require` without a named attribute, or with one that's null or
+ * blank (#634). `missing` names every such attribute, in the order they were named; an app
+ * answers it with a 400.
+ */
+export class ParameterMissing extends ArborError {
+  override name = "ParameterMissing";
+  readonly model: ModelClass;
+  readonly missing: readonly string[];
+
+  constructor(model: ModelClass, missing: readonly string[]) {
+    super(`${model.name}.require(): missing ${quotedList(missing)}`);
+    this.model = model;
+    this.missing = missing;
+  }
+}
+
+/** Names quoted and joined for a message: `"a"`, `"a" and "b"`, `"a", "b" and "c"`. */
+function quotedList(names: readonly string[]): string {
+  const quoted = names.map((name) => `"${name}"`);
+  const last = quoted.pop();
+  return quoted.length === 0 ? `${last}` : `${quoted.join(", ")} and ${last}`;
 }
 
 /** Destroying a record whose `dependent: "restrictWithException"` association still has records. */

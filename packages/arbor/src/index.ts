@@ -38,6 +38,7 @@ export {
   MissingAttribute,
   NoDatabase,
   NotNullViolation,
+  ParameterMissing,
   RecordDestroyed,
   RecordNotDestroyed,
   RecordInvalid,
