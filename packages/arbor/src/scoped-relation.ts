@@ -35,7 +35,8 @@ export function useModelBase(root: object, readyModel: (model: ModelClass) => vo
 
 /**
  * The statics of `root` and of each class it extends, read once: later additions to `root`, such
- * as the enum scopes `defineSchema` lists, aren't taken. A Function's are `scopeNameClash`'s.
+ * as the enum scopes `defineSchema` lists, aren't taken. It stops at `Function.prototype`, whose names (`bind`, `call`, `apply`)
+ * `scopeNameClash` refuses.
  */
 function staticNames(root: object): ReadonlySet<string> {
   const names = new Set<string>();
