@@ -93,6 +93,7 @@ Some associations can’t be joined, and joining one throws `IncompatibleRelatio
 - With a `hasMany` join, Rails’ `find(1, 2)` counts the duplicate rows and raises `RecordNotFound`. Arbor returns each record once.
 - With a `hasMany` join, Rails’ `destroy_all` destroys a record once for each of its rows, running its callbacks each time. Arbor destroys each record once.
 - Rails joins a text key to an integer or UUID key with no cast, which Postgres refuses when the query runs. Arbor compares them as text on both databases.
-- Rails’ `where(author: { name: "Jane" })`, `where.missing`, `eager_load`, and joins through another association aren’t here yet.
+- Rails’ `where(author: { name: "Jane" })`, `where.missing`, and joins through another association aren’t here yet.
+- Rails’ `eager_load` isn’t here. Preloading already reads the whole tree in one D1 round trip, so join the association to filter by it and preload it too.
 
 </Callout>
