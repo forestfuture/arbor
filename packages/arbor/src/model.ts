@@ -10,7 +10,7 @@ import type {
   DeclaredAttributes,
   ExactSpecs,
 } from "./metadata.ts";
-import { type Permitted, permitted } from "./permit.ts";
+import { type Permitted, permitted, type RequiredAttributes, required } from "./permit.ts";
 import { type AttributeConversions, conversionsFor } from "./attribute-conversions.ts";
 import { defaultFilterAttributes, type FilterAttribute } from "./filtering.ts";
 import type { Errors } from "./errors-collection.ts";
@@ -331,6 +331,19 @@ export class Model extends ReadonlyMarks {
     ...names: K[]
   ): Permitted<C, K> {
     return permitted(this, input, names) as Permitted<C, K>;
+  }
+
+  /**
+   * The named attributes of untrusted input, as `permit` keeps them, each one required:
+   * `User.findOrCreateBy(User.require(await request.json(), "email"))`. A named attribute that's
+   * missing, null or blank throws `ParameterMissing`, naming every one that is.
+   */
+  static require<C extends QueryableClass, K extends AttributeKey<InstanceType<C>>>(
+    this: C,
+    input: unknown,
+    ...names: K[]
+  ): RequiredAttributes<C, K> {
+    return required(this, input, names) as RequiredAttributes<C, K>;
   }
 
   /**
