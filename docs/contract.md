@@ -2130,8 +2130,8 @@ await db.model(Post).updateAll(sql`${column("views")} = ${column("views")} + ${1
      This differs from a Rails transaction, where one record's `after_save` runs before the next record's `before_save`: here every before-callback runs before any write, much like Rails' `after_commit`.
 - Records in one batch can't point at each other's database-generated keys, which don't exist until the batch is written.
   Keys generated in code (`generateId`, or a `default`) exist from `build()`, so records can be linked by them, or through autosave (#29).
-- (D1) There's no interactive `transaction(async tx => …)`.
-  D1 can't hold a transaction open across awaits, so a callback that reads and then decides what to write can't be made atomic; a batch of statements and record statements, prepared in its callback without awaiting, can.
+- There's no interactive `transaction(async tx => …)` on any adapter (ADR-0017).
+  D1 can't hold a transaction open across awaits, and the API is the same on every adapter, so a callback that reads and then decides what to write can't be made atomic; a batch of statements and record statements, prepared in its callback without awaiting, can.
 - `insert(attrs)` writes one row.
   Declared attribute defaults fill attributes that aren't given (unlike Rails' `insert_all`, because in D1 app-side defaults are where keys are generated), and `createdAt`/`updatedAt` are set unless given, as Rails does.
   A Relation's equality conditions are inserted too, over the given attributes, unlike `build()` (#470).
