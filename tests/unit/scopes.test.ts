@@ -79,6 +79,23 @@ describe("scope rules", () => {
     );
   });
 
+  test("a scope named like a static Model inherits is rejected on first use", () => {
+    // Model has these from the classes it extends, not as its own statics.
+    class Secret extends Model.define({ id: "integer" }) {
+      static table = "users";
+      static override signingSecret = this.scope((q) => q) as never;
+    }
+    class Tokens extends Model.define({ id: "integer" }) {
+      static table = "users";
+      static override generatesTokenFor = this.scope((q) => q) as never;
+    }
+
+    expect(() => db.model(Secret)).toThrow(
+      'Secret declares a scope "signingSecret", which is the name of a Relation method or a Model static; rename the scope',
+    );
+    expect(() => db.model(Tokens)).toThrow(/Tokens.*"generatesTokenFor"/);
+  });
+
   test("a scope named like a Function method (bind, call, apply) is rejected on first use", () => {
     // TypeScript accepts these statics, so only the runtime check catches them.
     class Bound extends Model.define({ id: "integer" }) {
