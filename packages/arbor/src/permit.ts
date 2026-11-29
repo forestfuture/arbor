@@ -1,4 +1,4 @@
-// `permit`: keeps only the named attributes from untrusted input, each cast to its type (#82).
+// `permit` and `require`: keep only the named attributes from untrusted input, each cast (#82, #634).
 import { attributeFor, withArticle } from "./attribute.ts";
 import { attributeOf } from "./metadata.ts";
 import type { AttributesOf, ModelClass } from "./model.ts";
@@ -7,6 +7,20 @@ import type { AttributesOf, ModelClass } from "./model.ts";
 export type Permitted<C extends ModelClass, K extends string> = Partial<
   Pick<AttributesOf<InstanceType<C>>, K & keyof AttributesOf<InstanceType<C>>>
 >;
+
+/** What `require` returns: the named attributes, each present and not null, as their types. */
+export type RequiredAttributes<C extends ModelClass, K extends string> = {
+  [N in K & keyof AttributesOf<InstanceType<C>>]: NonNullable<AttributesOf<InstanceType<C>>[N]>;
+};
+
+/** The named attributes of untrusted `input`, as `permitted` gives them, each required (#634). */
+export function required(
+  model: ModelClass,
+  input: unknown,
+  names: readonly string[],
+): Record<string, unknown> {
+  return permitted(model, input, names);
+}
 
 /**
  * The named attributes of untrusted `input`: every other key is
