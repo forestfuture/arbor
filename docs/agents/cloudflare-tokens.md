@@ -34,6 +34,41 @@ Both workflows also need these secrets, which aren't tokens:
 
 A Worker route only runs on a hostname with a proxied DNS record, and the docs token can't edit DNS. `docs.forestfuture.dev`, `d1-record.forestfuture.dev` and `active-record.forestfuture.dev` have one. For `arbor.forestfuture.dev`, add it once in the dashboard, before the first deploy that routes it: **forestfuture.dev → DNS → Records → Add record**, type `AAAA`, name `arbor`, IPv6 address `100::`, **Proxied**. Keep the `d1-record` and `active-record` records, so their redirects keep answering. `100::` is a placeholder: the route answers every request, so the address is never reached. Cloudflare's Universal SSL certificate covers `*.forestfuture.dev`, so the hostname needs no certificate of its own.
 
+## The fonts bucket
+
+The guide's headings are set in Bogue Light, licensed from Fontspring for the web. Its license forbids distributing the font with the site's source code, so the font files are never committed. They live in the R2 bucket `forestfuture-fonts`, served at `fonts.forestfuture.dev`, and `site/theme.css` loads them from there. No token or workflow touches the bucket. It was set up once by hand, with Wrangler logged in as an account member:
+
+```bash
+npx wrangler r2 bucket create forestfuture-fonts
+npx wrangler r2 bucket domain add forestfuture-fonts --domain fonts.forestfuture.dev --zone-id <forestfuture.dev zone ID>
+npx wrangler r2 bucket cors set forestfuture-fonts --file cors.json
+```
+
+`cors.json` lets only the guide and local development load the fonts:
+
+```json
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": ["https://arbor.forestfuture.dev", "http://localhost:4321"],
+        "methods": ["GET", "HEAD"]
+      },
+      "maxAgeSeconds": 86400
+    }
+  ]
+}
+```
+
+Each file from Fontspring's webfont kit is uploaded unchanged, under the folder of its family:
+
+```bash
+npx wrangler r2 object put forestfuture-fonts/bogue/bogue-light-webfont.woff2 --remote --file bogue-light-webfont.woff2 --content-type font/woff2 --cache-control "public, max-age=31536000, immutable"
+npx wrangler r2 object put forestfuture-fonts/bogue/bogue-light-webfont.woff --remote --file bogue-light-webfont.woff --content-type font/woff --cache-control "public, max-age=31536000, immutable"
+```
+
+The files are cached for a year, so a changed font gets a new name rather than replacing the old one. Without the bucket, as in a fork, the headings fall back to a serif. The license limits the guide's monthly page views to the tier on its Fontspring receipt.
+
 ## Replacing a token
 
 1. Create the new token with the permissions above.

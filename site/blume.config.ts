@@ -8,14 +8,20 @@ export default defineConfig({
     "Arbor: an Active Record ORM for TypeScript on Cloudflare D1 and PostgreSQL, built for Cloudflare Workers.",
   github: { owner: "forestfuture", repo: "arbor", dir: "site" },
   lastModified: "git",
-  // Blume's own header shows it on the 404 page; components/HeaderLogo.astro replaces that header
-  // logo everywhere else.
-  logo: "/icon.svg",
+  // The mark for each color mode, also the favicons (Blume finds icon.svg and its -dark sibling by
+  // name). Blume's own header shows it on the 404 page; components/HeaderLogo.astro and
+  // HomeHeader.astro show the same files everywhere else.
+  logo: { image: { light: "/icon.svg", dark: "/icon-dark.svg" } },
   // Cloudflare Web Analytics counts page views, turned on for the zone in the dashboard. Adding
   // Blume's cloudflare() adapter as well would count each view twice. It has no event API, so the
   // page rating stays off until its votes have somewhere to go.
   feedback: false,
-  theme: { accent: { light: "#2f6b3f", dark: "#8cc79a" } },
+  theme: {
+    accent: { light: "#9651e0", dark: "#ad7de3" },
+    // No `fonts`: the headings' font, Bogue Light, is licensed for the web but can't be committed,
+    // so theme.css loads it from fonts.forestfuture.dev instead of Blume self-hosting it. That also
+    // keeps it out of the generated Open Graph cards.
+  },
   footer: {
     copyright: "Arbor ORM is a ForestFuture project",
     links: [{ label: "ForestFuture", href: "https://forestfuture.dev" }],
