@@ -316,9 +316,9 @@ function staticProblem(
   checks: NameChecks,
 ): string | undefined {
   for (const scope of scopes) {
-    const what = scopeNameClash(scope, (name) => checks.isReservedStatic(name));
-    if (what !== undefined) {
-      return `${model.name}'s enum ${attribute} gives a scope named "${scope}", which ${what}; ${remedy(attribute, checks)}`;
+    const reason = scopeNameClash(scope, (name) => checks.isReservedStatic(name));
+    if (reason !== undefined) {
+      return `${model.name}'s enum ${attribute} gives a scope named "${scope}", which ${reason}; ${remedy(attribute, checks)}`;
     }
     const declared = checks.staticOf(scope);
     const isEnumScope = typeof declared?.value === "function" && enumScopes.has(declared.value);
