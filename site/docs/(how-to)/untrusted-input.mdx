@@ -59,7 +59,7 @@ Require the fields a request must send:
 
 `require` keeps and casts the named fields as `permit` does. A field that’s missing, `null`, or blank throws `ParameterMissing`, and `error.missing` lists every one. So an empty body never reaches `findOrCreateBy`.
 
-Take the optional fields with `permit`: `{ ...Account.require(body, "email"), ...Account.permit(body, "seats") }`.
+Take the fields a request may leave out with `permit`, and spread both results into one object.
 
 :::note
 `false` and `0` are present. An empty form field is missing.

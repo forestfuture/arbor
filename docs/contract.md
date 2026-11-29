@@ -416,7 +416,9 @@ class User extends ApplicationRecord.define({
   It's a static, so subclasses and the app's base class have it.
 - **`Model.require(input, ...names)` (#634)** is `permit` with every named attribute required, so a request that leaves one out is refused before any query: `User.findOrCreateBy(User.require(await request.json(), "email"))` throws for an empty body, where `permit` would give `{}`, which finds the first user.
   A named attribute is missing when the input doesn't have it, or its value is `null` or blank (a string that's empty after trimming, as `presence` reads it); `false` and `0` are present.
-  Presence is checked before casting, so an empty form field for an integer attribute is missing, not a `TypeError`.
+  Presence is checked before casting, so an empty form field for an integer attribute is missing, not a `TypeError`; a value the attribute's type casts to `null` (a custom type's `cast` can) is missing too, so the result never holds a null.
+  Like `permit`, it only casts, so a value that's blank only once normalized passes.
+  It takes at least one name: none is a compile error, and a `TypeError`, since it would give `{}`.
   Any missing attribute throws `ParameterMissing`, whose `missing` names every one, in the order given, and whose `model` is the Model: `User.require(): missing "email" and "name"`, never a value.
   Rails' `params.require(:user)` reads one nested key, returns its value, and raises for the first missing key; Rails also reads an empty hash or array as blank, which here only a json attribute could hold.
   It reads the same input as `permit`, refuses the same names and values, and casts the same way; its result is typed with every named attribute present and not null (`{ email: string }`).

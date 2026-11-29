@@ -11,9 +11,9 @@ export async function signUp(request: Request) {
 
 // #region require
 export async function join(request: Request): Promise<Response> {
-  let email;
+  let required;
   try {
-    ({ email } = Account.require(await request.json(), "email")); // {} throws
+    required = Account.require(await request.json(), "email"); // {} throws
   } catch (error) {
     if (error instanceof ParameterMissing) {
       return Response.json({ missing: error.missing }, { status: 400 }); // ["email"]
@@ -21,7 +21,7 @@ export async function join(request: Request): Promise<Response> {
     throw error;
   }
 
-  return Response.json(await Account.findOrCreateBy({ email }));
+  return Response.json(await Account.findOrCreateBy(required));
 }
 // #endregion require
 
