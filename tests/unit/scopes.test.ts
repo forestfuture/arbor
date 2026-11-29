@@ -74,7 +74,9 @@ describe("scope rules", () => {
     expect(() => db.model(Clash)).toThrow(InvalidModel);
     expect(() => db.model(Clash)).toThrow(/Clash.*"count"/);
     expect(() => db.model(Static)).toThrow(/Static.*"validates"/);
-    expect(() => db.model(Thenable)).toThrow(/"then"/);
+    expect(() => db.model(Thenable)).toThrow(
+      'Thenable declares a scope "then", which would make its Relations awaitable; rename the scope',
+    );
   });
 
   test("a scope named like a Function method (bind, call, apply) is rejected on first use", () => {

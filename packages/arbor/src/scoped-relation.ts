@@ -78,9 +78,9 @@ export function isReservedScopeName(name: string): boolean {
   return scopeNameClash(name, isTakenName) !== undefined;
 }
 
-/** A Relation method, a Model static, or "then". */
+/** A Relation method or a Model static. */
 function isTakenName(name: string): boolean {
-  return name === "then" || name in Relation.prototype || setUp().statics.has(name);
+  return name in Relation.prototype || setUp().statics.has(name);
 }
 
 /** Rejects a scope named like a Function method, a Relation method or a Model static, or "then". */
@@ -88,7 +88,7 @@ function requireScopeName(model: ModelClass, name: string): void {
   const clash = scopeNameClash(name, isTakenName);
   if (clash !== undefined) {
     throw new InvalidModel(
-      `${model.name} declares a scope "${name}", which is the name of ${clash}; rename the scope`,
+      `${model.name} declares a scope "${name}", which ${clash}; rename the scope`,
     );
   }
 }
