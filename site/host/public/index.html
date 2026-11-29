@@ -172,7 +172,13 @@
       <ul class="libraries">
         <li>
           <a class="library" href="https://arbor.forestfuture.dev">
-            <img src="https://arbor.forestfuture.dev/icon.svg" alt="" width="20" height="20" />
+            <picture>
+              <source
+                srcset="https://arbor.forestfuture.dev/icon-dark.svg"
+                media="(prefers-color-scheme: dark)"
+              />
+              <img src="https://arbor.forestfuture.dev/icon.svg" alt="" width="20" height="20" />
+            </picture>
             <strong>Arbor ORM</strong>
             <p>
               An Active Record ORM for TypeScript on Cloudflare D1 and PostgreSQL, built for
