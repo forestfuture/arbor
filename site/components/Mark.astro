@@ -1,0 +1,15 @@
+---
+// The Arbor mark beside the site's name: public/icon.svg in light mode and public/icon-dark.svg in
+// dark mode, the same files Blume uses for the favicons and blume.config.ts's `logo`. Replace those
+// files to change it everywhere.
+
+interface Props {
+  /** Width and height in pixels. */
+  size: number;
+}
+
+const { size } = Astro.props;
+---
+
+<img src="/icon.svg" alt="" width={size} height={size} class="shrink-0 dark:hidden" />
+<img src="/icon-dark.svg" alt="" width={size} height={size} class="hidden shrink-0 dark:block" />

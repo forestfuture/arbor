@@ -13,7 +13,6 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261112.1",
     "@forestfuture/arbor": "workspace:*",
-    "@types/react": "19.3.0",
     "bcryptjs": "^3.0.3",
     "blume": "2.2.7",
     "wrangler": "^4.161.0"
