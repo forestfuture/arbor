@@ -255,7 +255,7 @@ It casts each value as assigning would, and reads three kinds of input:
 - **A name that isn’t an attribute** is a compile error, and throws `UnknownAttribute`.
 - **`TypeError`** is thrown for a value that can’t be cast, a file from a form (read a file’s bytes for a [`binary` attribute](./attribute-types#storing-bytes)), and any other input: an array, a `Map`, `Headers`, a class instance, `null`, or a string.
 
-[Untrusted input](./untrusted-input) shows `permit` in a Worker.
+To refuse input that leaves out a field you need, use `require` instead. It takes the same input and throws `ParameterMissing` for a missing, `null`, or blank field. [Untrusted input](./untrusted-input#requiring-fields) shows both in a Worker.
 
 ## Generating ids
 
