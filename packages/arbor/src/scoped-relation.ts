@@ -21,7 +21,10 @@ export const scopeBodies = new WeakMap<object, Scope<Model>>();
 // Module-level, but not request state (ADR-0003): what this module needs from model.ts,
 // handed over once it has loaded, so this module imports neither it nor associations.ts.
 
-/** The library's base class: where a Model's scopes stop, and whose statics (inherited ones too) no scope may take. */
+/**
+ * The library's base class: where a Model's scopes stop, and whose statics (inherited ones too)
+ * no scope may take.
+ */
 let base: { root: object; statics: ReadonlySet<string> } | undefined;
 
 /** Makes a Model ready on first use (verified, its accessors installed, its declarations sealed). */
