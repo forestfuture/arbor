@@ -26,7 +26,7 @@ export function required(
   input: unknown,
   names: readonly string[],
 ): Record<string, unknown> {
-  const given = readInput(model, input, names);
+  const given = readInput(model, input, names, "require");
   const missing = [...new Set(names)].filter(
     (name) => !given.has(name) || isBlank(given.get(name)),
   );
@@ -44,7 +44,7 @@ export function permitted(
   input: unknown,
   names: readonly string[],
 ): Record<string, unknown> {
-  const given = readInput(model, input, names);
+  const given = readInput(model, input, names, "permit");
   return castNamed(
     model,
     given,
@@ -57,9 +57,10 @@ function readInput(
   model: ModelClass,
   input: unknown,
   names: readonly string[],
+  method: "permit" | "require",
 ): Map<string, unknown> {
   for (const name of names) attributeOf(model, name);
-  return givenValues(model, input);
+  return givenValues(model, input, method);
 }
 
 /** Each named value, cast. */
@@ -95,12 +96,16 @@ function fileRefusal(model: ModelClass, name: string): TypeError {
  * Each key of `input` and its value: a plain object's own keys, so `__proto__` never counts,
  * or a form's or query string's, where a repeated key takes its last value.
  */
-function givenValues(model: ModelClass, input: unknown): Map<string, unknown> {
+function givenValues(
+  model: ModelClass,
+  input: unknown,
+  method: "permit" | "require",
+): Map<string, unknown> {
   if (input instanceof FormData || input instanceof URLSearchParams) {
     return new Map<string, unknown>(input);
   }
   if (!isPlainObject(input)) {
-    throw new TypeError(`${model.name}.permit() takes an object, FormData or URLSearchParams`);
+    throw new TypeError(`${model.name}.${method}() takes an object, FormData or URLSearchParams`);
   }
   return new Map(Object.entries(input));
 }

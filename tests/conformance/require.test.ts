@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { ParameterMissing, type QueryEvent } from "../../packages/arbor/src/index.ts";
+import {
+  ParameterMissing,
+  type QueryEvent,
+  UnknownAttribute,
+} from "../../packages/arbor/src/index.ts";
 import { User } from "../fixtures/models/user.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -60,6 +64,29 @@ describe("Model.require", () => {
 
   test("an empty value is missing before it's cast, so it isn't a TypeError", () => {
     expect(() => User.require({ age: "" }, "age")).toThrow(ParameterMissing);
+  });
+
+  test("reads FormData and URLSearchParams, where an empty field is missing", () => {
+    const form = new FormData();
+    form.append("email", "jane@example.com");
+    form.append("age", "");
+    const query = new URLSearchParams("isActive=on&role=&role=admin&age=31&age=");
+
+    expect(User.require(form, "email")).toEqual({ email: "jane@example.com" });
+    expect(catchError(() => User.require(form, "email", "age"))).toMatchObject({
+      missing: ["age"],
+    });
+    expect(User.require(query, "isActive", "role")).toEqual({ isActive: true, role: "admin" });
+    expect(catchError(() => User.require(query, "age"))).toMatchObject({ missing: ["age"] });
+  });
+
+  test("a name that isn't an attribute is UnknownAttribute, and other input a TypeError", () => {
+    expect(() => User.require({}, "password" as never)).toThrow(
+      new UnknownAttribute('User has no attribute "password"'),
+    );
+    expect(() => User.require(["email"], "email")).toThrow(
+      new TypeError("User.require() takes an object, FormData or URLSearchParams"),
+    );
   });
 
   test("an empty body sends no query to a find-or-create method", async () => {
