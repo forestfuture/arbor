@@ -1,4 +1,4 @@
-// Which names a scope can't take, and what each clashes with, for a plain scope and an enum's.
+// Which names a scope can't take, and why, for a plain scope and an enum's.
 
 /**
  * Why a scope can't be named `name`, as the clause after "which" in an error, or undefined: it's
