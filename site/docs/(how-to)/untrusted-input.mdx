@@ -2,7 +2,7 @@
 title: Untrusted input
 description: "A request can send any fields, so take only the ones you want, and reject values you can’t use."
 seo:
-  description: "Handle untrusted input with Arbor: permit only the fields you want, return a 400 for values that can’t be cast, and check values before querying."
+  description: "Handle untrusted input with Arbor: permit only the fields you want, require the ones you need, return a 400 for values that can’t be cast, and check values before querying."
 ---
 
 ## At a glance
@@ -10,7 +10,8 @@ seo:
 | To                                     | Write                                                     |
 | -------------------------------------- | --------------------------------------------------------- |
 | take only the fields you want          | `Account.permit(await request.json(), "email", "handle")` |
-| return a 400 for a value you can’t use | catch `TypeError` and `SyntaxError`                       |
+| require fields a request must have     | `Account.require(await request.json(), "email")`          |
+| return a 400 for a value you can’t use | catch `TypeError`, `SyntaxError`, and `ParameterMissing`  |
 | query with a value from a request      | check `typeof token === "string"` first                   |
 | widen a query                          | `rewhere` and `unscope`, with names you chose             |
 
@@ -50,6 +51,26 @@ Rails’ `params.permit` only filters keys. Arbor’s also casts each value, and
 
 </Callout>
 
+## Requiring fields
+
+Require the fields a request must send:
+
+<include>/_excerpts/pages/untrusted-input/examples/require.mdx</include>
+
+`require` keeps and casts the named fields as `permit` does. A field that’s missing, `null`, or blank throws `ParameterMissing`, and `error.missing` lists every one. So an empty body never reaches `findOrCreateBy`.
+
+Take the optional fields with `permit`: `{ ...Account.require(body, "email"), ...Account.permit(body, "seats") }`.
+
+:::note
+`false` and `0` are present. An empty form field is missing.
+:::
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+Rails’ `params.require(:account)` reads one nested key and returns its value. Arbor’s `require` names the fields themselves, and lists every missing one rather than the first.
+
+</Callout>
+
 ## Using a schema library
 
 If you validate requests with a schema library such as [Zod](https://zod.dev) or [Valibot](https://valibot.dev), pass the parsed result to the Model:
@@ -69,6 +90,8 @@ A value that can’t be cast throws a `TypeError`, and a body that isn’t JSON 
 
 <include>/_excerpts/pages/untrusted-input/examples/bad-request.mdx</include>
 
+A missing field throws a `ParameterMissing`. Return a 400 for it too, as [requiring fields](#requiring-fields) does.
+
 ## Querying with request values
 
 Check that a value is a string before you query with it. An accepted invitation’s token is NULL, so an unchecked `null` would find one:
@@ -79,7 +102,7 @@ JSON can send `null` or a list. `findBy({ token: null })` matches rows whose tok
 
 `findOrCreateBy`, `findOrInitializeBy`, and `createOrFindBy` refuse a list. They throw a `TypeError` before they query, since their attributes become the new record’s values.
 
-Check that a body has the fields you query by. Empty attributes add no condition. `findOrCreateBy({})`, `findOrInitializeBy({})`, and `findBy({})` find any record. Permitting fields from an empty body gives `{}`.
+Require the fields you query by. Empty attributes add no condition. `findOrCreateBy({})`, `findOrInitializeBy({})`, and `findBy({})` find any record. Permitting fields from an empty body gives `{}`, but [requiring](#requiring-fields) them throws.
 
 :::note
 A value that can’t be cast matches nothing, so `whereNot({ id: "abc" })` excludes nothing.

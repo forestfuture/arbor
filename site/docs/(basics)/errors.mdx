@@ -61,6 +61,7 @@ A usage error means the code needs to change:
 | `InvalidModel`         | a Model’s declaration is wrong, detected the first time it’s used               |
 | `UnknownAttribute`     | an attribute that isn’t declared, in `build`, `where`, `update`, …              |
 | `MissingAttribute`     | reading an attribute that `select` didn’t load                                  |
+| `ParameterMissing`     | [`require`](./untrusted-input#requiring-fields) found a field missing           |
 | `UnknownAssociation`   | an association that isn’t declared                                              |
 | `AssociationNotLoaded` | `loaded()` on an association that wasn’t loaded                                 |
 | `UnknownModelName`     | a polymorphic association’s stored type that names none of the Models it lists  |

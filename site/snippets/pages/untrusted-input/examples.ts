@@ -1,3 +1,4 @@
+import { ParameterMissing } from "@forestfuture/arbor";
 import { Account } from "./src/models/account";
 import { Invitation } from "./src/models/invitation";
 
@@ -7,6 +8,22 @@ export async function signUp(request: Request) {
   return Account.create(permitted);
 }
 // #endregion permit
+
+// #region require
+export async function join(request: Request): Promise<Response> {
+  let email;
+  try {
+    ({ email } = Account.require(await request.json(), "email")); // {} throws
+  } catch (error) {
+    if (error instanceof ParameterMissing) {
+      return Response.json({ missing: error.missing }, { status: 400 }); // ["email"]
+    }
+    throw error;
+  }
+
+  return Response.json(await Account.findOrCreateBy({ email }));
+}
+// #endregion require
 
 // #region bad-request
 export async function updateAccount(request: Request): Promise<Response> {
