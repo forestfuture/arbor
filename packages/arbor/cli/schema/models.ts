@@ -149,8 +149,7 @@ function takenNames(model: object, library: Library): TakenNames {
   return {
     isRecordName: (name) => name in base.prototype,
     // As a scope's name is checked when the Model is first used, from what the library has.
-    isReservedStatic: (name) =>
-      name === "then" || name in library.Relation.prototype || name in base,
+    isReservedStatic: (name) => name in library.Relation.prototype || name in base,
     staticOf: (name) => staticBelow(model, base, name),
   };
 }
