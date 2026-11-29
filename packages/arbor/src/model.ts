@@ -336,12 +336,13 @@ export class Model extends ReadonlyMarks {
   /**
    * The named attributes of untrusted input, as `permit` keeps them, each one required:
    * `User.findOrCreateBy(User.require(await request.json(), "email"))`. A named attribute that's
-   * missing, null or blank throws `ParameterMissing`, naming every one that is.
+   * missing, null or blank throws `ParameterMissing`, naming every one that is. It takes at least
+   * one name, since requiring none would give `{}`, which a finder reads as no condition.
    */
   static require<C extends QueryableClass, K extends AttributeKey<InstanceType<C>>>(
     this: C,
     input: unknown,
-    ...names: K[]
+    ...names: [K, ...K[]]
   ): RequiredAttributes<C, K> {
     return required(this, input, names) as RequiredAttributes<C, K>;
   }

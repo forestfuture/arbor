@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
+  defineType,
+  Model,
   ParameterMissing,
   type QueryEvent,
   UnknownAttribute,
@@ -80,13 +82,40 @@ describe("Model.require", () => {
     expect(catchError(() => User.require(query, "age"))).toMatchObject({ missing: ["age"] });
   });
 
-  test("a name that isn't an attribute is UnknownAttribute, and other input a TypeError", () => {
+  test("a name that isn't an attribute is UnknownAttribute", () => {
     expect(() => User.require({}, "password" as never)).toThrow(
       new UnknownAttribute('User has no attribute "password"'),
     );
+  });
+
+  test("input that isn't an object, FormData or URLSearchParams is a TypeError", () => {
     expect(() => User.require(["email"], "email")).toThrow(
       new TypeError("User.require() takes an object, FormData or URLSearchParams"),
     );
+  });
+
+  // With no names, it would require nothing and give {}, which a finder reads as no condition.
+  test("no names is a TypeError", () => {
+    const noNames: never[] = [];
+
+    expect(() => User.require({ email: "jane@example.com" }, ...(noNames as [never]))).toThrow(
+      new TypeError("User.require() needs the name of an attribute to require"),
+    );
+  });
+
+  test("a value its type casts to null is missing, so the result holds no null", () => {
+    const label = defineType({
+      storedAs: "string",
+      cast: (input) => (input === "none" ? null : String(input)),
+      serialize: (value: string) => value,
+      deserialize: (value) => String(value),
+    });
+    class Tag extends Model.define({ id: "integer", label }) {}
+
+    expect(catchError(() => Tag.require({ label: "none" }, "label"))).toMatchObject({
+      missing: ["label"],
+    });
+    expect(Tag.require({ label: "news" }, "label")).toEqual({ label: "news" });
   });
 
   test("an empty body sends no query to a find-or-create method", async () => {

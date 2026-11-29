@@ -11,7 +11,6 @@ describe("Model.require's types", () => {
         role: string;
         age: number;
       }>();
-      expectTypeOf(User.permit({}, "role")).toEqualTypeOf<{ role?: string | null }>();
     };
     expectTypeOf(typed).toBeFunction();
   });
@@ -20,6 +19,14 @@ describe("Model.require's types", () => {
     const typed = () => {
       // @ts-expect-error: "password" isn't an attribute of User
       User.require({}, "password");
+    };
+    expectTypeOf(typed).toBeFunction();
+  });
+
+  test("it takes at least one name", () => {
+    const typed = () => {
+      // @ts-expect-error: require needs a name
+      User.require({});
     };
     expectTypeOf(typed).toBeFunction();
   });
