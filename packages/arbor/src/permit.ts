@@ -1,5 +1,7 @@
 // `permit` and `require`: keep only the named attributes from untrusted input, each cast (#82, #634).
 import { attributeFor, withArticle } from "./attribute.ts";
+import { isBlank } from "./blank.ts";
+import { ParameterMissing } from "./errors.ts";
 import { attributeOf } from "./metadata.ts";
 import type { AttributesOf, ModelClass } from "./model.ts";
 
@@ -13,13 +15,23 @@ export type RequiredAttributes<C extends ModelClass, K extends string> = {
   [N in K & keyof AttributesOf<InstanceType<C>>]: NonNullable<AttributesOf<InstanceType<C>>[N]>;
 };
 
-/** The named attributes of untrusted `input`, as `permitted` gives them, each required (#634). */
+/**
+ * The named attributes of untrusted `input`, as `permitted` gives them, each required (#634):
+ * one that's absent, null or blank (`isBlank`, as `presence` reads it) throws
+ * `ParameterMissing`, before any value is cast, so an empty form field is missing rather than
+ * uncastable.
+ */
 export function required(
   model: ModelClass,
   input: unknown,
   names: readonly string[],
 ): Record<string, unknown> {
-  return permitted(model, input, names);
+  const given = readInput(model, input, names);
+  const missing = [...new Set(names)].filter(
+    (name) => !given.has(name) || isBlank(given.get(name)),
+  );
+  if (missing.length > 0) throw new ParameterMissing(model, missing);
+  return castNamed(model, given, names);
 }
 
 /**
@@ -32,12 +44,32 @@ export function permitted(
   input: unknown,
   names: readonly string[],
 ): Record<string, unknown> {
+  const given = readInput(model, input, names);
+  return castNamed(
+    model,
+    given,
+    names.filter((name) => given.has(name)),
+  );
+}
+
+/** The input's values by key, once each name is checked to be an attribute. */
+function readInput(
+  model: ModelClass,
+  input: unknown,
+  names: readonly string[],
+): Map<string, unknown> {
   for (const name of names) attributeOf(model, name);
-  const given = givenValues(model, input);
+  return givenValues(model, input);
+}
+
+/** Each named value, cast. */
+function castNamed(
+  model: ModelClass,
+  given: ReadonlyMap<string, unknown>,
+  names: readonly string[],
+): Record<string, unknown> {
   return Object.fromEntries(
-    names
-      .filter((name) => given.has(name))
-      .map((name) => [name, castPermitted(model, name, given.get(name))]),
+    names.map((name) => [name, castPermitted(model, name, given.get(name))]),
   );
 }
 
