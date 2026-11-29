@@ -4,9 +4,7 @@ import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 import { User } from "../fixtures/models/user.ts";
 import { objectKeys } from "../support/json-values.ts";
 import { PURE_RUNS } from "../support/properties.ts";
-
-type Name = "email" | "role" | "isActive" | "age";
-const attributeNames: Name[] = ["email", "role", "isActive", "age"];
+import { attributeNames, type Name, named } from "../support/request-names.ts";
 
 // No D1 needed: building a record casts what's assigned and never queries.
 const users = connect({} as never).model(User);
@@ -18,9 +16,6 @@ const keys = fc.oneof(fc.constantFrom(...attributeNames, "id", "token", "isAdmin
 const bodies = fc
   .array(fc.tuple(keys, fc.jsonValue()), { maxLength: 8 })
   .map((entries) => Object.fromEntries(entries));
-
-// The attributes a controller names: some of them, in any order.
-const named = fc.subarray(attributeNames, { minLength: 1 });
 
 const runs = PURE_RUNS;
 

@@ -4,9 +4,7 @@ import { ParameterMissing } from "../../packages/arbor/src/index.ts";
 import { User } from "../fixtures/models/user.ts";
 import { objectKeys } from "../support/json-values.ts";
 import { PURE_RUNS } from "../support/properties.ts";
-
-type Name = "email" | "role" | "isActive" | "age";
-const attributeNames: Name[] = ["email", "role", "isActive", "age"];
+import { attributeNames, type Name, named } from "../support/request-names.ts";
 
 // A request body as JSON gives it, as permit's properties make one, with blank strings and nulls
 // common enough to be missing often (#634).
@@ -15,7 +13,6 @@ const values = fc.oneof(fc.constantFrom(null, "", " ", "\t\n", false, 0), fc.jso
 const bodies = fc
   .array(fc.tuple(keys, values), { maxLength: 8 })
   .map((entries) => Object.fromEntries(entries) as Record<string, unknown>);
-const named = fc.subarray(attributeNames, { minLength: 1 });
 
 /** Whether `require` should find `name` missing from `body`: absent, null, or blank text. */
 function isMissing(body: Record<string, unknown>, name: Name): boolean {
