@@ -107,7 +107,7 @@ describe("an enum's method names, when the Model is first used (#340)", () => {
     );
   });
 
-  test("a name that gives a static Model inherits is an InvalidModel", () => {
+  test("a name that gives an inherited Model static's name is an InvalidModel", () => {
     class Link extends Model.define({
       id: "integer",
       source: { type: "string", enum: ["signingSecret"] },
