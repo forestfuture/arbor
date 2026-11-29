@@ -636,6 +636,11 @@ export class User extends ApplicationRecord {
   static override attributes = { email: { enum: ["first", "second"] } } as const;
 }
 `,
+      "step.ts": `${base}export class Step extends ApplicationRecord {
+  static override table = "users";
+  static override attributes = { email: { enum: ["then"] } } as const;
+}
+`,
       "writer.ts": `${base}export class Writer extends ApplicationRecord {
   static override table = "users";
   static override attributes = { email: { enum: ["sent"] } } as const;
@@ -648,7 +653,9 @@ export class User extends ApplicationRecord {
 
     expect(code).toBe(1);
     expect(output).toBe(
-      'src/models/user.ts: User\'s enum email gives a scope named "first", which is the name of a ' +
+      'src/models/step.ts: Step\'s enum email gives a scope named "then", which would make its ' +
+        "Relations awaitable; give email a prefix or a suffix\n" +
+        'src/models/user.ts: User\'s enum email gives a scope named "first", which is the name of a ' +
         "Relation method or a Model static; give email a prefix or a suffix\n" +
         'src/models/writer.ts: Writer declares "sent", which is also the name of a scope its enum ' +
         "email gives; rename it, or give email a prefix or a suffix\n" +
