@@ -2,6 +2,8 @@
 
 **Superseded in part by ADR-0019**: the adapters ship inside `@forestfuture/arbor`, as its `/d1` and `/postgresql` entries, and the command finds a project's adapter in its `arbor.jsonc`.
 
+**Amended by ADR-0026**: an adapter names its family's writer instead of holding a SQL dialect, and the core no longer assumes `RETURNING` or `ON CONFLICT`.
+
 The library splits into `@forestfuture/arbor`, which holds Models, Relations, validations, callbacks and associations, and one adapter per database: `@forestfuture/d1-record` and `@forestfuture/pg-record` (#260). An adapter holds its driver, its SQL dialect, its type mapping, its constraint errors and its schema reader. The generated schema names the adapter, so regenerating it moves an app to another database with its Models and application code unchanged.
 
 The reason is lock-in. An app on d1-record that outgrew D1 had no way forward except rewriting its data handling, yet most of the library never depended on D1.

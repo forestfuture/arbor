@@ -317,12 +317,20 @@ A **Database scope**'s answers to the reads it sent (#218): a read with the same
 _Avoid_: Query cache, identity map (records aren't shared, only rows)
 
 **Adapter**:
-What the Arbor core needs for one database (#260, ADR-0016): its driver, SQL dialect, type mapping, constraint errors and schema reader, with its plugin for the command. Each ships inside `@forestfuture/arbor` as an entry named for its database, `/d1` and `/postgresql` (ADR-0019), and its driver is the app's to install. The **Project config** names a database's adapter, and the **Generated schema** imports it.
+What the Arbor core needs for one database (#260, ADR-0016): its driver, its family's **Writer**, type mapping, constraint errors and schema reader, with its plugin for the command. Each ships inside `@forestfuture/arbor` as an entry named for its database, `/d1` and `/postgresql` (ADR-0019), and its driver is the app's to install. The **Project config** names a database's adapter, and the **Generated schema** imports it.
 _Avoid_: Dialect (one part of an adapter), driver, connector
 
 **Allowed difference**:
 A contract behavior an **Adapter** keeps its database's own semantics for, such as how NULLs sort (ADR-0017). The conformance suite lists each, with the reason and the tests it skips on that adapter, and the adapter's own tests and docs show what it does instead. D1 sets the baseline, so it has none.
 _Avoid_: Quirk, known difference, incompatibility, bug
+
+**Writer**:
+What turns a **SQL tree** into SQL text and its bound values (ADR-0026). There's one for each family of databases, which its **Adapter**s share: SQLite (D1, and SQLite outside Workers), Postgres (Postgres, PGlite and Hyperdrive), and MySQL, whose MariaDB writer extends MySQL's.
+_Avoid_: Dialect, compiler
+
+**SQL tree**:
+A statement as the core builds it from a **Model** and its **Relation**: what to read or write, with every attribute resolved to its column and every value bound, and nothing of how a database spells it. A **Writer** writes it out.
+_Avoid_: Statement (a **Batch**'s bulk write), query, AST
 
 **Binding**:
 The name the app's config gives the database a Model queries, in the **Generated schema** its **Base class** holds (`d1({ binding: "DB" })`). On D1, it's a binding from the Wrangler config, `env.DB`. On Postgres, it's a Hyperdrive binding (`env.HYPERDRIVE`) or a variable holding a connection string (`env.DATABASE_URL`), and the **Project config** declares it, with its local and remote connection strings for the command.
