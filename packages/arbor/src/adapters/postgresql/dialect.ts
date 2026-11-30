@@ -1,5 +1,10 @@
 // Postgres's SQL: numbered placeholders, lists as arrays, and bulk rows read into the table's own column types.
-import { type Attribute, type Dialect, valueMark } from "@forestfuture/arbor/adapter";
+import {
+  type Attribute,
+  type Dialect,
+  valueMark,
+  postgresWriter,
+} from "@forestfuture/arbor/adapter";
 
 /** A text literal, as an escape string, so it reads the same whatever `standard_conforming_strings` is. */
 const literal = (text: string) => `E'${text.replaceAll("\\", "\\\\").replaceAll("'", "''")}'`;
@@ -180,6 +185,7 @@ function jsonCell(table: string, column: string, index: number): string {
 }
 
 export const postgres: Dialect = {
+  writer: postgresWriter,
   placeholder: (index) => `$${index}`,
   inList: (column, cells) => ({ sql: `${column} = ANY(${valueMark})`, value: [...cells] }),
   // array_position finds a NULL too, and gives a value's first place.

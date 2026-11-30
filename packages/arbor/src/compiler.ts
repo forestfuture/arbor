@@ -24,6 +24,8 @@ import {
 } from "./sql.ts";
 import { writeUntypedValue } from "./conversion.ts";
 import { type Dialect, valueMark } from "./dialect.ts";
+import { insertTree } from "./prototype-sql-tree/build-insert.ts";
+import { compileInsertOnMain, sameAsMain } from "./prototype-sql-tree/old-sql.ts";
 import { isMixedType } from "./linked-keys.ts";
 import { boundValue } from "./filtering.ts";
 import {
@@ -217,23 +219,15 @@ export type Assignment = readonly [attribute: string, value: unknown];
  * `RETURNING`.
  */
 export function compileInsert(
+  dialect: Dialect,
   model: ModelClass<Model>,
   assignments: readonly Assignment[],
   returning?: readonly string[],
 ): CompiledSql {
-  const table = quoteIdentifier(model.table);
-  const returned = compileReturning(model, returning);
-  if (assignments.length === 0) {
-    return { sql: `INSERT INTO ${table} DEFAULT VALUES${returned}`, params: [], model };
-  }
-  const attributes = assignments.map(([name]) => attributeFor(model, name));
-  const params: unknown[] = [];
-  const values = compileValues(
-    attributes,
-    assignments.map(([, value]) => value),
-    params,
-  );
-  return { sql: `INSERT INTO ${table} ${values}${returned}`, params, model };
+  // PROTOTYPE (#660): built as a tree, then written by the database's writer.
+  const tree = { ...dialect.writer.write(insertTree(model, assignments, returning)), model };
+  sameAsMain(dialect, compileInsertOnMain(model, assignments, returning), tree);
+  return tree;
 }
 
 /** `("col", …) VALUES (?, …)`: one row of `attributes`' values, each bound as itself. */

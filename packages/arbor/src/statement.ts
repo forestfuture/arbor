@@ -188,7 +188,12 @@ export function insertStatement<Row>(
   const names = [...(assigned[0]?.keys() ?? [])];
   if (names.length === 0) {
     if (rows.length === 1 && conflict === undefined) {
-      return new Statement(executor, [compileInsert(model, [], returning)], landed, read);
+      return new Statement(
+        executor,
+        [compileInsert(executor.dialect, model, [], returning)],
+        landed,
+        read,
+      );
     }
     throw new TypeError(`${method}(): nothing to insert; give each row at least one attribute`);
   }

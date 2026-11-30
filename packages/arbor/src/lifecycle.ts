@@ -367,7 +367,10 @@ function saveWrite(record: Model, isInsert: boolean, wrapped: Wrapped): Prepared
   const afterCommit = () => runCommitCallbacks(record, isInsert ? "create" : "update");
   if (isInsert) {
     const own = [...recordState.insertAssignments(), ...firstVersion(record)];
-    const insert = compileInsert(model, [...own, ...timestampsFor(model, "insert", own)]);
+    const insert = compileInsert(recordState.executor.dialect, model, [
+      ...own,
+      ...timestampsFor(model, "insert", own),
+    ]);
     const counters = countersOnInsert(record);
     return {
       statements: counters.around([insert]),

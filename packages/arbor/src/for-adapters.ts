@@ -5,6 +5,9 @@ export { hexOf } from "./binary-values.ts";
 export type { CompiledSql } from "./compiler.ts";
 export { AnyDatabase, databaseExecutor } from "./database.ts";
 export { type Dialect, valueMark } from "./dialect.ts";
+// PROTOTYPE (#660): each family's writer, which an adapter names.
+export { sqliteWriter } from "./prototype-sql-tree/sqlite-writer.ts";
+export { postgresWriter } from "./prototype-sql-tree/postgres-writer.ts";
 export type { Driver, StatementResult } from "./driver.ts";
 export {
   type CacheOptions,

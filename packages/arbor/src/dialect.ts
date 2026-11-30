@@ -1,6 +1,7 @@
 // What the compiler can't write the same way on every database (ADR-0018), and its placeholders.
 import type { Attribute } from "./attribute.ts";
 import type { CompiledSql } from "./compiler.ts";
+import type { SqlWriter } from "./prototype-sql-tree/sql-writer.ts";
 
 /**
  * Where compiled SQL binds a value, in its own order. A dialect writes each as its database's
@@ -11,6 +12,8 @@ export const valueMark = "\u0000";
 
 /** The SQL a database needs in its own form. Everything else in the compiler is shared. */
 export interface Dialect {
+  /** PROTOTYPE (#660): the writer that writes this database's inserts and upserts from their trees. */
+  readonly writer: SqlWriter;
   /** The placeholder for the `index`th bound value, from 1: `?`, or `$1`. */
   placeholder(index: number): string;
   /**

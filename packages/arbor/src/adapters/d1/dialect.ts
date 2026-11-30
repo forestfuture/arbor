@@ -1,5 +1,5 @@
 // SQLite's SQL, which is D1's.
-import { type Dialect, hexOf, valueMark } from "@forestfuture/arbor/adapter";
+import { type Dialect, hexOf, valueMark, sqliteWriter } from "@forestfuture/arbor/adapter";
 
 /** A binary attribute's cells, each bytes, as hex text: what JSON can hold. */
 function hexCells(cells: readonly unknown[]): (string | null)[] {
@@ -17,6 +17,7 @@ function jsonList(cells: readonly unknown[], isBinary: boolean): { value: string
 }
 
 export const sqlite: Dialect = {
+  writer: sqliteWriter,
   placeholder: () => "?",
   // JSON has no bytes, so a list of them is bound as hex text, read back with unhex (#20).
   inList(column, cells, { isBinary }) {
