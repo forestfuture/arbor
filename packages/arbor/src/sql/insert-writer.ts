@@ -13,7 +13,7 @@ export function writeInsert(writer: SqlWriter, insert: Insert, out: Out): string
 /** The columns and where their rows come from: one row's values, or rows read from JSON. */
 function writeRows(writer: SqlWriter, { table, columns, rows }: Insert, out: Out): string {
   if (rows.kind === "defaultValues") return "DEFAULT VALUES";
-  const list = `(${columns.map((column) => writer.quote(column)).join(", ")})`;
+  const list = `(${quotedList(writer, columns)})`;
   if (rows.kind === "values") {
     return `${list} VALUES (${rows.values.map((value) => writer.expr(value, out)).join(", ")})`;
   }
@@ -30,7 +30,7 @@ function writeRows(writer: SqlWriter, { table, columns, rows }: Insert, out: Out
 function writeConflict(writer: SqlWriter, { table, conflict }: Insert, out: Out): string {
   if (conflict === undefined) return "";
   if (conflict.kind === "skip") return " ON CONFLICT DO NOTHING";
-  const target = conflict.target.map((column) => writer.quote(column)).join(", ");
+  const target = quotedList(writer, conflict.target);
   if (conflict.sets.length === 0) return ` ON CONFLICT (${target}) DO NOTHING`;
   const written = conflict.sets.map(
     (set) => `${writer.quote(set.column)} = ${writer.setValue(set.value, out)}`,
@@ -38,7 +38,7 @@ function writeConflict(writer: SqlWriter, { table, conflict }: Insert, out: Out)
   if (conflict.touch !== undefined) {
     written.push(writeTouch(writer, { table, conflict, touch: conflict.touch }, out));
   }
-  const where = writeOwnedBy(writer, table, conflict.ownedBy);
+  const where = writeOwnedBy(writer, { table, ownedBy: conflict.ownedBy }, out);
   return ` ON CONFLICT (${target}) DO UPDATE SET ${written.join(", ")}${where}`;
 }
 
@@ -59,9 +59,12 @@ function writeTouch(
 }
 
 /** ` WHERE "t"."a" = excluded."a" AND …`: the clashing row already has the new row's values. */
-function writeOwnedBy(writer: SqlWriter, table: string, ownedBy: readonly string[]): string {
+function writeOwnedBy(
+  writer: SqlWriter,
+  { table, ownedBy }: { table: string; ownedBy: readonly string[] },
+  out: Out,
+): string {
   if (ownedBy.length === 0) return "";
-  const out: Out = { params: [] };
   const same = ownedBy.map((column) => {
     const clashing = writer.expr({ kind: "column", table, column }, out);
     return `${clashing} = ${writer.expr({ kind: "incoming", column }, out)}`;
@@ -73,5 +76,10 @@ function writeOwnedBy(writer: SqlWriter, table: string, ownedBy: readonly string
 function writeReturning(writer: SqlWriter, returning: Returning | undefined): string {
   if (returning === undefined) return "";
   if (returning.kind === "row") return " RETURNING *";
-  return ` RETURNING ${returning.columns.map((column) => writer.quote(column)).join(", ")}`;
+  return ` RETURNING ${quotedList(writer, returning.columns)}`;
+}
+
+/** Columns' names, quoted and listed: `"a", "b"`. */
+function quotedList(writer: SqlWriter, columns: readonly string[]): string {
+  return columns.map((column) => writer.quote(column)).join(", ");
 }
