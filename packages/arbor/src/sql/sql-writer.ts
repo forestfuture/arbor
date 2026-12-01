@@ -127,7 +127,7 @@ export abstract class SqlWriter {
 
   /**
    * A condition: an `and`, `or`, `not`, subquery or fragment in parentheses, and a comparison,
-   * range, NULL test or list as it is.
+   * range, NULL test, list or `1 = 0` (no row) as it is.
    */
   predicate(predicate: Predicate, out: Out): string {
     return writePredicate(this, predicate, out);
