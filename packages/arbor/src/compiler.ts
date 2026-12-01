@@ -288,15 +288,6 @@ function fragmentValueOf(value: unknown, source: Source): Expr {
 /** An attribute and the value to write to it. */
 export type Assignment = readonly [attribute: string, value: unknown];
 
-/** ` RETURNING` the whole row, or the columns of `attributes`, or nothing when there are none. */
-function compileReturning(
-  model: ModelClass<Model>,
-  attributes: readonly string[] | undefined,
-): string {
-  if (attributes?.length === 0) return "";
-  return ` RETURNING ${columnsIn(unqualifiedSource(model), attributes)}`;
-}
-
 /**
  * `UPDATE … SET … WHERE <primary key> = ?` for the given attribute values, or an `sql`
  * fragment's sets, `RETURNING` the `returning` attributes. `storedKey` is the key as stored in
@@ -307,17 +298,36 @@ export function compileUpdate(
   changes: readonly Assignment[] | SafeSql,
   storedKey: unknown,
   returning: readonly string[] = [],
-): CompiledSql {
-  const params: unknown[] = [];
-  const sets = compileSets(model, changes, params);
-  const primaryKey = attributeFor(model, model.primaryKey);
-  attributeFor(model, model.primaryKey).bindCells(params, storedKey);
-  const returned = compileReturning(model, returning);
-  return {
-    sql: `UPDATE ${quoteIdentifier(model.table)} SET ${sets} WHERE ${quoteIdentifier(primaryKey.column)} = ${valueMark}${returned}`,
-    params,
-    model,
+): CompiledTree {
+  const columns = returning.map((name) => attributeFor(model, name).column);
+  const tree: Tree.Update = {
+    kind: "update",
+    table: model.table,
+    sets: setsOf(model, changes),
+    target: byKey(model, storedKey),
+    ...(columns.length > 0 && { returning: { kind: "columns", columns } }),
   };
+  return { tree, model };
+}
+
+/** Each attribute's column set to its value, stored and bound, or an `sql` fragment's sets. */
+function setsOf(
+  model: ModelClass<Model>,
+  changes: readonly Assignment[] | SafeSql,
+): Tree.Update["sets"] {
+  if (changes instanceof SafeSql) return fragmentOf(changes, unqualifiedSource(model));
+  return changes.map(([name, value]) => {
+    const attribute = attributeFor(model, name);
+    return { column: attribute.column, value: param(attribute.boundCell(attribute.store(value))) };
+  });
+}
+
+/** The row whose primary key is `storedKey`, the key as stored, bound as-is. */
+function byKey(model: ModelClass<Model>, storedKey: unknown): Tree.Matching {
+  const key = attributeFor(model, model.primaryKey);
+  const left: Expr = { kind: "column", column: key.column };
+  const right = param(key.boundCell(storedKey));
+  return { kind: "matching", conditions: [{ kind: "compare", operator: "=", left, right }] };
 }
 
 /** `"col" = ?, …` for attribute values, or an `sql` fragment's own text. */
@@ -380,15 +390,8 @@ export function compileDeleteAll(writer: SqlWriter, query: QueryDescription): Co
 }
 
 /** `DELETE … WHERE <primary key> = ?`, with the key as stored in D1. */
-export function compileDelete(model: ModelClass<Model>, storedKey: unknown): CompiledSql {
-  const { column } = attributeFor(model, model.primaryKey);
-  const params: unknown[] = [];
-  attributeFor(model, model.primaryKey).bindCells(params, storedKey);
-  return {
-    sql: `DELETE FROM ${quoteIdentifier(model.table)} WHERE ${quoteIdentifier(column)} = ${valueMark}`,
-    params,
-    model,
-  };
+export function compileDelete(model: ModelClass<Model>, storedKey: unknown): CompiledTree {
+  return { tree: { kind: "delete", table: model.table, target: byKey(model, storedKey) }, model };
 }
 
 /**
@@ -400,13 +403,6 @@ function wholeRow(model: ModelClass<Model>): readonly string[] | undefined {
   return [...model.attributeDefinitions]
     .filter(([, { virtual }]) => !virtual)
     .map(([name]) => name);
-}
-
-/** The columns of `source`'s `attributes`, or its whole row, as SQL. */
-function columnsIn(source: Source, attributes: readonly string[] | undefined): string {
-  const names = attributes ?? wholeRow(source.model);
-  if (names === undefined) return source.qualified ? `${quoteIdentifier(source.name)}.*` : "*";
-  return names.map((name) => columnIn(source, name)).join(", ");
 }
 
 /** The columns of `source`'s `attributes`, or its whole row, as a select lists them. */

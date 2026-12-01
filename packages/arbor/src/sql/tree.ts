@@ -2,7 +2,7 @@
 import type { AttributeType } from "../metadata.ts";
 
 /** A statement's tree. Every node is a plain readonly object with a `kind`. */
-export type SqlTree = Insert | Select | Aggregation;
+export type SqlTree = Insert | Select | Aggregation | Update | Delete;
 
 /** A value in a statement. */
 export type Expr =
@@ -126,10 +126,14 @@ export interface JsonRows {
   readonly cells: readonly CellType[];
 }
 
-/** A column an upsert's update sets, to what, and whether its values compare as JSON. */
-export interface UpsertSet {
+/** A column an update sets, and to what. */
+export interface ColumnSet {
   readonly column: string;
   readonly value: Expr;
+}
+
+/** A column an upsert's update sets, to what, and whether its values compare as JSON. */
+export interface UpsertSet extends ColumnSet {
   readonly isJson: boolean;
 }
 
@@ -168,6 +172,45 @@ export interface Insert {
   readonly rows: Rows;
   readonly conflict?: Conflict;
   readonly returning?: Returning;
+}
+
+/**
+ * `UPDATE`: `table`'s rows that `target` finds, each column of `sets` set, or what an `sql`
+ * fragment sets, which is its own text; and what it returns.
+ */
+export interface Update {
+  readonly kind: "update";
+  readonly table: string;
+  readonly sets: readonly ColumnSet[] | Raw;
+  readonly target: Target;
+  readonly returning?: Returning;
+}
+
+/** `DELETE`: `table`'s rows that `target` finds. */
+export interface Delete {
+  readonly kind: "delete";
+  readonly table: string;
+  readonly target: Target;
+}
+
+/** The rows an update or a delete writes. */
+export type Target = Matching | Picked;
+
+/** The rows every one of `conditions` keeps: every row, with none. */
+export interface Matching {
+  readonly kind: "matching";
+  readonly conditions: readonly Predicate[];
+}
+
+/**
+ * The rows whose `key` column is among the values `select` lists: the rows its limit, offset or
+ * joins pick, which an update's or a delete's own conditions can't say. A database that refuses
+ * a limited subquery, or one of the table it writes, writes it as a derived table.
+ */
+export interface Picked {
+  readonly kind: "picked";
+  readonly key: string;
+  readonly select: Select;
 }
 
 /** A value a select lists, and the name it's read back by. */
