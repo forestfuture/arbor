@@ -13,6 +13,13 @@ import {
 /** How a `json_each` row reads back one of a list's cells: bytes from their hex text (#20). */
 const listCell = ({ isBinary }: ValueList) => (isBinary ? "unhex(value)" : "value");
 
+/** A binary attribute's cells, each bytes, as hex text: what JSON can hold. */
+function hexCells(cells: readonly unknown[]): (string | null)[] {
+  return (cells as readonly (Uint8Array | null)[]).map((cell) =>
+    cell === null ? null : hexOf(cell),
+  );
+}
+
 /** Writes SQLite's SQL. */
 export class SqliteWriter extends SqlWriter {
   /** Each row is a JSON array, its cells read by index; bytes are hex text in the JSON (#20). */
@@ -46,11 +53,7 @@ export class SqliteWriter extends SqlWriter {
 
   /** A list bound as one JSON array, which has no bytes, so they're bound as hex text (#20). */
   #bindJson(list: ValueList, out: Out): string {
-    const cells = list.isBinary
-      ? (list.cells as readonly (Uint8Array | null)[]).map((cell) =>
-          cell === null ? null : hexOf(cell),
-        )
-      : list.cells;
+    const cells = list.isBinary ? hexCells(list.cells) : list.cells;
     return this.bindList(list, JSON.stringify(cells), out);
   }
 }
