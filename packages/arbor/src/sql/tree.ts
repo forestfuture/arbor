@@ -159,9 +159,9 @@ export interface SelectItem {
 
 /**
  * A condition on a row. An `sql` fragment is one in parentheses, so its precedence is its own, as
- * is every `and`, `or` and `not`.
+ * is every `and`, `or`, `not` and subquery.
  */
-export type Predicate = And | Or | Not | Compare | Between | IsNull | Nothing | InList | Raw;
+export type Predicate = And | Or | Not | Compare | Between | IsNull | Nothing | InList | In | Raw;
 
 /** Every term holds; with none, every row does. */
 export interface And {
@@ -213,6 +213,22 @@ export interface InList {
   readonly kind: "inList";
   readonly value: Expr;
   readonly list: ValueList;
+}
+
+/** `value` is one of the values a subquery selects. */
+export interface In {
+  readonly kind: "in";
+  readonly value: Expr;
+  readonly subquery: Select | Limited;
+}
+
+/**
+ * A subquery whose limit or offset picks its rows, which a database that refuses a limit in an
+ * `IN` subquery writes as a derived table.
+ */
+export interface Limited {
+  readonly kind: "limited";
+  readonly select: Select;
 }
 
 /**

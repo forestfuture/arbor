@@ -96,7 +96,6 @@ export type Projection =
 
 /** Where a condition is compiled: the query's tables, and the one it's about. */
 interface Context {
-  readonly writer: SqlWriter;
   readonly tables: Tables;
   readonly source: Source;
 }
@@ -111,18 +110,13 @@ export function compileSelect(
   projection: Projection = { attributes: query.select },
   grouping?: Grouping,
 ): CompiledSql {
-  return { ...writer.write(selectOf(writer, query, projection, grouping)), model: query.model };
+  return { ...writer.write(selectOf(query, projection, grouping)), model: query.model };
 }
 
 /** `query`'s select: what it lists, its tables, conditions, grouping, order and pagination. */
-function selectOf(
-  writer: SqlWriter,
-  query: QueryDescription,
-  projection: Projection,
-  grouping: Grouping | undefined,
-): Select {
+function selectOf(query: QueryDescription, projection: Projection, grouping?: Grouping): Select {
   const tables = tablesOf(query);
-  const context: Context = { writer, tables, source: tables.own };
+  const context: Context = { tables, source: tables.own };
   return {
     kind: "select",
     distinct: query.distinct === true,
@@ -240,10 +234,7 @@ function conditionOf(context: Context, condition: Condition): Predicate {
  * or offset, its order picks those records; without, it's left out, as it can't change them.
  * The key is selected so it compares with `attr` as a condition would, across key types.
  */
-function linkedToOf(
-  { writer, source }: Context,
-  { attribute, owners, ownerKey }: LinkedTo,
-): Predicate {
+function linkedToOf({ source }: Context, { attribute, owners, ownerKey }: LinkedTo): Predicate {
   const sides = linkSides(
     { column: columnOf(source, attribute), attribute: attributeFor(source.model, attribute) },
     {
@@ -255,11 +246,9 @@ function linkedToOf(
   const order = limited ? owners.order : [];
   // A distinct() with includes selects every column (a distinct select() can't be preloaded),
   // so the primary key already makes each row distinct: left out, it changes nothing.
-  const inner = compileSelect(writer, { ...owners, order, distinct: false }, [
-    { value: sides.key },
-  ]);
-  const linked = writer.expr(sides.linked, { params: [] });
-  return prewritten(`${linked} IN (${inner.sql})`, inner.params);
+  const select = selectOf({ ...owners, order, distinct: false }, [{ value: sides.key }]);
+  const subquery: Tree.Limited | Select = limited ? { kind: "limited", select } : select;
+  return { kind: "in", value: sides.linked, subquery };
 }
 
 /** A fragment's SQL, as an opaque part of the tree. */
@@ -339,7 +328,7 @@ function compileTarget(writer: SqlWriter, query: QueryDescription, params: unkno
   if (!hasLimitOrOffset(query) && !isJoining(query)) {
     if (query.conditions.length === 0) return "";
     const tables = tablesOf(query);
-    const where = allOf({ writer, tables, source: tables.own }, query.conditions);
+    const where = allOf({ tables, source: tables.own }, query.conditions);
     return ` WHERE ${writer.predicate(where, { params })}`;
   }
   const inner = compileSelect(writer, { ...query, distinct: false }, [
