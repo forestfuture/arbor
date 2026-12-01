@@ -653,7 +653,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   #valueSource(): ValueSource {
     return {
       query: this.#query,
-      dialect: () => this.#executor.dialect,
+      writer: () => this.#executor.writer,
       runner: this.#runner,
       cached: () => this.#cached(),
     };
@@ -739,12 +739,12 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
    * are never inlined into the SQL (ADR-0006), and none are redacted, filtered attributes included.
    */
   toSql(): QuerySql {
-    return querySql(selectForToSql(this.#executor.dialect, this.#model, this.#query));
+    return querySql(selectForToSql(this.#executor.adapter, this.#model, this.#query));
   }
 
   /** Prints as `Relation<Model> { sql, params }`: the SELECT it would send, without sending it (#104). */
   [inspectCustom](depth: number, options: InspectOptions, inspect: Inspect): string {
-    const compiled = selectForToSql(this.#executor.dialect, this.#model, this.#query);
+    const compiled = selectForToSql(this.#executor.adapter, this.#model, this.#query);
     return inspectRelation(this.#model.name, compiled, { depth, options, inspect });
   }
 

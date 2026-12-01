@@ -117,7 +117,7 @@ export function countedOut(
     });
     return counting.affecting(removedBy);
   }
-  const count = compileCount(executor.dialect, query);
+  const count = compileCount(executor.writer, query);
   return statement.precededBy(
     decrements({ sql: `- (${count.sql})`, params: count.params }),
     (results) => countOut(rowsAffectedOf(results)),
@@ -158,9 +158,7 @@ export async function resetCounters(
   for (const [attribute, association] of counted) {
     const rows = association.linkedTo(executor, association.keyOf(record))[queryOf];
     // A key that links no records counts none (#588): its query is `none()`.
-    const count = rows.none
-      ? { sql: "SELECT 0", params: [] }
-      : compileCount(executor.dialect, rows);
+    const count = rows.none ? { sql: "SELECT 0", params: [] } : compileCount(executor.writer, rows);
     sets.push(`${quoteIdentifier(attributeFor(model, attribute).column)} = (${count.sql})`);
     params.push(...count.params);
   }

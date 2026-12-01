@@ -128,7 +128,7 @@ function updateAllStatement<M extends Model>(
 ): Statement {
   const { executor, model, query } = relation;
   const checked = assignedChanges(model, checkChanges(model, changes));
-  const compiled = compileUpdateAll(executor.dialect, writableQuery(query, "updateAll"), checked);
+  const compiled = compileUpdateAll(executor.writer, writableQuery(query, "updateAll"), checked);
   return new Statement(executor, [compiled], clearCollectionUntilWritten(relation));
 }
 
@@ -141,9 +141,9 @@ function deleteAllStatement(relation: RelationState<Model>): Statement {
   const nullifies = collection.nullifies;
   const compiled =
     nullifies === undefined
-      ? compileDeleteAll(executor.dialect, query)
+      ? compileDeleteAll(executor.writer, query)
       : compileUpdateAll(
-          executor.dialect,
+          executor.writer,
           query,
           nullifies.map((each) => [each, null]),
         );

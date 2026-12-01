@@ -4,6 +4,7 @@ import { pluralize } from "./inflections.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { underscore } from "./naming.ts";
 import { isJoining, type Join, type QueryDescription } from "./query.ts";
+import type { ColumnRef } from "./sql/tree.ts";
 
 /** Quotes an identifier; embedded double quotes are doubled. */
 export function quoteIdentifier(name: string): string {
@@ -11,8 +12,8 @@ export function quoteIdentifier(name: string): string {
 }
 
 /**
- * One table a query reads, as its SQL names it: `name` is its table's name or an alias, quoted,
- * and its columns are qualified with it when the query reads more than one table.
+ * One table a query reads, as its SQL names it: `name` is its table's name or an alias, and its
+ * columns are qualified with it when the query reads more than one table.
  */
 export interface Source {
   readonly model: ModelClass<Model>;
@@ -25,18 +26,25 @@ export interface Source {
 /** The column of `source`'s attribute, quoted, and qualified when its query joins. */
 export function columnIn(source: Source, attribute: string): string {
   const column = quoteIdentifier(attributeFor(source.model, attribute).column);
-  return source.qualified ? `${source.name}.${column}` : column;
+  return source.qualified ? `${quoteIdentifier(source.name)}.${column}` : column;
+}
+
+/** The column of `source`'s attribute, of its table when its query joins. */
+export function columnOf(source: Source, attribute: string): ColumnRef {
+  const { column } = attributeFor(source.model, attribute);
+  return source.qualified
+    ? { kind: "column", table: source.name, column }
+    : { kind: "column", column };
 }
 
 /** `model`'s table alone, its columns unqualified: what a write to it names. */
 export function unqualifiedSource(model: ModelClass<Model>): Source {
-  return { model, name: quoteIdentifier(model.table), qualified: false };
+  return { model, name: model.table, qualified: false };
 }
 
 /** A query's own table: its Model's, by the table's name, whatever it joins. */
 export function ownSource(query: QueryDescription): Source {
-  const name = quoteIdentifier(query.model.table);
-  return { model: query.model, name, qualified: isJoining(query) };
+  return { model: query.model, name: query.model.table, qualified: isJoining(query) };
 }
 
 /** One joined table: its join, the table it's joined to, and its own name, with an alias if any. */
@@ -68,7 +76,7 @@ export function tablesOf(query: QueryDescription): Tables {
   const visit = (joins: readonly Join[], parent: Source, prefix: string) => {
     for (const join of joins) {
       const alias = aliasFor(join, parent.model, taken);
-      const name = quoteIdentifier(alias ?? join.model.table);
+      const name = alias ?? join.model.table;
       const source = { model: join.model, name, qualified: true };
       const path = prefix + join.association;
       joined.push({ join, parent, source, path, ...(alias !== undefined && { alias }) });
