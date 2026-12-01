@@ -1,4 +1,4 @@
-// Turns a QueryDescription or a write into SQL text and bound values, with what differs per database from a dialect.
+// Turns a QueryDescription, an update or a delete into SQL text and bound values, with what differs per database from a dialect; and what a compiled statement is: SQL, or a tree its database's writer writes (ADR-0026).
 import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 import type { Model, ModelClass } from "./model.ts";
