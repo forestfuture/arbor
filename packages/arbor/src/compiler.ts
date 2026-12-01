@@ -36,6 +36,7 @@ import {
   type Predicate,
   type Raw,
   type Aggregate,
+  type Aggregation,
   type GroupBy,
   type Select,
   type SelectItem,
@@ -429,29 +430,43 @@ export function compileCount(
   attribute?: string,
 ): CompiledSql {
   const toCount = queryToCount(query);
-  const write = (of: Select, aggregate: Aggregate) => ({
-    ...writer.write({ kind: "aggregation", aggregate, of }),
-    model: query.model,
-  });
-  if (attribute === undefined) return write(selectOf(toCount), countOf());
+  const write = (of: Select, aggregate: Aggregate) =>
+    compileAggregation(writer, query.model, { kind: "aggregation", aggregate, of });
+  if (attribute === undefined) return write(selectOf(toCount), aggregateOf("count"));
   const column = columnOf(unqualifiedSource(query.model), attribute);
   if (query.distinct && hasLimitOrOffset(query)) {
     // The limit and offset pick from the distinct values, the ones
     // `pluck(attr)` returns, and the non-null ones are counted (#250). A `DISTINCT` on the
     // outer `COUNT` would count what's left of every row.
-    return write(selectOf(toCount, { attributes: [attribute] }), countOf(column));
+    return write(selectOf(toCount, { attributes: [attribute] }), aggregateOf("count", column));
   }
   const inner = selectOf({ ...toCount, select: undefined, distinct: false });
-  return write(inner, countOf(column, query.distinct === true));
+  return write(inner, aggregateOf("count", column, query.distinct === true));
 }
 
-/** A count of rows, or of `operand`'s non-null values, distinct ones when `distinct` is set. */
-const countOf = (operand?: Expr, distinct = false): Aggregate => ({
+/**
+ * `aggregate` of `operand`'s values, distinct ones when `distinct` is set; a count without an
+ * operand counts rows.
+ */
+const aggregateOf = (
+  aggregate: Aggregate["function"],
+  operand?: Expr,
+  distinct = false,
+): Aggregate => ({
   kind: "aggregate",
-  function: "count",
+  function: aggregate,
   distinct,
   ...(operand !== undefined && { operand }),
 });
+
+/** `aggregation` written as SQL, for `model`. */
+function compileAggregation(
+  writer: SqlWriter,
+  model: ModelClass<Model>,
+  aggregation: Aggregation,
+): CompiledSql {
+  return { ...writer.write(aggregation), model };
+}
 
 /** A calculation over an attribute's values: `sum`, `average`, `minimum` or `maximum` (#344). */
 export type Calculation = Exclude<Aggregate["function"], "count">;
@@ -471,13 +486,8 @@ export function compileCalculation(
   const toCalculate = { ...queryToCount(query), select: undefined };
   const alias = valuesAlias(query.model);
   const of = selectOf(toCalculate, [{ value: operandOf(ownSource(query), operand), alias }]);
-  const aggregate: Aggregate = {
-    kind: "aggregate",
-    function: calculation,
-    distinct: false,
-    operand: { kind: "column", column: alias },
-  };
-  return { ...writer.write({ kind: "aggregation", aggregate, of }), model: query.model };
+  const aggregate = aggregateOf(calculation, { kind: "column", column: alias });
+  return compileAggregation(writer, query.model, { kind: "aggregation", aggregate, of });
 }
 
 /** What a Relation is grouped by (#345): its terms, in order, and the groups `having` keeps. */
@@ -528,12 +538,8 @@ export function compileGrouped(
   }));
   // After distinct(), each distinct value counts once; extremes don't change.
   const distinct = query.distinct === true && operand !== undefined && !isExtreme(operation);
-  const value: Aggregate = {
-    kind: "aggregate",
-    function: operation,
-    distinct,
-    ...(operand !== undefined && { operand: operandOf(own, operand) }),
-  };
+  const aggregated = operand === undefined ? undefined : operandOf(own, operand);
+  const value = aggregateOf(operation, aggregated, distinct);
   const projection = [...keys, { value, alias: valuesAlias(query.model) }];
   const ungrouped = { ...query, select: undefined, distinct: false };
   return compileSelect(writer, ungrouped, projection, grouping);
