@@ -3,6 +3,7 @@ import { valueMark } from "../dialect.ts";
 import { Filtered } from "../filtering.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { quoteIdentifier } from "./quote.ts";
+import { writeDelete, writeUpdate } from "./update-writer.ts";
 import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
 import type {
   AsText,
@@ -11,8 +12,10 @@ import type {
   JsonRows,
   Limited,
   LinkedKey,
+  Picked,
   PlaceInList,
   Predicate,
+  Returning,
   Select,
   SqlTree,
   UpsertSet,
@@ -113,6 +116,10 @@ export abstract class SqlWriter {
         return writeSelect(this, tree, out);
       case "aggregation":
         return writeAggregation(this, tree, out);
+      case "update":
+        return writeUpdate(this, tree, out);
+      case "delete":
+        return writeDelete(this, tree, out);
     }
   }
 
@@ -150,6 +157,21 @@ export abstract class SqlWriter {
   /** A subquery's SQL: a limited one as it is, its limit in the subquery. */
   subquery(subquery: Select | Limited, out: Out): string {
     return writeSelect(this, subquery.kind === "limited" ? subquery.select : subquery, out);
+  }
+
+  /**
+   * The rows whose key is among those a select picks, by its limit, offset or joins: an `IN`
+   * subquery, its limit in the subquery.
+   */
+  picked({ key, select }: Picked, out: Out): string {
+    return `${this.quote(key)} IN (${writeSelect(this, select, out)})`;
+  }
+
+  /** ` RETURNING` the whole row, or these columns, or nothing. */
+  returning(returning: Returning | undefined): string {
+    if (returning === undefined) return "";
+    if (returning.kind === "row") return " RETURNING *";
+    return ` RETURNING ${returning.columns.map((column) => this.quote(column)).join(", ")}`;
   }
 
   /** ` LIMIT` and ` OFFSET`, each when it's set. */

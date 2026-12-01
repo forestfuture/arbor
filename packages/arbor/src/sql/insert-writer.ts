@@ -1,13 +1,13 @@
 // An insert's SQL, written from its tree: its rows, what a clash does (skip it, or update the clashing row, #36, #451) and what it returns.
 import type { Out, SqlWriter } from "./sql-writer.ts";
-import type { Insert, Returning, UpdateConflict } from "./tree.ts";
+import type { Insert, UpdateConflict } from "./tree.ts";
 
 /** `insert` as SQL, the values it binds added to `out` in their placeholders' order. */
 export function writeInsert(writer: SqlWriter, insert: Insert, out: Out): string {
   const table = writer.quote(insert.table);
   const rows = writeRows(writer, insert, out);
   const conflict = writeConflict(writer, insert, out);
-  return `INSERT INTO ${table} ${rows}${conflict}${writeReturning(writer, insert.returning)}`;
+  return `INSERT INTO ${table} ${rows}${conflict}${writer.returning(insert.returning)}`;
 }
 
 /** The columns and where their rows come from: one row's values, or rows read from JSON. */
@@ -70,13 +70,6 @@ function writeOwnedBy(
     return `${clashing} = ${writer.expr({ kind: "incoming", column }, out)}`;
   });
   return ` WHERE ${same.join(" AND ")}`;
-}
-
-/** ` RETURNING` the whole row, or these columns, or nothing. */
-function writeReturning(writer: SqlWriter, returning: Returning | undefined): string {
-  if (returning === undefined) return "";
-  if (returning.kind === "row") return " RETURNING *";
-  return ` RETURNING ${quotedList(writer, returning.columns)}`;
 }
 
 /** Columns' names, quoted and listed: `"a", "b"`. */

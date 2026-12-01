@@ -1,6 +1,6 @@
 // Optimistic locking (#357): a record's `lockVersion`, checked and incremented by its update, destroy and `touch()`, and the guard that fails the whole write when another write changed its row first.
 import { attributeFor } from "./attribute.ts";
-import type { Assignment, CompiledSql } from "./compiler.ts";
+import type { Assignment, Compiled, CompiledSql, CompiledTree } from "./compiler.ts";
 import { valueMark } from "./dialect.ts";
 import { StaleRecord, type StaleAction } from "./errors.ts";
 import { modelOf, type Model } from "./model.ts";
@@ -28,7 +28,7 @@ export interface Lock {
   /** `lockVersion` set to one past the version the write expects. */
   next: Assignment;
   /** The write by the record's key, made to match only the version it expects, then the guard. */
-  guarded: (write: CompiledSql) => CompiledSql[];
+  guarded: (write: CompiledTree) => CompiledSql[];
   /** A `StaleRecord` when the guard refused the batch, or undefined. */
   failed: (error: unknown) => Error | undefined;
 }
@@ -43,8 +43,11 @@ export function lockOf(record: Model, action: StaleAction): Lock | undefined {
   const marker = `arbor stale record ${crypto.randomUUID()}`;
   return {
     next: [lockVersion, expected + 1],
-    guarded: (write) =>
-      record[state].executor.dialect.staleGuard(withVersion(write, expected), marker),
+    guarded: (write) => {
+      const { executor } = record[state];
+      const written = { ...executor.writer.write(write.tree), model: write.model };
+      return executor.dialect.staleGuard(withVersion(written, expected), marker);
+    },
     failed: (error) =>
       isMentioned(error, marker) ? new StaleRecord(record, action, { cause: error }) : undefined,
   };
@@ -72,7 +75,7 @@ function isMentioned(error: unknown, marker: string): boolean {
 }
 
 /** A write's statements: behind the guard when it's locked, or the write alone. */
-export function lockedStatements(lock: Lock | undefined, write: CompiledSql): CompiledSql[] {
+export function lockedStatements(lock: Lock | undefined, write: CompiledTree): Compiled[] {
   return lock === undefined ? [write] : lock.guarded(write);
 }
 
