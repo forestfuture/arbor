@@ -489,7 +489,7 @@ export interface Grouping {
 
 /** Grouped by the list's first columns, one for each term, keeping the groups `having` keeps. */
 function groupByOf({ source }: Context, { terms, having }: Grouping): GroupBy {
-  return { columns: terms.length, having: having.map((fragment) => fragmentOf(fragment, source)) };
+  return { keyCount: terms.length, having: having.map((fragment) => fragmentOf(fragment, source)) };
 }
 
 /** An attribute's column, or a fragment's SQL. */

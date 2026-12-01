@@ -44,7 +44,7 @@ export function writeAggregation(
 /** ` GROUP BY` the first listed values, by position, and ` HAVING` the groups' conditions. */
 function writeGroupBy(writer: SqlWriter, groupBy: GroupBy | undefined, out: Out): string {
   if (groupBy === undefined) return "";
-  const positions = Array.from({ length: groupBy.columns }, (_, index) => index + 1);
+  const positions = Array.from({ length: groupBy.keyCount }, (_, index) => index + 1);
   const kept = groupBy.having.map((predicate) => writer.predicate(predicate, out));
   const having = kept.length === 0 ? "" : ` HAVING ${kept.join(" AND ")}`;
   return ` GROUP BY ${positions.join(", ")}${having}`;
