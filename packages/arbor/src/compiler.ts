@@ -34,6 +34,8 @@ import {
   param,
   type Predicate,
   type Raw,
+  type Aggregate,
+  type GroupBy,
   type Select,
   type SelectItem,
   type SqlTree,
@@ -114,7 +116,11 @@ export function compileSelect(
 }
 
 /** `query`'s select: what it lists, its tables, conditions, grouping, order and pagination. */
-function selectOf(query: QueryDescription, projection: Projection, grouping?: Grouping): Select {
+function selectOf(
+  query: QueryDescription,
+  projection: Projection = { attributes: query.select },
+  grouping?: Grouping,
+): Select {
   const tables = tablesOf(query);
   const context: Context = { tables, source: tables.own };
   return {
@@ -124,7 +130,7 @@ function selectOf(query: QueryDescription, projection: Projection, grouping?: Gr
     from: tables.own.name,
     joins: joinsOf(context),
     ...(query.conditions.length > 0 && { where: allOf(context, query.conditions) }),
-    ...(grouping !== undefined && { grouping: groupByOf(context, grouping) }),
+    ...(grouping !== undefined && { groupBy: groupByOf(context, grouping) }),
     order: query.order.map((term) => orderTermOf(context, term)),
     ...(query.limit !== undefined && { limit: param(query.limit) }),
     ...(query.offset !== undefined && { offset: param(query.offset) }),
@@ -275,14 +281,6 @@ function fragmentValueOf(value: unknown, source: Source): Expr {
   return param(writeUntypedValue(value));
 }
 
-/** SQL already written, with `valueMark` where each of `params` binds, as a tree's part. */
-function prewritten(sql: string, params: readonly unknown[]): Raw {
-  const [first = "", ...rest] = sql.split(valueMark);
-  const parts: (string | Expr)[] = [first];
-  rest.forEach((text, index) => parts.push(param(params[index]), text));
-  return { kind: "raw", parts };
-}
-
 /** An attribute and the value to write to it. */
 export type Assignment = readonly [attribute: string, value: unknown];
 
@@ -428,28 +426,32 @@ export function compileCount(
   attribute?: string,
 ): CompiledSql {
   const toCount = queryToCount(query);
-  if (attribute === undefined) return countOver(compileSelect(writer, toCount), "*");
-  const column = columnIn(unqualifiedSource(query.model), attribute);
+  const write = (of: Select, aggregate: Aggregate) => ({
+    ...writer.write({ kind: "aggregation", aggregate, of }),
+    model: query.model,
+  });
+  if (attribute === undefined) return write(selectOf(toCount), countOf());
+  const column = columnOf(unqualifiedSource(query.model), attribute);
   if (query.distinct && hasLimitOrOffset(query)) {
     // The limit and offset pick from the distinct values, the ones
     // `pluck(attr)` returns, and the non-null ones are counted (#250). A `DISTINCT` on the
     // outer `COUNT` would count what's left of every row.
-    return countOver(compileSelect(writer, toCount, { attributes: [attribute] }), column);
+    return write(selectOf(toCount, { attributes: [attribute] }), countOf(column));
   }
-  const inner = compileSelect(writer, { ...toCount, select: undefined, distinct: false });
-  return countOver(inner, query.distinct ? `DISTINCT ${column}` : column);
+  const inner = selectOf({ ...toCount, select: undefined, distinct: false });
+  return write(inner, countOf(column, query.distinct === true));
 }
 
-/** `SELECT COUNT(<counted>)` over `inner` as a subquery. */
-function countOver(inner: CompiledSql, counted: string): CompiledSql {
-  return { ...inner, sql: `SELECT COUNT(${counted}) AS count FROM (${inner.sql}) AS counted` };
-}
-
-/** The SQL aggregate each calculation compiles to (#344). */
-const AGGREGATES = { sum: "SUM", average: "AVG", minimum: "MIN", maximum: "MAX" } as const;
+/** A count of rows, or of `operand`'s non-null values, distinct ones when `distinct` is set. */
+const countOf = (operand?: Expr, distinct = false): Aggregate => ({
+  kind: "aggregate",
+  function: "count",
+  distinct,
+  ...(operand !== undefined && { operand }),
+});
 
 /** A calculation over an attribute's values: `sum`, `average`, `minimum` or `maximum` (#344). */
-export type Calculation = keyof typeof AGGREGATES;
+export type Calculation = "sum" | "average" | "minimum" | "maximum";
 
 /**
  * A calculation over the rows `toArray()` would return, as `count()` counts them: the values of
@@ -465,12 +467,14 @@ export function compileCalculation(
 ): CompiledSql {
   const toCalculate = { ...queryToCount(query), select: undefined };
   const alias = valuesAlias(query.model);
-  const inner = compileSelect(writer, toCalculate, [
-    { value: operandOf(ownSource(query), operand), alias },
-  ]);
-  const aggregate = `${AGGREGATES[calculation]}(${quoteIdentifier(alias)})`;
-  const value = calculation === "sum" ? `COALESCE(${aggregate}, 0)` : aggregate;
-  return { ...inner, sql: `SELECT ${value} AS value FROM (${inner.sql}) AS calculated` };
+  const of = selectOf(toCalculate, [{ value: operandOf(ownSource(query), operand), alias }]);
+  const aggregate: Aggregate = {
+    kind: "aggregate",
+    function: calculation,
+    distinct: false,
+    operand: { kind: "column", column: alias },
+  };
+  return { ...writer.write({ kind: "aggregation", aggregate, of }), model: query.model };
 }
 
 /** What a Relation is grouped by (#345): its terms, in order, and the groups `having` keeps. */
@@ -480,17 +484,9 @@ export interface Grouping {
   readonly having: readonly SafeSql[];
 }
 
-/**
- * `GROUP BY` the list's first columns, by position, one for each term, then `HAVING` each of
- * `having`'s fragments.
- */
-function groupByOf({ source }: Context, { terms, having }: Grouping): Raw {
-  const params: unknown[] = [];
-  let sql = ` GROUP BY ${terms.map((_, index) => index + 1).join(", ")}`;
-  if (having.length === 0) return prewritten(sql, params);
-  const kept = having.map((fragment) => `(${compileFragment(fragment, source, params)})`);
-  sql += ` HAVING ${kept.join(" AND ")}`;
-  return prewritten(sql, params);
+/** Grouped by the list's first columns, one for each term, keeping the groups `having` keeps. */
+function groupByOf({ source }: Context, { terms, having }: Grouping): GroupBy {
+  return { columns: terms.length, having: having.map((fragment) => fragmentOf(fragment, source)) };
 }
 
 /** An attribute's column, or a fragment's SQL. */
@@ -527,16 +523,15 @@ export function compileGrouped(
     value: operandOf(own, term),
     alias: keyAlias(query.model, index),
   }));
-  const params: unknown[] = [];
-  const aggregated = operand === undefined ? "*" : writer.expr(operandOf(own, operand), { params });
   // After distinct(), each distinct value counts once; extremes don't change.
-  const distinct = query.distinct && operand !== undefined && !isExtreme(operation);
-  const aggregate = `${operation === "count" ? "COUNT" : AGGREGATES[operation]}(${distinct ? "DISTINCT " : ""}${aggregated})`;
-  const value = operation === "sum" ? `COALESCE(${aggregate}, 0)` : aggregate;
-  const projection = [
-    ...keys,
-    { value: prewritten(value, params), alias: valuesAlias(query.model) },
-  ];
+  const distinct = query.distinct === true && operand !== undefined && !isExtreme(operation);
+  const value: Aggregate = {
+    kind: "aggregate",
+    function: operation,
+    distinct,
+    ...(operand !== undefined && { operand: operandOf(own, operand) }),
+  };
+  const projection = [...keys, { value, alias: valuesAlias(query.model) }];
   const ungrouped = { ...query, select: undefined, distinct: false };
   return compileSelect(writer, ungrouped, projection, grouping);
 }
@@ -588,7 +583,7 @@ function queryToCount(query: QueryDescription): QueryDescription {
 export function compileExists(writer: SqlWriter, query: QueryDescription): CompiledSql {
   const unordered = { ...query, order: [] };
   if (query.distinct && query.offset !== undefined) return compileSelect(writer, unordered);
-  return compileSelect(writer, unordered, [{ value: prewritten("1", []) }]);
+  return compileSelect(writer, unordered, [{ value: { kind: "literal", value: 1 } }]);
 }
 
 /** One ORDER BY term, a joined Model's on its join's table. */

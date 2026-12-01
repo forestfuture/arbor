@@ -2,7 +2,7 @@
 import { valueMark } from "../dialect.ts";
 import { Filtered } from "../filtering.ts";
 import { writeInsert } from "./insert-writer.ts";
-import { writePredicate, writeSelect } from "./select-writer.ts";
+import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
 import type {
   Expr,
   InList,
@@ -66,8 +66,7 @@ export abstract class SqlWriter {
   /** `tree` as SQL, with the values it binds. */
   write(tree: SqlTree): Written {
     const out: Out = { params: [] };
-    const sql =
-      tree.kind === "insert" ? writeInsert(this, tree, out) : writeSelect(this, tree, out);
+    const sql = this.#statement(tree, out);
     return { sql, params: out.params };
   }
 
@@ -98,12 +97,20 @@ export abstract class SqlWriter {
         return expr.parts.map((part) => this.#rawPart(part, out)).join("");
       case "allColumns":
         return this.#of(expr.table, "*");
-      case "asText":
-        return `CAST(${this.expr(expr.value, out)} AS TEXT)`;
-      case "linkedKey":
-        return this.linkedKey(expr, out);
-      case "placeInList":
-        return this.placeInList(expr, out);
+      default:
+        return writeReadValue(this, expr, out);
+    }
+  }
+
+  /** A statement's SQL, written by the module for its kind. */
+  #statement(tree: SqlTree, out: Out): string {
+    switch (tree.kind) {
+      case "insert":
+        return writeInsert(this, tree, out);
+      case "select":
+        return writeSelect(this, tree, out);
+      case "aggregation":
+        return writeAggregation(this, tree, out);
     }
   }
 

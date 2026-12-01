@@ -2,7 +2,7 @@
 import type { AttributeType } from "../metadata.ts";
 
 /** A statement's tree. Every node is a plain readonly object with a `kind`. */
-export type SqlTree = Insert | Select;
+export type SqlTree = Insert | Select | Aggregation;
 
 /** A value in a statement. */
 export type Expr =
@@ -13,7 +13,9 @@ export type Expr =
   | AllColumns
   | AsText
   | LinkedKey
-  | PlaceInList;
+  | PlaceInList
+  | Aggregate
+  | Literal;
 
 /** A value bound apart from the SQL, already stored as its column holds it (and maybe `Filtered`). */
 export interface Param {
@@ -81,6 +83,23 @@ export interface PlaceInList {
   readonly kind: "placeInList";
   readonly value: Expr;
   readonly list: ValueList;
+}
+
+/**
+ * An aggregate of the rows' values: of `operand`, or a count of the rows without one, of
+ * `distinct` values only when it's set. A sum of no values is 0.
+ */
+export interface Aggregate {
+  readonly kind: "aggregate";
+  readonly function: "count" | "sum" | "average" | "minimum" | "maximum";
+  readonly distinct: boolean;
+  readonly operand?: Expr;
+}
+
+/** A number, written as itself. */
+export interface Literal {
+  readonly kind: "literal";
+  readonly value: number;
 }
 
 /** What a bulk row's cell is, as far as a writer reading it from JSON needs to know. */
@@ -264,10 +283,26 @@ export interface Select {
   readonly from: string;
   readonly joins: readonly Join[];
   readonly where?: Predicate;
-  readonly grouping?: Raw;
+  readonly groupBy?: GroupBy;
   readonly order: readonly OrderTerm[];
   readonly limit?: Param;
   readonly offset?: Param;
+}
+
+/** Rows grouped by the select's first `columns` listed values, by position, and the groups `having` keeps. */
+export interface GroupBy {
+  readonly columns: number;
+  readonly having: readonly Predicate[];
+}
+
+/**
+ * One value of a select's rows, its `aggregate`, over the select as a subquery: a count read
+ * back as `count`, any other calculation as `value`.
+ */
+export interface Aggregation {
+  readonly kind: "aggregation";
+  readonly aggregate: Aggregate;
+  readonly of: Select;
 }
 
 /** A joined table, by its `alias` when its name is taken, and the conditions that join its rows. */
