@@ -4,12 +4,8 @@ import { pluralize } from "./inflections.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { underscore } from "./naming.ts";
 import { isJoining, type Join, type QueryDescription } from "./query.ts";
+import { quoteIdentifier } from "./sql/quote.ts";
 import type { ColumnRef } from "./sql/tree.ts";
-
-/** Quotes an identifier; embedded double quotes are doubled. */
-export function quoteIdentifier(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
-}
 
 /**
  * One table a query reads, as its SQL names it: `name` is its table's name or an alias, and its

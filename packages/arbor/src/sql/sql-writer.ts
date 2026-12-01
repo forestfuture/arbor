@@ -2,6 +2,7 @@
 import { valueMark } from "../dialect.ts";
 import { Filtered } from "../filtering.ts";
 import { writeInsert } from "./insert-writer.ts";
+import { quoteIdentifier } from "./quote.ts";
 import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
 import type {
   AsText,
@@ -81,7 +82,7 @@ export abstract class SqlWriter {
 
   /** A table's or column's name, quoted. */
   quote(name: string): string {
-    return `"${name.replaceAll('"', '""')}"`;
+    return quoteIdentifier(name);
   }
 
   /** A value as SQL, what it binds added to `out`. */
