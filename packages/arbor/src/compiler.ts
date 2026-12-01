@@ -230,7 +230,7 @@ function compileLinkedTo(
 export type Assignment = readonly [attribute: string, value: unknown];
 
 /** ` RETURNING` the whole row, or the columns of `attributes`, or nothing when there are none. */
-export function compileReturning(
+function compileReturning(
   model: ModelClass<Model>,
   attributes: readonly string[] | undefined,
 ): string {
@@ -584,7 +584,7 @@ function compilePagination(
 }
 
 /** Appends the fragment's values to `params` and returns its SQL text. */
-export function compileFragment(fragment: SafeSql, source: Source, params: unknown[]): string {
+function compileFragment(fragment: SafeSql, source: Source, params: unknown[]): string {
   let text = fragment.strings[0] ?? "";
   fragment.values.forEach((value, index) => {
     text += compileFragmentValue(value, source, params);
