@@ -3,7 +3,7 @@ import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { Comparison } from "./comparisons.ts";
-import { comparisonOf, equalityOf, valueListOf } from "./condition-values.ts";
+import { columnHolds, comparisonOf, equalityOf, valueListOf } from "./condition-values.ts";
 import {
   Either,
   LinkedTo,
@@ -323,11 +323,9 @@ function setsOf(
 }
 
 /** The row whose primary key is `storedKey`, the key as stored, bound as-is. */
-function byKey(model: ModelClass<Model>, storedKey: unknown): Tree.Matching {
-  const key = attributeFor(model, model.primaryKey);
-  const left: Expr = { kind: "column", column: key.column };
-  const right = param(key.boundCell(storedKey));
-  return { kind: "matching", conditions: [{ kind: "compare", operator: "=", left, right }] };
+function byKey(model: ModelClass<Model>, storedKey: unknown): KeyedWrite["tree"]["target"] {
+  const key = columnHolds(attributeFor(model, model.primaryKey), storedKey);
+  return { kind: "matching", conditions: [key] };
 }
 
 /**

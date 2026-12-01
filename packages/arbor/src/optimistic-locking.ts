@@ -3,7 +3,7 @@ import { attributeFor } from "./attribute.ts";
 import type { Assignment, Compiled, CompiledSql, KeyedWrite } from "./compiler.ts";
 import { StaleRecord, type StaleAction } from "./errors.ts";
 import { modelOf, type Model } from "./model.ts";
-import { type Expr, param, type Predicate } from "./sql/tree.ts";
+import { columnHolds } from "./condition-values.ts";
 import { state } from "./record-state.ts";
 import type { PreparedWrite } from "./unit-of-work.ts";
 import { isLocking, lockVersion } from "./lock-version.ts";
@@ -55,16 +55,9 @@ export function lockOf(record: Model, action: StaleAction): Lock | undefined {
 /** `write`, found by its key, matching only a row at `expected`. A row whose version is NULL is at 0. */
 function withVersion(write: KeyedWrite, expected: number): KeyedWrite {
   const attribute = attributeFor(write.model, lockVersion);
-  const version: Expr = { kind: "column", column: attribute.column };
-  const terms: Predicate[] = [
-    {
-      kind: "compare",
-      operator: "=",
-      left: version,
-      right: param(attribute.boundCell(attribute.store(expected))),
-    },
-  ];
-  if (expected === 0) terms.push({ kind: "isNull", value: version });
+  const terms = [columnHolds(attribute, attribute.store(expected))];
+  if (expected === 0)
+    terms.push({ kind: "isNull", value: { kind: "column", column: attribute.column } });
   const { tree } = write;
   const conditions = [...tree.target.conditions, { kind: "or" as const, terms }];
   return { ...write, tree: { ...tree, target: { kind: "matching", conditions } } };

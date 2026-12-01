@@ -45,6 +45,15 @@ const COMPARISONS: Record<Operator, (column: Expr, first: Expr, second?: Expr) =
   }),
 };
 
+/**
+ * `attribute`'s column, unqualified, holding `cell`, a cell as its table stores it, bound: a
+ * record's own write finds its row by its key and its lock version this way.
+ */
+export function columnHolds(attribute: Attribute, cell: unknown): Predicate {
+  const column: Expr = { kind: "column", column: attribute.column };
+  return compare("=", column, param(attribute.boundCell(cell)));
+}
+
 /** `attr = value`, with NULL and arrays (IN) handled the way the contract specifies. */
 export function equalityOf({ column, attribute }: Compared, value: unknown): Predicate {
   if (value === null) return { kind: "isNull", value: column };
