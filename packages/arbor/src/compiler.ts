@@ -3,7 +3,7 @@ import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { Comparison } from "./comparisons.ts";
-import { comparisonOf, equalityOf } from "./condition-values.ts";
+import { comparisonOf, equalityOf, valueListOf } from "./condition-values.ts";
 import {
   Either,
   LinkedTo,
@@ -617,8 +617,7 @@ function placeInListOf(source: Source, name: string, values: readonly unknown[])
       value === null ? null : attribute.conditionCell(attribute.normalizedCondition(value)),
     )
     .filter((cell) => cell !== noMatch);
-  const list = { cells, isBinary: attribute.isBinary, isFiltered: attribute.isFiltered };
-  return { kind: "placeInList", value: column, list };
+  return { kind: "placeInList", value: column, list: valueListOf(attribute, cells) };
 }
 
 /** Appends the fragment's values to `params` and returns its SQL text. */

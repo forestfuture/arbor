@@ -1,7 +1,7 @@
 // An attribute's condition as a SQL tree: equality with a value, NULL or a list, and comparisons, their values converted as the attribute's and bound.
 import { type Attribute, noMatch } from "./attribute.ts";
 import { type Comparison, comparisonParts, type Operator } from "./comparisons.ts";
-import { type Expr, param, type Predicate } from "./sql/tree.ts";
+import { type Expr, param, type Predicate, type ValueList } from "./sql/tree.ts";
 
 /** A condition's column, and its attribute. */
 export interface Compared {
@@ -59,9 +59,13 @@ export function equalityOf({ column, attribute }: Compared, value: unknown): Pre
     .filter((item) => item !== noMatch);
   const terms: Predicate[] = [];
   if (present.length > 0) {
-    const list = { cells: present, isBinary: attribute.isBinary, isFiltered: attribute.isFiltered };
-    terms.push({ kind: "inList", value: column, list });
+    terms.push({ kind: "inList", value: column, list: valueListOf(attribute, present) });
   }
   if (value.includes(null)) terms.push({ kind: "isNull", value: column });
   return terms.length > 0 ? { kind: "or", terms } : NOTHING;
+}
+
+/** `attribute`'s condition cells, bound as one list, hidden from `onQuery` if it's filtered. */
+export function valueListOf(attribute: Attribute, cells: readonly unknown[]): ValueList {
+  return { cells, isBinary: attribute.isBinary, isFiltered: attribute.isFiltered };
 }
