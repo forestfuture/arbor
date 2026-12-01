@@ -68,8 +68,16 @@ export interface CompiledTree<Tree extends SqlTree = SqlTree> {
   model: ModelClass<Model>;
 }
 
-/** A record's update or delete, which finds its row by conditions: its key's, and maybe its lock's. */
-export type KeyedWrite = CompiledTree<(Tree.Update | Tree.Delete) & { target: Tree.Matching }>;
+/**
+ * A record's update or delete, which finds its row by conditions: its key's, and maybe its
+ * lock's. It has at least one, so it never writes every row.
+ */
+export type KeyedWrite = CompiledTree<(Tree.Update | Tree.Delete) & { target: KeyedTarget }>;
+
+/** The conditions that find a record's row: one at least. */
+interface KeyedTarget extends Tree.Matching {
+  readonly conditions: readonly [Predicate, ...Predicate[]];
+}
 
 /** A compiled statement: its SQL, or its tree for the database's writer to write. */
 export type Compiled = CompiledSql | CompiledTree;
@@ -323,7 +331,7 @@ function setsOf(
 }
 
 /** The row whose primary key is `storedKey`, the key as stored, bound as-is. */
-function byKey(model: ModelClass<Model>, storedKey: unknown): KeyedWrite["tree"]["target"] {
+function byKey(model: ModelClass<Model>, storedKey: unknown): KeyedTarget {
   const key = columnHolds(attributeFor(model, model.primaryKey), storedKey);
   return { kind: "matching", conditions: [key] };
 }
