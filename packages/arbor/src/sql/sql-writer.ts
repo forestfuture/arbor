@@ -4,6 +4,7 @@ import { Filtered } from "../filtering.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
 import type {
+  AsText,
   Expr,
   InList,
   JsonRows,
@@ -130,6 +131,11 @@ export abstract class SqlWriter {
    */
   predicate(predicate: Predicate, out: Out): string {
     return writePredicate(this, predicate, out);
+  }
+
+  /** A value as text, for a mixed-type link (#596). */
+  asText({ value }: AsText, out: Out): string {
+    return `CAST(${this.expr(value, out)} AS TEXT)`;
   }
 
   /**

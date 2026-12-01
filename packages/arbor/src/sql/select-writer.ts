@@ -61,7 +61,7 @@ export function writeReadValue(
 ): string {
   switch (value.kind) {
     case "asText":
-      return `CAST(${writer.expr(value.value, out)} AS TEXT)`;
+      return writer.asText(value, out);
     case "linkedKey":
       return writer.linkedKey(value, out);
     case "placeInList":
