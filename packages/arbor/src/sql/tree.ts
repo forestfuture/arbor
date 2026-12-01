@@ -289,9 +289,12 @@ export interface Select {
   readonly offset?: Param;
 }
 
-/** Rows grouped by the select's first `columns` listed values, by position, and the groups `having` keeps. */
+/**
+ * Rows grouped by the select's first `keyCount` listed values, by position, and the groups
+ * `having` keeps.
+ */
 export interface GroupBy {
-  readonly columns: number;
+  readonly keyCount: number;
   readonly having: readonly Predicate[];
 }
 
