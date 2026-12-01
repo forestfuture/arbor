@@ -1,4 +1,4 @@
-// Turns a QueryDescription into a select's SQL tree, which its database's writer writes, and an update or a delete into SQL text and bound values; and what a compiled statement is: SQL, or a tree its database's writer writes (ADR-0026).
+// Turns a QueryDescription, or a record's key, into a select's, an update's or a delete's SQL tree, which its database's writer writes; and what a compiled statement is: SQL, or a tree its database's writer writes (ADR-0026).
 import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 import type { Model, ModelClass } from "./model.ts";
