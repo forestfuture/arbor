@@ -1,43 +1,8 @@
-// SQLite's SQL, which is D1's.
-import { type Dialect, hexOf, valueMark } from "@forestfuture/arbor/adapter";
-
-/** A binary attribute's cells, each bytes, as hex text: what JSON can hold. */
-function hexCells(cells: readonly unknown[]): (string | null)[] {
-  return (cells as readonly (Uint8Array | null)[]).map((cell) =>
-    cell === null ? null : hexOf(cell),
-  );
-}
-
-/** A list's cells bound as one JSON value, and how a `json_each` row reads one back (#20). */
-function jsonList(cells: readonly unknown[], isBinary: boolean): { value: string; cell: string } {
-  return {
-    value: JSON.stringify(isBinary ? hexCells(cells) : cells),
-    cell: isBinary ? "unhex(value)" : "value",
-  };
-}
+// D1's placeholders, its byte limit, and its stale guard; the rest of its SQL is SQLite's, which SqliteWriter writes.
+import { type Dialect, valueMark } from "@forestfuture/arbor/adapter";
 
 export const sqlite: Dialect = {
   placeholder: () => "?",
-  // JSON has no bytes, so a list of them is bound as hex text, read back with unhex (#20).
-  inList(column, cells, { isBinary }) {
-    const { value, cell } = jsonList(cells, isBinary);
-    return { sql: `${column} IN (SELECT ${cell} FROM json_each(${valueMark}))`, value };
-  },
-  // `IS` matches a NULL in the list too; the first place a value has is its own.
-  placeInList(column, cells, { isBinary }) {
-    const { value, cell } = jsonList(cells, isBinary);
-    return {
-      sql: `(SELECT MIN(key) FROM json_each(${valueMark}) WHERE ${cell} IS ${column})`,
-      value,
-    };
-  },
-  pagination(limit, offset, params) {
-    // SQLite only accepts OFFSET after a LIMIT; -1 means "no limit".
-    params.push(limit ?? -1);
-    if (offset === undefined) return ` LIMIT ${valueMark}`;
-    params.push(offset);
-    return ` LIMIT ${valueMark} OFFSET ${valueMark}`;
-  },
   // D1 caps a string or BLOB at 2,000,000 bytes, a bound one too (#392).
   maxValueBytes: 2_000_000,
   // `changes()` is the write's, sent just before it in the batch. A JSON path that isn't one
@@ -50,6 +15,4 @@ export const sqlite: Dialect = {
       model: write.model,
     },
   ],
-  // SQLite compares numbers of any type or width by their values.
-  linkedKey: (key) => key,
 };
