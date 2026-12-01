@@ -152,7 +152,7 @@ export abstract class SqlWriter {
 
   /** A list's placeholder, its `value` (the cells as its database reads them) bound. */
   bindList(list: ValueList, value: unknown, out: Out): string {
-    out.params.push(list.filtered ? new Filtered(value) : value);
+    out.params.push(list.isFiltered ? new Filtered(value) : value);
     return this.placeholder();
   }
 

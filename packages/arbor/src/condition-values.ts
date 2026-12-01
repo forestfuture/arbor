@@ -59,7 +59,7 @@ export function equalityOf({ column, attribute }: Compared, value: unknown): Pre
     .filter((item) => item !== noMatch);
   const terms: Predicate[] = [];
   if (present.length > 0) {
-    const list = { cells: present, isBinary: attribute.isBinary, filtered: attribute.isFiltered };
+    const list = { cells: present, isBinary: attribute.isBinary, isFiltered: attribute.isFiltered };
     terms.push({ kind: "inList", value: column, list });
   }
   if (value.includes(null)) terms.push({ kind: "isNull", value: column });

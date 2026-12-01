@@ -252,13 +252,13 @@ export interface Limited {
 
 /**
  * Cells bound as one value, whatever their number, so any length fits a statement's limits: in
- * the form its database's writer reads them back from, hidden from `onQuery` when `filtered`
+ * the form its database's writer reads them back from, hidden from `onQuery` when `isFiltered`
  * (#83). Bytes are cells JSON can't hold (#20).
  */
 export interface ValueList {
   readonly cells: readonly unknown[];
   readonly isBinary: boolean;
-  readonly filtered: boolean;
+  readonly isFiltered: boolean;
 }
 
 /** An order's term: a value, ascending or descending, with its NULLs first or last if given. */
