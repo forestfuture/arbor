@@ -1,5 +1,5 @@
 // Writing prepared writes as one atomic batch, then committing each and running its callbacks, or telling each it failed; and a save's or destroy's stages, each such a batch on its database.
-import type { CompiledSql } from "./compiler.ts";
+import type { Compiled } from "./compiler.ts";
 import type { StatementResult } from "./driver.ts";
 import { pinBefore, type Executor } from "./executor.ts";
 import type { Model } from "./model.ts";
@@ -10,7 +10,7 @@ import { linksOf } from "./record-state.ts";
  * written, and the callbacks that run after that.
  */
 export interface PreparedWrite {
-  statements: readonly CompiledSql[];
+  statements: readonly Compiled[];
   /** Called with the results of its own statements, in order, once the batch succeeded. */
   commit(results: readonly StatementResult[]): void;
   after(): Promise<void>;
@@ -29,7 +29,7 @@ export interface PreparedWrite {
 }
 
 /** A prepared write for plain statements: nothing to commit, no callbacks. */
-export function statementWrite(statements: readonly CompiledSql[]): PreparedWrite {
+export function statementWrite(statements: readonly Compiled[]): PreparedWrite {
   return { statements, commit: () => {}, after: async () => {} };
 }
 

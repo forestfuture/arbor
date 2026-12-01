@@ -2,7 +2,7 @@
 import { associationsOf } from "./association-fields.ts";
 import type { AssociationDefinition } from "./associations.ts";
 import { attributeFor, noMatch } from "./attribute.ts";
-import { asText, type CompiledSql } from "./compiler.ts";
+import { asText, type Compiled, type CompiledSql } from "./compiler.ts";
 import type { StatementResult } from "./driver.ts";
 import { type Dialect, valueMark } from "./dialect.ts";
 import { pluralize } from "./inflections.ts";
@@ -232,7 +232,7 @@ export interface CounterChanges {
    * The record's own statements (its write, and any guard sent with it, #357), with the counters'
    * statements before and after them.
    */
-  around(own: readonly CompiledSql[]): CompiledSql[];
+  around(own: readonly Compiled[]): Compiled[];
   /**
    * Once the batch is written, with the results of `around`'s statements: if the record's own
    * statement changed its row, each loaded target takes the change. A statement that affected no

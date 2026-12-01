@@ -1,5 +1,5 @@
 // What a Relation's methods take, checked when a query is written, not when it runs.
-import type { AttributeSet, Conflict } from "./bulk-insert-sql.ts";
+import type { AttributeSet, Conflict } from "./insert-trees.ts";
 import type { Assignment } from "./compiler.ts";
 import { Comparison, comparisonParts } from "./comparisons.ts";
 import { attributeName, withAttributeNames } from "./attribute-aliases.ts";

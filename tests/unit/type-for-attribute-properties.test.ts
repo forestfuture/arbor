@@ -4,6 +4,8 @@ import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 import { attempt, Sample, sampleAttributes } from "../support/attribute-samples.ts";
 import { preparedWrites } from "../../packages/arbor/src/prepared-writes.ts";
 import { statementParts } from "../../packages/arbor/src/statement.ts";
+import { type Compiled, isCompiledSql } from "../../packages/arbor/src/compiler.ts";
+import { SqliteWriter } from "../../packages/arbor/src/sql/sqlite/sqlite-writer.ts";
 import { PURE_RUNS } from "../support/properties.ts";
 import { values } from "../support/values.ts";
 
@@ -14,6 +16,11 @@ import { values } from "../support/values.ts";
 const samples = connect({} as never).model(Sample);
 
 const attributes = sampleAttributes;
+
+/** What a prepared statement binds, its tree written as D1 writes it. */
+function boundBy(query: Compiled): unknown[] {
+  return isCompiledSql(query) ? query.params : new SqliteWriter().write(query.tree).params;
+}
 
 describe("an attribute's conversions, for a value of any shape", () => {
   test("cast and serialize refuse the same values, with the same TypeError", () => {
@@ -37,10 +44,11 @@ describe("an attribute's conversions, for a value of any shape", () => {
     fc.assert(
       fc.property(fc.constantFrom(...attributes), values, (attribute, value) => {
         const serialized = attempt(() => Sample.typeForAttribute(attribute).serialize(value));
-        const inserted = attempt(
-          () =>
+        const inserted = attempt(() =>
+          boundBy(
             samples[preparedWrites].insert({ [attribute]: value } as never)[statementParts]
-              .queries[0]!.params,
+              .queries[0]!,
+          ),
         );
 
         expect(inserted.ok).toBe(serialized.ok);

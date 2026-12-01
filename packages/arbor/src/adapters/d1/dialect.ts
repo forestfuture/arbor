@@ -38,16 +38,6 @@ export const sqlite: Dialect = {
     params.push(offset);
     return ` LIMIT ${valueMark} OFFSET ${valueMark}`;
   },
-  bulkRows: (_table, attributes) => ({
-    select: attributes
-      .map(({ isBinary }, index) => {
-        const cell = `value ->> '$[${index}]'`;
-        // Bytes are hex text in the JSON (#20).
-        return isBinary ? `unhex(${cell})` : cell;
-      })
-      .join(", "),
-    from: `json_each(${valueMark})`,
-  }),
   // D1 caps a string or BLOB at 2,000,000 bytes, a bound one too (#392).
   maxValueBytes: 2_000_000,
   // `changes()` is the write's, sent just before it in the batch. A JSON path that isn't one
