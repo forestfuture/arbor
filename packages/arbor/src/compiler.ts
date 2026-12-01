@@ -617,7 +617,7 @@ function placeInListOf(source: Source, name: string, values: readonly unknown[])
       value === null ? null : attribute.conditionCell(attribute.normalizedCondition(value)),
     )
     .filter((cell) => cell !== noMatch);
-  const list = { cells, isBinary: attribute.isBinary, filtered: attribute.isFiltered };
+  const list = { cells, isBinary: attribute.isBinary, isFiltered: attribute.isFiltered };
   return { kind: "placeInList", value: column, list };
 }
 

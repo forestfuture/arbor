@@ -325,7 +325,7 @@ export class Attribute {
 
   /** A cell as it's bound: hidden from `onQuery` listeners when the attribute is filtered (#83). */
   boundCell(cell: unknown): unknown {
-    return this.#isHidden() ? new Filtered(cell) : cell;
+    return this.isFiltered ? new Filtered(cell) : cell;
   }
 
   #orRefuse(cast: unknown, value: unknown, association?: string): unknown {
@@ -369,13 +369,11 @@ export class Attribute {
     }
   }
 
-  /** Whether its values are hidden from `onQuery` listeners and errors (#83). */
+  /**
+   * Whether its values are hidden from `onQuery` listeners and errors (#83). Asked at the time,
+   * since `filterAttributes` is a static a Model may set after this was resolved.
+   */
   get isFiltered(): boolean {
-    return this.#isHidden();
-  }
-
-  /** Whether the attribute's values are hidden from listeners and errors (#83). */
-  #isHidden(): boolean {
     return isFiltered(this.#model, this.name);
   }
 
@@ -386,7 +384,7 @@ export class Attribute {
    * filtered: the error may show the value (#20).
    */
   #refusal(value: unknown, association?: string, cause?: unknown): TypeError {
-    const hidden = this.#isHidden();
+    const hidden = this.isFiltered;
     const text = hidden ? FILTERED : shown(value);
     const from = association === undefined ? "" : `, the key of ${association}`;
     return new TypeError(
