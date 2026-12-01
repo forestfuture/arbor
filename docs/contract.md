@@ -1403,7 +1403,7 @@ _Code:_ `arbor/src/attribute-writes.ts`, `arbor/src/counters.ts`, `arbor/src/mod
 _Portable._
 
 _Guide:_ [optimistic-locking](<../site/docs/(basics)/optimistic-locking.mdx>).
-_Code:_ `arbor/src/optimistic-locking.ts`, `arbor/src/lock-version.ts`, `arbor/src/lifecycle.ts`, `arbor/src/touch.ts`, `arbor/src/association-touch.ts`, `arbor/src/adapters/d1/dialect.ts`, `arbor/src/adapters/postgresql/dialect.ts`.
+_Code:_ `arbor/src/optimistic-locking.ts`, `arbor/src/lock-version.ts`, `arbor/src/lifecycle.ts`, `arbor/src/touch.ts`, `arbor/src/association-touch.ts`, `arbor/src/sql/`, `arbor/src/adapters/d1/dialect.ts`, `arbor/src/adapters/postgresql/dialect.ts`.
 
 - **Turning it on (#357):** a Model with an integer `lockVersion` attribute (column `lock_version`) locks, as Rails' `lock_version` does, as `updatedAt` turns timestamps on.
   There's no setting to name another attribute or to turn it off (Rails' `locking_column` and `lock_optimistically`; #523).
