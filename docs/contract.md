@@ -56,7 +56,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [connecting](<../site/docs/(basics)/connecting.mdx>), [query-databases](<../site/docs/(background)/query-databases.md>), [several-databases](<../site/docs/(how-to)/several-databases.mdx>), [read-your-own-writes](<../site/docs/(how-to)/read-your-own-writes.mdx>), [d1](<../site/docs/(adapters)/d1.mdx>), [postgres](<../site/docs/(adapters)/postgres.mdx>).
-_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/dialect.ts`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/request-database.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`.
+_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/dialect.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/request-database.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`.
 
 A query finds its database one of three ways (#77):
 
@@ -1335,7 +1335,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
 _Portable._
 
 _Guide:_ [persistence](<../site/docs/(basics)/persistence.mdx>).
-_Code:_ `arbor/src/lifecycle.ts`, `arbor/src/model.ts`, `arbor/src/model-statics.ts`.
+_Code:_ `arbor/src/lifecycle.ts`, `arbor/src/insert-trees.ts`, `arbor/src/model.ts`, `arbor/src/model-statics.ts`.
 
 | Method                                           | Resolves to                                  | Domain errors                                                         |
 | ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------- |
@@ -2086,7 +2086,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [batches](<../site/docs/(basics)/batches.mdx>).
-_Code:_ `arbor/src/batch-builder.ts`, `arbor/src/prepared-writes.ts`, `arbor/src/statement.ts`, `arbor/src/bulk-rows.ts`, `arbor/src/bulk-insert-sql.ts`, `arbor/src/relation-checks.ts`, `arbor/src/sql.ts`, `arbor/src/record-statement.ts`, `arbor/src/unit-of-work.ts`, `arbor/src/batch.ts`, `arbor/src/database.ts`, `arbor/src/relation.ts`, `arbor/src/load.ts`.
+_Code:_ `arbor/src/batch-builder.ts`, `arbor/src/prepared-writes.ts`, `arbor/src/statement.ts`, `arbor/src/bulk-rows.ts`, `arbor/src/insert-trees.ts`, `arbor/src/sql/`, `arbor/src/relation-checks.ts`, `arbor/src/sql.ts`, `arbor/src/record-statement.ts`, `arbor/src/unit-of-work.ts`, `arbor/src/batch.ts`, `arbor/src/database.ts`, `arbor/src/relation.ts`, `arbor/src/load.ts`.
 
 ```ts
 const userId = crypto.randomUUID(); // ids generated in code link rows inside one batch
