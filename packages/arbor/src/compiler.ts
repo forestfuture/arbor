@@ -445,16 +445,16 @@ export function compileCount(
 }
 
 /**
- * `aggregate` of `operand`'s values, distinct ones when `distinct` is set; a count without an
- * operand counts rows.
+ * `operation` (a count, sum, average, minimum or maximum) of `operand`'s values, distinct ones
+ * when `distinct` is set; a count without an operand counts rows.
  */
 const aggregateOf = (
-  aggregate: Aggregate["function"],
+  operation: Aggregate["function"],
   operand?: Expr,
   distinct = false,
 ): Aggregate => ({
   kind: "aggregate",
-  function: aggregate,
+  function: operation,
   distinct,
   ...(operand !== undefined && { operand }),
 });
