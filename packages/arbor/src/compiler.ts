@@ -31,6 +31,7 @@ import type * as Tree from "./sql/tree.ts";
 import {
   type Expr,
   type Join,
+  type LinkedKey,
   param,
   type Predicate,
   type Raw,
@@ -175,14 +176,20 @@ function linkSides(linked: LinkSide, key: LinkSide): { linked: Expr; key: Expr }
   if (isMixedType(key.attribute, linked.attribute)) {
     return { linked: textOf(linked), key: textOf(key) };
   }
+  return { linked: linked.column, key: linkedKeyOf(key, linked.attribute) };
+}
+
+/**
+ * `key`'s column selected as its database compares it with `linked`'s, a key of the same kind
+ * (text, a number, a uuid, or another type alike), though a number may be of another type or
+ * width (#625).
+ */
+export function linkedKeyOf(key: LinkSide, linked: Attribute): LinkedKey {
   return {
-    linked: linked.column,
-    key: {
-      kind: "linkedKey",
-      key: key.column,
-      keyColumn: storedColumn(key.attribute),
-      linked: storedColumn(linked.attribute),
-    },
+    kind: "linkedKey",
+    key: key.column,
+    keyColumn: storedColumn(key.attribute),
+    linked: storedColumn(linked),
   };
 }
 
@@ -196,10 +203,6 @@ const storedColumn = ({ table, column, storedType }: Attribute): StoredColumn =>
 /** A link's side as text: a text attribute's column as it is, any other's cast. */
 const textOf = ({ column, attribute }: LinkSide): Expr =>
   attribute.storedType === "string" ? column : { kind: "asText", value: column };
-
-/** A link's side as text, as SQL: a text attribute's quoted column as it is, any other's cast. */
-export const asText = ({ column, attribute }: { column: string; attribute: Attribute }) =>
-  attribute.storedType === "string" ? column : `CAST(${column} AS TEXT)`;
 
 /** Conditions ANDed together as one predicate; no conditions matches everything. */
 function allOf(context: Context, conditions: readonly Condition[]): Predicate {

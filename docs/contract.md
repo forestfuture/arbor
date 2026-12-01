@@ -1763,7 +1763,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [querying](<../site/docs/(basics)/querying.mdx>), and [persistence](<../site/docs/(basics)/persistence.mdx>) for finding or creating, and [untrusted-input](<../site/docs/(how-to)/untrusted-input.mdx>) for its refused lists.
-_Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/record-creation.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-checks.ts`, `arbor/src/load.ts`, `arbor/src/query.ts`, `arbor/src/query-rewrites.ts`, `arbor/src/list-order.ts`, `arbor/src/joins.ts`, `arbor/src/query-tables.ts`, `arbor/src/compiler.ts`, `arbor/src/condition-values.ts`, `arbor/src/comparisons.ts`, `arbor/src/sql.ts`, `arbor/src/fragment-guard.ts`.
+_Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/record-creation.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-checks.ts`, `arbor/src/load.ts`, `arbor/src/query.ts`, `arbor/src/query-rewrites.ts`, `arbor/src/list-order.ts`, `arbor/src/joins.ts`, `arbor/src/query-tables.ts`, `arbor/src/compiler.ts`, `arbor/src/condition-values.ts`, `arbor/src/sql/`, `arbor/src/comparisons.ts`, `arbor/src/sql.ts`, `arbor/src/fragment-guard.ts`.
 
 - Every modifier returns a new Relation.
   Building a Relation never queries D1.

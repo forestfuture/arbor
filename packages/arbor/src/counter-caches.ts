@@ -1,15 +1,16 @@
 // Counter caches (#61): a belongsTo's `counterCache`, kept up to date by statements written in the same atomic batch as its record's insert, update or delete, and checking it and a hasMany's.
 import { associationsOf } from "./association-fields.ts";
 import type { AssociationDefinition } from "./associations.ts";
-import { attributeFor, noMatch } from "./attribute.ts";
-import { asText, type Compiled, type CompiledSql } from "./compiler.ts";
+import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
+import { type Compiled, type CompiledSql, linkedKeyOf } from "./compiler.ts";
 import type { StatementResult } from "./driver.ts";
-import { type Dialect, valueMark } from "./dialect.ts";
+import { valueMark } from "./dialect.ts";
 import { pluralize } from "./inflections.ts";
 import { InvalidModel } from "./errors.ts";
 import { Model, modelOf, type ModelClass } from "./model.ts";
 import { quoteIdentifier } from "./query-tables.ts";
 import { state } from "./record-state.ts";
+import type { SqlWriter } from "./sql/sql-writer.ts";
 import {
   isOnDifferentDatabases,
   resolveAssociation,
@@ -369,7 +370,7 @@ function changeThroughRow(
   const column = quoteIdentifier(foreignKey.column);
   const selected = isMixedType
     ? asText({ column, attribute: foreignKey })
-    : linkedForeignKey(owner, recordState.executor.dialect, counter);
+    : linkedForeignKey(owner, recordState.executor.writer, counter);
   const key = { sql: `(SELECT ${selected} ${row})`, params };
   return compileCountersChange([counter], changeBy(counter, by), key, isMixedType);
 }
@@ -413,21 +414,22 @@ function typeClause(owner: ModelClass, counter: CounterCache, params: unknown[])
 }
 
 /**
- * The stored row's foreign key, selected as the dialect links it to the counter's target key, as
- * a join compares them (#607).
+ * The stored row's foreign key, selected as its database's writer links it to the counter's
+ * target key, as a join compares them (#607).
  */
 function linkedForeignKey(
   owner: ModelClass,
-  dialect: Dialect,
+  writer: SqlWriter,
   { foreignKey, target, targetKey }: CounterCache,
 ): string {
-  const foreignKeyAttribute = attributeFor(owner, foreignKey);
-  return dialect.linkedKey(
-    quoteIdentifier(foreignKeyAttribute.column),
-    foreignKeyAttribute,
-    attributeFor(target, targetKey),
-  );
+  const attribute = attributeFor(owner, foreignKey);
+  const key = { column: { kind: "column", column: attribute.column } as const, attribute };
+  return writer.expr(linkedKeyOf(key, attributeFor(target, targetKey)), { params: [] });
 }
+
+/** A link's side as text, as SQL: a text attribute's quoted column as it is, any other's cast (#596). */
+const asText = ({ column, attribute }: { column: string; attribute: Attribute }) =>
+  attribute.storedType === "string" ? column : `CAST(${column} AS TEXT)`;
 
 /**
  * The foreign key of the association each record is being destroyed through, by its owner's
