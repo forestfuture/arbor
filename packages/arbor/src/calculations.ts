@@ -2,7 +2,7 @@
 import { attributeFor, withArticle } from "./attribute.ts";
 import { type AttributeDefinition, type AttributeType, columnOf } from "./metadata.ts";
 import { compileCalculation, compileCount, compileSelect, type Calculation } from "./compiler.ts";
-import type { Dialect } from "./dialect.ts";
+import type { SqlWriter } from "./sql/sql-writer.ts";
 import type { QueryRunner } from "./load.ts";
 import type { CustomType } from "./custom-types.ts";
 import type { EnumValues } from "./enum-values.ts";
@@ -25,8 +25,8 @@ export type AttributeList<M extends Model> = readonly [
  */
 export interface ValueSource {
   readonly query: QueryDescription;
-  /** Its database's SQL, read only when a query is compiled: `none()` needs no database. */
-  readonly dialect: () => Dialect;
+  /** Its database's writer, read only when a query is compiled: `none()` needs no database. */
+  readonly writer: () => SqlWriter;
   readonly runner: QueryRunner<Model>;
   /** An association's loaded records, which `pluck` reads without a query. */
   readonly cached: () => readonly Model[] | undefined;
@@ -34,11 +34,11 @@ export interface ValueSource {
 
 /** The number of rows the query returns, or of their non-null values of `attribute`. */
 export async function count(
-  { query, dialect, runner }: ValueSource,
+  { query, writer, runner }: ValueSource,
   attribute?: string,
 ): Promise<number> {
   if (attribute !== undefined) attributeFor(query.model, attribute); // on none() too
-  const [row] = await runner.rows(() => compileCount(dialect(), query, attribute));
+  const [row] = await runner.rows(() => compileCount(writer(), query, attribute));
   return Number(row?.["count"] ?? 0);
 }
 
@@ -75,7 +75,7 @@ function storedOf(records: readonly Model[] | undefined): readonly Model[] | und
 
 /** The values `pluck` gives: read from `loaded` when there are loaded records, else queried. */
 async function valuesOf(
-  { query, dialect, runner }: ValueSource,
+  { query, writer, runner }: ValueSource,
   attributes: readonly string[],
   method: string,
   loaded: readonly Model[] | undefined,
@@ -84,7 +84,7 @@ async function valuesOf(
   const resolved = attributes.map((name) => attributeFor(query.model, name));
   const values =
     loaded === undefined
-      ? (await runner.rows(() => compileSelect(dialect(), query, { attributes }))).map((row) =>
+      ? (await runner.rows(() => compileSelect(writer(), query, { attributes }))).map((row) =>
           resolved.map((attribute) => attribute.read(row[attribute.column])),
         )
       : loaded.map((record) =>
@@ -111,12 +111,12 @@ export async function ids(source: ValueSource): Promise<(string | number)[]> {
  * average is a number. With no rows, all but a sum are `null`.
  */
 export async function runCalculation(
-  { query, dialect, runner }: ValueSource,
+  { query, writer, runner }: ValueSource,
   calculation: Calculation,
   operand: string | SafeSql,
 ): Promise<unknown> {
   const read = calculationReader(query, calculation, operand);
-  const [row] = await runner.rows(() => compileCalculation(dialect(), query, calculation, operand));
+  const [row] = await runner.rows(() => compileCalculation(writer(), query, calculation, operand));
   return read(row?.["value"] ?? (calculation === "sum" ? 0 : null));
 }
 

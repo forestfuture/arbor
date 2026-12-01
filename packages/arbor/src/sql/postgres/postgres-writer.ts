@@ -1,13 +1,10 @@
-// Postgres's SQL: bulk rows read from JSON into the table's own column types, and json values compared as text.
+// Postgres's SQL: bulk rows read from JSON into the table's own column types, json values compared as text, lists bound as arrays, and keys of other number types linked.
 import { type Out, type RowsSource, SqlWriter } from "../sql-writer.ts";
-import type { CellType, JsonRows, UpsertSet } from "../tree.ts";
+import type { CellType, InList, JsonRows, LinkedKey, PlaceInList, UpsertSet } from "../tree.ts";
+import { linkedKey, noRowOf } from "./number-links.ts";
 
 /** A text literal, as an escape string, so it reads the same whatever `standard_conforming_strings` is. */
 const literal = (text: string) => `E'${text.replaceAll("\\", "\\\\").replaceAll("'", "''")}'`;
-
-/** `selected` from a query of `table` (quoted) that finds no row: NULL, of its type there. */
-const noRowOf = (table: string, selected: string) =>
-  `(SELECT ${selected} FROM ${table} WHERE false)`;
 
 /** A function call takes at most 100 arguments: 50 key and value pairs to an object. */
 const pairsPerObject = 50;
@@ -23,6 +20,20 @@ function jsonObject(pairs: readonly string[]): string {
 
 /** Writes Postgres's SQL. */
 export class PostgresWriter extends SqlWriter {
+  inList({ value, list }: InList, out: Out): string {
+    return `${this.expr(value, out)} = ANY(${this.bindList(list, [...list.cells], out)})`;
+  }
+
+  /** `array_position` finds a NULL too, and gives a value's first place. */
+  placeInList({ value, list }: PlaceInList, out: Out): string {
+    const bound = this.bindList(list, [...list.cells], out);
+    return `array_position(${bound}, ${this.expr(value, out)})`;
+  }
+
+  override linkedKey({ key, keyColumn, linked }: LinkedKey, out: Out): string {
+    return linkedKey(this.expr(key, out), keyColumn, linked);
+  }
+
   /** `json` has no equality operator, so a json attribute's values are compared as text. */
   override unchanged(table: string, set: UpsertSet, out: Out): string {
     if (!set.isJson) return super.unchanged(table, set, out);

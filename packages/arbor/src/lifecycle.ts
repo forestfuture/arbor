@@ -13,7 +13,7 @@ import { requireKnownContexts } from "./listed-contexts.ts";
 import { newPass, whileValidating, type ValidationPass } from "./validation-pass.ts";
 import { enumValidations } from "./enum-values.ts";
 import { filteredValues, shownKey } from "./filtering.ts";
-import { compileDelete, compileSelect, compileUpdate } from "./compiler.ts";
+import { compileDelete, compileExists, compileSelect, compileUpdate } from "./compiler.ts";
 import { compileInsert } from "./insert-trees.ts";
 import { autosavedAfter, savingGroups } from "./autosave.ts";
 import {
@@ -120,7 +120,7 @@ async function isTaken(
     conditions.push(new Negated({ [model.primaryKey]: recordState.storedKeyValue }));
   }
   const { executor } = recordState;
-  const query = compileSelect(executor.dialect, { model, conditions, order: [], limit: 1 }, "1");
+  const query = compileExists(executor.writer, { model, conditions, order: [], limit: 1 });
   return (await executor.all(query)).length > 0;
 }
 
@@ -506,7 +506,7 @@ export async function reloadRecord(record: Model): Promise<void> {
   const query = { model, conditions: [{ [model.primaryKey]: key }], order: [], limit: 1 };
   // A reload reads the database: every answer the request cached may be as old as this record (#218).
   clearRequestCaches();
-  const [row] = await executor.all(compileSelect(executor.dialect, query));
+  const [row] = await executor.all(compileSelect(executor.writer, query));
   if (row === undefined) {
     throw new RecordNotFound(
       `${model.name} with ${model.primaryKey} ${shownKey(model, key)} not found`,

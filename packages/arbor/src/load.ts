@@ -1,6 +1,8 @@
 // How a Relation's query runs (on D1, or not at all for `none()`), its records pointing back at a hasMany's owner (#62).
 import { compileCount, compileSelect, type CompiledSql } from "./compiler.ts";
-import { type Dialect, withPlaceholders } from "./dialect.ts";
+import type { Adapter } from "./adapter.ts";
+import { withPlaceholders } from "./dialect.ts";
+import type { SqlWriter } from "./sql/sql-writer.ts";
 import { databaseNow, type Executor } from "./executor.ts";
 import { stableOrder, thenPrimaryKey } from "./finder-order.ts";
 import type { OwnedCollection } from "./owned-collection.ts";
@@ -99,7 +101,7 @@ async function loadRecords<M extends Model>(
   model: ModelClass<M>,
   query: QueryDescription,
 ): Promise<M[]> {
-  const own = (loaded: QueryDescription) => [selectFor(executor.dialect, model, loaded)];
+  const own = (loaded: QueryDescription) => [selectFor(executor.writer, model, loaded)];
   return (await loadWith(executor, model, { query, own, rowsOf: ([rows]) => rows })).records;
 }
 
@@ -110,9 +112,9 @@ async function loadCounted<M extends Model>(
   query: QueryDescription,
   counted: QueryDescription,
 ): Promise<Counted<M>> {
-  const { dialect } = executor;
-  const countSql = compileCount(dialect, counted);
-  const own = (loaded: QueryDescription) => [countSql, selectFor(dialect, model, loaded)];
+  const { writer } = executor;
+  const countSql = compileCount(writer, counted);
+  const own = (loaded: QueryDescription) => [countSql, selectFor(writer, model, loaded)];
   const loaded = await loadWith(executor, model, { query, own, rowsOf: ([, rows]) => rows });
   const [countRows] = loaded.results;
   return { records: loaded.records, count: Number(countRows?.[0]?.["count"] ?? 0) };
@@ -125,7 +127,7 @@ async function loadAhead<M extends Model>(
   query: QueryDescription & { limit: number },
 ): Promise<LoadedAhead<M>> {
   const own = (loaded: QueryDescription) => [
-    selectFor(executor.dialect, model, { ...loaded, limit: query.limit + 1 }),
+    selectFor(executor.writer, model, { ...loaded, limit: query.limit + 1 }),
   ];
   const rowsOf = ([rows]: readonly Rows[]) => rows?.slice(0, query.limit);
   const { records, results } = await loadWith(executor, model, { query, own, rowsOf });
@@ -191,7 +193,7 @@ export async function sendTogether(
 
 /** The SELECT for `query`'s records. */
 export function selectFor(
-  dialect: Dialect,
+  writer: SqlWriter,
   model: ModelClass,
   query: QueryDescription,
 ): CompiledSql {
@@ -201,7 +203,7 @@ export function selectFor(
     query.select && !query.distinct
       ? [...new Set([model.primaryKey, ...keysForIncludes(model, query.includes), ...query.select])]
       : query.select;
-  return compileSelect(dialect, query, { attributes: loaded });
+  return compileSelect(writer, query, { attributes: loaded });
 }
 
 /**
@@ -209,13 +211,13 @@ export function selectFor(
  * matching nothing would be: its conditions and `1 = 0`.
  */
 export function selectForToSql(
-  dialect: Dialect,
+  adapter: Adapter,
   model: ModelClass,
   query: QueryDescription,
 ): CompiledSql {
   const never = sql`1 = 0`;
   const shown = query.none ? { ...query, conditions: [...query.conditions, never] } : query;
-  return withPlaceholders(dialect, selectFor(dialect, model, shown));
+  return withPlaceholders(adapter.dialect, selectFor(adapter.writer, model, shown));
 }
 
 /**

@@ -209,13 +209,13 @@ export class GroupedRelation<M extends Model, G extends readonly GroupTerm<M>[]>
    * first.
    */
   async #calculate(requested: GroupedCalculation): Promise<Map<unknown, unknown>> {
-    const { query, dialect, runner } = this.#sourceOf(this.#relation);
+    const { query, writer, runner } = this.#sourceOf(this.#relation);
     const calculation = withSelected(query, requested);
     const keyOf = groupKeyReader(query.model, this.#grouping);
     const read = resultReader(query, calculation);
     const alias = valuesAlias(query.model);
     const rows = await runner.rows(() =>
-      compileGrouped(dialect(), query, this.#grouping, calculation),
+      compileGrouped(writer(), query, this.#grouping, calculation),
     );
     return new Map(rows.map((row) => [keyOf(row), read(row[alias] ?? null)]));
   }

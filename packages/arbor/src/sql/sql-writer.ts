@@ -1,7 +1,20 @@
 // Writing a statement's tree as SQL text and its bound values: what every database writes alike, which a family of databases extends with what it writes its own way (ADR-0026).
 import { valueMark } from "../dialect.ts";
+import { Filtered } from "../filtering.ts";
 import { writeInsert } from "./insert-writer.ts";
-import type { Expr, JsonRows, SqlTree, UpsertSet } from "./tree.ts";
+import { writePredicate, writeSelect } from "./select-writer.ts";
+import type {
+  Expr,
+  InList,
+  JsonRows,
+  LinkedKey,
+  PlaceInList,
+  Predicate,
+  Select,
+  SqlTree,
+  UpsertSet,
+  ValueList,
+} from "./tree.ts";
 
 /** A statement's SQL text and its bound values, in their placeholders' order. */
 export interface Written {
@@ -37,10 +50,24 @@ export abstract class SqlWriter {
     out: Out,
   ): RowsSource;
 
+  /**
+   * The value is one of the list's cells: the list bound as one value, which its database reads
+   * back as rows or an array.
+   */
+  abstract inList(inList: InList, out: Out): string;
+
+  /**
+   * The value's place in the list (#350), from 1: a NULL in the list included, and NULL for a
+   * value not in it. The first place a value has is its own.
+   */
+  abstract placeInList(placeInList: PlaceInList, out: Out): string;
+
   /** `tree` as SQL, with the values it binds. */
   write(tree: SqlTree): Written {
     const out: Out = { params: [] };
-    return { sql: writeInsert(this, tree, out), params: out.params };
+    const sql =
+      tree.kind === "insert" ? writeInsert(this, tree, out) : writeSelect(this, tree, out);
+    return { sql, params: out.params };
   }
 
   /**
@@ -63,16 +90,57 @@ export abstract class SqlWriter {
         out.params.push(expr.value);
         return this.placeholder();
       case "column":
-        return expr.table === undefined
-          ? this.quote(expr.column)
-          : `${this.quote(expr.table)}.${this.quote(expr.column)}`;
+        return this.#of(expr.table, this.quote(expr.column));
       case "incoming":
         return this.incoming(expr.column);
       case "raw":
-        return expr.parts
-          .map((part) => (typeof part === "string" ? part : this.expr(part, out)))
-          .join("");
+        return expr.parts.map((part) => this.#rawPart(part, out)).join("");
+      case "allColumns":
+        return this.#of(expr.table, "*");
+      case "asText":
+        return `CAST(${this.expr(expr.value, out)} AS TEXT)`;
+      case "linkedKey":
+        return this.linkedKey(expr, out);
+      case "placeInList":
+        return this.placeInList(expr, out);
     }
+  }
+
+  /** `name` (written) of `table`, or alone. */
+  #of(table: string | undefined, name: string): string {
+    return table === undefined ? name : `${this.quote(table)}.${name}`;
+  }
+
+  /** A fragment's part: its own text, or what it interpolates. */
+  #rawPart(part: string | Expr, out: Out): string {
+    return typeof part === "string" ? part : this.expr(part, out);
+  }
+
+  /** A condition, in parentheses unless it's one comparison. */
+  predicate(predicate: Predicate, out: Out): string {
+    return writePredicate(this, predicate, out);
+  }
+
+  /**
+   * A link's key as it compares with the linked column. A database that compares numbers of any
+   * type or width by their values, as SQLite does, selects it as it is.
+   */
+  linkedKey({ key }: LinkedKey, out: Out): string {
+    return this.expr(key, out);
+  }
+
+  /** ` LIMIT` and ` OFFSET`, each when it's set. */
+  pagination({ limit, offset }: Select, out: Out): string {
+    let sql = "";
+    if (limit !== undefined) sql += ` LIMIT ${this.expr(limit, out)}`;
+    if (offset !== undefined) sql += ` OFFSET ${this.expr(offset, out)}`;
+    return sql;
+  }
+
+  /** A list's placeholder, its `value` (the cells as its database reads them) bound. */
+  bindList(list: ValueList, value: unknown, out: Out): string {
+    out.params.push(list.filtered ? new Filtered(value) : value);
+    return this.placeholder();
   }
 
   /** The new row's `column`, in an upsert's update. */

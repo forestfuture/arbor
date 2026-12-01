@@ -1,10 +1,19 @@
 // A statement as a tree of plain objects, which says what to write and nothing of how a database spells it (ADR-0026): what the compiler builds and a SqlWriter writes.
+import type { AttributeType } from "../metadata.ts";
 
 /** A statement's tree. Every node is a plain readonly object with a `kind`. */
-export type SqlTree = Insert;
+export type SqlTree = Insert | Select;
 
 /** A value in a statement. */
-export type Expr = Param | ColumnRef | Incoming | Raw;
+export type Expr =
+  | Param
+  | ColumnRef
+  | Incoming
+  | Raw
+  | AllColumns
+  | AsText
+  | LinkedKey
+  | PlaceInList;
 
 /** A value bound apart from the SQL, already stored as its column holds it (and maybe `Filtered`). */
 export interface Param {
@@ -32,6 +41,46 @@ export interface Incoming {
 export interface Raw {
   readonly kind: "raw";
   readonly parts: readonly (string | Expr)[];
+}
+
+/** Every column of `table`, or of the statement's one table: its whole row. */
+export interface AllColumns {
+  readonly kind: "allColumns";
+  readonly table?: string;
+}
+
+/** `value` as text: a mixed-type link compares its sides as text (#596). */
+export interface AsText {
+  readonly kind: "asText";
+  readonly value: Expr;
+}
+
+/** A column as its table holds it: what a writer casting it needs to know. */
+export interface StoredColumn {
+  readonly table: string;
+  readonly column: string;
+  readonly storedType: AttributeType;
+}
+
+/**
+ * A link's `key`, of `keyColumn`, selected to compare with `linked`'s column: a key of the same
+ * kind, though a number may be of another type or width (#625).
+ */
+export interface LinkedKey {
+  readonly kind: "linkedKey";
+  readonly key: Expr;
+  readonly keyColumn: StoredColumn;
+  readonly linked: StoredColumn;
+}
+
+/**
+ * `value`'s place in `list`, for `inOrderOf` (#350): earlier cells sort first, a NULL among them
+ * included, and a value not in it is NULL.
+ */
+export interface PlaceInList {
+  readonly kind: "placeInList";
+  readonly value: Expr;
+  readonly list: ValueList;
 }
 
 /** What a bulk row's cell is, as far as a writer reading it from JSON needs to know. */
@@ -100,6 +149,117 @@ export interface Insert {
   readonly rows: Rows;
   readonly conflict?: Conflict;
   readonly returning?: Returning;
+}
+
+/** A value a select lists, and the name it's read back by. */
+export interface SelectItem {
+  readonly value: Expr;
+  readonly alias?: string;
+}
+
+/**
+ * A condition on a row. An `sql` fragment is one in parentheses, so its precedence is its own, as
+ * is every `and`, `or` and `not`.
+ */
+export type Predicate = And | Or | Not | Compare | Between | IsNull | Nothing | InList | Raw;
+
+/** Every term holds; with none, every row does. */
+export interface And {
+  readonly kind: "and";
+  readonly terms: readonly Predicate[];
+}
+
+/** Any term holds. */
+export interface Or {
+  readonly kind: "or";
+  readonly terms: readonly Predicate[];
+}
+
+/** The term doesn't hold. */
+export interface Not {
+  readonly kind: "not";
+  readonly term: Predicate;
+}
+
+/** `left` compared with `right`. */
+export interface Compare {
+  readonly kind: "compare";
+  readonly operator: "=" | ">" | ">=" | "<" | "<=";
+  readonly left: Expr;
+  readonly right: Expr;
+}
+
+/** `value` from `low` to `high`, both included. */
+export interface Between {
+  readonly kind: "between";
+  readonly value: Expr;
+  readonly low: Expr;
+  readonly high: Expr;
+}
+
+/** `value` is NULL. */
+export interface IsNull {
+  readonly kind: "isNull";
+  readonly value: Expr;
+}
+
+/** No row: an empty list, or a value its column can't hold (#81). */
+export interface Nothing {
+  readonly kind: "nothing";
+}
+
+/** `value` is one of `list`'s cells. */
+export interface InList {
+  readonly kind: "inList";
+  readonly value: Expr;
+  readonly list: ValueList;
+}
+
+/**
+ * Cells bound as one value, whatever their number, so any length fits a statement's limits: in
+ * the form its database's writer reads them back from, hidden from `onQuery` when `filtered`
+ * (#83). Bytes are cells JSON can't hold (#20).
+ */
+export interface ValueList {
+  readonly cells: readonly unknown[];
+  readonly isBinary: boolean;
+  readonly filtered: boolean;
+}
+
+/** An order's term: a value, ascending or descending, with its NULLs first or last if given. */
+export interface Ordered {
+  readonly kind: "ordered";
+  readonly value: Expr;
+  readonly direction: "asc" | "desc";
+  readonly nulls?: "first" | "last";
+}
+
+/** What a select is ordered by: a value, or an `sql` fragment that says its own direction. */
+export type OrderTerm = Ordered | Raw;
+
+/**
+ * `SELECT`: its `columns` (`distinct` ones) from `from`, the rows `where` keeps, in `order`, and
+ * the `limit` and `offset` that pick them.
+ */
+export interface Select {
+  readonly kind: "select";
+  readonly distinct: boolean;
+  readonly columns: readonly SelectItem[];
+  readonly from: string;
+  readonly joins: readonly Join[];
+  readonly where?: Predicate;
+  readonly grouping?: Raw;
+  readonly order: readonly OrderTerm[];
+  readonly limit?: Param;
+  readonly offset?: Param;
+}
+
+/** A joined table, by its `alias` when its name is taken, and the conditions that join its rows. */
+export interface Join {
+  readonly kind: "inner" | "leftOuter";
+  readonly table: string;
+  readonly alias?: string;
+  readonly on: readonly Predicate[];
 }
 
 /** A bound value's node. */

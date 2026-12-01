@@ -44,9 +44,9 @@ export async function isEmpty(source: CountSource): Promise<boolean> {
 }
 
 /** Whether any row matches, with one `SELECT 1 … LIMIT 1` in the Relation's page. */
-export async function exists({ query, dialect, runner }: ValueSource): Promise<boolean> {
+export async function exists({ query, writer, runner }: ValueSource): Promise<boolean> {
   const limited = { ...query, limit: atMostOne(query.limit) };
-  return (await runner.rows(() => compileExists(dialect(), limited))).length > 0;
+  return (await runner.rows(() => compileExists(writer(), limited))).length > 0;
 }
 
 /**

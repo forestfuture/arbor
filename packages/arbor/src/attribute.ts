@@ -369,6 +369,11 @@ export class Attribute {
     }
   }
 
+  /** Whether its values are hidden from `onQuery` listeners and errors (#83). */
+  get isFiltered(): boolean {
+    return this.#isHidden();
+  }
+
   /** Whether the attribute's values are hidden from listeners and errors (#83). */
   #isHidden(): boolean {
     return isFiltered(this.#model, this.name);

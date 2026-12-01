@@ -4,6 +4,9 @@ import { d1Adapter } from "../../../packages/arbor/src/adapters/d1/adapter.ts";
 import { D1Driver } from "../../../packages/arbor/src/adapters/d1/driver.ts";
 import { AnyDatabase } from "../../../packages/arbor/src/database.ts";
 import { DatabaseExecutor } from "../../../packages/arbor/src/executor.ts";
+import type { Out } from "../../../packages/arbor/src/sql/sql-writer.ts";
+import { SqliteWriter } from "../../../packages/arbor/src/sql/sqlite/sqlite-writer.ts";
+import type { InList } from "../../../packages/arbor/src/sql/tree.ts";
 import {
   Model,
   NoDatabase,
@@ -14,17 +17,15 @@ import { createTestDatabase, type TestDatabase } from "../../support/d1.ts";
 
 const mark = "/* the other adapter */";
 
-/** D1, as an adapter of another kind: its lists carry `mark`, which D1 reads as a comment. */
-const otherAdapter: Adapter = {
-  ...d1Adapter,
-  dialect: {
-    ...d1Adapter.dialect,
-    inList(column, cells, attribute) {
-      const list = d1Adapter.dialect.inList(column, cells, attribute);
-      return { ...list, sql: `${list.sql} ${mark}` };
-    },
-  },
-};
+/** D1's SQL, with `mark` after each list, which D1 reads as a comment. */
+class MarkedWriter extends SqliteWriter {
+  override inList(inList: InList, out: Out): string {
+    return `${super.inList(inList, out)} ${mark}`;
+  }
+}
+
+/** D1, as an adapter of another kind: its lists carry `mark`. */
+const otherAdapter: Adapter = { ...d1Adapter, writer: new MarkedWriter() };
 
 // Declared by hand: no schema names its binding or its adapter.
 class Account extends Model.define({

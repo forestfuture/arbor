@@ -2,7 +2,7 @@
 import { asStored } from "./normalized-values.ts";
 import { noMatch, type Attribute } from "./attribute.ts";
 import type { CompiledSql } from "./compiler.ts";
-import type { Dialect } from "./dialect.ts";
+import type { SqlWriter } from "./sql/sql-writer.ts";
 import { databaseNow, type Executor } from "./executor.ts";
 import { selectFor, sendTogether, type Rows } from "./load.ts";
 import { hydrate, type Model, type ModelClass } from "./model.ts";
@@ -220,7 +220,7 @@ function planBranch(
   }
   const query = linkedQuery(association, owners, association.all(planning.executor));
   const targets =
-    query && targetsOf(planning.executor.dialect, association, query, { nested: tree });
+    query && targetsOf(planning.executor.writer, association, query, { nested: tree });
   if (hasTooManyBoundValues(owners, targets, planning.executor.adapter.maxBoundValues)) {
     leaveForAfterwards(planning, deferred);
     return;
@@ -311,8 +311,8 @@ function planHopStep(planning: Planning, request: HopRequest): Hop | undefined {
   const { association, owners, ownersAt, base, columns, nested } = request;
   const query = linkedQuery(association, owners, base);
   if (query === undefined) return undefined;
-  const dialect = planning.executor.dialect;
-  const { select, includes } = targetsOf(dialect, association, query, { nested, needed: columns });
+  const { writer } = planning.executor;
+  const { select, includes } = targetsOf(writer, association, query, { nested, needed: columns });
   const position =
     planning.offset + planning.steps.push({ association, ownersAt, select, isHop: true }) - 1;
   let byKey: Map<unknown, Model[]> | undefined;
@@ -495,7 +495,7 @@ function stepFor(
  * scope makes them read-only (#358).
  */
 function targetsOf(
-  dialect: Dialect,
+  writer: SqlWriter,
   association: ResolvedAssociation,
   query: QueryDescription,
   { nested, needed = [] }: { nested: IncludeTree; needed?: readonly string[] },
@@ -505,7 +505,7 @@ function targetsOf(
   // a through association's hop the key the next hop's are matched to it by (#59).
   const columns = query.select && [...query.select, association.targetAttribute, ...needed];
   // Given to the SELECT, so the keys the nested includes need are loaded too.
-  const select = selectFor(dialect, association.target, { ...query, select: columns, includes });
+  const select = selectFor(writer, association.target, { ...query, select: columns, includes });
   return { select, includes, readonly: query.readonly };
 }
 

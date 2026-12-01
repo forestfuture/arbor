@@ -1,9 +1,9 @@
-// Turns a QueryDescription, an update or a delete into SQL text and bound values, with what differs per database from a dialect; and what a compiled statement is: SQL, or a tree its database's writer writes (ADR-0026).
+// Turns a QueryDescription into a select's SQL tree, which its database's writer writes, and an update or a delete into SQL text and bound values; and what a compiled statement is: SQL, or a tree its database's writer writes (ADR-0026).
 import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { Comparison } from "./comparisons.ts";
-import { compileComparison, compileEquality } from "./condition-values.ts";
+import { comparisonOf, equalityOf } from "./condition-values.ts";
 import {
   Either,
   LinkedTo,
@@ -23,12 +23,25 @@ import {
   SafeSql,
 } from "./sql.ts";
 import { writeUntypedValue } from "./conversion.ts";
-import { type Dialect, valueMark } from "./dialect.ts";
+import { valueMark } from "./dialect.ts";
 import { isMixedType } from "./linked-keys.ts";
 import { boundValue } from "./filtering.ts";
-import type { SqlTree } from "./sql/tree.ts";
+import type { SqlWriter } from "./sql/sql-writer.ts";
+import type * as Tree from "./sql/tree.ts";
+import {
+  type Expr,
+  type Join,
+  param,
+  type Predicate,
+  type Raw,
+  type Select,
+  type SelectItem,
+  type SqlTree,
+  type StoredColumn,
+} from "./sql/tree.ts";
 import {
   columnIn,
+  columnOf,
   ownSource,
   quoteIdentifier,
   sourceAt,
@@ -74,17 +87,18 @@ export function querySql({ sql, params }: CompiledSql): QuerySql {
 }
 
 /**
- * What a SELECT lists: SQL the library wrote, never the caller, or the columns of `attributes`
- * (every column when it's undefined), qualified when the query joins.
+ * What a SELECT lists: values the library built, never the caller, or the columns of
+ * `attributes` (every column when it's undefined), qualified when the query joins.
  */
-export type Projection = string | { readonly attributes: readonly string[] | undefined };
+export type Projection =
+  | readonly SelectItem[]
+  | { readonly attributes: readonly string[] | undefined };
 
-/** Where a condition is compiled: the query's tables, the one it's about, and its bound values. */
+/** Where a condition is compiled: the query's tables, and the one it's about. */
 interface Context {
-  readonly dialect: Dialect;
+  readonly writer: SqlWriter;
   readonly tables: Tables;
   readonly source: Source;
-  readonly params: unknown[];
 }
 
 /**
@@ -92,128 +106,148 @@ interface Context {
  * `grouping`, the rows are grouped by the list's first columns, one for each of its terms.
  */
 export function compileSelect(
-  dialect: Dialect,
+  writer: SqlWriter,
   query: QueryDescription,
   projection: Projection = { attributes: query.select },
   grouping?: Grouping,
 ): CompiledSql {
+  return { ...writer.write(selectOf(writer, query, projection, grouping)), model: query.model };
+}
+
+/** `query`'s select: what it lists, its tables, conditions, grouping, order and pagination. */
+function selectOf(
+  writer: SqlWriter,
+  query: QueryDescription,
+  projection: Projection,
+  grouping: Grouping | undefined,
+): Select {
   const tables = tablesOf(query);
-  const context: Context = { dialect, tables, source: tables.own, params: [] };
-  const list =
-    typeof projection === "string" ? projection : columnsIn(tables.own, projection.attributes);
-  let sql = `SELECT ${query.distinct ? "DISTINCT " : ""}${list}`;
-  sql += ` FROM ${tables.own.name}${compileJoins(context)}`;
-  sql += compileWhere(context, query.conditions);
-  if (grouping !== undefined) sql += compileGroupBy(context, grouping);
-  sql += compileOrder(context, query.order);
-  sql += compilePagination(dialect, query, context.params);
-  return { sql, params: context.params, model: query.model };
+  const context: Context = { writer, tables, source: tables.own };
+  return {
+    kind: "select",
+    distinct: query.distinct === true,
+    columns: "attributes" in projection ? columnsOf(tables.own, projection.attributes) : projection,
+    from: tables.own.name,
+    joins: joinsOf(context),
+    ...(query.conditions.length > 0 && { where: allOf(context, query.conditions) }),
+    ...(grouping !== undefined && { grouping: groupByOf(context, grouping) }),
+    order: query.order.map((term) => orderTermOf(context, term)),
+    ...(query.limit !== undefined && { limit: param(query.limit) }),
+    ...(query.offset !== undefined && { offset: param(query.offset) }),
+  };
 }
 
 /** Each joined table's `INNER JOIN` or `LEFT OUTER JOIN`, on its link and its scope's conditions. */
-function compileJoins(context: Context): string {
-  return context.tables.joined
-    .map(({ join, parent, source, alias }) => {
-      const kind = join.kind === "inner" ? "INNER JOIN" : "LEFT OUTER JOIN";
-      const table =
-        quoteIdentifier(join.model.table) + (alias === undefined ? "" : ` ${source.name}`);
-      const sides = linkSides(
-        context.dialect,
-        {
-          column: columnIn(parent, join.ownerAttribute),
-          attribute: attributeFor(parent.model, join.ownerAttribute),
-        },
-        {
-          column: columnIn(source, join.targetAttribute),
-          attribute: attributeFor(join.model, join.targetAttribute),
-        },
-      );
-      let on = `${sides.linked} = ${sides.key}`;
-      if (join.on.length > 0) on += ` AND ${compileAll({ ...context, source }, join.on)}`;
-      return ` ${kind} ${table} ON ${on}`;
-    })
-    .join("");
+function joinsOf(context: Context): Join[] {
+  return context.tables.joined.map(({ join, parent, source, alias }) => {
+    const sides = linkSides(
+      {
+        column: columnOf(parent, join.ownerAttribute),
+        attribute: attributeFor(parent.model, join.ownerAttribute),
+      },
+      {
+        column: columnOf(source, join.targetAttribute),
+        attribute: attributeFor(join.model, join.targetAttribute),
+      },
+    );
+    const on: Predicate[] = [
+      { kind: "compare", operator: "=", left: sides.linked, right: sides.key },
+    ];
+    if (join.on.length > 0) on.push(allOf({ ...context, source }, join.on));
+    const kind = join.kind === "inner" ? "inner" : "leftOuter";
+    return { kind, table: join.model.table, ...(alias !== undefined && { alias }), on };
+  });
 }
 
-/** One side of a link: a quoted column, and its attribute. */
+/** One side of a link: its column, and its attribute. */
 export interface LinkSide {
-  column: string;
+  column: Expr;
   attribute: Attribute;
 }
 
 /**
  * A link's two sides as SQL compares them, `linked`'s column with the `key` selected for it. A
  * mixed-type link compares as text (#596): its integer or uuid side is cast, so text that isn't
- * the key's own text form links to nothing, and no text is parsed as another type.
+ * the key's own text form links to nothing, and no text is parsed as another type. Any other key
+ * is selected as its database compares it with the linked column, across number types (#625).
  */
-function linkSides(
-  dialect: Dialect,
-  linked: LinkSide,
-  key: LinkSide,
-): { linked: string; key: string } {
-  if (isMixedType(key.attribute, linked.attribute))
-    return { linked: asText(linked), key: asText(key) };
+function linkSides(linked: LinkSide, key: LinkSide): { linked: Expr; key: Expr } {
+  if (isMixedType(key.attribute, linked.attribute)) {
+    return { linked: textOf(linked), key: textOf(key) };
+  }
   return {
     linked: linked.column,
-    key: dialect.linkedKey(key.column, key.attribute, linked.attribute),
+    key: {
+      kind: "linkedKey",
+      key: key.column,
+      keyColumn: storedColumn(key.attribute),
+      linked: storedColumn(linked.attribute),
+    },
   };
 }
 
+/** An attribute's column as its table holds it. */
+const storedColumn = ({ table, column, storedType }: Attribute): StoredColumn => ({
+  table,
+  column,
+  storedType,
+});
+
 /** A link's side as text: a text attribute's column as it is, any other's cast. */
-export const asText = ({ column, attribute }: LinkSide) =>
+const textOf = ({ column, attribute }: LinkSide): Expr =>
+  attribute.storedType === "string" ? column : { kind: "asText", value: column };
+
+/** A link's side as text, as SQL: a text attribute's quoted column as it is, any other's cast. */
+export const asText = ({ column, attribute }: { column: string; attribute: Attribute }) =>
   attribute.storedType === "string" ? column : `CAST(${column} AS TEXT)`;
 
-function compileWhere(context: Context, conditions: readonly Condition[]): string {
-  return conditions.length === 0 ? "" : ` WHERE ${compileAll(context, conditions)}`;
-}
-
 /** Conditions ANDed together as one predicate; no conditions matches everything. */
-function compileAll(context: Context, conditions: readonly Condition[]): string {
-  if (conditions.length === 0) return "(1 = 1)";
-  return `(${conditions.map((condition) => compileCondition(context, condition)).join(" AND ")})`;
+function allOf(context: Context, conditions: readonly Condition[]): Predicate {
+  return { kind: "and", terms: conditions.map((condition) => conditionOf(context, condition)) };
 }
 
-/** One condition as a single parenthesized predicate. */
-function compileCondition(context: Context, condition: Condition): string {
-  const { source, params } = context;
+/** One condition as a single predicate. */
+function conditionOf(context: Context, condition: Condition): Predicate {
+  const { source } = context;
   if (condition instanceof Either) {
-    return `(${compileAll(context, condition.left)} OR ${compileAll(context, condition.right)})`;
+    return { kind: "or", terms: [allOf(context, condition.left), allOf(context, condition.right)] };
   }
   if (condition instanceof Negated) {
-    return `(NOT ${compileCondition(context, condition.condition)})`;
+    return { kind: "not", term: conditionOf(context, condition.condition) };
   }
-  if (condition instanceof SafeSql) return `(${compileFragment(condition, source, params)})`;
-  if (condition instanceof LinkedTo) return `(${compileLinkedTo(context, condition)})`;
+  if (condition instanceof SafeSql) return fragmentOf(condition, source);
+  if (condition instanceof LinkedTo) return linkedToOf(context, condition);
   if (condition instanceof JoinedConditions) {
-    return compileAll(
+    return allOf(
       { ...context, source: sourceAt(context.tables, condition.path) },
       condition.conditions,
     );
   }
-  const parts = Object.entries(condition).map(([name, value]) => {
-    const attribute = attributeFor(source.model, name);
-    const column = columnIn(source, name);
+  const terms = Object.entries(condition).map(([name, value]) => {
+    const compared = {
+      column: columnOf(source, name),
+      attribute: attributeFor(source.model, name),
+    };
     return value instanceof Comparison
-      ? compileComparison({ column, attribute }, value, params)
-      : compileEquality(context.dialect, { column, attribute }, value, params);
+      ? comparisonOf(compared, value)
+      : equalityOf(compared, value);
   });
-  return `(${parts.join(" AND ")})`;
+  return { kind: "and", terms };
 }
 
 /**
  * `attr IN (SELECT key FROM … WHERE …)`: the keys of the records `owners` finds. With a limit
  * or offset, its order picks those records; without, it's left out, as it can't change them.
- * The dialect selects the key so it compares with `attr` as a condition would, across key types.
+ * The key is selected so it compares with `attr` as a condition would, across key types.
  */
-function compileLinkedTo(
-  { dialect, source, params }: Context,
+function linkedToOf(
+  { writer, source }: Context,
   { attribute, owners, ownerKey }: LinkedTo,
-): string {
+): Predicate {
   const sides = linkSides(
-    dialect,
-    { column: columnIn(source, attribute), attribute: attributeFor(source.model, attribute) },
+    { column: columnOf(source, attribute), attribute: attributeFor(source.model, attribute) },
     {
-      column: columnIn(ownSource(owners), ownerKey),
+      column: columnOf(ownSource(owners), ownerKey),
       attribute: attributeFor(owners.model, ownerKey),
     },
   );
@@ -221,9 +255,25 @@ function compileLinkedTo(
   const order = limited ? owners.order : [];
   // A distinct() with includes selects every column (a distinct select() can't be preloaded),
   // so the primary key already makes each row distinct: left out, it changes nothing.
-  const inner = compileSelect(dialect, { ...owners, order, distinct: false }, sides.key);
-  params.push(...inner.params);
-  return `${sides.linked} IN (${inner.sql})`;
+  const inner = compileSelect(writer, { ...owners, order, distinct: false }, [
+    { value: sides.key },
+  ]);
+  const linked = writer.expr(sides.linked, { params: [] });
+  return prewritten(`${linked} IN (${inner.sql})`, inner.params);
+}
+
+/** A fragment's SQL, as an opaque part of the tree. */
+function fragmentOf(fragment: SafeSql, source: Source): Raw {
+  const params: unknown[] = [];
+  return prewritten(compileFragment(fragment, source, params), params);
+}
+
+/** SQL already written, with `valueMark` where each of `params` binds, as a tree's part. */
+function prewritten(sql: string, params: readonly unknown[]): Raw {
+  const [first = "", ...rest] = sql.split(valueMark);
+  const parts: (string | Expr)[] = [first];
+  rest.forEach((text, index) => parts.push(param(params[index]), text));
+  return { kind: "raw", parts };
 }
 
 /** An attribute and the value to write to it. */
@@ -283,39 +333,39 @@ function compileSets(
  * LIMIT … OFFSET)`; `1 = 0` for `none()`. Order without a limit, select and includes don't
  * matter to a write.
  */
-function compileTarget(dialect: Dialect, query: QueryDescription, params: unknown[]): string {
+function compileTarget(writer: SqlWriter, query: QueryDescription, params: unknown[]): string {
   if (query.none) return " WHERE 1 = 0";
   const key = columnIn(unqualifiedSource(query.model), query.model.primaryKey);
   if (!hasLimitOrOffset(query) && !isJoining(query)) {
+    if (query.conditions.length === 0) return "";
     const tables = tablesOf(query);
-    return compileWhere({ dialect, tables, source: tables.own, params }, query.conditions);
+    const where = allOf({ writer, tables, source: tables.own }, query.conditions);
+    return ` WHERE ${writer.predicate(where, { params })}`;
   }
-  const inner = compileSelect(
-    dialect,
-    { ...query, distinct: false },
-    columnIn(ownSource(query), query.model.primaryKey),
-  );
+  const inner = compileSelect(writer, { ...query, distinct: false }, [
+    { value: columnOf(ownSource(query), query.model.primaryKey) },
+  ]);
   params.push(...inner.params);
   return ` WHERE ${key} IN (${inner.sql})`;
 }
 
 /** `UPDATE … SET … WHERE …` for every row `query` describes. */
 export function compileUpdateAll(
-  dialect: Dialect,
+  writer: SqlWriter,
   query: QueryDescription,
   changes: readonly Assignment[] | SafeSql,
 ): CompiledSql {
   const params: unknown[] = [];
   const sets = compileSets(query.model, changes, params);
-  const target = compileTarget(dialect, query, params);
+  const target = compileTarget(writer, query, params);
   const sql = `UPDATE ${quoteIdentifier(query.model.table)} SET ${sets}${target}`;
   return { sql, params, model: query.model };
 }
 
 /** `DELETE … WHERE …` for every row `query` describes. */
-export function compileDeleteAll(dialect: Dialect, query: QueryDescription): CompiledSql {
+export function compileDeleteAll(writer: SqlWriter, query: QueryDescription): CompiledSql {
   const params: unknown[] = [];
-  const target = compileTarget(dialect, query, params);
+  const target = compileTarget(writer, query, params);
   const sql = `DELETE FROM ${quoteIdentifier(query.model.table)}${target}`;
   return { sql, params, model: query.model };
 }
@@ -333,24 +383,30 @@ export function compileDelete(model: ModelClass<Model>, storedKey: unknown): Com
 }
 
 /**
- * A whole row: `*`, or the declared columns when the Model ignores some of its table's (not its
- * virtual attributes, which have none, #356).
+ * The attributes a whole row reads: none, meaning `*`, or the declared ones when the Model
+ * ignores some of its table's columns (not its virtual attributes, which have none, #356).
  */
-function allColumns(source: Source): string {
-  if (isIgnoringColumns(source.model)) {
-    const columns = [...source.model.attributeDefinitions].filter(([, { virtual }]) => !virtual);
-    return columnsIn(
-      source,
-      columns.map(([name]) => name),
-    );
-  }
-  return source.qualified ? `${source.name}.*` : "*";
+function wholeRow(model: ModelClass<Model>): readonly string[] | undefined {
+  if (!isIgnoringColumns(model)) return undefined;
+  return [...model.attributeDefinitions]
+    .filter(([, { virtual }]) => !virtual)
+    .map(([name]) => name);
 }
 
-/** The columns of `source`'s `attributes`, or its whole row. */
+/** The columns of `source`'s `attributes`, or its whole row, as SQL. */
 function columnsIn(source: Source, attributes: readonly string[] | undefined): string {
-  if (attributes === undefined) return allColumns(source);
-  return attributes.map((name) => columnIn(source, name)).join(", ");
+  const names = attributes ?? wholeRow(source.model);
+  if (names === undefined) return source.qualified ? `${quoteIdentifier(source.name)}.*` : "*";
+  return names.map((name) => columnIn(source, name)).join(", ");
+}
+
+/** The columns of `source`'s `attributes`, or its whole row, as a select lists them. */
+function columnsOf(source: Source, attributes: readonly string[] | undefined): SelectItem[] {
+  const names = attributes ?? wholeRow(source.model);
+  if (names === undefined) {
+    return [{ value: { kind: "allColumns", ...(source.qualified && { table: source.name }) } }];
+  }
+  return names.map((name) => ({ value: columnOf(source, name) }));
 }
 
 /**
@@ -360,20 +416,20 @@ function columnsIn(source: Source, attributes: readonly string[] | undefined): s
  * limit or offset too, the limit and offset pick from the distinct values.
  */
 export function compileCount(
-  dialect: Dialect,
+  writer: SqlWriter,
   query: QueryDescription,
   attribute?: string,
 ): CompiledSql {
   const toCount = queryToCount(query);
-  if (attribute === undefined) return countOver(compileSelect(dialect, toCount), "*");
+  if (attribute === undefined) return countOver(compileSelect(writer, toCount), "*");
   const column = columnIn(unqualifiedSource(query.model), attribute);
   if (query.distinct && hasLimitOrOffset(query)) {
     // The limit and offset pick from the distinct values, the ones
     // `pluck(attr)` returns, and the non-null ones are counted (#250). A `DISTINCT` on the
     // outer `COUNT` would count what's left of every row.
-    return countOver(compileSelect(dialect, toCount, { attributes: [attribute] }), column);
+    return countOver(compileSelect(writer, toCount, { attributes: [attribute] }), column);
   }
-  const inner = compileSelect(dialect, { ...toCount, select: undefined, distinct: false });
+  const inner = compileSelect(writer, { ...toCount, select: undefined, distinct: false });
   return countOver(inner, query.distinct ? `DISTINCT ${column}` : column);
 }
 
@@ -395,24 +451,19 @@ export type Calculation = keyof typeof AGGREGATES;
  * rows. A sum of no rows is 0.
  */
 export function compileCalculation(
-  dialect: Dialect,
+  writer: SqlWriter,
   query: QueryDescription,
   calculation: Calculation,
   operand: string | SafeSql,
 ): CompiledSql {
-  // The fragment's values come first, as its SQL does.
-  const params: unknown[] = [];
-  const expression = compileOperand(ownSource(query), operand, params);
   const toCalculate = { ...queryToCount(query), select: undefined };
-  const alias = quoteIdentifier(valuesAlias(query.model));
-  const inner = compileSelect(dialect, toCalculate, `${expression} AS ${alias}`);
-  const aggregate = `${AGGREGATES[calculation]}(${alias})`;
+  const alias = valuesAlias(query.model);
+  const inner = compileSelect(writer, toCalculate, [
+    { value: operandOf(ownSource(query), operand), alias },
+  ]);
+  const aggregate = `${AGGREGATES[calculation]}(${quoteIdentifier(alias)})`;
   const value = calculation === "sum" ? `COALESCE(${aggregate}, 0)` : aggregate;
-  return {
-    ...inner,
-    sql: `SELECT ${value} AS value FROM (${inner.sql}) AS calculated`,
-    params: [...params, ...inner.params],
-  };
+  return { ...inner, sql: `SELECT ${value} AS value FROM (${inner.sql}) AS calculated` };
 }
 
 /** What a Relation is grouped by (#345): its terms, in order, and the groups `having` keeps. */
@@ -424,21 +475,20 @@ export interface Grouping {
 
 /**
  * `GROUP BY` the list's first columns, by position, one for each term, then `HAVING` each of
- * `having`'s fragments, with their values appended to `params`.
+ * `having`'s fragments.
  */
-function compileGroupBy({ source, params }: Context, { terms, having }: Grouping): string {
+function groupByOf({ source }: Context, { terms, having }: Grouping): Raw {
+  const params: unknown[] = [];
   let sql = ` GROUP BY ${terms.map((_, index) => index + 1).join(", ")}`;
-  if (having.length === 0) return sql;
+  if (having.length === 0) return prewritten(sql, params);
   const kept = having.map((fragment) => `(${compileFragment(fragment, source, params)})`);
   sql += ` HAVING ${kept.join(" AND ")}`;
-  return sql;
+  return prewritten(sql, params);
 }
 
-/** An attribute's column, or a fragment's SQL with its values appended to `params`. */
-function compileOperand(source: Source, operand: string | SafeSql, params: unknown[]): string {
-  return operand instanceof SafeSql
-    ? compileFragment(operand, source, params)
-    : columnIn(source, operand);
+/** An attribute's column, or a fragment's SQL. */
+function operandOf(source: Source, operand: string | SafeSql): Expr {
+  return operand instanceof SafeSql ? fragmentOf(operand, source) : columnOf(source, operand);
 }
 
 /** A grouped calculation: `count`, or a calculation of an attribute or a fragment. */
@@ -460,27 +510,28 @@ function isExtreme(operation: GroupedCalculation["operation"]): boolean {
  * is 0.
  */
 export function compileGrouped(
-  dialect: Dialect,
+  writer: SqlWriter,
   query: QueryDescription,
   grouping: Grouping,
   { operation, operand }: GroupedCalculation,
 ): CompiledSql {
-  // The SELECT list's values come first, as its SQL does.
-  const params: unknown[] = [];
   const own = ownSource(query);
-  const keys = grouping.terms.map(
-    (term, index) =>
-      `${compileOperand(own, term, params)} AS ${quoteIdentifier(keyAlias(query.model, index))}`,
-  );
-  const aggregated = operand === undefined ? "*" : compileOperand(own, operand, params);
+  const keys = grouping.terms.map((term, index) => ({
+    value: operandOf(own, term),
+    alias: keyAlias(query.model, index),
+  }));
+  const params: unknown[] = [];
+  const aggregated = operand === undefined ? "*" : writer.expr(operandOf(own, operand), { params });
   // After distinct(), each distinct value counts once; extremes don't change.
   const distinct = query.distinct && operand !== undefined && !isExtreme(operation);
   const aggregate = `${operation === "count" ? "COUNT" : AGGREGATES[operation]}(${distinct ? "DISTINCT " : ""}${aggregated})`;
   const value = operation === "sum" ? `COALESCE(${aggregate}, 0)` : aggregate;
-  const projection = [...keys, `${value} AS ${quoteIdentifier(valuesAlias(query.model))}`];
+  const projection = [
+    ...keys,
+    { value: prewritten(value, params), alias: valuesAlias(query.model) },
+  ];
   const ungrouped = { ...query, select: undefined, distinct: false };
-  const inner = compileSelect(dialect, ungrouped, projection.join(", "), grouping);
-  return { ...inner, params: [...params, ...inner.params] };
+  return compileSelect(writer, ungrouped, projection, grouping);
 }
 
 /**
@@ -527,60 +578,42 @@ function queryToCount(query: QueryDescription): QueryDescription {
  * `DISTINCT 1` would make the matches one row, which an offset skips, so a distinct query with
  * an offset keeps its own select list: the rows `toArray()` reads (#222).
  */
-export function compileExists(dialect: Dialect, query: QueryDescription): CompiledSql {
+export function compileExists(writer: SqlWriter, query: QueryDescription): CompiledSql {
   const unordered = { ...query, order: [] };
-  if (query.distinct && query.offset !== undefined) return compileSelect(dialect, unordered);
-  return compileSelect(dialect, unordered, "1");
-}
-
-function compileOrder(context: Context, order: readonly OrderTerm[]): string {
-  if (order.length === 0) return "";
-  return ` ORDER BY ${order.map((term) => compileOrderTerm(context, term)).join(", ")}`;
+  if (query.distinct && query.offset !== undefined) return compileSelect(writer, unordered);
+  return compileSelect(writer, unordered, [{ value: prewritten("1", []) }]);
 }
 
 /** One ORDER BY term, a joined Model's on its join's table. */
-function compileOrderTerm(context: Context, term: OrderTerm): string {
-  const { source, params, tables } = context;
+function orderTermOf(context: Context, term: OrderTerm): Tree.OrderTerm {
+  const { source, tables } = context;
   if (term instanceof JoinedOrder) {
-    return compileOrderTerm({ ...context, source: sourceAt(tables, term.path) }, term.term);
+    return orderTermOf({ ...context, source: sourceAt(tables, term.path) }, term.term);
   }
-  if (term instanceof SafeSql) return compileFragment(term, source, params);
+  if (term instanceof SafeSql) return fragmentOf(term, source);
   const { attribute, direction, nulls } = term;
-  const column = columnIn(source, attribute);
-  const sorted =
-    term.inOrderOf === undefined ? column : placeInList(context, attribute, term.inOrderOf);
-  return `${sorted} ${direction.toUpperCase()}${nulls ? ` NULLS ${nulls.toUpperCase()}` : ""}`;
+  const value =
+    term.inOrderOf === undefined
+      ? columnOf(source, attribute)
+      : placeInListOf(source, attribute, term.inOrderOf);
+  return { kind: "ordered", value, direction, ...(nulls !== undefined && { nulls }) };
 }
 
 /**
  * `column`'s place among `values` (#350), bound as one list: each converted and normalized as a
  * condition's value is (#354), and those that can't be left out, as a list condition leaves them out.
  */
-function placeInList(
-  { dialect, source, params }: Context,
-  name: string,
-  values: readonly unknown[],
-): string {
+function placeInListOf(source: Source, name: string, values: readonly unknown[]): Expr {
   // Qualified, so a column the list's own rows have (json_each's `id`) still names the table's.
-  const column = columnIn({ ...source, qualified: true }, name);
+  const column = columnOf({ ...source, qualified: true }, name);
   const attribute = attributeFor(source.model, name);
   const cells = values
     .map((value) =>
       value === null ? null : attribute.conditionCell(attribute.normalizedCondition(value)),
     )
     .filter((cell) => cell !== noMatch);
-  const list = dialect.placeInList(column, cells, attribute);
-  attribute.bindCells(params, list.value);
-  return list.sql;
-}
-
-function compilePagination(
-  dialect: Dialect,
-  { limit, offset }: QueryDescription,
-  params: unknown[],
-): string {
-  if (limit === undefined && offset === undefined) return "";
-  return dialect.pagination(limit, offset, params);
+  const list = { cells, isBinary: attribute.isBinary, filtered: attribute.isFiltered };
+  return { kind: "placeInList", value: column, list };
 }
 
 /** Appends the fragment's values to `params` and returns its SQL text. */

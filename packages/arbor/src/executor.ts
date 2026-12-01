@@ -4,6 +4,7 @@ import { type Compiled, type CompiledSql, isCompiledSql } from "./compiler.ts";
 import type { Adapter } from "./adapter.ts";
 import { translateConstraintError } from "./constraints.ts";
 import { type Dialect, withPlaceholders } from "./dialect.ts";
+import type { SqlWriter } from "./sql/sql-writer.ts";
 import type { Driver, StatementResult } from "./driver.ts";
 import { IncompatibleRelation, TooManyBoundValues } from "./errors.ts";
 import type { ModelClass } from "./model.ts";
@@ -68,6 +69,8 @@ export interface Executor {
   readonly adapter: Adapter;
   /** How its database writes the SQL the compiler can't share. */
   readonly dialect: Dialect;
+  /** Writes the statements the compiler builds as trees in its database's SQL (ADR-0026). */
+  readonly writer: SqlWriter;
   /** Runs one statement and resolves to its rows. */
   all(query: Compiled): Promise<Record<string, unknown>[]>;
   /** Runs one statement for its effect and resolves to its result. */
@@ -119,6 +122,10 @@ export class DatabaseExecutor implements Executor {
 
   get dialect(): Dialect {
     return this.adapter.dialect;
+  }
+
+  get writer(): SqlWriter {
+    return this.adapter.writer;
   }
 
   async [resolve](): Promise<DatabaseExecutor> {
@@ -341,6 +348,10 @@ abstract class ForwardingExecutor implements Executor {
 
   get dialect(): Dialect {
     return this.adapter.dialect;
+  }
+
+  get writer(): SqlWriter {
+    return this.adapter.writer;
   }
 
   abstract [resolve](): Promise<DatabaseExecutor>;

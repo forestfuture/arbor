@@ -1,61 +1,67 @@
-// An attribute's condition as SQL (ADR-0018): equality with a value, NULL or a list, and comparisons, their values converted as the attribute's and bound.
+// An attribute's condition as a SQL tree: equality with a value, NULL or a list, and comparisons, their values converted as the attribute's and bound.
 import { type Attribute, noMatch } from "./attribute.ts";
 import { type Comparison, comparisonParts, type Operator } from "./comparisons.ts";
-import { type Dialect, valueMark } from "./dialect.ts";
+import { type Expr, param, type Predicate } from "./sql/tree.ts";
 
-/** `attr >= ?`, `attr BETWEEN ? AND ?`, …, with the values converted like the attribute's. */
-export function compileComparison(
-  { column, attribute }: { column: string; attribute: Attribute },
-  comparison: Comparison,
-  params: unknown[],
-): string {
+/** A condition's column, and its attribute. */
+export interface Compared {
+  readonly column: Expr;
+  readonly attribute: Attribute;
+}
+
+/** `attr >= value`, `attr BETWEEN low AND high`, …, with the values converted like the attribute's. */
+export function comparisonOf({ column, attribute }: Compared, comparison: Comparison): Predicate {
   const { operator, values } = comparison[comparisonParts];
   const stored = values.map((value) => attribute.conditionCell(value));
   if (stored.includes(noMatch)) return NOTHING;
-  attribute.bindCells(params, ...stored);
-  return COMPARISON_SQL[operator](column);
+  const [first, second] = stored.map((cell) => param(attribute.boundCell(cell)));
+  return COMPARISONS[operator](column, first!, second!);
 }
 
 /**
  * A condition that matches no row: an empty list, or a value that can't be cast (#81), so a
  * value from a URL is never an error or a NULL match.
  */
-const NOTHING = "1 = 0";
+const NOTHING: Predicate = { kind: "nothing" };
 
-/** Each comparison's SQL for a quoted column; values are bound in order. */
-const COMPARISON_SQL: Record<Operator, (column: string) => string> = {
-  ">": (column) => `${column} > ${valueMark}`,
-  ">=": (column) => `${column} >= ${valueMark}`,
-  "<": (column) => `${column} < ${valueMark}`,
-  "<=": (column) => `${column} <= ${valueMark}`,
-  between: (column) => `${column} BETWEEN ${valueMark} AND ${valueMark}`,
-  betweenExcludingEnd: (column) => `(${column} >= ${valueMark} AND ${column} < ${valueMark})`,
+/** `left operator right`. */
+const compare = (operator: "=" | ">" | ">=" | "<" | "<=", left: Expr, right: Expr): Predicate => ({
+  kind: "compare",
+  operator,
+  left,
+  right,
+});
+
+/** Each comparison of a column with its values, in order. */
+const COMPARISONS: Record<Operator, (column: Expr, first: Expr, second: Expr) => Predicate> = {
+  ">": (column, value) => compare(">", column, value),
+  ">=": (column, value) => compare(">=", column, value),
+  "<": (column, value) => compare("<", column, value),
+  "<=": (column, value) => compare("<=", column, value),
+  between: (column, low, high) => ({ kind: "between", value: column, low, high }),
+  betweenExcludingEnd: (column, low, high) => ({
+    kind: "and",
+    terms: [compare(">=", column, low), compare("<", column, high)],
+  }),
 };
 
 /** `attr = value`, with NULL and arrays (IN) handled the way the contract specifies. */
-export function compileEquality(
-  dialect: Dialect,
-  { column, attribute }: { column: string; attribute: Attribute },
-  value: unknown,
-  params: unknown[],
-): string {
-  if (value === null) return `${column} IS NULL`;
+export function equalityOf({ column, attribute }: Compared, value: unknown): Predicate {
+  if (value === null) return { kind: "isNull", value: column };
   if (!Array.isArray(value)) {
     const stored = attribute.conditionCell(value);
     if (stored === noMatch) return NOTHING;
-    attribute.bindCells(params, stored);
-    return `${column} = ${valueMark}`;
+    return compare("=", column, param(attribute.boundCell(stored)));
   }
   const present = value
     .filter((item) => item !== null)
     .map((item) => attribute.conditionCell(item))
     .filter((item) => item !== noMatch);
-  const parts: string[] = [];
+  const terms: Predicate[] = [];
   if (present.length > 0) {
-    const list = dialect.inList(column, present, attribute);
-    attribute.bindCells(params, list.value);
-    parts.push(list.sql);
+    const list = { cells: present, isBinary: attribute.isBinary, filtered: attribute.isFiltered };
+    terms.push({ kind: "inList", value: column, list });
   }
-  if (value.includes(null)) parts.push(`${column} IS NULL`);
-  return parts.length > 0 ? `(${parts.join(" OR ")})` : NOTHING;
+  if (value.includes(null)) terms.push({ kind: "isNull", value: column });
+  return terms.length > 0 ? { kind: "or", terms } : NOTHING;
 }
