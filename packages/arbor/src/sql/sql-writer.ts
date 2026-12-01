@@ -171,7 +171,12 @@ export abstract class SqlWriter {
   returning(returning: Returning | undefined): string {
     if (returning === undefined) return "";
     if (returning.kind === "row") return " RETURNING *";
-    return ` RETURNING ${returning.columns.map((column) => this.quote(column)).join(", ")}`;
+    return ` RETURNING ${this.quotedList(returning.columns)}`;
+  }
+
+  /** Columns' names, quoted and listed: `"a", "b"`. */
+  quotedList(columns: readonly string[]): string {
+    return columns.map((column) => this.quote(column)).join(", ");
   }
 
   /** ` LIMIT` and ` OFFSET`, each when it's set. */

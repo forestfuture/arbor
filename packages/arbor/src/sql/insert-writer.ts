@@ -13,7 +13,7 @@ export function writeInsert(writer: SqlWriter, insert: Insert, out: Out): string
 /** The columns and where their rows come from: one row's values, or rows read from JSON. */
 function writeRows(writer: SqlWriter, { table, columns, rows }: Insert, out: Out): string {
   if (rows.kind === "defaultValues") return "DEFAULT VALUES";
-  const list = `(${quotedList(writer, columns)})`;
+  const list = `(${writer.quotedList(columns)})`;
   if (rows.kind === "values") {
     return `${list} VALUES (${rows.values.map((value) => writer.expr(value, out)).join(", ")})`;
   }
@@ -30,7 +30,7 @@ function writeRows(writer: SqlWriter, { table, columns, rows }: Insert, out: Out
 function writeConflict(writer: SqlWriter, { table, conflict }: Insert, out: Out): string {
   if (conflict === undefined) return "";
   if (conflict.kind === "skip") return " ON CONFLICT DO NOTHING";
-  const target = quotedList(writer, conflict.target);
+  const target = writer.quotedList(conflict.target);
   if (conflict.sets.length === 0) return ` ON CONFLICT (${target}) DO NOTHING`;
   const written = conflict.sets.map(
     (set) => `${writer.quote(set.column)} = ${writer.setValue(set.value, out)}`,
@@ -70,9 +70,4 @@ function writeOwnedBy(
     return `${clashing} = ${writer.expr({ kind: "incoming", column }, out)}`;
   });
   return ` WHERE ${same.join(" AND ")}`;
-}
-
-/** Columns' names, quoted and listed: `"a", "b"`. */
-function quotedList(writer: SqlWriter, columns: readonly string[]): string {
-  return columns.map((column) => writer.quote(column)).join(", ");
 }
