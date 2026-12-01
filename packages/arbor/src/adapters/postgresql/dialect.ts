@@ -1,8 +1,5 @@
-// Postgres's SQL: numbered placeholders, lists as arrays, and bulk rows read into the table's own column types.
+// Postgres's SQL: numbered placeholders, lists as arrays, and keys of other number types compared.
 import { type Attribute, type Dialect, valueMark } from "@forestfuture/arbor/adapter";
-
-/** A text literal, as an escape string, so it reads the same whatever `standard_conforming_strings` is. */
-const literal = (text: string) => `E'${text.replaceAll("\\", "\\\\").replaceAll("'", "''")}'`;
 
 /**
  * The magnitudes a binary floating-point type's cast accepts, as powers of 2: those that round to
@@ -146,39 +143,6 @@ function linkedWidth(key: string, keyAttribute: Attribute, linked: Attribute): s
 /** A quoted identifier; embedded double quotes are doubled. */
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
-/** A function call takes at most 100 arguments: 50 key and value pairs to an object. */
-const pairsPerObject = 50;
-
-/** One JSON object of `pairs`, joined from as many `jsonb_build_object` calls as they need. */
-function jsonObject(pairs: readonly string[]): string {
-  const parts: string[] = [];
-  for (let start = 0; start < pairs.length; start += pairsPerObject) {
-    parts.push(`jsonb_build_object(${pairs.slice(start, start + pairsPerObject).join(", ")})`);
-  }
-  return parts.join(" || ");
-}
-
-/**
- * An attribute's cell in a bulk row: bytes are hex text in the JSON (#20), read as `bytea`,
- * whose JSON form (`"\\x0102"`) the row reads back as bytes.
- */
-function rowCell(table: string, { column, isJson, isBinary }: Attribute, index: number): string {
-  if (isBinary) return `to_jsonb(decode(cells ->> ${index}, 'hex'))`;
-  return isJson ? jsonCell(table, column, index) : `cells -> ${index}`;
-}
-
-/**
- * A json attribute's cell, which is its JSON's text: read as JSON for a json or jsonb column,
- * which would otherwise keep it as a JSON string, and kept as that text for any other column.
- */
-function jsonCell(table: string, column: string, index: number): string {
-  const type = `pg_typeof(${noRowOf(table, quoted(column))})`;
-  return (
-    `CASE WHEN ${type} IN ('json'::regtype, 'jsonb'::regtype) ` +
-    `THEN (cells ->> ${index})::jsonb ELSE cells -> ${index} END`
-  );
-}
-
 export const postgres: Dialect = {
   placeholder: (index) => `$${index}`,
   inList: (column, cells) => ({ sql: `${column} = ANY(${valueMark})`, value: [...cells] }),
@@ -220,11 +184,6 @@ export const postgres: Dialect = {
       },
     ];
   },
-  /** `json` has no equality operator, so a json attribute's values are compared as text. */
-  sameValue(left, right, { isJson }) {
-    if (isJson) return `CAST(${left} AS TEXT) IS NOT DISTINCT FROM CAST(${right} AS TEXT)`;
-    return `${left} IS NOT DISTINCT FROM ${right}`;
-  },
   /**
    * The removal returns a row for each row it removed, which the counters' UPDATEs count, and the
    * statement selects how many as `removed`: a COUNT sent before it could miss a row another
@@ -237,25 +196,6 @@ export const postgres: Dialect = {
       sql: `WITH removed AS (${removal.sql} RETURNING 1), ${ctes.join(", ")} SELECT COUNT(*) AS removed FROM removed`,
       params: [...removal.params, ...counted.flatMap(({ params }) => params)],
       model: removal.model,
-    };
-  },
-  /**
-   * Each row's cells become an object of its columns, read into a record of `table`, so every
-   * value converts to its column's own type as an insert's would. The record's type is a row of
-   * `table` that a query finds none of. COALESCE makes `table.*` an expression, which is the
-   * table's whole row: alone it would be its columns, and a bare `table` would be a column of
-   * that name, should the table have one.
-   */
-  bulkRows(table, attributes) {
-    const pairs = attributes.map((attribute, index) => {
-      return `${literal(attribute.column)}, ${rowCell(table, attribute, index)}`;
-    });
-    const emptyRow = noRowOf(table, `COALESCE(${table}.*)`);
-    return {
-      select: attributes.map(({ column }) => `row.${quoted(column)}`).join(", "),
-      from:
-        `jsonb_array_elements(${valueMark}::jsonb) AS cells, ` +
-        `jsonb_populate_record(${emptyRow}, ${jsonObject(pairs)}) AS row`,
     };
   },
 };

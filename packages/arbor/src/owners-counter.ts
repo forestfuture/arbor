@@ -1,6 +1,6 @@
 // A hasMany's counter caches on its owner (#61): the counters its records' belongsTos keep there, the one it reads, what removing records through it counts out, and resetCounters.
 import { attributeFor } from "./attribute.ts";
-import { compileCount } from "./compiler.ts";
+import { compileCount, isCompiledSql } from "./compiler.ts";
 import { touchAssignments } from "./counters.ts";
 import {
   addToCount,
@@ -105,7 +105,7 @@ export function countedOut(
   const [removal] = queries;
   const { dialect } = executor;
   const isOneStatement = queries.length === 1 && !isOwnRecord(owner, association);
-  if (dialect.countedRemoval !== undefined && isOneStatement && removal) {
+  if (dialect.countedRemoval !== undefined && isOneStatement && removal && isCompiledSql(removal)) {
     const counted = dialect.countedRemoval(removal, (removedCount) =>
       decrements({ sql: `- ${removedCount}`, params: [] }),
     );

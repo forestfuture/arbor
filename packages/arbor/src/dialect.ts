@@ -34,11 +34,6 @@ export interface Dialect {
   /** `limit` and `offset`, at least one of them set, as this database writes them, their values added to `params`. */
   pagination(limit: number | undefined, offset: number | undefined, params: unknown[]): string;
   /**
-   * Where a bulk insert into `table` (quoted) reads its rows of `attributes`, from one bound JSON
-   * value: its SELECT list and FROM.
-   */
-  bulkRows(table: string, attributes: readonly Attribute[]): { select: string; from: string };
-  /**
    * The most UTF-8 bytes one bound value may hold, when the database caps it: a bulk write whose
    * rows would pass it is sent as several statements, in one atomic batch (#392).
    */
@@ -57,12 +52,6 @@ export interface Dialect {
    * result first.
    */
   staleGuard(write: CompiledSql, marker: string): CompiledSql[];
-  /**
-   * Whether `left` and `right` (SQL, of `attribute`) hold the same value, NULL the same as NULL:
-   * `IS NOT DISTINCT FROM` without it. An upsert keeps a clashing row's `updatedAt` when it
-   * is (#36).
-   */
-  sameValue?(left: string, right: string, attribute: Attribute): string;
   /**
    * A bulk removal (a DELETE, or an UPDATE nullifying a key) and the counter caches it changes
    * (#61), as one statement: `decrements` writes the counters' UPDATEs, given SQL counting the rows

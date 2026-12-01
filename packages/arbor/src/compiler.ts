@@ -26,6 +26,7 @@ import { writeUntypedValue } from "./conversion.ts";
 import { type Dialect, valueMark } from "./dialect.ts";
 import { isMixedType } from "./linked-keys.ts";
 import { boundValue } from "./filtering.ts";
+import type { SqlTree } from "./sql/tree.ts";
 import {
   columnIn,
   ownSource,
@@ -42,6 +43,23 @@ export interface CompiledSql {
   sql: string;
   params: unknown[];
   model: ModelClass<Model>;
+}
+
+/**
+ * A statement compiled as a tree, which its database's writer writes when the statement is sent:
+ * a record's insert is compiled before its database is known (ADR-0026).
+ */
+export interface CompiledTree {
+  tree: SqlTree;
+  model: ModelClass<Model>;
+}
+
+/** A compiled statement: its SQL, or its tree for the database's writer to write. */
+export type Compiled = CompiledSql | CompiledTree;
+
+/** Whether `compiled` is SQL already, which a dialect can wrap in more SQL. */
+export function isCompiledSql(compiled: Compiled): compiled is CompiledSql {
+  return !("tree" in compiled);
 }
 
 /** What `toSql()` shows: a query's SQL, with its values bound apart from it (ADR-0006). */
@@ -210,42 +228,6 @@ function compileLinkedTo(
 
 /** An attribute and the value to write to it. */
 export type Assignment = readonly [attribute: string, value: unknown];
-
-/**
- * `INSERT … RETURNING` the row (`*`, or the declared columns) for the given attribute values, or
- * `DEFAULT VALUES` for none. `returning` names the attributes to return instead; none sends no
- * `RETURNING`.
- */
-export function compileInsert(
-  model: ModelClass<Model>,
-  assignments: readonly Assignment[],
-  returning?: readonly string[],
-): CompiledSql {
-  const table = quoteIdentifier(model.table);
-  const returned = compileReturning(model, returning);
-  if (assignments.length === 0) {
-    return { sql: `INSERT INTO ${table} DEFAULT VALUES${returned}`, params: [], model };
-  }
-  const attributes = assignments.map(([name]) => attributeFor(model, name));
-  const params: unknown[] = [];
-  const values = compileValues(
-    attributes,
-    assignments.map(([, value]) => value),
-    params,
-  );
-  return { sql: `INSERT INTO ${table} ${values}${returned}`, params, model };
-}
-
-/** `("col", …) VALUES (?, …)`: one row of `attributes`' values, each bound as itself. */
-export function compileValues(
-  attributes: readonly Attribute[],
-  values: readonly unknown[],
-  params: unknown[],
-): string {
-  const columns = attributes.map(({ column }) => quoteIdentifier(column)).join(", ");
-  for (const [index, attribute] of attributes.entries()) attribute.bind(params, values[index]);
-  return `(${columns}) VALUES (${attributes.map(() => valueMark).join(", ")})`;
-}
 
 /** ` RETURNING` the whole row, or the columns of `attributes`, or nothing when there are none. */
 export function compileReturning(

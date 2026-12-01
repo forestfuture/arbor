@@ -13,7 +13,8 @@ import { requireKnownContexts } from "./listed-contexts.ts";
 import { newPass, whileValidating, type ValidationPass } from "./validation-pass.ts";
 import { enumValidations } from "./enum-values.ts";
 import { filteredValues, shownKey } from "./filtering.ts";
-import { compileDelete, compileInsert, compileSelect, compileUpdate } from "./compiler.ts";
+import { compileDelete, compileSelect, compileUpdate } from "./compiler.ts";
+import { compileInsert } from "./insert-trees.ts";
 import { autosavedAfter, savingGroups } from "./autosave.ts";
 import {
   assemble,

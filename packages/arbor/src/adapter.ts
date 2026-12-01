@@ -1,6 +1,7 @@
 // What the core needs from a kind of database besides sending statements: its SQL and limits, reading its errors, and finding a Model's database.
 import type { AnyDatabase } from "./database.ts";
 import type { Dialect } from "./dialect.ts";
+import type { SqlWriter } from "./sql/sql-writer.ts";
 
 /** What a database's error says about a constraint that failed. */
 export interface ConstraintFailure {
@@ -26,6 +27,8 @@ export interface Adapter {
   /** What the database is called in messages. */
   readonly name: string;
   readonly dialect: Dialect;
+  /** Writes the statements the compiler builds as trees in the database's SQL (ADR-0026). */
+  readonly writer: SqlWriter;
   /** The most values one statement can bind. */
   readonly maxBoundValues: number;
   /** What `error` says failed, or undefined when it isn't a constraint failure. */

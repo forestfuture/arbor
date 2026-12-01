@@ -1,6 +1,6 @@
 // Statement: a bulk write (`insert`, `updateAll`, …) built to run on its own or in a batch, with any statements sent before it whose results aren't its own (a counter cache's, #61), and what runs once it's written.
-import { compileInsertRows, type Conflict } from "./bulk-insert-sql.ts";
-import { compileInsert, type Assignment, type CompiledSql } from "./compiler.ts";
+import { compileInsert, compileInsertRows, type Conflict } from "./insert-trees.ts";
+import type { Assignment, Compiled } from "./compiler.ts";
 import type { StatementResult } from "./driver.ts";
 import type { Executor } from "./executor.ts";
 import { attributeFor } from "./attribute.ts";
@@ -44,11 +44,11 @@ const noRows: RowReader = () => [];
 export class Statement<Row = never> {
   declare readonly [rowType]?: Row;
   readonly #executor: Executor;
-  readonly #queries: readonly CompiledSql[];
+  readonly #queries: readonly Compiled[];
   readonly #landed: (results: readonly StatementResult[]) => void;
   readonly #rows: RowReader;
   /** Queries sent before its own, in the same batch, whose results aren't its own (#61). */
-  #preceding: readonly CompiledSql[] = [];
+  #preceding: readonly Compiled[] = [];
   /** How many rows its own queries' results say it changed (#61): their `rowsAffected` sum. */
   #affected: (results: readonly StatementResult[]) => number = rowsAffectedOf;
 
@@ -60,7 +60,7 @@ export class Statement<Row = never> {
    */
   constructor(
     executor: Executor,
-    queries: readonly CompiledSql[],
+    queries: readonly Compiled[],
     landed: (results: readonly StatementResult[]) => void = () => {},
     rows: RowReader = noRows,
   ) {
@@ -77,7 +77,7 @@ export class Statement<Row = never> {
    */
   get [statementParts](): {
     executor: Executor;
-    queries: readonly CompiledSql[];
+    queries: readonly Compiled[];
     landed: (results: readonly StatementResult[]) => void;
     resultOf: (results: readonly StatementResult[]) => WriteResult<Row>;
   } {
@@ -97,7 +97,7 @@ export class Statement<Row = never> {
    * with its own queries' results.
    */
   precededBy(
-    preceding: readonly CompiledSql[],
+    preceding: readonly Compiled[],
     landed: (results: readonly StatementResult[]) => void,
   ): Statement<Row> {
     const statement = new Statement<Row>(

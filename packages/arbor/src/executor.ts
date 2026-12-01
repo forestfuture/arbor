@@ -1,6 +1,6 @@
 // Sending statements through a database's Driver, with the `withDatabase` scope they're sent in, and reporting each to `onQuery`; where a database is from, and the pinning of records to it.
 import { shownValue } from "./filtering.ts";
-import type { CompiledSql } from "./compiler.ts";
+import { type Compiled, type CompiledSql, isCompiledSql } from "./compiler.ts";
 import type { Adapter } from "./adapter.ts";
 import { translateConstraintError } from "./constraints.ts";
 import { type Dialect, withPlaceholders } from "./dialect.ts";
@@ -69,13 +69,13 @@ export interface Executor {
   /** How its database writes the SQL the compiler can't share. */
   readonly dialect: Dialect;
   /** Runs one statement and resolves to its rows. */
-  all(query: CompiledSql): Promise<Record<string, unknown>[]>;
+  all(query: Compiled): Promise<Record<string, unknown>[]>;
   /** Runs one statement for its effect and resolves to its result. */
-  run(query: CompiledSql): Promise<StatementResult>;
+  run(query: Compiled): Promise<StatementResult>;
   /** Runs reads together and resolves to each one's result. They needn't be atomic. */
-  read(statements: readonly CompiledSql[]): Promise<StatementResult[]>;
+  read(statements: readonly Compiled[]): Promise<StatementResult[]>;
   /** Runs statements atomically: one on its own, several as one batch. */
-  write(statements: readonly CompiledSql[]): Promise<StatementResult[]>;
+  write(statements: readonly Compiled[]): Promise<StatementResult[]>;
   /** @internal The DatabaseExecutor that sends now: itself, or the current database's. */
   [resolve](): Promise<DatabaseExecutor>;
 }
@@ -166,7 +166,7 @@ export class DatabaseExecutor implements Executor {
   }
 
   /** Runs one statement and resolves to its rows. */
-  async all(query: CompiledSql): Promise<Record<string, unknown>[]> {
+  async all(query: Compiled): Promise<Record<string, unknown>[]> {
     return (await this.#readOne(this.#sendable(query))).rows;
   }
 
@@ -185,12 +185,12 @@ export class DatabaseExecutor implements Executor {
   }
 
   /** Runs one statement for its effect and resolves to its result. */
-  async run(query: CompiledSql): Promise<StatementResult> {
+  async run(query: Compiled): Promise<StatementResult> {
     return this.#writing(() => this.#one(this.#sendable(query)));
   }
 
   /** Runs reads together and resolves to each one's result. */
-  async read(statements: readonly CompiledSql[]): Promise<StatementResult[]> {
+  async read(statements: readonly Compiled[]): Promise<StatementResult[]> {
     const sent = statements.map((statement) => this.#sendable(statement));
     const cache = this.#cache();
     if (cache === undefined) return this.#readTogether(sent);
@@ -221,7 +221,8 @@ export class DatabaseExecutor implements Executor {
    * `query` as it's sent and reported: with its database's placeholders. Throws
    * `TooManyBoundValues` when it binds more values than the database takes (#540).
    */
-  #sendable(query: CompiledSql): CompiledSql {
+  #sendable(compiled: Compiled): CompiledSql {
+    const query = this.#written(compiled);
     const { name, maxBoundValues } = this.adapter;
     const count = query.params.length;
     if (count > maxBoundValues) {
@@ -230,6 +231,12 @@ export class DatabaseExecutor implements Executor {
       );
     }
     return withPlaceholders(this.dialect, query);
+  }
+
+  /** `compiled` as SQL: a tree written by its database's writer (ADR-0026). */
+  #written(compiled: Compiled): CompiledSql {
+    if (isCompiledSql(compiled)) return compiled;
+    return { ...this.adapter.writer.write(compiled.tree), model: compiled.model };
   }
 
   /** `statements`, sent by `send`, unless there are none. On failure every one is reported. */
@@ -261,7 +268,7 @@ export class DatabaseExecutor implements Executor {
   }
 
   /** Runs statements atomically: one on its own, several all or none. Resolves to each result. */
-  async write(statements: readonly CompiledSql[]): Promise<StatementResult[]> {
+  async write(statements: readonly Compiled[]): Promise<StatementResult[]> {
     const sent = statements.map((statement) => this.#sendable(statement));
     const [only] = sent;
     if (sent.length === 1 && only !== undefined) {
@@ -338,19 +345,19 @@ abstract class ForwardingExecutor implements Executor {
 
   abstract [resolve](): Promise<DatabaseExecutor>;
 
-  async all(query: CompiledSql): Promise<Record<string, unknown>[]> {
+  async all(query: Compiled): Promise<Record<string, unknown>[]> {
     return (await this[resolve]()).all(query);
   }
 
-  async run(query: CompiledSql): Promise<StatementResult> {
+  async run(query: Compiled): Promise<StatementResult> {
     return (await this[resolve]()).run(query);
   }
 
-  async read(statements: readonly CompiledSql[]): Promise<StatementResult[]> {
+  async read(statements: readonly Compiled[]): Promise<StatementResult[]> {
     return (await this[resolve]()).read(statements);
   }
 
-  async write(statements: readonly CompiledSql[]): Promise<StatementResult[]> {
+  async write(statements: readonly Compiled[]): Promise<StatementResult[]> {
     return (await this[resolve]()).write(statements);
   }
 }

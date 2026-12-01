@@ -320,8 +320,12 @@ export class Attribute {
    * time, since `filterAttributes` is a static a Model may set after this was resolved.
    */
   bindCells(params: unknown[], ...cells: unknown[]): void {
-    const hidden = this.#isHidden();
-    for (const cell of cells) params.push(hidden ? new Filtered(cell) : cell);
+    for (const cell of cells) params.push(this.boundCell(cell));
+  }
+
+  /** A cell as it's bound: hidden from `onQuery` listeners when the attribute is filtered (#83). */
+  boundCell(cell: unknown): unknown {
+    return this.#isHidden() ? new Filtered(cell) : cell;
   }
 
   #orRefuse(cast: unknown, value: unknown, association?: string): unknown {
