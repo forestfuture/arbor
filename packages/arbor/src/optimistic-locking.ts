@@ -59,7 +59,8 @@ function withVersion(write: KeyedWrite, expected: number): KeyedWrite {
   if (expected === 0)
     terms.push({ kind: "isNull", value: { kind: "column", column: attribute.column } });
   const { tree } = write;
-  const conditions = [...tree.target.conditions, { kind: "or" as const, terms }];
+  const [first, ...rest] = tree.target.conditions;
+  const conditions = [first, ...rest, { kind: "or", terms }] as const;
   return { ...write, tree: { ...tree, target: { kind: "matching", conditions } } };
 }
 
