@@ -1,4 +1,5 @@
-// Postgres links a number key to a number of another type or width at the narrower one's precision (#625), reading a decimal past a double precision's range as linking nothing (#628).
+// Postgres links a number key to a number of another type or width at the narrower one's precision (#625), reading a decimal past a double precision's range as linking nothing (#628); and a query of a table that finds no row, from which a link or a bulk row reads a column's type.
+import { quoteIdentifier } from "../../query-tables.ts";
 import type { StoredColumn } from "../tree.ts";
 
 /**
@@ -60,7 +61,7 @@ const castWhen = (isCastable: string, key: string, type: string) =>
  * row and the column's index is still searched.
  */
 function isFloat4({ table, column }: StoredColumn): string {
-  return `pg_typeof(${noRowOf(quoted(table), quoted(column))}) = 'real'::regtype`;
+  return `pg_typeof(${noRowOf(quoteIdentifier(table), quoteIdentifier(column))}) = 'real'::regtype`;
 }
 
 /**
@@ -139,9 +140,6 @@ function linkedWidth(key: string, keyColumn: StoredColumn, linked: StoredColumn)
   }
   return `CASE ${cases.join(" ")} ELSE ${asDouble(key, keyColumn)} END`;
 }
-
-/** A quoted identifier; embedded double quotes are doubled. */
-const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 /**
  * `key`, of `keyColumn`, as it compares with `linked`'s column: a number key linked to a number
