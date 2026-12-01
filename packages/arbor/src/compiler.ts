@@ -23,10 +23,8 @@ import {
   SafeSql,
 } from "./sql.ts";
 import { writeUntypedValue } from "./conversion.ts";
-import { valueMark } from "./dialect.ts";
 import { isMixedType } from "./linked-keys.ts";
 import { boundValue } from "./filtering.ts";
-import { quoteIdentifier } from "./sql/quote.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import type * as Tree from "./sql/tree.ts";
 import {
@@ -45,7 +43,6 @@ import {
   type StoredColumn,
 } from "./sql/tree.ts";
 import {
-  columnIn,
   columnOf,
   ownSource,
   sourceAt,
@@ -333,42 +330,24 @@ function byKey(model: ModelClass<Model>, storedKey: unknown): Tree.Matching {
   return { kind: "matching", conditions: [{ kind: "compare", operator: "=", left, right }] };
 }
 
-/** `"col" = ?, …` for attribute values, or an `sql` fragment's own text. */
-function compileSets(
-  model: ModelClass<Model>,
-  changes: readonly Assignment[] | SafeSql,
-  params: unknown[],
-): string {
-  if (changes instanceof SafeSql) return compileFragment(changes, unqualifiedSource(model), params);
-  return changes
-    .map(([name, value]) => {
-      const attribute = attributeFor(model, name);
-      attribute.bind(params, value);
-      return `${quoteIdentifier(attribute.column)} = ${valueMark}`;
-    })
-    .join(", ");
-}
-
 /**
- * The WHERE clause for writing to the rows `query` describes: its conditions;
- * with a limit or offset, or joins (#24), `<primary key> IN (SELECT <primary key> … ORDER …
- * LIMIT … OFFSET)`; `1 = 0` for `none()`. Order without a limit, select and includes don't
- * matter to a write.
+ * The rows `query` describes, for an update or a delete: those its conditions keep; with a limit
+ * or offset, or joins (#24), those whose primary key is among the ones a select of it picks, in
+ * its order; none for `none()`. Order without a limit, select and includes don't matter to a
+ * write.
  */
-function compileTarget(writer: SqlWriter, query: QueryDescription, params: unknown[]): string {
-  if (query.none) return " WHERE 1 = 0";
-  const key = columnIn(unqualifiedSource(query.model), query.model.primaryKey);
+function targetOf(query: QueryDescription): Tree.Target {
+  if (query.none) return { kind: "matching", conditions: [{ kind: "nothing" }] };
   if (!hasLimitOrOffset(query) && !isJoining(query)) {
-    if (query.conditions.length === 0) return "";
     const tables = tablesOf(query);
-    const where = allOf({ tables, source: tables.own }, query.conditions);
-    return ` WHERE ${writer.predicate(where, { params })}`;
+    const kept = allOf({ tables, source: tables.own }, query.conditions);
+    return { kind: "matching", conditions: query.conditions.length === 0 ? [] : [kept] };
   }
-  const inner = compileSelect(writer, { ...query, distinct: false }, [
-    { value: columnOf(ownSource(query), query.model.primaryKey) },
+  const { primaryKey } = query.model;
+  const select = selectOf({ ...query, distinct: false }, [
+    { value: columnOf(ownSource(query), primaryKey) },
   ]);
-  params.push(...inner.params);
-  return ` WHERE ${key} IN (${inner.sql})`;
+  return { kind: "picked", key: attributeFor(query.model, primaryKey).column, select };
 }
 
 /** `UPDATE … SET … WHERE …` for every row `query` describes. */
@@ -377,19 +356,23 @@ export function compileUpdateAll(
   query: QueryDescription,
   changes: readonly Assignment[] | SafeSql,
 ): CompiledSql {
-  const params: unknown[] = [];
-  const sets = compileSets(query.model, changes, params);
-  const target = compileTarget(writer, query, params);
-  const sql = `UPDATE ${quoteIdentifier(query.model.table)} SET ${sets}${target}`;
-  return { sql, params, model: query.model };
+  const { model } = query;
+  const tree: Tree.Update = {
+    kind: "update",
+    table: model.table,
+    sets: setsOf(model, changes),
+    target: targetOf(query),
+  };
+  return { ...writer.write(tree), model };
 }
 
 /** `DELETE … WHERE …` for every row `query` describes. */
 export function compileDeleteAll(writer: SqlWriter, query: QueryDescription): CompiledSql {
-  const params: unknown[] = [];
-  const target = compileTarget(writer, query, params);
-  const sql = `DELETE FROM ${quoteIdentifier(query.model.table)}${target}`;
-  return { sql, params, model: query.model };
+  const { model } = query;
+  return {
+    ...writer.write({ kind: "delete", table: model.table, target: targetOf(query) }),
+    model,
+  };
 }
 
 /** `DELETE … WHERE <primary key> = ?`, with the key as stored in D1. */
@@ -623,34 +606,4 @@ function placeInListOf(source: Source, name: string, values: readonly unknown[])
     )
     .filter((cell) => cell !== noMatch);
   return { kind: "placeInList", value: column, list: valueListOf(attribute, cells) };
-}
-
-/** Appends the fragment's values to `params` and returns its SQL text. */
-function compileFragment(fragment: SafeSql, source: Source, params: unknown[]): string {
-  let text = fragment.strings[0] ?? "";
-  fragment.values.forEach((value, index) => {
-    text += compileFragmentValue(value, source, params);
-    text += fragment.strings[index + 1] ?? "";
-  });
-  return text;
-}
-
-/** One of a fragment's values: a column, or an incoming value, as SQL, or a value bound. */
-function compileFragmentValue(value: unknown, source: Source, params: unknown[]): string {
-  if (value instanceof ColumnReference) return columnIn(source, value.attribute);
-  if (value instanceof IncomingReference) return incomingColumn(source, value.attribute);
-  if (value instanceof ColumnValue) {
-    // Normalized as an assigned value is (#354).
-    const attribute = attributeFor(source.model, value.attribute);
-    attribute.bindCells(params, attribute.storeNormalized(value.assigned));
-  } else {
-    params.push(writeUntypedValue(value));
-  }
-  return valueMark;
-}
-
-/** `excluded."column"`: the row an upsert writes, which only its `onDuplicate` reads (#531). */
-function incomingColumn(source: Source, attribute: string): string {
-  if (source.allowsIncoming !== true) throw incomingRefusal(attribute);
-  return `excluded.${quoteIdentifier(attributeFor(source.model, attribute).column)}`;
 }

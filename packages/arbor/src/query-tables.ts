@@ -4,7 +4,6 @@ import { pluralize } from "./inflections.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { underscore } from "./naming.ts";
 import { isJoining, type Join, type QueryDescription } from "./query.ts";
-import { quoteIdentifier } from "./sql/quote.ts";
 import type { ColumnRef } from "./sql/tree.ts";
 
 /**
@@ -17,12 +16,6 @@ export interface Source {
   readonly qualified: boolean;
   /** Whether `incoming()` may name the row an upsert writes: only in its `onDuplicate` (#531). */
   readonly allowsIncoming?: boolean;
-}
-
-/** The column of `source`'s attribute, quoted, and qualified when its query joins. */
-export function columnIn(source: Source, attribute: string): string {
-  const column = quoteIdentifier(attributeFor(source.model, attribute).column);
-  return source.qualified ? `${quoteIdentifier(source.name)}.${column}` : column;
 }
 
 /** The column of `source`'s attribute, of its table when its query joins. */
