@@ -124,7 +124,10 @@ export abstract class SqlWriter {
     return typeof part === "string" ? part : this.expr(part, out);
   }
 
-  /** A condition, in parentheses unless it's one comparison. */
+  /**
+   * A condition: an `and`, `or`, `not`, subquery or fragment in parentheses, and a comparison,
+   * range, NULL test or list as it is.
+   */
   predicate(predicate: Predicate, out: Out): string {
     return writePredicate(this, predicate, out);
   }
