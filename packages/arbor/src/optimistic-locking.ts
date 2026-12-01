@@ -1,10 +1,9 @@
 // Optimistic locking (#357): a record's `lockVersion`, checked and incremented by its update, destroy and `touch()`, and the guard that fails the whole write when another write changed its row first.
 import { attributeFor } from "./attribute.ts";
-import type { Assignment, Compiled, CompiledSql, CompiledTree } from "./compiler.ts";
-import { valueMark } from "./dialect.ts";
+import type { Assignment, Compiled, CompiledSql, KeyedWrite } from "./compiler.ts";
 import { StaleRecord, type StaleAction } from "./errors.ts";
 import { modelOf, type Model } from "./model.ts";
-import { quoteIdentifier } from "./sql/quote.ts";
+import { type Expr, param, type Predicate } from "./sql/tree.ts";
 import { state } from "./record-state.ts";
 import type { PreparedWrite } from "./unit-of-work.ts";
 import { isLocking, lockVersion } from "./lock-version.ts";
@@ -28,7 +27,7 @@ export interface Lock {
   /** `lockVersion` set to one past the version the write expects. */
   next: Assignment;
   /** The write by the record's key, made to match only the version it expects, then the guard. */
-  guarded: (write: CompiledTree) => CompiledSql[];
+  guarded: (write: KeyedWrite) => CompiledSql[];
   /** A `StaleRecord` when the guard refused the batch, or undefined. */
   failed: (error: unknown) => Error | undefined;
 }
@@ -45,25 +44,30 @@ export function lockOf(record: Model, action: StaleAction): Lock | undefined {
     next: [lockVersion, expected + 1],
     guarded: (write) => {
       const { executor } = record[state];
-      const written = { ...executor.writer.write(write.tree), model: write.model };
-      return executor.dialect.staleGuard(withVersion(written, expected), marker);
+      const { tree, model } = withVersion(write, expected);
+      return executor.dialect.staleGuard({ ...executor.writer.write(tree), model }, marker);
     },
     failed: (error) =>
       isMentioned(error, marker) ? new StaleRecord(record, action, { cause: error }) : undefined,
   };
 }
 
-/**
- * `write` (which ends with its condition on the key) matching only a row at `expected`. A row
- * whose version is NULL is at 0.
- */
-function withVersion(write: CompiledSql, expected: number): CompiledSql {
+/** `write`, found by its key, matching only a row at `expected`. A row whose version is NULL is at 0. */
+function withVersion(write: KeyedWrite, expected: number): KeyedWrite {
   const attribute = attributeFor(write.model, lockVersion);
-  const column = quoteIdentifier(attribute.column);
-  const params = [...write.params];
-  attribute.bind(params, expected);
-  const orNull = expected === 0 ? ` OR ${column} IS NULL` : "";
-  return { ...write, sql: `${write.sql} AND (${column} = ${valueMark}${orNull})`, params };
+  const version: Expr = { kind: "column", column: attribute.column };
+  const terms: Predicate[] = [
+    {
+      kind: "compare",
+      operator: "=",
+      left: version,
+      right: param(attribute.boundCell(attribute.store(expected))),
+    },
+  ];
+  if (expected === 0) terms.push({ kind: "isNull", value: version });
+  const { tree } = write;
+  const conditions = [...tree.target.conditions, { kind: "or" as const, terms }];
+  return { ...write, tree: { ...tree, target: { kind: "matching", conditions } } };
 }
 
 /** Whether `error`, or an error it was caused by, says `marker` in its message. */
@@ -75,7 +79,7 @@ function isMentioned(error: unknown, marker: string): boolean {
 }
 
 /** A write's statements: behind the guard when it's locked, or the write alone. */
-export function lockedStatements(lock: Lock | undefined, write: CompiledTree): Compiled[] {
+export function lockedStatements(lock: Lock | undefined, write: KeyedWrite): Compiled[] {
   return lock === undefined ? [write] : lock.guarded(write);
 }
 
