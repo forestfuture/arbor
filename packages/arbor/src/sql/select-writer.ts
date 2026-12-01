@@ -1,6 +1,19 @@
 // A select's SQL, written from its tree: what it lists, its tables and joins, its conditions, its order and its pagination.
 import type { Out, SqlWriter } from "./sql-writer.ts";
-import type { Join, OrderTerm, Predicate, Select, SelectItem } from "./tree.ts";
+import type {
+  Aggregate,
+  Aggregation,
+  AsText,
+  GroupBy,
+  Join,
+  LinkedKey,
+  Literal,
+  OrderTerm,
+  PlaceInList,
+  Predicate,
+  Select,
+  SelectItem,
+} from "./tree.ts";
 
 /** `select` as SQL, the values it binds added to `out` in their placeholders' order. */
 export function writeSelect(writer: SqlWriter, select: Select, out: Out): string {
@@ -9,11 +22,62 @@ export function writeSelect(writer: SqlWriter, select: Select, out: Out): string
   sql += ` FROM ${writer.quote(select.from)}`;
   sql += select.joins.map((join) => writeJoin(writer, join, out)).join("");
   if (select.where !== undefined) sql += ` WHERE ${writer.predicate(select.where, out)}`;
-  if (select.grouping !== undefined) sql += writer.expr(select.grouping, out);
+  sql += writeGroupBy(writer, select.groupBy, out);
   if (select.order.length > 0) {
     sql += ` ORDER BY ${select.order.map((term) => writeOrderTerm(writer, term, out)).join(", ")}`;
   }
   return sql + writer.pagination(select, out);
+}
+
+/** One value of a select's rows: a count as `count`, any other calculation as `value`. */
+export function writeAggregation(
+  writer: SqlWriter,
+  { aggregate, of }: Aggregation,
+  out: Out,
+): string {
+  const [name, rows] =
+    aggregate.function === "count" ? ["count", "counted"] : ["value", "calculated"];
+  const value = writer.expr(aggregate, out);
+  return `SELECT ${value} AS ${name} FROM (${writeSelect(writer, of, out)}) AS ${rows}`;
+}
+
+/** ` GROUP BY` the first listed values, by position, and ` HAVING` the groups' conditions. */
+function writeGroupBy(writer: SqlWriter, groupBy: GroupBy | undefined, out: Out): string {
+  if (groupBy === undefined) return "";
+  const positions = Array.from({ length: groupBy.columns }, (_, index) => index + 1);
+  const kept = groupBy.having.map((predicate) => writer.predicate(predicate, out));
+  const having = kept.length === 0 ? "" : ` HAVING ${kept.join(" AND ")}`;
+  return ` GROUP BY ${positions.join(", ")}${having}`;
+}
+
+/** Each aggregate's SQL function. */
+const AGGREGATES = { count: "COUNT", sum: "SUM", average: "AVG", minimum: "MIN", maximum: "MAX" };
+
+/** A value only a read has: a cast, a link's key, a place in a list, an aggregate or a number. */
+export function writeReadValue(
+  writer: SqlWriter,
+  value: AsText | LinkedKey | PlaceInList | Aggregate | Literal,
+  out: Out,
+): string {
+  switch (value.kind) {
+    case "asText":
+      return `CAST(${writer.expr(value.value, out)} AS TEXT)`;
+    case "linkedKey":
+      return writer.linkedKey(value, out);
+    case "placeInList":
+      return writer.placeInList(value, out);
+    case "aggregate":
+      return writeAggregate(writer, value, out);
+    case "literal":
+      return String(value.value);
+  }
+}
+
+/** An aggregate: a sum of no values is 0, not NULL. */
+function writeAggregate(writer: SqlWriter, aggregate: Aggregate, out: Out): string {
+  const operand = aggregate.operand === undefined ? "*" : writer.expr(aggregate.operand, out);
+  const written = `${AGGREGATES[aggregate.function]}(${aggregate.distinct ? "DISTINCT " : ""}${operand})`;
+  return aggregate.function === "sum" ? `COALESCE(${written}, 0)` : written;
 }
 
 /** A listed value, `AS` its alias if it has one. */
