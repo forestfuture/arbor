@@ -1,7 +1,7 @@
 // An attribute's condition as a SQL tree: equality with a value, NULL or a list, and comparisons, their values converted as the attribute's and bound.
 import { type Attribute, noMatch } from "./attribute.ts";
 import { type Comparison, comparisonParts, type Operator } from "./comparisons.ts";
-import { type Expr, param, type Predicate, type ValueList } from "./sql/tree.ts";
+import { type Compare, type Expr, param, type Predicate, type ValueList } from "./sql/tree.ts";
 
 /** A condition's column, and its attribute. */
 export interface Compared {
@@ -15,7 +15,7 @@ export function comparisonOf({ column, attribute }: Compared, comparison: Compar
   const stored = values.map((value) => attribute.conditionCell(value));
   if (stored.includes(noMatch)) return NOTHING;
   const [first, second] = stored.map((cell) => param(attribute.boundCell(cell)));
-  return COMPARISONS[operator](column, first!, second!);
+  return COMPARISONS[operator](column, first!, second);
 }
 
 /**
@@ -25,23 +25,23 @@ export function comparisonOf({ column, attribute }: Compared, comparison: Compar
 const NOTHING: Predicate = { kind: "nothing" };
 
 /** `left operator right`. */
-const compare = (operator: "=" | ">" | ">=" | "<" | "<=", left: Expr, right: Expr): Predicate => ({
+const compare = (operator: Compare["operator"], left: Expr, right: Expr): Predicate => ({
   kind: "compare",
   operator,
   left,
   right,
 });
 
-/** Each comparison of a column with its values, in order. */
-const COMPARISONS: Record<Operator, (column: Expr, first: Expr, second: Expr) => Predicate> = {
+/** Each comparison of a column with its values, in order: a range's two, any other's one. */
+const COMPARISONS: Record<Operator, (column: Expr, first: Expr, second?: Expr) => Predicate> = {
   ">": (column, value) => compare(">", column, value),
   ">=": (column, value) => compare(">=", column, value),
   "<": (column, value) => compare("<", column, value),
   "<=": (column, value) => compare("<=", column, value),
-  between: (column, low, high) => ({ kind: "between", value: column, low, high }),
+  between: (column, low, high) => ({ kind: "between", value: column, low, high: high! }),
   betweenExcludingEnd: (column, low, high) => ({
     kind: "and",
-    terms: [compare(">=", column, low), compare("<", column, high)],
+    terms: [compare(">=", column, low), compare("<", column, high!)],
   }),
 };
 

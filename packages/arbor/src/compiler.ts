@@ -454,7 +454,7 @@ const countOf = (operand?: Expr, distinct = false): Aggregate => ({
 });
 
 /** A calculation over an attribute's values: `sum`, `average`, `minimum` or `maximum` (#344). */
-export type Calculation = "sum" | "average" | "minimum" | "maximum";
+export type Calculation = Exclude<Aggregate["function"], "count">;
 
 /**
  * A calculation over the rows `toArray()` would return, as `count()` counts them: the values of
