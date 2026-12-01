@@ -251,10 +251,28 @@ function linkedToOf({ source }: Context, { attribute, owners, ownerKey }: Linked
   return { kind: "in", value: sides.linked, subquery };
 }
 
-/** A fragment's SQL, as an opaque part of the tree. */
+/** A fragment: its text kept as opaque parts, and what it interpolates as nodes. */
 function fragmentOf(fragment: SafeSql, source: Source): Raw {
-  const params: unknown[] = [];
-  return prewritten(compileFragment(fragment, source, params), params);
+  const parts: (string | Expr)[] = [fragment.strings[0] ?? ""];
+  fragment.values.forEach((value, index) => {
+    parts.push(fragmentValueOf(value, source), fragment.strings[index + 1] ?? "");
+  });
+  return { kind: "raw", parts };
+}
+
+/** One of a fragment's values: a column, an incoming value, or a value bound. */
+function fragmentValueOf(value: unknown, source: Source): Expr {
+  if (value instanceof ColumnReference) return columnOf(source, value.attribute);
+  if (value instanceof IncomingReference) {
+    if (source.allowsIncoming !== true) throw incomingRefusal(value.attribute);
+    return { kind: "incoming", column: attributeFor(source.model, value.attribute).column };
+  }
+  if (value instanceof ColumnValue) {
+    // Normalized as an assigned value is (#354).
+    const attribute = attributeFor(source.model, value.attribute);
+    return param(attribute.boundCell(attribute.storeNormalized(value.assigned)));
+  }
+  return param(writeUntypedValue(value));
 }
 
 /** SQL already written, with `valueMark` where each of `params` binds, as a tree's part. */
