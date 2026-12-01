@@ -337,9 +337,12 @@ function byKey(model: ModelClass<Model>, storedKey: unknown): KeyedWrite["tree"]
 function targetOf(query: QueryDescription): Tree.Target {
   if (query.none) return { kind: "matching", conditions: [{ kind: "nothing" }] };
   if (!hasLimitOrOffset(query) && !isJoining(query)) {
+    if (query.conditions.length === 0) return { kind: "matching", conditions: [] };
     const tables = tablesOf(query);
-    const kept = allOf({ tables, source: tables.own }, query.conditions);
-    return { kind: "matching", conditions: query.conditions.length === 0 ? [] : [kept] };
+    return {
+      kind: "matching",
+      conditions: [allOf({ tables, source: tables.own }, query.conditions)],
+    };
   }
   const { primaryKey } = query.model;
   const select = selectOf({ ...query, distinct: false }, [
