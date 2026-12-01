@@ -7,6 +7,7 @@ import type {
   Expr,
   InList,
   JsonRows,
+  Limited,
   LinkedKey,
   PlaceInList,
   Predicate,
@@ -127,6 +128,11 @@ export abstract class SqlWriter {
    */
   linkedKey({ key }: LinkedKey, out: Out): string {
     return this.expr(key, out);
+  }
+
+  /** A subquery's SQL: a limited one as it is, its limit in the subquery. */
+  subquery(subquery: Select | Limited, out: Out): string {
+    return writeSelect(this, subquery.kind === "limited" ? subquery.select : subquery, out);
   }
 
   /** ` LIMIT` and ` OFFSET`, each when it's set. */

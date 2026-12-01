@@ -62,6 +62,8 @@ const predicateWriters: PredicateWriters = {
   isNull: (writer, { value }, out) => `${writer.expr(value, out)} IS NULL`,
   nothing: () => "1 = 0",
   inList: (writer, inList, out) => writer.inList(inList, out),
+  in: (writer, { value, subquery }, out) =>
+    `(${writer.expr(value, out)} IN (${writer.subquery(subquery, out)}))`,
   raw: (writer, fragment, out) => `(${writer.expr(fragment, out)})`,
 };
 
