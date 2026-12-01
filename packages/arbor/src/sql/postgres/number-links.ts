@@ -1,5 +1,5 @@
 // Postgres links a number key to a number of another type or width at the narrower one's precision (#625), reading a decimal past a double precision's range as linking nothing (#628); and a query of a table that finds no row, from which a link or a bulk row reads a column's type.
-import { quoteIdentifier } from "../../query-tables.ts";
+import { quoteIdentifier } from "../quote.ts";
 import type { StoredColumn } from "../tree.ts";
 
 /**

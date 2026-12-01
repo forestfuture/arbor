@@ -8,7 +8,7 @@ import { valueMark } from "./dialect.ts";
 import { pluralize } from "./inflections.ts";
 import { InvalidModel } from "./errors.ts";
 import { Model, modelOf, type ModelClass } from "./model.ts";
-import { quoteIdentifier } from "./query-tables.ts";
+import { quoteIdentifier } from "./sql/quote.ts";
 import { state } from "./record-state.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import {

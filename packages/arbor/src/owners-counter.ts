@@ -12,7 +12,7 @@ import {
 } from "./counter-caches.ts";
 import { valueMark } from "./dialect.ts";
 import { modelOf, type Model, type ModelClass, type QueryableClass } from "./model.ts";
-import { quoteIdentifier } from "./query-tables.ts";
+import { quoteIdentifier } from "./sql/quote.ts";
 import type { QueryDescription } from "./query.ts";
 import { state } from "./record-state.ts";
 import { queryOf } from "./query.ts";

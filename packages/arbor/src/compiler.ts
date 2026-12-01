@@ -26,6 +26,7 @@ import { writeUntypedValue } from "./conversion.ts";
 import { valueMark } from "./dialect.ts";
 import { isMixedType } from "./linked-keys.ts";
 import { boundValue } from "./filtering.ts";
+import { quoteIdentifier } from "./sql/quote.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import type * as Tree from "./sql/tree.ts";
 import {
@@ -47,7 +48,6 @@ import {
   columnIn,
   columnOf,
   ownSource,
-  quoteIdentifier,
   sourceAt,
   unqualifiedSource,
   tablesOf,

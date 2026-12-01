@@ -4,7 +4,7 @@ import type { Assignment, CompiledSql } from "./compiler.ts";
 import { valueMark } from "./dialect.ts";
 import { StaleRecord, type StaleAction } from "./errors.ts";
 import { modelOf, type Model } from "./model.ts";
-import { quoteIdentifier } from "./query-tables.ts";
+import { quoteIdentifier } from "./sql/quote.ts";
 import { state } from "./record-state.ts";
 import type { PreparedWrite } from "./unit-of-work.ts";
 import { isLocking, lockVersion } from "./lock-version.ts";
