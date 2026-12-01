@@ -66,10 +66,13 @@ export interface CompiledSql {
  * A statement compiled as a tree, which its database's writer writes when the statement is sent:
  * a record's insert is compiled before its database is known (ADR-0026).
  */
-export interface CompiledTree {
-  tree: SqlTree;
+export interface CompiledTree<Tree extends SqlTree = SqlTree> {
+  tree: Tree;
   model: ModelClass<Model>;
 }
+
+/** A record's update or delete, which finds its row by conditions: its key's, and maybe its lock's. */
+export type KeyedWrite = CompiledTree<(Tree.Update | Tree.Delete) & { target: Tree.Matching }>;
 
 /** A compiled statement: its SQL, or its tree for the database's writer to write. */
 export type Compiled = CompiledSql | CompiledTree;
@@ -298,9 +301,9 @@ export function compileUpdate(
   changes: readonly Assignment[] | SafeSql,
   storedKey: unknown,
   returning: readonly string[] = [],
-): CompiledTree {
+): KeyedWrite {
   const columns = returning.map((name) => attributeFor(model, name).column);
-  const tree: Tree.Update = {
+  const tree: KeyedWrite["tree"] = {
     kind: "update",
     table: model.table,
     sets: setsOf(model, changes),
@@ -390,7 +393,7 @@ export function compileDeleteAll(writer: SqlWriter, query: QueryDescription): Co
 }
 
 /** `DELETE … WHERE <primary key> = ?`, with the key as stored in D1. */
-export function compileDelete(model: ModelClass<Model>, storedKey: unknown): CompiledTree {
+export function compileDelete(model: ModelClass<Model>, storedKey: unknown): KeyedWrite {
   return { tree: { kind: "delete", table: model.table, target: byKey(model, storedKey) }, model };
 }
 
