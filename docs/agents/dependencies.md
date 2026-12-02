@@ -5,7 +5,7 @@ Read a dependency's types and docs from these paths, rather than searching `node
 - **D1 and the Workers runtime**: `node_modules/@cloudflare/workers-types/index.d.ts` (`D1Database`, `D1DatabaseSession`, and the `cloudflare:workers` module).
 - **Wrangler's API** (`getPlatformProxy`, remote bindings): `node_modules/wrangler/wrangler-dist/cli.d.ts`. What it does that the types don't say, such as how D1 migrations are numbered and tracked, is in `cli.js` beside it.
 - **Miniflare**: `node_modules/miniflare/dist/src/index.d.ts`. Tests and benchmarks start it only through `tests/support/miniflare.ts`. That helper writes Miniflare 5's config, which nests each Worker as `workers: [{ config }]`.
-- **Vite+** commands and config: `node_modules/vite-plus/docs/guide/<command>.md`. `lint.md` covers the repo's own lint rules (`scripts/lint/`).
+- **Vite+** commands and config: `node_modules/vite-plus/docs/guide/<command>.md`. `lint.md` covers the repo's own lint rules (`scripts/lint/`). `vp check` type-checks through tsrs, a Rust port of the TypeScript 7 compiler, so a type error that `tsc` doesn't report belongs at oxc-project/tsrs.
 - **Oxlint rules** and their options: https://oxc.rs/docs/guide/usage/linter/rules.html. `vp lint --rules` prints nothing here.
 - **Blume**, the documentation site: its docs are bundled at `site/node_modules/blume/docs/` (configuration in `configuration/index.mdx`, includes in `content/includes.mdx`, components in `content/components.mdx`), and its skills at `site/node_modules/blume/skills/`. `useblume.dev` has the same pages.
 - **tsdown**, which `vp pack` runs in each package (`packages/*/vite.config.ts`): its config types are under `node_modules/.pnpm/@voidzero-dev+vite-plus-core@*/node_modules/@voidzero-dev/vite-plus-core/dist/tsdown/`.
@@ -26,7 +26,7 @@ When a Dependabot pull request does change `peerDependencies`, put the range bac
 
 Dependabot is told to leave `vite-plus` and `@vitest/coverage-v8` alone, because each needs the others to move with it. Bump them together, in one change:
 
-1. In `pnpm-workspace.yaml`, set `vite-plus` and `vite` (`npm:@voidzero-dev/vite-plus-core@…`) in the catalog to the same version, and the same version in each `minimumReleaseAgeExclude` entry.
+1. In `pnpm-workspace.yaml`, set `vite-plus` in the catalog to the new version, and `vite` (`npm:@voidzero-dev/vite-plus-core@…`) to the core version that release names in its `package.json` (since 1.8.0 the two differ: 1.8.0 needs core 8.3.8001). Give each `minimumReleaseAgeExclude` entry the matching version.
 2. Run `vp install`, then `vp toolchain` to read the vitest it bundles. The install also rewrites the Vite+ section of `AGENTS.md` when the new release changes it. Commit that change on its own.
 3. Pin `@vitest/coverage-v8` in `package.json` to that vitest version, exactly. `vp test --coverage` refuses any other.
 4. Run `vp run validate`.

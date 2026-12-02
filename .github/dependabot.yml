@@ -29,7 +29,7 @@ updates:
       development:
         dependency-type: development
     ignore:
-      # Bumped by hand with the catalog's vite (vite-plus-core), which it must equal, and the
+      # Bumped by hand with the catalog's vite (the vite-plus-core version it names), and the
       # release-age excludes in pnpm-workspace.yaml. A bump of vite-plus alone fails to type-check
       # (#157); docs/agents/dependencies.md has the steps.
       - dependency-name: "vite-plus"
