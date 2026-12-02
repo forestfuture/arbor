@@ -1,8 +1,5 @@
 // The conformance suite's SQLite harness: a temporary file per test file, opened by the /sqlite entry on node:sqlite.
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
 import { AnyDatabase } from "../../../packages/arbor/src/database.ts";
 import { DatabaseExecutor } from "../../../packages/arbor/src/executor.ts";
 import { sqliteAdapter } from "../../../packages/arbor/src/adapters/sqlite/adapter.ts";
@@ -10,6 +7,7 @@ import { SqliteDriver } from "../../../packages/arbor/src/adapters/sqlite/driver
 import { connect } from "../../../packages/arbor/src/adapters/sqlite/index.ts";
 import { sqliteParts } from "../../../packages/arbor/src/adapters/sqlite/database.ts";
 import type { ConnectOptions, Harness, SchemaName } from "../harness.ts";
+import { openSqliteFile } from "../sqlite.ts";
 
 const sqlite = (name: string) => new URL(`../../fixtures/sqlite/${name}.sql`, import.meta.url);
 // The same SQLite schemas D1's harness applies.
@@ -30,11 +28,8 @@ const schemas: Record<SchemaName, readonly URL[]> = {
 const seedValue = (value: unknown) => (typeof value === "boolean" ? Number(value) : value);
 
 export async function openSqliteHarness(schema: SchemaName): Promise<Harness> {
-  const folder = mkdtempSync(join(tmpdir(), "arbor-sqlite-"));
-  const path = join(folder, "conformance.sqlite3");
-  // The harness's own connection, for seeding and reading back, beside the library's.
-  const own = new DatabaseSync(path);
-  for (const file of schemas[schema]) own.exec(readFileSync(file, "utf8"));
+  const file = openSqliteFile(schemas[schema].map((sql) => readFileSync(sql, "utf8")).join("\n"));
+  const { path, own } = file;
   return {
     adapter: "sqlite",
     // Typed here: tsrs drops the context of a destructured parameter with a default
@@ -53,8 +48,7 @@ export async function openSqliteHarness(schema: SchemaName): Promise<Harness> {
       for (const table of tables) own.exec(`DELETE FROM "${table}"`);
     },
     async dispose() {
-      own.close();
-      rmSync(folder, { recursive: true, force: true });
+      file.dispose();
     },
   };
 }

@@ -22,7 +22,7 @@ function bindable(param: unknown): unknown {
 }
 
 /** An integer as the core reads one: a number when it's safe, else the `bigint`, which it refuses. */
-const readable = (value: unknown) =>
+const numberWhenSafe = (value: unknown) =>
   typeof value === "bigint" &&
   value >= BigInt(Number.MIN_SAFE_INTEGER) &&
   value <= BigInt(Number.MAX_SAFE_INTEGER)
@@ -31,7 +31,7 @@ const readable = (value: unknown) =>
 
 function readRow(row: Record<string, unknown>): Record<string, unknown> {
   const read: Record<string, unknown> = {};
-  for (const [column, value] of Object.entries(row)) read[column] = readable(value);
+  for (const [column, value] of Object.entries(row)) read[column] = numberWhenSafe(value);
   return read;
 }
 
@@ -39,8 +39,8 @@ function readRow(row: Record<string, unknown>): Record<string, unknown> {
 export class SqliteDriver implements Driver {
   readonly #handle: SqliteHandle;
   /** SQLite's counts of rows changed, in all and by the latest write, prepared once. */
-  #total: SqliteStatement | undefined;
-  #last: SqliteStatement | undefined;
+  #totalChangesQuery: SqliteStatement | undefined;
+  #changesQuery: SqliteStatement | undefined;
 
   constructor(handle: SqliteHandle) {
     this.#handle = handle;
@@ -103,12 +103,12 @@ export class SqliteDriver implements Driver {
   }
 
   #totalChanges(): number {
-    this.#total ??= this.#handle.prepare("SELECT total_changes() AS n");
-    return Number(this.#total.all()[0]?.["n"]);
+    this.#totalChangesQuery ??= this.#handle.prepare("SELECT total_changes() AS n");
+    return Number(this.#totalChangesQuery.all()[0]?.["n"]);
   }
 
   #changes(): number {
-    this.#last ??= this.#handle.prepare("SELECT changes() AS n");
-    return Number(this.#last.all()[0]?.["n"]);
+    this.#changesQuery ??= this.#handle.prepare("SELECT changes() AS n");
+    return Number(this.#changesQuery.all()[0]?.["n"]);
   }
 }
