@@ -1,4 +1,4 @@
-// The one rule `arbor migrate` applies migrations by, wherever the command applies them itself: the folder's files in order, their versions, the pending ones, each applied with its version's row in one transaction, what happened, and the exit code (#691).
+// The one rule `arbor migrate` applies migrations by, wherever the command applies them itself: the folder's files in order, their versions, the pending ones, each applied with its version's row in one transaction, what happened, and the exit code (#691); and the record's default name, and what isn't a record.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { versionsOf } from "./versions.ts";
