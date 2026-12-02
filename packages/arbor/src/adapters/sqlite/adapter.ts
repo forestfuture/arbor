@@ -1,6 +1,7 @@
 // The /sqlite adapter: what the core needs from SQLite outside Workers besides sending statements.
 import { type Adapter, type SchemaAdapter, SqliteWriter } from "@forestfuture/arbor/adapter";
 import { sqliteLookup } from "./current-database.ts";
+import type { SqliteDriverName } from "./handle.ts";
 import { constraintFailure, missingTable } from "./errors.ts";
 
 export const sqliteAdapter: Adapter = {
@@ -11,10 +12,28 @@ export const sqliteAdapter: Adapter = {
   constraintFailure,
   missingTable,
   refusal: () => undefined,
-  databaseFor: (binding, requested) => sqliteLookup.databaseFor(binding, requested),
+  databaseFor: (binding, requested) =>
+    sqliteLookup(driverOf(binding)).databaseFor(binding, requested),
 };
 
-/** The SQLite database a generated schema's Models query: `adapter: sqlite({ binding: "DATABASE_URL" })`. */
-export function sqlite({ binding }: { binding: string }): SchemaAdapter {
+/** The driver each binding's schema names, when it names one. */
+const drivers = new Map<string, SqliteDriverName>();
+
+const driverOf = (binding: string | undefined) =>
+  (binding === undefined ? undefined : drivers.get(binding)) ?? "node:sqlite";
+
+/**
+ * The SQLite database a generated schema's Models query:
+ * `adapter: sqlite({ binding: "DATABASE_URL", driver: "better-sqlite3" })`. Its file opens with
+ * `driver`, node:sqlite by default.
+ */
+export function sqlite({
+  binding,
+  driver = "node:sqlite",
+}: {
+  binding: string;
+  driver?: SqliteDriverName;
+}): SchemaAdapter {
+  drivers.set(binding, driver);
   return { adapter: sqliteAdapter, binding };
 }

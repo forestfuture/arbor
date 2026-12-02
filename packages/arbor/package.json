@@ -68,14 +68,19 @@
     "jiti": "^2.7.0"
   },
   "devDependencies": {
+    "better-sqlite3": "^13.2.0",
     "pg": "^8.23.1"
   },
   "peerDependencies": {
     "@cloudflare/workers-types": ">=4",
+    "better-sqlite3": "^13",
     "pg": "^8.23.1"
   },
   "peerDependenciesMeta": {
     "@cloudflare/workers-types": {
+      "optional": true
+    },
+    "better-sqlite3": {
       "optional": true
     },
     "pg": {

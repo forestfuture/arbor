@@ -8,5 +8,6 @@ export {
   type QueryListener,
   type SqliteSource,
 } from "./database.ts";
+export type { BetterSqlite3Database } from "./better-sqlite3.ts";
 export type { SqliteMeta } from "./driver.ts";
 export type { SqliteHandle, SqliteStatement } from "./handle.ts";

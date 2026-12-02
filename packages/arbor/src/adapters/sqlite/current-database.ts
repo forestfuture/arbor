@@ -3,14 +3,21 @@ import { AnyDatabase, DatabaseExecutor, DatabaseLookup } from "@forestfuture/arb
 import { sqliteAdapter } from "./adapter.ts";
 import { handleOn, sqliteParts, type Database } from "./database.ts";
 import { SqliteDriver } from "./driver.ts";
-import { pathOf } from "./handle.ts";
+import { pathOf, type SqliteDriverName } from "./handle.ts";
 
 /**
  * SQLite's lookup: a binding's value is a path, keyed by the file it names, so a request database
- * opened from the same file, by path or handle, serves. One in memory is kept by its value.
+ * opened from the same file, by path or handle, with either driver, serves. One in memory is kept by
+ * its value. A binding's own opens with the driver its schema names.
  */
 class SqliteLookup extends DatabaseLookup<string> {
   protected readonly connectHint = 'connect("storage/development.sqlite3")';
+  readonly #driver: SqliteDriverName;
+
+  constructor(driver: SqliteDriverName) {
+    super();
+    this.#driver = driver;
+  }
 
   protected loadWorkers() {
     return import("cloudflare:workers");
@@ -18,7 +25,7 @@ class SqliteLookup extends DatabaseLookup<string> {
 
   protected keyOf(value: unknown): string | undefined {
     if (typeof value !== "string") return undefined;
-    return pathOf(value) ?? value;
+    return pathOf(value, this.#driver) ?? value;
   }
 
   protected keyOfDatabase(db: AnyDatabase): string | undefined {
@@ -26,7 +33,7 @@ class SqliteLookup extends DatabaseLookup<string> {
   }
 
   protected open(value: unknown): AnyDatabase {
-    const handle = handleOn(value as string);
+    const handle = handleOn(value as string, this.#driver);
     return new AnyDatabase(new DatabaseExecutor(sqliteAdapter, new SqliteDriver(handle)));
   }
 
@@ -35,4 +42,11 @@ class SqliteLookup extends DatabaseLookup<string> {
   }
 }
 
-export const sqliteLookup = new SqliteLookup();
+/** One lookup per driver, each keeping its bindings' own Databases. */
+const lookups: Record<SqliteDriverName, SqliteLookup> = {
+  "node:sqlite": new SqliteLookup("node:sqlite"),
+  "better-sqlite3": new SqliteLookup("better-sqlite3"),
+};
+
+/** The lookup for bindings whose schema names `driver`. */
+export const sqliteLookup = (driver: SqliteDriverName): SqliteLookup => lookups[driver];
