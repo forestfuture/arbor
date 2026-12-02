@@ -1,0 +1,71 @@
+---
+title: SQLite
+description: "Run your Models on a SQLite file, on Node.js or Bun."
+seo:
+  description: "Use Arbor on a SQLite file with Node.js or Bun: connect by path or handle, find the file from an environment variable, and what differs from D1."
+---
+
+## Installing
+
+The SQLite adapter comes with `@forestfuture/arbor`, as its `/sqlite` entry. It runs on `node:sqlite`, which is built into Node.js 22.13 and later and into Bun, so there’s nothing else to install:
+
+```sh
+npm install @forestfuture/arbor
+```
+
+Your Models, queries, and callbacks work the same on SQLite as on D1, which runs SQLite too. The sections after [Connecting](#connecting) are the places the adapter works differently.
+
+:::note
+Node.js before version 26 prints an `ExperimentalWarning` the first time it loads `node:sqlite`. To hide it, run Node.js with `--disable-warning=ExperimentalWarning`.
+:::
+
+## Connecting
+
+Your schema names a binding with `adapter: sqlite({ binding: "DATABASE_URL" })`. The binding is the environment variable of that name, holding the path to your database file. A relative path is read from the process’s working directory. With `DATABASE_URL=storage/development.sqlite3` set, `User.find(id)` works with nothing to set up. The first query opens the file, and every later query in the process uses that connection. If the variable isn’t set, a query throws `NoDatabase` naming it.
+
+`connect` opens a database yourself. It takes a path, `":memory:"`, a `file:` URL, or a `DatabaseSync` you opened:
+
+```ts
+import { withDatabase } from "@forestfuture/arbor";
+import { connect } from "@forestfuture/arbor/sqlite";
+
+const db = connect(":memory:");
+await withDatabase(db, () => runTests());
+```
+
+Inside `withDatabase`, a Database opened from the variable’s file serves your Models, and so does the only Database when the variable isn’t set. One opened from another file doesn’t, and neither does a `:memory:` database while the variable is set. A `DatabaseSync` you pass is matched by its file.
+
+The library opens each file once in a process, however many times you connect to it. A `:memory:` database is never shared, so each `connect(":memory:")` is a new, empty database. A `DatabaseSync` you pass stays yours to close.
+
+## Waiting for a write
+
+Files the library opens use SQLite’s write-ahead log, so reading never waits for a write. A write waits up to 5 seconds for another process’s write to finish, then throws `database is locked`. A `DatabaseSync` you pass keeps its own settings.
+
+## Batches are transactions
+
+A [batch](./batches#batching-writes) is written whole or not at all, as on D1. Its writes run between `BEGIN IMMEDIATE` and `COMMIT`, and nothing else in your process runs until it’s done. A [preload](./preloading)’s or a [page](./ordering-and-pagination#paginating)’s queries run in one transaction too, so they read the same data.
+
+There’s no `transaction(async (tx) => …)`. As on D1, you can make a set of writes atomic by preparing them in advance as a batch.
+
+## Large integers
+
+An `integer` column reads as a number. A value past `Number.MAX_SAFE_INTEGER` throws a `TypeError` naming its attribute, rather than reading as a number that’s slightly wrong.
+
+## Bound parameters
+
+A statement binds at most 32,766 values. The adapter binds lists as one JSON value, as on D1, so `where({ id: [...] })` and `insertAll` work with any number of values. A statement that would bind more throws `TooManyBoundValues`, and nothing in its batch is written.
+
+## Foreign keys are enforced
+
+Files the library opens check the foreign keys a table declares with `REFERENCES`, as D1 does. Destroying a record whose rows still point at it throws `InvalidForeignKey`, unless the association has a [`dependent` strategy](./associations#destroying-dependent-records) that removes or updates those rows first.
+
+## SQLite 3.41 or later
+
+Opening a database with an older SQLite throws, naming its version. Node.js 22.13 brings a newer one, so this only happens with an older build of SQLite.
+
+## Not built yet
+
+These features aren’t in Arbor yet:
+
+- The `arbor` command for SQLite: `init`, `migrate`, `schema`, and `console` ([#694](https://github.com/forestfuture/arbor/issues/694))
+- better-sqlite3 as the driver ([#693](https://github.com/forestfuture/arbor/issues/693))

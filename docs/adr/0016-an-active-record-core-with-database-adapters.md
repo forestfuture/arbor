@@ -6,6 +6,8 @@
 
 **Amended by #689**: finding a Model's database is the core's `DatabaseLookup`, exported from `/adapter`, which each adapter subclasses with how it keys a binding and opens its own database; `onlyRequested` and `workersEnv` leave `/adapter`.
 
+**Amended by #692**: `/sqlite` is the third adapter, and the first outside the Worker runtime, to test the adapter interface. `/adapter` gains `sqliteConstraintFailure` and `sqliteMissingTable`, which read SQLite's errors for D1 and `/sqlite` alike.
+
 The library splits into `@forestfuture/arbor`, which holds Models, Relations, validations, callbacks and associations, and one adapter per database: `@forestfuture/d1-record` and `@forestfuture/pg-record` (#260). An adapter holds its driver, its SQL dialect, its type mapping, its constraint errors and its schema reader. The generated schema names the adapter, so regenerating it moves an app to another database with its Models and application code unchanged.
 
 The reason is lock-in. An app on d1-record that outgrew D1 had no way forward except rewriting its data handling, yet most of the library never depended on D1.
