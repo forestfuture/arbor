@@ -1,5 +1,9 @@
 // Reading D1's errors (constraint failures, a missing table, a query outside a request), and `NoSession`.
-import type { ConstraintFailure } from "@forestfuture/arbor/adapter";
+import {
+  type ConstraintFailure,
+  sqliteConstraintFailure,
+  sqliteMissingTable,
+} from "@forestfuture/arbor/adapter";
 import { ArborError, NoDatabase } from "@forestfuture/arbor";
 
 /** D1's error for a Session's bookmark it can't use, and the bookmark it repeats (#237). */
@@ -16,35 +20,14 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** D1 constraint messages, e.g. "UNIQUE constraint failed: users.email: SQLITE_CONSTRAINT …". */
-const KINDS: readonly (readonly [pattern: RegExp, kind: ConstraintFailure["kind"]])[] = [
-  [/UNIQUE constraint failed: ([^:]+)/, "unique"],
-  [/NOT NULL constraint failed: ([^:]+)/, "notNull"],
-  [/FOREIGN KEY constraint failed/, "foreignKey"],
-  [/CHECK constraint failed/, "check"],
-];
-
-/** What D1's message names: "users.email, users.role" → users, [email, role]. */
-function namedIn(list: string | undefined): Pick<ConstraintFailure, "table" | "columns"> {
-  const entries = (list ?? "").split(",").map((entry) => entry.trim().split("."));
-  const table = entries[0]?.length === 2 ? entries[0][0] : undefined;
-  const columns = entries.filter(([name]) => name === table).map(([, column]) => column!);
-  return { table, columns };
-}
-
 /** What a D1 constraint failure says failed. Any other error, undefined. */
 export function constraintFailure(error: unknown): ConstraintFailure | undefined {
-  const message = messageOf(error);
-  for (const [pattern, kind] of KINDS) {
-    const match = pattern.exec(message);
-    if (match !== null) return { kind, ...namedIn(match[1]) };
-  }
-  return undefined;
+  return sqliteConstraintFailure(messageOf(error));
 }
 
 /** The table D1's "no such table" names. Any other error, undefined. */
 export function missingTable(error: unknown): string | undefined {
-  return /no such table: ([^\s:]+)/.exec(messageOf(error))?.[1];
+  return sqliteMissingTable(messageOf(error));
 }
 
 /**
