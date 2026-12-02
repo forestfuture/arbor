@@ -12,6 +12,7 @@ import {
 } from "../project/snapshot.ts";
 import { modelsFolders, type ProjectOptions } from "../project/targets.ts";
 import { fingerprintIn, fingerprintOf } from "./render.ts";
+import { pendingRefusal } from "./applied.ts";
 import { withModels } from "./models.ts";
 import type { GeneratedTable } from "../adapter.ts";
 import { schemaRefusal, schemaSourceOf, schemaWrites } from "./writes.ts";
@@ -54,6 +55,8 @@ function planDatabase(project: ProjectSnapshot, db: DatabaseSnapshot, check: boo
   if (db.modelErrors.length > 0) return failed(db.modelErrors, cwd, db);
   const result = db.local ?? { ok: false, errors: ["Its local database wasn't read"] };
   if (!result.ok) return failed(result.errors, cwd, db);
+  const pending = pendingRefusal(db, result.applied);
+  if (pending !== undefined) return failed([pending], cwd, db);
   return check ? checkPlan(project, db, result.tables) : schemaWrites(project, db, result);
 }
 

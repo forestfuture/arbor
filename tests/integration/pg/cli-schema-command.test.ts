@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
@@ -63,5 +63,34 @@ describe("arbor schema, on Postgres", () => {
     );
     expect(readFileSync(join(cwd, "src/db/HYPERDRIVE.ts"), "utf8")).toContain("users");
     expect(readFileSync(join(cwd, "src/db/HYPERDRIVE.ts"), "utf8")).not.toContain("entries");
+  });
+
+  // Postgres records versions; the schema names the files they're from.
+  test("refuses pending migrations by file, and names the latest one applied in the header", async () => {
+    const { url } = await schemas();
+    const cwd = writePgProject(
+      scratch("pg-schema-", true),
+      { HYPERDRIVE: { url } },
+      {
+        "migrations/01_users.sql": "CREATE TABLE users (id UUID PRIMARY KEY);",
+        "migrations/2_posts.sql": "CREATE TABLE posts (id UUID PRIMARY KEY);",
+      },
+    );
+    await migratePgProject(cwd);
+    writeFileSync(join(cwd, "migrations/3_tags.sql"), "CREATE TABLE tags (id UUID PRIMARY KEY);");
+
+    const pending = await run(cwd);
+    rmSync(join(cwd, "migrations/3_tags.sql"));
+    const written = await run(cwd);
+
+    expect(pending).toEqual({
+      code: 1,
+      output:
+        "HYPERDRIVE has pending migrations: 3_tags.sql. Run `arbor migrate` first\nWrote nothing to src/db/schema.ts",
+    });
+    expect(written.code).toBe(0);
+    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toContain(
+      "\n// Latest migration: 2_posts.sql\n",
+    );
   });
 });

@@ -4,6 +4,7 @@ import { written, type Plan, type Step } from "../plan.ts";
 import { importPath, shown } from "../project/paths.ts";
 import type { DatabaseSnapshot } from "../project/snapshot.ts";
 import { migrationTool } from "../project/tools.ts";
+import { onlyAppliedNote } from "./applied.ts";
 import { layoutNote, originNotes } from "./origin.ts";
 import { fingerprintIn, renderBase, renderSchema, type SchemaSource } from "./render.ts";
 import type { CliAdapter, GeneratedTable } from "../adapter.ts";
@@ -16,6 +17,8 @@ export interface SchemaTables {
   notes: string[];
   /** The datetime columns (`table.column`) whose default is the database's own date text (#143). */
   textDates: string[];
+  /** The migrations the database has applied, in the order it applied them, when it was read. */
+  applied?: readonly string[];
 }
 
 /** The app's base class for the database (`ApplicationRecord`), when it's missing; never over it. */
@@ -84,12 +87,15 @@ export function schemaWrites(
   const { target } = db;
   const out = shown(cwd, target.out);
   const source = `${shown(cwd, target.migrationsDir)}/`;
-  const rendered = renderSchema(schemaSourceOf(db, result.tables), source);
+  const applied = result.applied ?? [];
+  const rendered = renderSchema(schemaSourceOf(db, result.tables), source, applied.at(-1));
   const count = `${result.tables.length} table${result.tables.length === 1 ? "" : "s"}`;
   // Notes come with a file that's written, so watching or generating again doesn't repeat them;
   // the hint for migrations it can't see comes every time, since nothing else would show them.
   const setting = target.adapter.patternSetting;
   const notes = db.nestedMigrations ? [layoutNote(cwd, target, setting)] : [];
+  const onlyApplied = onlyAppliedNote(cwd, db, applied);
+  if (onlyApplied !== undefined) notes.push(onlyApplied);
   const steps: Step[] = [];
   if (rendered === db.schema) steps.push({ line: `${out} is up to date (${count})` });
   else {
