@@ -24,11 +24,11 @@ When a Dependabot pull request does change `peerDependencies`, put the range bac
 
 ## Bumping Vite+
 
-Dependabot is told to leave `vite-plus` and `@vitest/coverage-v8` alone, because each needs the others to move with it. Bump them together, in one change:
+Dependabot is told to leave `vite-plus`, `vitest` and `@vitest/coverage-v8` alone, because each needs the others to move with it. They all sit in the catalog in `pnpm-workspace.yaml`. Bump them together, in one change, by hand: `vp migrate` adds bare names to `minimumReleaseAgeExclude`, which [Waiting a week for new releases](#waiting-a-week-for-new-releases) forbids.
 
-1. In `pnpm-workspace.yaml`, set `vite-plus` in the catalog to the new version, and `vite` (`npm:@voidzero-dev/vite-plus-core@…`) to the core version that release names in its `package.json` (since 1.8.0 the two differ: 1.8.0 needs core 8.3.8001). Give each `minimumReleaseAgeExclude` entry the matching version.
-2. Run `vp install`, then `vp toolchain` to read the vitest it bundles. The install also rewrites the Vite+ section of `AGENTS.md` when the new release changes it. Commit that change on its own.
-3. Pin `@vitest/coverage-v8` in `package.json` to that vitest version, exactly. `vp test --coverage` refuses any other.
+1. Read the release's dependencies with `vp pm view vite-plus@<version> dependencies`. It names the core and the Vitest it bundles.
+2. In the catalog, set `vite-plus` to the new version and `vite` (`npm:@voidzero-dev/vite-plus-core@…`) to that core version. Since 1.8.0 the two differ: 1.8.0 needs core 8.3.8001. Set `vitest` and `@vitest/coverage-v8` to that Vitest version, exactly, since `vp test --coverage` refuses any other. Give each `minimumReleaseAgeExclude` entry the matching version. If that Vitest is under a week old, add exact entries for `vitest` and `@vitest/coverage-v8` too, and remove them once it's a week old.
+3. Run `vp install`, then `vp toolchain` to check the versions. The install also rewrites the Vite+ section of `AGENTS.md` when the new release changes it. Commit that change on its own.
 4. Run `vp run validate`.
 
 ## Bumping the docs deploy's Wrangler
