@@ -48,6 +48,7 @@ Options for migrate:
   --database <name>   Migrate only this database; every one by default
   --remote            Migrate your remote databases instead, after asking you to type each one's name
   --yes               Don't ask first (with --remote); also how to migrate it without a terminal
+  --check             Then check the schema instead of writing it: fail if it's out of date (for CI)
   --out <file>        Write the schema here, as arbor schema does
   --models <dir>      Write ApplicationRecord here (src/models by default)
 

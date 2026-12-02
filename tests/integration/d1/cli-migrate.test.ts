@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, test } from "vite-plus/test";
 import { runMigrate } from "../../../packages/arbor/cli/migrate/command.ts";
+import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { cli } from "../../../packages/arbor/cli/adapters/d1/plugin.ts";
 import { d1Config } from "../../support/d1-config.ts";
 import { scratchDirs } from "../../support/scratch.ts";
@@ -97,6 +98,37 @@ describe("migrate", () => {
     expect(printed).not.toContain("0001_create_users.sql │");
     expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toBe("// Edited\n");
   }, 120_000);
+
+  // For CI: a fresh database is migrated, and the committed schema checked against it.
+  test("--check applies the migrations, then checks the schema instead of writing it", async () => {
+    const cwd = project();
+    await migrated(cwd);
+    writeFileSync(
+      join(cwd, "migrations/0002_add_name_to_users.sql"),
+      "ALTER TABLE users ADD COLUMN name TEXT;\n",
+    );
+    const committed = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
+
+    const stale = await migrated(cwd, { check: true });
+    const written: string[] = [];
+    await runSchema({ cwd }, (line) => written.push(line));
+    const current = await migrated(cwd, { check: true });
+
+    expect([stale.code, stale.lines]).toEqual([
+      1,
+      ["src/db/schema.ts is out of date: run `arbor schema`"],
+    ]);
+    expect(stale.printed).toContain("0002_add_name_to_users.sql");
+    expect(written).toEqual(["Wrote src/db/schema.ts (1 table) from migrations/"]);
+    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).not.toBe(committed);
+    expect([current.code, current.lines]).toEqual([0, ["src/db/schema.ts is up to date"]]);
+  }, 120_000);
+
+  test("--check is refused with --remote", async () => {
+    const { code, lines } = await migrated(project(), { check: true, remote: true, yes: true });
+
+    expect([code, lines]).toEqual([1, ["--check only goes with a local migrate, not --remote"]]);
+  });
 
   test("writes the schema where --out and --models say, as arbor schema does", async () => {
     const cwd = project();
