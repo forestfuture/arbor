@@ -1,16 +1,5 @@
-// Finds a migration's own transaction control (BEGIN, COMMIT, END, ROLLBACK), which would end the transaction the command runs it in; a trigger's `BEGIN … END` isn't one.
-
-/** Where a `--` comment starting at `index` ends: at the end of its line. */
-function lineEnd(sql: string, index: number): number {
-  const end = sql.indexOf("\n", index);
-  return end < 0 ? sql.length : end;
-}
-
-/** Where a `/* … *\/` comment starting at `index` ends. */
-function blockEnd(sql: string, index: number): number {
-  const end = sql.indexOf("*/", index + 2);
-  return end < 0 ? sql.length : end + 2;
-}
+// Finds a SQLite migration's own transaction control (BEGIN, COMMIT, END, ROLLBACK), which would end the transaction the command runs it in; a trigger's `BEGIN … END` isn't one.
+import { blanked } from "@forestfuture/arbor/cli";
 
 /** Just past a quoted string or name starting at `index`, closed by `close`; a doubled quote stays inside. */
 function quoteEnd(sql: string, index: number, close: string): number {
@@ -26,24 +15,10 @@ function quoteEnd(sql: string, index: number, close: string): number {
 /** The character that closes each quote SQLite reads: strings, and names in each of its three styles. */
 const closing: Readonly<Record<string, string>> = { "'": "'", '"': '"', "`": "`", "[": "]" };
 
-/** Where the quoted or commented text starting at `index` ends, or `index` when none starts there. */
-function skipped(sql: string, index: number): number {
-  if (sql.startsWith("--", index)) return lineEnd(sql, index);
-  if (sql.startsWith("/*", index)) return blockEnd(sql, index);
+/** Where the quoted text starting at `index` ends, or `index` when none starts there. */
+function quotedEnd(sql: string, index: number): number {
   const close = closing[sql[index]!];
   return close === undefined ? index : quoteEnd(sql, index, close);
-}
-
-/** The SQL with what can't start a statement blanked out: strings, quoted names, comments. */
-function blanked(sql: string): string {
-  let out = "";
-  let index = 0;
-  while (index < sql.length) {
-    const end = skipped(sql, index);
-    out += end > index ? " " : sql[index];
-    index = Math.max(end, index + 1);
-  }
-  return out;
 }
 
 /** A statement that starts, ends or aborts a transaction; a savepoint nests inside one, so it's left out. */
@@ -56,7 +31,7 @@ const trigger = /^create\s+(?:temp\s+|temporary\s+)?trigger\b/i;
 function statements(sql: string): string[] {
   const found: string[] = [];
   let inTrigger = false;
-  for (const piece of blanked(sql)
+  for (const piece of blanked(sql, quotedEnd)
     .split(";")
     .map((each) => each.trim())) {
     if (inTrigger) inTrigger = !/^end$/i.test(piece);
@@ -77,19 +52,6 @@ export function transactionControl(sql: string): string | undefined {
   for (const statement of statements(sql)) {
     const found = control.exec(statement);
     if (found !== null) return found[0].toUpperCase().replaceAll(/\s+/g, " ");
-  }
-  return undefined;
-}
-
-/** Why `migrate` won't take these migrations, if it won't. */
-export function ownTransactions(
-  migrations: readonly { file: string; sql: string }[],
-): string | undefined {
-  for (const { file, sql } of migrations) {
-    const found = transactionControl(sql);
-    if (found !== undefined) {
-      return `${file} has its own ${found}; leave out BEGIN, COMMIT and ROLLBACK, since migrate runs each migration in a transaction of its own`;
-    }
   }
   return undefined;
 }

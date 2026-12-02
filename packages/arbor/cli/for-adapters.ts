@@ -11,6 +11,7 @@ export {
   type MigrationTarget,
 } from "./project/migration-runner.ts";
 export { byName, byVersion, type Migration } from "./project/migrations.ts";
+export { blanked, ownTransactions } from "./project/transaction-control.ts";
 export { appliedFiles, versionsOf } from "./project/versions.ts";
 export { configFileName, parseJsonc } from "./project/config-file.ts";
 export { attributeName, exportName, listed } from "./project/names.ts";
