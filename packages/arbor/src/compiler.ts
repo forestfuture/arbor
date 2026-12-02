@@ -83,7 +83,7 @@ interface KeyedTarget extends Tree.Matching {
 /** A compiled statement: its SQL, or its tree for the database's writer to write. */
 export type Compiled = CompiledSql | CompiledTree;
 
-/** Whether `compiled` is SQL already, which a dialect can wrap in more SQL. */
+/** Whether `compiled` is SQL already, rather than a tree for its database's writer. */
 export function isCompiledSql(compiled: Compiled): compiled is CompiledSql {
   return !("tree" in compiled);
 }
@@ -366,10 +366,9 @@ function targetOf(query: QueryDescription): Tree.Target {
 
 /** `UPDATE … SET … WHERE …` for every row `query` describes. */
 export function compileUpdateAll(
-  writer: SqlWriter,
   query: QueryDescription,
   changes: Changes,
-): CompiledSql {
+): CompiledTree<Tree.Update> {
   const { model } = query;
   const tree: Tree.Update = {
     kind: "update",
@@ -377,16 +376,13 @@ export function compileUpdateAll(
     sets: setsOf(model, changes),
     target: targetOf(query),
   };
-  return { ...writer.write(tree), model };
+  return { tree, model };
 }
 
 /** `DELETE … WHERE …` for every row `query` describes. */
-export function compileDeleteAll(writer: SqlWriter, query: QueryDescription): CompiledSql {
+export function compileDeleteAll(query: QueryDescription): CompiledTree<Tree.Delete> {
   const { model } = query;
-  return {
-    ...writer.write({ kind: "delete", table: model.table, target: targetOf(query) }),
-    model,
-  };
+  return { tree: { kind: "delete", table: model.table, target: targetOf(query) }, model };
 }
 
 /** `DELETE … WHERE <primary key> = ?`, with the key as stored in D1. */
@@ -425,19 +421,27 @@ export function compileCount(
   query: QueryDescription,
   attribute?: string,
 ): CompiledSql {
+  return compileAggregation(writer, query.model, countOf(query, attribute));
+}
+
+/** `compileCount`'s tree: the count of `query`'s rows, or of `attribute`'s values in them. */
+export function countOf(query: QueryDescription, attribute?: string): Aggregation {
   const toCount = queryToCount(query);
-  const write = (of: Select, aggregate: Aggregate) =>
-    compileAggregation(writer, query.model, { kind: "aggregation", aggregate, of });
-  if (attribute === undefined) return write(selectOf(toCount), aggregateOf("count"));
+  const counted = (of: Select, aggregate: Aggregate): Aggregation => ({
+    kind: "aggregation",
+    aggregate,
+    of,
+  });
+  if (attribute === undefined) return counted(selectOf(toCount), aggregateOf("count"));
   const column = columnOf(unqualifiedSource(query.model), attribute);
   if (query.distinct && hasLimitOrOffset(query)) {
     // The limit and offset pick from the distinct values, the ones
     // `pluck(attr)` returns, and the non-null ones are counted (#250). A `DISTINCT` on the
     // outer `COUNT` would count what's left of every row.
-    return write(selectOf(toCount, { attributes: [attribute] }), aggregateOf("count", column));
+    return counted(selectOf(toCount, { attributes: [attribute] }), aggregateOf("count", column));
   }
   const inner = selectOf({ ...toCount, select: undefined, distinct: false });
-  return write(inner, aggregateOf("count", column, query.distinct === true));
+  return counted(inner, aggregateOf("count", column, query.distinct === true));
 }
 
 /**

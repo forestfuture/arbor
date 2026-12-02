@@ -7,6 +7,7 @@ import { writeDelete, writeUpdate, writeWrittenValue } from "./update-writer.ts"
 import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
 import type {
   AsText,
+  CountedRemoval,
   Expr,
   GuardedWrite,
   InList,
@@ -75,6 +76,23 @@ export abstract class SqlWriter {
    */
   abstract writeGuarded(guarded: GuardedWrite): Written[];
 
+  /**
+   * A counted removal as one statement, or undefined where a removal can't return the rows it
+   * removed to a statement that counts them: the counters are then taken down by a COUNT sent just
+   * before it, which is exact where writes run one at a time.
+   */
+  writeCountedRemoval(_counted: CountedRemoval): Written | undefined {
+    return undefined;
+  }
+
+  /**
+   * How many rows a counted removal removed, read in the statement that removed them. Only a
+   * writer whose `writeCountedRemoval` writes one writes it.
+   */
+  removedCount(): string {
+    throw new TypeError(`${this.constructor.name} doesn't write a counted removal`);
+  }
+
   /** `tree` as SQL, with the values it binds. */
   write(tree: SqlTree): Written {
     const out: Out = { params: [] };
@@ -110,6 +128,7 @@ export abstract class SqlWriter {
       case "allColumns":
         return this.#of(expr.table, "*");
       case "counter":
+      case "removedCount":
         return writeWrittenValue(this, expr, out);
       default:
         return writeReadValue(this, expr, out);
