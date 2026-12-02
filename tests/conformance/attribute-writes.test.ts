@@ -438,6 +438,15 @@ describe("changing one attribute (#351)", () => {
       expect(events).toEqual([]);
     });
 
+    test("checks every counter's attribute before casting any amount", async () => {
+      const counters = { age: 1.5, email: 1 } as never;
+
+      await expect(db().model(Member).updateCounters(counters)).rejects.toThrow(
+        `Member.updateCounters("email") takes integer or real attributes; email isn't one`,
+      );
+      expect(events).toEqual([]);
+    });
+
     test("refuses an amount that isn't a number, sending nothing", async () => {
       const members = db().model(Member);
 

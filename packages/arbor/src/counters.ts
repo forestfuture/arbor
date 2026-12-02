@@ -65,7 +65,8 @@ export class CounterSets {
 /**
  * `x = COALESCE(x, 0) + ?, …` for each counter, so a NULL counts as zero and concurrent writes
  * all count, then the timestamps `touch` sets (or those already `touched`). `{}`, an attribute
- * that isn't a number, or an amount that isn't one, is a `TypeError`.
+ * that isn't a number, or an amount that isn't one, is a `TypeError`; every name and amount is
+ * checked before any value is cast.
  */
 export function counterSets(
   model: ModelClass,
@@ -75,17 +76,23 @@ export function counterSets(
 ): CounterSets {
   const entries = Object.entries(counters);
   if (entries.length === 0) throw new TypeError(`${method} needs at least one counter`);
-  const sets = entries.map(([name, by]): ColumnSet => {
+  const checked = entries.map(([name, by]): Assignment => {
     columnOf(model, name); // a counter is written in SQL, so it needs a column (#356)
     requireAttributeType(model, name, method, "integer", "real");
-    const { column } = attributeFor(model, name);
-    const added = boundAs(model, name, amount(by, method));
-    return { column, value: { kind: "counter", column, change: "+", by: added } };
+    return [name, amount(by, method)];
   });
-  for (const [name, now] of touched ?? touchAssignments(model, touch, method)) {
-    sets.push({ column: attributeFor(model, name).column, value: boundAs(model, name, now) });
-  }
-  return new CounterSets(sets);
+  const stamps = touched ?? touchAssignments(model, touch, method);
+  const counted = checked.map(([name, by]): ColumnSet => {
+    const { column } = attributeFor(model, name);
+    return {
+      column,
+      value: { kind: "counter", column, change: "+", by: boundAs(model, name, by) },
+    };
+  });
+  const stamped = stamps.map(([name, now]): ColumnSet => {
+    return { column: attributeFor(model, name).column, value: boundAs(model, name, now) };
+  });
+  return new CounterSets([...counted, ...stamped]);
 }
 
 /** `value` bound as `name`'s, normalized as an assigned value is (#354). */
