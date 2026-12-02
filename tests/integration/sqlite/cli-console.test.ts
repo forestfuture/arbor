@@ -49,10 +49,11 @@ describe("console, on /sqlite", () => {
     const created = await evaluating(cwd, '(await Product.create({ name: "Lamp" })).name');
     const found = await evaluating(cwd, "(await Product.first()).name");
 
-    expect([created.exitCode, created.stdout]).toEqual([0, "Lamp\n"]);
-    expect(created.stderr).toBe(
+    expect([created.exitCode, created.stdout, created.stderr]).toEqual([
+      0,
+      "Lamp\n",
       "Local database DATABASE_URL (storage/development.sqlite3)\nModels: Product\n",
-    );
+    ]);
     expect(found.stdout).toBe("Lamp\n");
   });
 
