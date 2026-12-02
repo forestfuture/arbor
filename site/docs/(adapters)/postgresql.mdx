@@ -46,7 +46,11 @@ Your schema names the binding with `adapter: postgresql({ binding: "HYPERDRIVE" 
 On Workers, use Hyperdrive. It pools connections, so a new client doesn’t mean a new connection to Postgres.
 :::
 
-On Node, your schema’s binding is the environment variable of that name. With `adapter: postgresql({ binding: "DATABASE_URL" })` and `DATABASE_URL` set, `User.find(id)` works with nothing to set up. The first query opens a pool from the connection string, and every later query uses it. The pool never keeps your process running, so a script exits when its work is done. If the variable isn’t set, a query throws `NoDatabase` naming it.
+On Node, your schema’s binding is the environment variable of that name. With `adapter: postgresql({ binding: "DATABASE_URL" })` and `DATABASE_URL` set, `User.find(id)` works with nothing to set up. The first query opens a pool from the connection string, and every later query uses it. If the variable isn’t set, a query throws `NoDatabase` naming it.
+
+:::tip
+The pool never keeps your process running, so a script exits when its work is done.
+:::
 
 To choose the pool’s settings, pass your own Pool, which your app ends when it shuts down:
 
