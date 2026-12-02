@@ -1,4 +1,4 @@
-// A SQLite file of its own for one of the /sqlite entry's test files, in a temporary folder, with a users table.
+// A SQLite file of its own for one of the /sqlite entry's test files or the conformance harness, in a temporary folder, with its schema applied.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
