@@ -25,17 +25,23 @@ export function versionsOf(files: readonly string[]): Map<string, string> | stri
   return versions;
 }
 
+/** Versions in the order they're applied: as numbers, which text can hold past 2^53. */
+function byNumber(a: string, b: string): number {
+  return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
+}
+
 /**
- * Each applied version as the migration file it's from, so they compare with the folder's; a
- * version no file has (one from another branch) stays as it is. Or why the folder's files have no
- * versions to match, which `migrate` refuses too.
+ * Each applied version as the migration file it's from, in the order they were applied, so they
+ * compare with the folder's; a version no file has (one from another branch) stays as it is. Or
+ * why the folder's files have no versions to match, which `migrate` refuses too.
  */
-export function appliedFiles(versions: readonly string[], dir: string): string[] | string {
+export function appliedFiles(applied: readonly string[], dir: string): string[] | string {
+  const versions = [...applied].sort(byNumber);
   let names: string[];
   try {
     names = readdirSync(dir).filter((name) => name.endsWith(".sql"));
   } catch {
-    return [...versions];
+    return versions;
   }
   const byFile = versionsOf(names);
   if (typeof byFile === "string") return byFile;

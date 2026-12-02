@@ -136,6 +136,20 @@ describe("arbor schema, on /sqlite", () => {
     expect(existsSync(join(cwd, "storage"))).toBe(false);
   });
 
+  test("names the latest migration by number, not by text, as versions sort", async () => {
+    const cwd = writeSqliteProject(scratch("sqlite-schema-", true), undefined, {
+      "migrations/9_create_users.sql": createUsers,
+      "migrations/10_add_name.sql": "ALTER TABLE users ADD COLUMN name TEXT;",
+    });
+    const both = `${createUsers}\nALTER TABLE users ADD COLUMN name TEXT;`;
+    migratedFile(cwd, "storage/development.sqlite3", both, ["10", "9"]);
+
+    const { code } = await run(cwd);
+
+    expect(code).toBe(0);
+    expect(schemaOf(cwd)).toContain("// Latest migration: 10_add_name.sql\n");
+  });
+
   test("refuses pending migrations, naming them by file", async () => {
     const cwd = project();
     migratedFile(cwd, "storage/development.sqlite3", "", []);
