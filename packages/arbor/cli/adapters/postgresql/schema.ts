@@ -12,7 +12,7 @@ import { convert } from "./conventions.ts";
 import { migrationsTable as defaultTable } from "./config.ts";
 import { target } from "./targets.ts";
 import { hostOf } from "./urls.ts";
-import { versionsOf } from "./versions.ts";
+import { versionsOf } from "@forestfuture/arbor/cli";
 
 /** The error for a table without a primary key, saying what Postgres's keys look like. */
 const missingKey = (name: string) =>

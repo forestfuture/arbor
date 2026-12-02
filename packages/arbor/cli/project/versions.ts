@@ -1,5 +1,5 @@
 // Each migration's version, the number its name starts with, which the runner records: as a number, so `01_…` and `1_…` share one.
-import { byVersion } from "@forestfuture/arbor/cli";
+import { byVersion } from "./migrations.ts";
 
 /**
  * Each migration's version, by its file, in the order they're applied; or why one has none, or
