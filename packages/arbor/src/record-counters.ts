@@ -1,22 +1,14 @@
 // A record's own counter changes (#61): the statements that keep each counter cache its belongsTos declare up to date, written around its insert, update or delete in the same atomic batch, and which of its loaded targets take the change once it's written.
 import { attributeFor, noMatch } from "./attribute.ts";
-import { type Compiled, type CompiledSql, linkedKeyOf } from "./compiler.ts";
+import { type Compiled, linkedKeyOf, textOf } from "./compiler.ts";
+import { columnHolds } from "./condition-values.ts";
 import { addToCount, countersOf, type CounterCache } from "./counter-caches.ts";
-import {
-  asText,
-  changeBy,
-  compileCountersChange,
-  keyed,
-  type SqlPart,
-  typeCondition,
-} from "./counter-sql.ts";
-import { valueMark } from "./dialect.ts";
+import { changeBy, compileCountersChange, keyed, typeCondition } from "./counter-sql.ts";
 import { isDestroyedThrough } from "./destroyed-through.ts";
 import type { StatementResult } from "./driver.ts";
 import { Model, modelOf, type ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
-import { quoteIdentifier } from "./sql/quote.ts";
-import type { SqlWriter } from "./sql/sql-writer.ts";
+import type { Expr, Predicate, Select } from "./sql/tree.ts";
 
 /** What a record's write does to its counter caches: its insert, update or destroy. */
 export function counterChanges(
@@ -58,7 +50,7 @@ export interface CounterChanges {
 /** A write's counter changes: `before` and `after` its own statement, then `by` on `loaded`. */
 function changesAround(
   record: Model,
-  [before, after]: [CompiledSql[], CompiledSql[]],
+  [before, after]: [Compiled[], Compiled[]],
   loaded: readonly CounterCache[],
   by: number,
 ): CounterChanges {
@@ -93,7 +85,7 @@ function countersOnInsert(record: Model): CounterChanges {
   });
   const after = counted.map((counter) => {
     const key = keyed(counter, targetsKey(record, counter));
-    return compileCounterChange(counter, changeBy(counter, 1), key);
+    return compileCountersChange([counter], changeBy(counter, 1), key);
   });
   return changesAround(record, [[], after], counted, 1);
 }
@@ -154,25 +146,29 @@ function changeThroughRow(
   counter: CounterCache,
   by: number,
   when: "before" | "after",
-): CompiledSql {
+): Compiled {
   const owner = modelOf(record);
   const recordState = record[state];
-  const params: unknown[] = [];
   const ownerKey = attributeFor(owner, owner.primaryKey);
-  if (when === "before") ownerKey.bindCells(params, recordState.storedKey);
-  else ownerKey.bind(params, recordState.read(owner.primaryKey));
-  const row = `FROM ${quoteIdentifier(owner.table)} WHERE ${quoteIdentifier(ownerKey.column)} = ${valueMark}${typeClause(owner, counter, params)}`;
+  const rowKey =
+    when === "before" ? recordState.storedKey : ownerKey.store(recordState.read(owner.primaryKey));
+  const row = [columnHolds(ownerKey, rowKey), ...typeConditions(owner, counter)];
   const { isMixedType } = counter.link;
   if (isMixedType && counter.foreignKey in recordState.attributes()) {
-    return changeByOwnKey(record, counter, by, { when, row, params });
+    return changeByOwnKey(record, counter, by, { when, row });
   }
   const foreignKey = attributeFor(owner, counter.foreignKey);
-  const column = quoteIdentifier(foreignKey.column);
+  const key = {
+    column: { kind: "column", column: foreignKey.column } as const,
+    attribute: foreignKey,
+  };
   const selected = isMixedType
-    ? asText({ column, attribute: foreignKey })
-    : linkedForeignKey(owner, recordState.executor.writer, counter);
-  const key = { sql: `(SELECT ${selected} ${row})`, params };
-  return compileCountersChange([counter], changeBy(counter, by), key, isMixedType);
+    ? textOf(key)
+    : linkedKeyOf(key, attributeFor(counter.target, counter.targetKey));
+  const rowsKey: Expr = { kind: "subquery", select: rowSelect(owner, selected, row) };
+  return compileCountersChange([counter], changeBy(counter, by), rowsKey, {
+    asTextKey: isMixedType,
+  });
 }
 
 /**
@@ -185,8 +181,8 @@ function changeByOwnKey(
   record: Model,
   counter: CounterCache,
   by: number,
-  { when, row, params }: { when: "before" | "after"; row: string; params: unknown[] },
-): CompiledSql {
+  { when, row }: { when: "before" | "after"; row: readonly Predicate[] },
+): Compiled {
   const recordState = record[state];
   const value =
     when === "before"
@@ -194,40 +190,32 @@ function changeByOwnKey(
       : recordState.read(counter.foreignKey);
   const key = counter.link.asTargetKey(value ?? null);
   const change = changeBy(counter, by);
-  if (key === null || key === noMatch) return compileCounterChange(counter, change, nowhere);
-  const foreignKey = attributeFor(modelOf(record), counter.foreignKey);
-  foreignKey.bind(params, value);
-  const { sql, params: keyParams } = keyed(counter, key);
-  const rowExists = `EXISTS (SELECT 1 ${row} AND ${quoteIdentifier(foreignKey.column)} = ${valueMark})`;
-  return compileCounterChange(counter, change, {
-    sql: `${sql} AND ${rowExists}`,
-    params: [...keyParams, ...params],
-  });
+  if (key === null || key === noMatch) return compileCountersChange([counter], change, nowhere);
+  const owner = modelOf(record);
+  const foreignKey = attributeFor(owner, counter.foreignKey);
+  const withKey = [...row, columnHolds(foreignKey, foreignKey.store(value))];
+  const one = { kind: "literal", value: 1 } as const;
+  const rowExists = { kind: "exists", select: rowSelect(owner, one, withKey) } as const;
+  return compileCountersChange([counter], change, keyed(counter, key), { rowExists });
 }
 
 /** A key no target has: the change counts nothing. */
-const nowhere: SqlPart = { sql: "NULL", params: [] };
+const nowhere: Expr = { kind: "literal", value: null };
 
-/** ` AND type = ?` for a polymorphic counter, its value bound in `params`; nothing otherwise. */
-function typeClause(owner: ModelClass, counter: CounterCache, params: unknown[]): string {
-  return counter.type === undefined ? "" : ` AND ${typeCondition(owner, counter.type, params)}`;
+/** A polymorphic counter's type condition; none otherwise. */
+function typeConditions(owner: ModelClass, counter: CounterCache): Predicate[] {
+  return counter.type === undefined ? [] : [typeCondition(owner, counter.type)];
 }
 
-/**
- * The stored row's foreign key, selected as its database's writer links it to the counter's
- * target key, as a join compares them (#607).
- */
-function linkedForeignKey(
-  owner: ModelClass,
-  writer: SqlWriter,
-  { foreignKey, target, targetKey }: CounterCache,
-): string {
-  const attribute = attributeFor(owner, foreignKey);
-  const key = { column: { kind: "column", column: attribute.column } as const, attribute };
-  return writer.expr(linkedKeyOf(key, attributeFor(target, targetKey)), { params: [] });
-}
-
-/** `compileCountersChange` for one counter. */
-function compileCounterChange(counter: CounterCache, change: SqlPart, key: SqlPart): CompiledSql {
-  return compileCountersChange([counter], change, key);
+/** `selected` from the record's row, which `row` finds. */
+function rowSelect(owner: ModelClass, selected: Expr, row: readonly Predicate[]): Select {
+  return {
+    kind: "select",
+    distinct: false,
+    columns: [{ value: selected }],
+    from: owner.table,
+    joins: [],
+    where: row,
+    order: [],
+  };
 }

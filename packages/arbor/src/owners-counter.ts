@@ -3,7 +3,7 @@ import { attributeFor } from "./attribute.ts";
 import { compileCount, isCompiledSql } from "./compiler.ts";
 import { touchAssignments } from "./counters.ts";
 import { addToCount, countersOf, type CounterCache } from "./counter-caches.ts";
-import { compileCountersChange, keyed, type SqlPart } from "./counter-sql.ts";
+import { compileCountersChangeSql, keyedSql, type SqlPart } from "./counter-sql.ts";
 import { valueMark } from "./dialect.ts";
 import { modelOf, type Model, type ModelClass, type QueryableClass } from "./model.ts";
 import { quoteIdentifier } from "./sql/quote.ts";
@@ -91,8 +91,8 @@ export function countedOut(
   if (counters.length === 0) return statement;
   const { executor, queries, landed } = statement[statementParts];
   // Every counter is on the owner's row, found by the hasMany's key: one UPDATE changes them all.
-  const key = keyed(counters[0]!, owner[state].read(association.ownerAttribute));
-  const decrements = (by: SqlPart) => [compileCountersChange(counters, by, key)];
+  const key = keyedSql(counters[0]!, owner[state].read(association.ownerAttribute));
+  const decrements = (by: SqlPart) => [compileCountersChangeSql(counters, by, key)];
   const countOut = (removed: number) => {
     for (const { attribute } of counters) addToCount(owner, attribute, -removed);
   };

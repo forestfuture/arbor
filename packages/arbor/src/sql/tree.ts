@@ -16,6 +16,7 @@ export type Expr =
   | PlaceInList
   | Aggregate
   | Literal
+  | Subquery
   | Counter;
 
 /** A value bound apart from the SQL, already stored as its column holds it (and maybe `Filtered`). */
@@ -97,10 +98,16 @@ export interface Aggregate {
   readonly operand?: Expr;
 }
 
-/** A number, written as itself. */
+/** A number, or NULL, written as itself. */
 export interface Literal {
   readonly kind: "literal";
-  readonly value: number;
+  readonly value: number | null;
+}
+
+/** The one value a select's one row has, in parentheses. */
+export interface Subquery {
+  readonly kind: "subquery";
+  readonly select: Select | Aggregation;
 }
 
 /**
@@ -247,7 +254,18 @@ export interface SelectItem {
  * A condition on a row. An `sql` fragment is one in parentheses, so its precedence is its own, as
  * is every `and`, `or`, `not` and subquery.
  */
-export type Predicate = And | Or | Not | Compare | Between | IsNull | Nothing | InList | In | Raw;
+export type Predicate =
+  | And
+  | Or
+  | Not
+  | Compare
+  | Between
+  | IsNull
+  | Nothing
+  | InList
+  | In
+  | Exists
+  | Raw;
 
 /** Every term holds; with none, every row does. */
 export interface And {
@@ -308,6 +326,12 @@ export interface In {
   readonly subquery: Select | Limited;
 }
 
+/** A select finds a row. */
+export interface Exists {
+  readonly kind: "exists";
+  readonly select: Select;
+}
+
 /**
  * A subquery whose limit or offset picks its rows, which a database that refuses a limit in an
  * `IN` subquery writes as a derived table.
@@ -340,8 +364,9 @@ export interface Ordered {
 export type OrderTerm = Ordered | Raw;
 
 /**
- * `SELECT`: its `columns` (`distinct` ones) from `from`, the rows `where` keeps, in `order`, and
- * the `limit` and `offset` that pick them.
+ * `SELECT`: its `columns` (`distinct` ones) from `from`, the rows every one of `where`'s
+ * conditions keeps (every row, with none), in `order`, and the `limit` and `offset` that pick
+ * them.
  */
 export interface Select {
   readonly kind: "select";
@@ -349,7 +374,7 @@ export interface Select {
   readonly columns: readonly SelectItem[];
   readonly from: string;
   readonly joins: readonly Join[];
-  readonly where?: Predicate;
+  readonly where: readonly Predicate[];
   readonly groupBy?: GroupBy;
   readonly order: readonly OrderTerm[];
   readonly limit?: Param;

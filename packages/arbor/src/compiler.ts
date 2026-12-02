@@ -140,7 +140,7 @@ function selectOf(
     columns: "attributes" in projection ? columnsOf(tables.own, projection.attributes) : projection,
     from: tables.own.name,
     joins: joinsOf(context),
-    ...(query.conditions.length > 0 && { where: allOf(context, query.conditions) }),
+    where: query.conditions.length > 0 ? [allOf(context, query.conditions)] : [],
     ...(grouping !== undefined && { groupBy: groupByOf(context, grouping) }),
     order: query.order.map((term) => orderTermOf(context, term)),
     ...(query.limit !== undefined && { limit: param(query.limit) }),
@@ -211,7 +211,7 @@ const storedColumn = ({ table, column, storedType }: Attribute): StoredColumn =>
 });
 
 /** A link's side as text: a text attribute's column as it is, any other's cast. */
-const textOf = ({ column, attribute }: LinkSide): Expr =>
+export const textOf = ({ column, attribute }: LinkSide): Expr =>
   attribute.storedType === "string" ? column : { kind: "asText", value: column };
 
 /** Conditions ANDed together as one predicate; no conditions matches everything. */
