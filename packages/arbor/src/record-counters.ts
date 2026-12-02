@@ -8,7 +8,7 @@ import { isDestroyedThrough } from "./destroyed-through.ts";
 import type { StatementResult } from "./driver.ts";
 import { Model, modelOf, type ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
-import type { Expr, Predicate, Select } from "./sql/tree.ts";
+import { type Expr, type Predicate, selectOne } from "./sql/tree.ts";
 
 /** What a record's write does to its counter caches: its insert, update or destroy. */
 export function counterChanges(
@@ -165,7 +165,8 @@ function changeThroughRow(
   const selected = isMixedType
     ? textOf(key)
     : linkedKeyOf(key, attributeFor(counter.target, counter.targetKey));
-  const rowsKey: Expr = { kind: "subquery", select: rowSelect(owner, selected, row) };
+  const select = selectOne(selected, { from: owner.table, where: row });
+  const rowsKey: Expr = { kind: "subquery", select };
   return compileCountersChange([counter], changeBy(counter, by), rowsKey, {
     asTextKey: isMixedType,
   });
@@ -195,7 +196,8 @@ function changeByOwnKey(
   const foreignKey = attributeFor(owner, counter.foreignKey);
   const withKey = [...row, columnHolds(foreignKey, foreignKey.store(value))];
   const one = { kind: "literal", value: 1 } as const;
-  const rowExists = { kind: "exists", select: rowSelect(owner, one, withKey) } as const;
+  const select = selectOne(one, { from: owner.table, where: withKey });
+  const rowExists = { kind: "exists", select } as const;
   return compileCountersChange([counter], change, keyed(counter, key), { rowExists });
 }
 
@@ -205,17 +207,4 @@ const nowhere: Expr = { kind: "literal", value: null };
 /** A polymorphic counter's type condition; none otherwise. */
 function typeConditions(owner: ModelClass, counter: CounterCache): Predicate[] {
   return counter.type === undefined ? [] : [typeCondition(owner, counter.type)];
-}
-
-/** `selected` from the record's row, which `row` finds. */
-function rowSelect(owner: ModelClass, selected: Expr, row: readonly Predicate[]): Select {
-  return {
-    kind: "select",
-    distinct: false,
-    columns: [{ value: selected }],
-    from: owner.table,
-    joins: [],
-    where: row,
-    order: [],
-  };
 }
