@@ -1,5 +1,6 @@
 // Reads a migrated D1's tables and columns, and the migrations it has applied.
 import { sqliteSchema, type SchemaResult, type SqliteQuery } from "@forestfuture/arbor/cli";
+import { wranglerMigrationsTable } from "./wrangler.ts";
 
 /** The part of a D1 binding the reader uses. */
 export interface D1Reading {
@@ -43,7 +44,7 @@ const missingKey = (name: string) =>
  */
 export async function schemaOn(
   query: SqliteQuery,
-  migrationsTable = "d1_migrations",
+  migrationsTable = wranglerMigrationsTable,
 ): Promise<SchemaResult> {
   const isInternal = (name: string) => name.startsWith("_cf_");
   const result = await sqliteSchema(query, { migrationsTable, isInternal, missingKey });

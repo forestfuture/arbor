@@ -52,13 +52,16 @@ function parsed(
   }
 }
 
+/** Wrangler's record of D1's applied migrations, by file name, unless `migrations_table` names another. */
+export const wranglerMigrationsTable = "d1_migrations";
+
 /** A config entry as a database: its binding, and its migrations' folder, pattern and table. */
 export function databaseOf(entry: Record<string, unknown>): DatabaseConfig {
   const database: DatabaseConfig = {
     binding: String(entry.binding),
     migrationsDir: typeof entry.migrations_dir === "string" ? entry.migrations_dir : "migrations",
-    // Wrangler applies D1's migrations, so its record is Wrangler's, by file name.
-    migrationsTable: "d1_migrations",
+    // Wrangler applies D1's migrations, so its record is Wrangler's.
+    migrationsTable: wranglerMigrationsTable,
     entry,
   };
   if (typeof entry.migrations_pattern === "string")
