@@ -33,7 +33,7 @@ const db = connect(":memory:");
 await withDatabase(db, () => runTests());
 ```
 
-Inside `withDatabase`, a Database opened from the variable’s file serves your Models, and so does the only Database when the variable isn’t set. One opened from another file doesn’t, and neither does a `:memory:` database while the variable is set. A `DatabaseSync` you pass is matched by its file.
+Inside `withDatabase`, a Database opened from the variable’s file serves your Models. One opened from another file doesn’t, and neither does a `:memory:` database. When the variable isn’t set, the Database you pass to `withDatabase` serves, whatever file it’s on. A `DatabaseSync` you pass is matched by its file.
 
 The library opens each file once in a process, however many times you connect to it. A `:memory:` database is never shared, so each `connect(":memory:")` is a new, empty database. A `DatabaseSync` you pass stays yours to close.
 
