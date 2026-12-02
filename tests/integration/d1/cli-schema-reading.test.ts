@@ -433,6 +433,7 @@ describe("a migrated D1's tables, read as table schemas", () => {
       errors: [
         "pairs: a composite primary key (a, b) isn't supported; give the table a single key",
       ],
+      applied: [],
     });
   });
 
@@ -554,6 +555,7 @@ describe("a migrated D1's tables, read as table schemas", () => {
         "logs: no primary key; Arbor needs one (id INTEGER PRIMARY KEY, or id TEXT PRIMARY KEY)",
         "things: columns user_id and userId would both be the attribute userId; rename one",
       ],
+      applied: [],
     });
   });
 
