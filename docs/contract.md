@@ -1585,7 +1585,7 @@ Each record runs its own validations and callbacks, so a large association costs
 _Portable._
 
 _Guide:_ [read-only](<../site/docs/(basics)/read-only.mdx>).
-_Code:_ `arbor/src/readonly-records.ts`, `arbor/src/readonly-marks.ts`, `arbor/src/association-touch.ts`, `arbor/src/touch.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/destroyed-through.ts`, `arbor/src/has-one-replacement.ts`, `arbor/src/preload.ts`, `arbor/src/lifecycle.ts`, `arbor/src/attribute-writes.ts`, `arbor/src/batch.ts`, `arbor/src/collection-methods.ts`, `arbor/src/load.ts`, `arbor/src/find.ts`, `arbor/src/query.ts`, `arbor/src/record-state.ts`, `arbor/src/statement.ts`.
+_Code:_ `arbor/src/readonly-records.ts`, `arbor/src/readonly-marks.ts`, `arbor/src/association-touch.ts`, `arbor/src/touch.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/has-one-replacement.ts`, `arbor/src/preload.ts`, `arbor/src/lifecycle.ts`, `arbor/src/attribute-writes.ts`, `arbor/src/batch.ts`, `arbor/src/collection-methods.ts`, `arbor/src/load.ts`, `arbor/src/find.ts`, `arbor/src/query.ts`, `arbor/src/record-state.ts`, `arbor/src/statement.ts`.
 
 - **Marking a record (#358):** `record.markReadonly()` (Rails' `readonly!`) marks it, and returns it; `isReadonly()` reads the mark.
   Nothing clears it on a record: `reload()` keeps it.
