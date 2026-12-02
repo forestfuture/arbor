@@ -88,11 +88,12 @@ export type TablesResult =
 
 /**
  * A local database's tables, with notes for a person, and the migrations it has applied, as it
- * records them, in the order applied; or why they can't be read.
+ * records them, in the order applied; or why they can't be read, with the migrations applied when
+ * those could be read.
  */
 export type SchemaResult =
   | { ok: true; tables: GeneratedTable[]; notes: string[]; textDates: string[]; applied: string[] }
-  | { ok: false; errors: string[] };
+  | { ok: false; errors: string[]; applied?: string[] };
 
 /** What an adapter reads a database's schema with, besides the database. */
 export interface SchemaOptions {

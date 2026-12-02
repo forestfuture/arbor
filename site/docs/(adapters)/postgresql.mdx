@@ -147,7 +147,7 @@ Each migration runs in a transaction. One that fails leaves nothing behind, sinc
 
 ## Reading the schema
 
-`arbor schema` reads your schema from the database your `url` names, after [`arbor migrate`](./command-line#arbor-migrate) has migrated it. So a local Postgres server needs to be running. A migration can create any extension your server has, such as PostGIS. `schema_migrations` records each migration’s version, and the schema’s header names the file of the latest one.
+`arbor schema` reads your schema from the database your `url` names, so a local Postgres server needs to be running. Run [`arbor migrate`](./command-line#arbor-migrate) first. A migration can create any extension your server has, such as PostGIS. `schema_migrations` records each migration’s version, and the schema’s header names the file of the latest one.
 
 Postgres’s column types decide the attributes. Unlike on D1, a column’s name never does, so an `is_active BIGINT` is an integer.
 

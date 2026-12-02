@@ -510,7 +510,7 @@ _Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters
   There's no status or rollback, on either adapter.
 - Locally, `migrate` then writes the schema of each database it applied a migration to, as `schema` does, with its Models (#690); it takes `--out` and `--models` as `schema` does.
   It compares the migrations each database had applied before it ran with those after, so a run with nothing to apply leaves the schema as it is, and a run that stops at a failing database writes the schemas of the ones before it.
-  A migrated database whose schema it can't read (a table without a primary key, say) is reported as `schema` reports it, and the run exits 1.
+  A database it applied a migration to whose schema it can't read (a table without a primary key, say) is reported as `schema` reports it, and the run exits 1; a run that applies nothing leaves that to `schema`.
   `--check` (for CI, on a fresh local database) checks each migrated database's schema in place of writing it, as `schema --check` does, exiting 1 when one is out of date; it's refused with `--remote`, after which nothing is written.
 - The generators' next step is `npx arbor migrate`, which migrates every database (#313) and writes the schema, with the run's `--config`, `--out` and `--models`.
 

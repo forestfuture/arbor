@@ -108,6 +108,8 @@ describe("migrate", () => {
     expect(code).toBe(1);
     expect(lines.join("\n")).toContain("logs: no primary key");
     expect(existsSync(join(cwd, "src/db/schema.ts"))).toBe(false);
+    // A run with nothing to apply leaves it to `arbor schema` to say so again.
+    expect(await migrated(cwd)).toMatchObject({ code: 0, lines: [] });
   }, 120_000);
 
   // For CI: a fresh database is migrated, and the committed schema checked against it.
