@@ -16,14 +16,33 @@ npm install @forestfuture/arbor
 Your Models, queries, and callbacks work the same on SQLite as on D1, which runs SQLite too. The sections after [Connecting](#connecting) are the places the adapter works differently.
 
 :::note
-Node.js before version 26 prints an `ExperimentalWarning` the first time it loads `node:sqlite`. To hide it, run Node.js with `--disable-warning=ExperimentalWarning`.
+Node.js before version 26 prints an `ExperimentalWarning` the first time it loads `node:sqlite`. To hide it, run Node.js with `--disable-warning=ExperimentalWarning`, or use [better-sqlite3](#using-better-sqlite3).
 :::
+
+## Using better-sqlite3
+
+The adapter can open your file with [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) in place of `node:sqlite`. better-sqlite3 is a stable package with no `ExperimentalWarning` but builds native code when you install it. Install version 13 or later:
+
+```sh
+npm install better-sqlite3
+```
+
+Then name it as the driver, in your schema’s binding and wherever you call `connect` with a path:
+
+```ts
+import { connect, sqlite } from "@forestfuture/arbor/sqlite";
+
+const adapter = sqlite({ binding: "DATABASE_URL", driver: "better-sqlite3" });
+const db = connect("storage/test.sqlite3", { driver: "better-sqlite3" });
+```
+
+The adapter loads better-sqlite3 only when a driver names it, and throws an error saying to install it if it’s missing. Your Models behave the same on either driver, and both store the same values. better-sqlite3 takes a path or `":memory:"` but not a `file:` URL, so the adapter refuses one.
 
 ## Connecting
 
 Your schema names a binding with `adapter: sqlite({ binding: "DATABASE_URL" })`. The binding is the environment variable of that name, holding the path to your database file. A relative path is read from the process’s working directory. With `DATABASE_URL=storage/development.sqlite3` set, `User.find(id)` works with nothing to set up. The first query opens the file, and every later query in the process uses that connection. If the variable isn’t set, a query throws `NoDatabase` naming it.
 
-`connect` opens a database yourself. It takes a path, `":memory:"`, a `file:` URL, or a `DatabaseSync` you opened:
+`connect` opens a database yourself. It takes a path, `":memory:"`, a `file:` URL, or a database you opened, either a `DatabaseSync` or a better-sqlite3 `Database`:
 
 ```ts
 import { withDatabase } from "@forestfuture/arbor";
@@ -33,13 +52,13 @@ const db = connect(":memory:");
 await withDatabase(db, () => runTests());
 ```
 
-Inside `withDatabase`, a Database opened from the variable’s file serves your Models. One opened from another file doesn’t, and neither does a `:memory:` database. When the variable isn’t set, the one Database you pass to `withDatabase` serves, whatever file it’s on, and passing several is an error. A `DatabaseSync` you pass is matched by its file.
+Inside `withDatabase`, a Database opened from the variable’s file serves your Models. One opened from another file doesn’t, and neither does a `:memory:` database. When the variable isn’t set, the one Database you pass to `withDatabase` serves, whatever file it’s on, and passing several is an error. A database you pass is matched by its file, whichever driver opened it.
 
-The library opens each file once in a process, however many times you connect to it. A `:memory:` database is never shared, so each `connect(":memory:")` is a new, empty database. A `DatabaseSync` you pass stays yours to close.
+The library opens each file once per driver in a process, however many times you connect to it. A `:memory:` database is never shared, so each `connect(":memory:")` is a new, empty database. A database you pass stays yours to close.
 
 ## Migrating with the command
 
-Run `npx arbor init --adapter sqlite` to name your database in [`arbor.jsonc`](./command-line#declaring-your-databases). It writes `DATABASE_URL` on the file `storage/development.sqlite3`, and adds `/storage/*.sqlite3*` to `.gitignore`. Then `npx arbor migrate` makes the file and applies your migrations. It writes your schema from the file, with `adapter: sqlite({ binding: "DATABASE_URL" })`. `npx arbor console` opens the file with your Models.
+Run `npx arbor init --adapter sqlite` to name your database in [`arbor.jsonc`](./command-line#declaring-your-databases). It writes `DATABASE_URL` on the file `storage/development.sqlite3`, and adds `/storage/*.sqlite3*` to `.gitignore`. Then `npx arbor migrate` makes the file and applies your migrations. It writes your schema from the file, with `adapter: sqlite({ binding: "DATABASE_URL" })`. When your `package.json` depends on better-sqlite3, `init` names it as the entry’s `"driver"`, and the schema’s `sqlite()` names it too. `npx arbor console` opens the file with your Models.
 
 The command records each migration’s version in a `schema_migrations` table, as on Postgres. Each migration runs with its version between `BEGIN IMMEDIATE` and `COMMIT`, so one that fails leaves nothing behind. Foreign keys are checked when a migration ends, not as each statement runs, so a migration can rebuild a table other tables reference: create the new table, copy the rows, drop the old one, and rename the new one. A migration that leaves a key pointing at nothing fails and is rolled back. A second `arbor migrate` at the same time waits for the first one’s migration, then skips what it applied. A migration with its own `BEGIN`, `COMMIT`, or `ROLLBACK` is refused, but a trigger’s `BEGIN … END` is fine.
 
@@ -47,7 +66,7 @@ A SQLite file has no remote database, so `--remote` is refused. In production, s
 
 ## Waiting for a write
 
-Files the library opens use SQLite’s write-ahead log, so reading never waits for a write. A write waits up to 5 seconds for another process’s write to finish, then throws `database is locked`. A `DatabaseSync` you pass keeps its own settings.
+Files the library opens use SQLite’s write-ahead log, so reading never waits for a write. A write waits up to 5 seconds for another process’s write to finish, then throws `database is locked`. A database you pass keeps its own settings.
 
 ## Batches are transactions
 
@@ -70,9 +89,3 @@ Files the library opens check the foreign keys a table declares with `REFERENCES
 ## SQLite 3.41 or later
 
 Opening a database with an older SQLite throws, naming its version. Node.js 22.13 brings a newer one, so this only happens with an older build of SQLite.
-
-## Not built yet
-
-These features aren’t in Arbor yet:
-
-- better-sqlite3 as the driver ([#693](https://github.com/forestfuture/arbor/issues/693))
