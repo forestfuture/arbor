@@ -1,4 +1,4 @@
-// The Worker's bindings, for an adapter to find a Model's database: read from the `cloudflare:workers` module the adapter imports itself, and none outside a Worker.
+// Where an adapter reads a binding: the Worker's `env`, from the `cloudflare:workers` module the adapter imports itself (none outside a Worker), or else the process's environment variables.
 /** A Worker's `env`: its bindings and variables, by name. */
 export type WorkersEnv = Record<string, unknown>;
 
