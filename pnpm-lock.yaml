@@ -164,12 +164,19 @@ settings:
 
 catalogs:
   default:
+    '@vitest/coverage-v8':
+      specifier: 5.1.1
+      version: 5.1.1
     vite-plus:
       specifier: 1.8.0
       version: 1.8.0
+    vitest:
+      specifier: 5.1.1
+      version: 5.1.1
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vitest@*: 5.1.1
   path-to-regexp@>=4 <6.3.0: ^6.3.0
   zod@>=4 <4.6.6: ^4.6.6
   postcss-selector-parser@<7.1.6: ^7.1.6
@@ -194,7 +201,7 @@ importers:
         specifier: ^24.19.2
         version: 24.19.2
       '@vitest/coverage-v8':
-        specifier: 5.1.1
+        specifier: 'catalog:'
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
       eslint-plugin-regexp:
         specifier: 3.3.3
@@ -220,6 +227,9 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.8.0(@arethetypeswrong/core@0.18.5)(@astrojs/compiler-rs@0.5.2)(@types/node@24.19.2)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@volar/typescript@2.4.30(typescript@7.0.2))(esbuild@0.28.1)(jiti@2.7.0)(publint@0.3.25)(typescript@7.0.2)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@types/node@24.19.2)(@vitest/browser-preview@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@24.19.2)(@volar/typescript@2.4.30(typescript@7.0.2))(esbuild@0.28.1)(jiti@2.7.0)(publint@0.3.25)(typescript@7.0.2)(yaml@2.9.1))
       wrangler:
         specifier: ^4.161.0
         version: 4.161.0(@cloudflare/workers-types@5.20261112.1)(@types/node@24.19.2)
