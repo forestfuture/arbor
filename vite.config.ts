@@ -57,6 +57,21 @@ export default defineConfig({
           hookTimeout: 30_000,
         },
       },
+      {
+        // The same suite on SQLite files through the /sqlite entry, on node:sqlite (#692).
+        extends: true,
+        test: {
+          name: "conformance:sqlite",
+          include: ["tests/conformance/**/*.test.ts"],
+          setupFiles: ["tests/support/conformance-setup.ts"],
+          provide: { adapter: "sqlite" },
+        },
+      },
+      {
+        // The /sqlite entry's own tests: what only it does, on SQLite files.
+        extends: true,
+        test: { name: "integration:sqlite", include: ["tests/integration/sqlite/**/*.test.ts"] },
+      },
       // The same suite on Postgres (#269), and pg-record's own tests: the server DATABASE_URL names,
       // as CI provides. Without it, they're left out, as the remote smoke suite is.
       ...(process.env["DATABASE_URL"] === undefined
