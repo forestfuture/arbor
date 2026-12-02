@@ -1,4 +1,4 @@
-// The console's D1 binding: the project's database, local or remote, opened through its own Wrangler (#104).
+// A project's D1 binding, local or remote, opened through its own Wrangler: the console's (#104), and the local one `arbor schema` reads.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -36,10 +36,14 @@ function d1OnlyConfig(
 }
 
 /** The project's own wrangler, loaded (the Worker's, beside its config, first); or why it can't be. */
-async function projectWrangler(cwd: string, configFile: string): Promise<Wrangler | string> {
+async function projectWrangler(
+  cwd: string,
+  configFile: string,
+  command: string,
+): Promise<Wrangler | string> {
   const file = resolveWrangler(cwd, configFile, "wrangler");
   if (file === undefined) {
-    return "wrangler isn't installed here (install it, then run arbor console again)";
+    return `wrangler isn't installed here (install it, then run arbor ${command} again)`;
   }
   try {
     // Wrangler's entry is CommonJS: required natively, since jiti can't load its bundle.
@@ -54,6 +58,8 @@ interface Opening {
   entry: Record<string, unknown>;
   persist: { path: string } | false;
   remoteBindings: boolean;
+  /** The command opening it, which a missing Wrangler's message says to run again. */
+  command: string;
   /** What to tell the person it is, given the binding's name. */
   describe: (binding: string) => string;
   /** What to say when Wrangler can't open it, given its reason. */
@@ -65,7 +71,7 @@ async function open(
   { binding, configFile }: ChosenDatabase,
   opening: Opening,
 ): Promise<OpenBinding | string> {
-  const wrangler = await projectWrangler(cwd, configFile);
+  const wrangler = await projectWrangler(cwd, configFile, opening.command);
   if (typeof wrangler === "string") return wrangler;
   const config = d1OnlyConfig(opening.entry, accountIdIn(configFile));
   let proxy: Awaited<ReturnType<Wrangler["getPlatformProxy"]>>;
@@ -95,6 +101,11 @@ async function open(
   };
 }
 
+/** Where Wrangler keeps the project's local D1s: `.wrangler/state/v3`, beside its config. */
+export function localState({ configFile }: Pick<ChosenDatabase, "configFile">): string {
+  return join(dirname(configFile), ".wrangler/state/v3");
+}
+
 /**
  * The chosen binding on the project's local D1, in the `.wrangler/state` beside the config that
  * `wrangler dev` and `wrangler d1 migrations apply --local` use (`getPlatformProxy`'s own default
@@ -104,11 +115,13 @@ async function open(
 export function openLocalBinding(
   cwd: string,
   chosen: ChosenDatabase,
+  command = "console",
 ): Promise<OpenBinding | string> {
   return open(cwd, chosen, {
     entry: chosen.entry,
-    persist: { path: join(dirname(chosen.configFile), ".wrangler/state/v3") },
+    persist: { path: localState(chosen) },
     remoteBindings: false,
+    command,
     describe: (binding) => `Local database ${binding} (.wrangler/state)`,
     failure: (binding, reason) => `Wrangler couldn't open ${binding}: ${reason}`,
   });
@@ -132,6 +145,7 @@ export function openRemoteBinding(
     entry: { ...chosen.entry, remote: true },
     persist: false,
     remoteBindings: true,
+    command: "console",
     describe: () => target.description,
     failure: (binding, reason) =>
       `Wrangler couldn't open ${binding} remotely: ${reason}\n${signInHint}`,

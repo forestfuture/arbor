@@ -7,14 +7,14 @@ import { migrate } from "./migrate.ts";
 import { remoteTarget } from "./targets.ts";
 import { migration } from "./migration.ts";
 import { openDatabase } from "./open.ts";
-import { schemaOf } from "./schema.ts";
+import { readLocalSchema } from "./schema.ts";
 
-/** Postgres, as the command line sees it: `arbor.jsonc`'s databases, PGlite's schema, and `pg`. */
+/** Postgres, as the command line sees it: `arbor.jsonc`'s databases, their schema and migrations, and `pg`. */
 export const cli: CliAdapter = {
   name: "postgresql",
   init,
   databases: readDatabases,
-  readSchema: schemaOf,
+  readSchema: readLocalSchema,
   migration,
   remote: (chosen) => remoteTarget(chosen),
   // Ignored wherever node_modules is, with no line of its own in .gitignore.

@@ -5,7 +5,7 @@ import { defineSubcommand, helpFor } from "../../packages/arbor/cli/subcommand.t
 /** `arbor --help`, as it reads today: the commands, the columns, and each one's flags. */
 const help = `Usage:
   arbor init                          Write arbor.jsonc, which names your databases
-  arbor schema [options]              Generate src/db/schema.ts from your migrations
+  arbor schema [options]              Generate src/db/schema.ts from your local database
   arbor g model <Name> [columns]      Write a CREATE TABLE migration and a Model
   arbor g migration <Name> [columns]  Write a migration: Create…, Add…To…, Remove…From…, or empty
   arbor console (or c)                Open a console on your database, with your Models
@@ -21,9 +21,9 @@ Options for init:
 
 Options for schema:
   --check             Fail if the generated schema is out of date (for CI)
-  --watch             Regenerate whenever a migration changes
+  --watch             Regenerate whenever a Model file changes
   --out <file>        Write here instead (a folder, with several databases)
-  --migrations <dir>  Read migrations from here instead
+  --migrations <dir>  Look for pending migrations here instead
   --models <dir>      Write ApplicationRecord here (src/models by default)
 
 Options for g:

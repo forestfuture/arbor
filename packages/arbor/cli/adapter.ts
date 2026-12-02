@@ -1,7 +1,6 @@
 // What an adapter's plugin gives the `arbor` command (#278): its project config, schema reader, migrations and console database.
 import type { AttributeType } from "../src/metadata.ts";
 import type { ColumnArg } from "./generate/columns.ts";
-import type { Migration } from "./project/migrations.ts";
 
 /** One database a project declares, and where its migrations are. */
 export interface DatabaseConfig {
@@ -77,24 +76,28 @@ export interface GeneratedTable {
   /** The `const` it's exported as in the generated file. */
   exportName: string;
   primaryKey: string;
-  /** The migration that created or last changed it. */
-  lastChangedBy: string;
   attributes: Record<string, Spec>;
   /** Its key column's type, as the database declares it (`uuid`), when the adapter reads one. */
   keyType?: string;
 }
 
-/** A database's tables, read from its migrations, with notes for a person, or why they can't be. */
-export type SchemaResult =
+/** A database's tables, as an adapter's reader converts them, with notes for a person, or why they can't be. */
+export type TablesResult =
   | { ok: true; tables: GeneratedTable[]; notes: string[]; textDates: string[] }
   | { ok: false; errors: string[] };
 
-/** What an adapter reads a database's schema with, besides its migrations. */
+/**
+ * A local database's tables, with notes for a person, and the migrations it has applied, as it
+ * records them, in the order applied; or why they can't be read.
+ */
+export type SchemaResult =
+  | { ok: true; tables: GeneratedTable[]; notes: string[]; textDates: string[]; applied: string[] }
+  | { ok: false; errors: string[] };
+
+/** What an adapter reads a database's schema with, besides the database. */
 export interface SchemaOptions {
   /** The adapter's record of applied migrations, left out of the schema. */
   migrationsTable?: string;
-  /** The database's entry, as the config has it, for an adapter that reads more of it. */
-  entry?: Record<string, unknown>;
 }
 
 /** What `g model` and `g migration` ask an adapter for: a migration's SQL. */
@@ -186,8 +189,11 @@ export interface CliAdapter {
    * the adapter's own config, if it reads one), or why they can't be read.
    */
   databases(project: ProjectDatabases): ConfigResult;
-  /** A database's tables, from its migrations applied in order. */
-  readSchema(migrations: readonly Migration[], options: SchemaOptions): Promise<SchemaResult>;
+  /**
+   * The tables of the database's local copy, which `migrate` migrates, and the migrations it has
+   * applied; never the remote database. Or why it can't be read: it's missing or unreachable.
+   */
+  readSchema(cwd: string, chosen: ChosenDatabase, options: SchemaOptions): Promise<SchemaResult>;
   /** A migration's SQL; the command names its file. */
   migration(change: MigrationChange): MigrationResult;
   /**

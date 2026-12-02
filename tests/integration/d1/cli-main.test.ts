@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { main } from "../../../packages/arbor/cli/main.ts";
 import { d1Config } from "../../support/d1-config.ts";
+import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
 // In the repo, so the Models the generators write find this repo's library, as an app's do.
@@ -24,6 +25,7 @@ describe("the arbor command line", () => {
     vi.setSystemTime(new Date("2026-11-08T09:05:03Z"));
     onTestFinished(() => void vi.useRealTimers());
 
+    await migrateLocalD1(cwd);
     const help = main(["--help"], (line) => output.push(line));
     const generated = await main(
       ["schema", "--config", join(cwd, "arbor.jsonc"), "--out", join(cwd, "out.ts")],
@@ -132,6 +134,7 @@ describe("the arbor command line", () => {
     expect(await main(["generate", "migration", "AddSkuToProducts", "sku", ...config], print)).toBe(
       0,
     );
+    await migrateLocalD1(cwd);
     expect(await main(["schema", "--models", "src/app/models", ...config], print)).toBe(0);
     expect(await main(["g", "model", "Tag", "--id", "uuid", ...config], print)).toBe(1);
     expect(await main(["g", "widget", "Tag", ...config], print)).toBe(1);

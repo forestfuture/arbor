@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vite-plus/test";
-import { pgDriver, pgliteModule } from "../../packages/arbor/cli/adapters/postgresql/drivers.ts";
+import { pgDriver } from "../../packages/arbor/cli/adapters/postgresql/drivers.ts";
 
 /** Node's error for a package that isn't installed: `require`'s, or `import`'s. */
 const missing = (name: string, code = "MODULE_NOT_FOUND") =>
   Object.assign(new Error(`Cannot find module '${name}' imported from /app/x.mjs`), { code });
 
-// pg and PGlite are the app's, optional peer dependencies: the command says what to install (#301).
-describe("the PostgreSQL adapter's drivers", () => {
+// pg is the app's, an optional peer dependency: the command says what to install (#301).
+describe("the PostgreSQL adapter's driver", () => {
   test("pg is the one installed beside the library", () => {
     const pg = pgDriver();
 
@@ -30,29 +30,13 @@ describe("the PostgreSQL adapter's drivers", () => {
     expect(() => pgDriver(broken)).toThrow("Cannot find module 'pg-pool'");
   });
 
-  test("PGlite is the one installed beside the library", async () => {
-    const pglite = await pgliteModule();
-
-    expect(typeof pglite === "string" ? pglite : typeof pglite.PGlite).toBe("function");
-  });
-
-  test("without PGlite, says to install it, to read a schema", async () => {
-    const absent = () => Promise.reject(missing("@electric-sql/pglite", "ERR_MODULE_NOT_FOUND"));
-
-    expect(await pgliteModule(absent)).toBe(
-      "Reading a PostgreSQL schema needs PGlite, which isn't installed here: run `npm install --save-dev @electric-sql/pglite`",
-    );
-  });
-
-  // The command loads the plugin for every PostgreSQL project, so the plugin loads without them.
-  test("only drivers.ts loads them: the plugin's other modules import their types alone", () => {
+  // The command loads the plugin for every PostgreSQL project, so the plugin loads without it.
+  test("only drivers.ts loads it: the plugin's other modules import its types alone", () => {
     const folder = new URL("../../packages/arbor/cli/adapters/postgresql/", import.meta.url);
     const loading = readdirSync(folder)
       .filter((file) => file.endsWith(".ts") && file !== "drivers.ts")
       .filter((file) =>
-        /^import (?!type )[^;]*from "(pg|@electric-sql\/pglite[^"]*)";/m.test(
-          readFileSync(new URL(file, folder), "utf8"),
-        ),
+        /^import (?!type )[^;]*from "pg";/m.test(readFileSync(new URL(file, folder), "utf8")),
       );
 
     expect(loading).toEqual([]);

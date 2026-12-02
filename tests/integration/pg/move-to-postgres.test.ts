@@ -136,7 +136,7 @@ describe("moving the Getting started app from D1 to Postgres", { timeout: 60_000
     ]);
   });
 
-  test("with arbor.jsonc on PostgreSQL, the schema regenerates from Postgres migrations, with only its adapter and its UUID columns' type changed", async () => {
+  test("with arbor.jsonc on PostgreSQL, migrate creates the tables, and the schema regenerates with only its adapter and its UUID columns' type changed", async () => {
     const onD1Schema = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
     packageJson(cwd, ["pg"]);
     writeFileSync(
@@ -146,9 +146,14 @@ describe("moving the Getting started app from D1 to Postgres", { timeout: 60_000
     rmSync(join(cwd, "migrations"), { recursive: true });
     cpSync(join(move, "migrations"), join(cwd, "migrations"), { recursive: true });
 
+    const migrated = await command(cwd, ["migrate"]);
     const schema = await command(cwd, ["schema"]);
 
-    expect(schema).toMatchObject({ code: 0 });
+    expect([migrated, schema]).toMatchObject([{ code: 0 }, { code: 0 }]);
+    const { rows } = await database.pool.query({
+      text: "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+    });
+    expect(rows.map((row) => row["tablename"])).toEqual(["posts", "schema_migrations", "users"]);
     const onPostgres = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
     expect(withoutHash(onPostgres)).toBe(
       withoutHash(onD1Schema)
@@ -167,16 +172,6 @@ describe("moving the Getting started app from D1 to Postgres", { timeout: 60_000
           'userId: { type: "uuid", null: false }',
         ),
     );
-  });
-
-  test("migrate creates the tables on Postgres, as arbor.jsonc names it", async () => {
-    const migrated = await command(cwd, ["migrate"]);
-
-    expect(migrated).toMatchObject({ code: 0 });
-    const { rows } = await database.pool.query({
-      text: "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
-    });
-    expect(rows.map((row) => row["tablename"])).toEqual(["posts", "schema_migrations", "users"]);
   });
 
   test("with Hyperdrive bound beside D1, copy-data.sh copies every row as D1 holds it, empty text as empty text", async () => {

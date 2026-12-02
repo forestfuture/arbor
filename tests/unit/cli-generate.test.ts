@@ -8,7 +8,6 @@ import {
   modelFileName,
   modelSource,
 } from "../../packages/arbor/cli/generate/model-file.ts";
-import { schemaOf } from "../../packages/arbor/cli/adapters/d1/schema.ts";
 
 /** Columns as parsed, or the errors joined, for short assertions. */
 function columns(...args: string[]) {
@@ -238,36 +237,6 @@ ALTER TABLE products DROP COLUMN code;
     expect(sqlFor("BackfillPrices", ["sku"])).toBe(
       "BackfillPrices: columns only go with Create…, Add…To… or Remove…From… migrations",
     );
-  });
-
-  test("the generated SQL reads back by the schema's conventions", () => {
-    const sql = sqlFor("CreateProducts", [
-      "name:string!",
-      "active:boolean!=false",
-      "settings:json",
-      "price:real=1.5",
-      "photo:binary",
-      "cost:decimal=0.10",
-      "rate:decimal{5,3}",
-      "startsOn:date=2026-01-02",
-      "opensAt:time=09:00",
-    ]);
-    const result = schemaOf([{ name: "0001_create_products.sql", sql }]);
-
-    expect(result.ok && result.tables[0]!.attributes).toEqual({
-      id: { type: "string", null: false, generateId: true },
-      name: { type: "string", null: false },
-      active: { type: "boolean", null: false, default: { literal: false } },
-      settings: { type: "json" },
-      price: { type: "real", default: { literal: 1.5 } },
-      photo: { type: "binary" },
-      cost: { type: "decimal", default: { literal: "0.1" } },
-      rate: { type: "decimal", precision: 5, scale: 3 },
-      startsOn: { type: "date", default: { literal: "2026-01-02" } },
-      opensAt: { type: "time", default: { literal: "09:00:00" } },
-      createdAt: { type: "datetime", null: false },
-      updatedAt: { type: "datetime", null: false },
-    });
   });
 });
 

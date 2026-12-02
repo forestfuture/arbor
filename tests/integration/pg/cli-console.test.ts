@@ -4,19 +4,17 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vite-plus/test"
 import { runConsole } from "../../../packages/arbor/cli/console/command.ts";
 import { runGenerate } from "../../../packages/arbor/cli/generate/command.ts";
 import { runMigrate } from "../../../packages/arbor/cli/migrate/command.ts";
+import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { capturedStreams } from "../../support/console.ts";
 import { openPgSchema, type PgSchema } from "../../support/pg.ts";
 import { writePgProject } from "../../support/pg-project.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
-// PGlite starts for each schema read, which takes seconds with coverage on.
-const pgliteTimeout = { timeout: 60_000 };
-
 const scratch = scratchDirs();
 const quiet = () => {};
 
 // The console on a Postgres project (#285): a project generated, migrated and opened by the command.
-describe("console, on Postgres", pgliteTimeout, () => {
+describe("console, on Postgres", () => {
   let schema: PgSchema;
   let cwd: string;
   beforeAll(async () => {
@@ -27,6 +25,7 @@ describe("console, on Postgres", pgliteTimeout, () => {
     await runGenerate({ cwd, kind: "model", name: "Product", columns: ["name:string!"] }, quiet);
     const io = capturedStreams();
     await runMigrate({ cwd }, quiet, { input: io.input, output: io.output, terminal: false });
+    await runSchema({ cwd }, quiet);
   });
   afterAll(() => schema.dispose());
 

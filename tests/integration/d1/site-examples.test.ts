@@ -16,6 +16,7 @@ import { runGenerate } from "../../../packages/arbor/cli/generate/command.ts";
 import { runInit } from "../../../packages/arbor/cli/init/command.ts";
 import { parseJsonc } from "../../../packages/arbor/cli/project/config-file.ts";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
+import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { Post, User } from "../../../site/snippets/getting-started/models.ts";
 import { createdSince, oldestFirst, Reminder } from "../../../site/snippets/guide/mixed-dates.ts";
 import worker from "../../../site/snippets/getting-started/src/index.ts";
@@ -48,7 +49,7 @@ describe("Getting started", () => {
   });
   afterAll(() => dispose());
 
-  test("its files are what the tutorial's init and two g model commands write, apart from its edit to user.ts", async () => {
+  test("its files are what the tutorial's init, g model and migrate commands write, apart from its edit to user.ts", async () => {
     // Migrations are named for the UTC second they're written in, so the clock is set.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-08T09:05:03Z"));
@@ -70,6 +71,7 @@ describe("Getting started", () => {
       },
       quiet,
     );
+    await migrateLocalD1(fresh);
     await runGenerate(
       {
         cwd: fresh,
@@ -79,6 +81,9 @@ describe("Getting started", () => {
       },
       quiet,
     );
+    // What arbor migrate does: applies them, then writes the schema.
+    await migrateLocalD1(fresh);
+    await runSchema({ cwd: fresh }, quiet);
 
     for (const file of [
       "migrations/20261108090503_create_users.sql",
@@ -101,6 +106,7 @@ describe("Getting started", () => {
   });
 
   test("its schema.ts is what its migrations generate", async () => {
+    await migrateLocalD1(gettingStarted.pathname);
     const output: string[] = [];
 
     expect(

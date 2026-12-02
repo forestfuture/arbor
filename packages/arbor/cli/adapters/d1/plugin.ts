@@ -7,7 +7,7 @@ import { init } from "./init.ts";
 import { migrate } from "./migrate.ts";
 import { migration } from "./migration.ts";
 import { remoteTarget } from "./remote.ts";
-import { schemaOf } from "./schema.ts";
+import { readLocalSchema } from "./local-schema.ts";
 
 /**
  * Why this Node can't read D1 migrations: no node:sqlite, unflagged from 22.13 and 23.4.
@@ -26,7 +26,7 @@ export const cli: CliAdapter = {
   unsupported,
   init,
   databases: readDatabases,
-  readSchema: async (migrations, options) => schemaOf(migrations, options),
+  readSchema: readLocalSchema,
   migration,
   remote: (chosen, use) => remoteTarget(chosen, use),
   // Wrangler's own folder of local state, which Wrangler projects ignore.

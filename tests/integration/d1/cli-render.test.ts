@@ -4,15 +4,18 @@ import {
   renderBase,
   renderSchema,
   type ListedModel,
-} from "../../packages/arbor/cli/schema/render.ts";
-import type { GeneratedTable } from "../../packages/arbor/cli/adapter.ts";
-import { schemaOf } from "../../packages/arbor/cli/adapters/d1/schema.ts";
+} from "../../../packages/arbor/cli/schema/render.ts";
+import type { GeneratedTable } from "../../../packages/arbor/cli/adapter.ts";
+import { d1SchemaReader } from "../../support/d1-schema.ts";
 
 /** D1, as the generated schema imports it. */
 const d1 = { factory: "d1", from: "@forestfuture/arbor/d1" };
 
-function tablesOf(sql: string): GeneratedTable[] {
-  const result = schemaOf([{ name: "0001_create.sql", sql }]);
+const read = d1SchemaReader();
+
+/** The tables a local D1 has once `sql` is applied, as `arbor schema` reads them. */
+async function tablesOf(sql: string): Promise<GeneratedTable[]> {
+  const result = await read([sql]);
   if (!result.ok) throw new Error(result.errors.join("\n"));
   return result.tables;
 }
@@ -23,8 +26,8 @@ function schemaFor(tables: GeneratedTable[], models: ListedModel[] = []) {
 }
 
 describe("renderSchema: the generated schema.ts", () => {
-  test("declares each table's attributes, and the binding with every table and Model", () => {
-    const tables = tablesOf(`
+  test("declares each table's attributes, and the binding with every table and Model", async () => {
+    const tables = await tablesOf(`
       CREATE TABLE products (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -42,13 +45,11 @@ describe("renderSchema: the generated schema.ts", () => {
 import { defineSchema } from "@forestfuture/arbor";
 import { d1 } from "@forestfuture/arbor/d1";
 
-/** line_items — last changed by 0001_create.sql */
 export const lineItems = {
   code: { type: "string", null: false, generateId: true },
   active: { type: "boolean", default: () => true },
 } as const;
 
-/** products — last changed by 0001_create.sql */
 export const products = {
   id: { type: "string", null: false, generateId: true },
   name: { type: "string", null: false },
@@ -69,8 +70,8 @@ export const schema = defineSchema({
 `);
   });
 
-  test("adds each Model's attributes to its class, by its module, and lists the Models", () => {
-    const tables = tablesOf(`CREATE TABLE posts (id INTEGER PRIMARY KEY, title TEXT);
+  test("adds each Model's attributes to its class, by its module, and lists the Models", async () => {
+    const tables = await tablesOf(`CREATE TABLE posts (id INTEGER PRIMARY KEY, title TEXT);
       CREATE TABLE users (id INTEGER PRIMARY KEY);`);
     const models = [
       { className: "User", table: "users", module: "../models/user" },
@@ -81,7 +82,7 @@ export const schema = defineSchema({
     const source = renderSchema(schemaFor(tables, models), "migrations/");
 
     expect(source).toContain(
-      'import { defineSchema, type TableAttributes } from "@forestfuture/arbor";\nimport { d1 } from "@forestfuture/arbor/d1";\n\n/** posts',
+      'import { defineSchema, type TableAttributes } from "@forestfuture/arbor";\nimport { d1 } from "@forestfuture/arbor/d1";\n\nexport const posts',
     );
     expect(source).toContain(
       '  models: { FeaturedUser: "users", Post: "posts", User: "users" },\n});',
@@ -97,8 +98,8 @@ export const schema = defineSchema({
 `);
   });
 
-  test("lists each Model's enum scopes, so they're statics from the start, and types them (#340)", () => {
-    const tables = tablesOf(`CREATE TABLE posts (id INTEGER PRIMARY KEY, status TEXT);
+  test("lists each Model's enum scopes, so they're statics from the start, and types them (#340)", async () => {
+    const tables = await tablesOf(`CREATE TABLE posts (id INTEGER PRIMARY KEY, status TEXT);
       CREATE TABLE users (id INTEGER PRIMARY KEY);`);
     const models = [
       {
@@ -134,8 +135,8 @@ export const schema = defineSchema({
     expect(fingerprintOf(without)).not.toBe(fingerprintOf(schemaFor(tables, models)));
   });
 
-  test("writes a generated enum's names with its methods turned off (#64)", () => {
-    const tables = tablesOf(
+  test("writes a generated enum's names with its methods turned off (#64)", async () => {
+    const tables = await tablesOf(
       "CREATE TABLE posts (id INTEGER PRIMARY KEY, status TEXT CHECK (status IN ('draft', 'it''s')))",
     );
 
@@ -144,8 +145,8 @@ export const schema = defineSchema({
     );
   });
 
-  test("writes a decimal's precision and scale (#398)", () => {
-    const tables = tablesOf(
+  test("writes a decimal's precision and scale (#398)", async () => {
+    const tables = await tablesOf(
       "CREATE TABLE prices (id INTEGER PRIMARY KEY, amount DECIMAL(10, 2) NOT NULL, count NUMERIC(6))",
     );
     const schema = renderSchema(schemaFor(tables), "migrations/");
@@ -156,13 +157,12 @@ export const schema = defineSchema({
     expect(schema).toContain(`  count: { type: "decimal", precision: 6 },`);
   });
 
-  test("writes a generated enum's names as escaped literals, whatever they hold (#64)", () => {
+  test("writes a generated enum's names as escaped literals, whatever they hold (#64)", async () => {
     const names = ['say "hi"', "back\\slash", "two\nlines", "*/ end", "${x}"];
     const table: GeneratedTable = {
       name: "posts",
       exportName: "posts",
       primaryKey: "id",
-      lastChangedBy: "0001_create.sql",
       attributes: {
         id: { type: "integer", null: false },
         status: { type: "string", enum: names, scopes: false, instanceMethods: false },
@@ -175,9 +175,9 @@ export const schema = defineSchema({
     expect(source.split("\n").filter((line) => line.includes("*/ end"))).toHaveLength(1);
   });
 
-  test("a table named like a JavaScript keyword gets a name that's allowed", () => {
+  test("a table named like a JavaScript keyword gets a name that's allowed", async () => {
     const source = renderSchema(
-      schemaFor(tablesOf('CREATE TABLE "default" (id INTEGER PRIMARY KEY)')),
+      schemaFor(await tablesOf('CREATE TABLE "default" (id INTEGER PRIMARY KEY)')),
       "migrations/",
     );
 
@@ -185,12 +185,14 @@ export const schema = defineSchema({
     expect(source).toContain('    default: { attributes: defaultTable, primaryKey: "id" },');
   });
 
-  test("the fingerprint changes with the schema or its Models, and only with them", () => {
-    const first = schemaFor(tablesOf("CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT)"));
+  test("the fingerprint changes with the schema or its Models, and only with them", async () => {
+    const first = schemaFor(await tablesOf("CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT)"));
     const same = schemaFor(
-      tablesOf("CREATE TABLE t (\n  id   INTEGER PRIMARY KEY,\n  a    TEXT\n)"),
+      await tablesOf("CREATE TABLE t (\n  id   INTEGER PRIMARY KEY,\n  a    TEXT\n)"),
     );
-    const changed = schemaFor(tablesOf("CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT NOT NULL)"));
+    const changed = schemaFor(
+      await tablesOf("CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT NOT NULL)"),
+    );
     const modeled = { ...first, models: [{ className: "T", table: "t", module: "./t" }] };
 
     expect(fingerprintOf(first)).toMatch(/^[0-9a-f]{12}$/);
@@ -199,8 +201,8 @@ export const schema = defineSchema({
     expect(fingerprintOf(modeled)).not.toBe(fingerprintOf(first));
   });
 
-  test("a modelName that's the class name leaves the fingerprint as it was; another changes it", () => {
-    const tables = tablesOf("CREATE TABLE t (id INTEGER PRIMARY KEY)");
+  test("a modelName that's the class name leaves the fingerprint as it was; another changes it", async () => {
+    const tables = await tablesOf("CREATE TABLE t (id INTEGER PRIMARY KEY)");
     const model = { className: "T", table: "t", module: "./t" };
 
     const before = fingerprintOf(schemaFor(tables, [model]));
@@ -209,8 +211,8 @@ export const schema = defineSchema({
     expect(fingerprintOf(schemaFor(tables, [{ ...model, modelName: "Thing" }]))).not.toBe(before);
   });
 
-  test("a list of Models longer than a line has one a line, as the formatter writes it", () => {
-    const tables = tablesOf("CREATE TABLE line_items (id INTEGER PRIMARY KEY);");
+  test("a list of Models longer than a line has one a line, as the formatter writes it", async () => {
+    const tables = await tablesOf("CREATE TABLE line_items (id INTEGER PRIMARY KEY);");
     const models = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"].map(
       (name) => ({
         className: `${name}LineItem`,
@@ -224,8 +226,8 @@ export const schema = defineSchema({
     );
   });
 
-  test("the fingerprint is the same whichever order the Models were found in", () => {
-    const tables = tablesOf(
+  test("the fingerprint is the same whichever order the Models were found in", async () => {
+    const tables = await tablesOf(
       "CREATE TABLE a (id INTEGER PRIMARY KEY); CREATE TABLE b (id INTEGER PRIMARY KEY);",
     );
     const a = { className: "A", table: "a", module: "./a" };
@@ -234,10 +236,10 @@ export const schema = defineSchema({
     expect(fingerprintOf(schemaFor(tables, [b, a]))).toBe(fingerprintOf(schemaFor(tables, [a, b])));
   });
 
-  test("names that aren't plain identifiers are quoted or made valid, and comments stay closed", () => {
+  test("names that aren't plain identifiers are quoted or made valid", async () => {
     const source = renderSchema(
       schemaFor(
-        tablesOf(`CREATE TABLE "2fa" (id INTEGER PRIMARY KEY, "first name" TEXT, "a-b" TEXT);
+        await tablesOf(`CREATE TABLE "2fa" (id INTEGER PRIMARY KEY, "first name" TEXT, "a-b" TEXT);
         CREATE TABLE "odd */ name" (id INTEGER PRIMARY KEY);`),
       ),
       "migrations/",
@@ -246,14 +248,14 @@ export const schema = defineSchema({
     expect(source).toContain("export const table2fa = {");
     expect(source).toContain('  "first name": "string",');
     expect(source).toContain('  "a-b": "string",');
-    expect(source).toContain("/** odd *\\/ name — last changed by 0001_create.sql */");
+    expect(source).toContain('    "odd */ name": { attributes: oddName, primaryKey: "id" },');
     expect(source).toContain("export const oddName = {");
   });
 
-  test("defaults are written as functions: literals, JSON values and dates", () => {
+  test("defaults are written as functions: literals, JSON values and dates", async () => {
     const source = renderSchema(
       schemaFor(
-        tablesOf(`CREATE TABLE t (id INTEGER PRIMARY KEY,
+        await tablesOf(`CREATE TABLE t (id INTEGER PRIMARY KEY,
         settings TEXT DEFAULT '{"a":1}' CHECK (json_valid(settings)),
         starts_at DATETIME DEFAULT '2026-01-01T00:00:00.000Z')`),
       ),
@@ -266,7 +268,7 @@ export const schema = defineSchema({
     );
   });
 
-  test("the app's base class holds the schema, named for its binding, and the app's to edit", () => {
+  test("the app's base class holds the schema, named for its binding, and the app's to edit", async () => {
     const source = renderBase("LogsRecord", "../db/LOGS");
 
     expect(source).toMatch(
@@ -278,13 +280,13 @@ export const schema = defineSchema({
   });
 
   // It comes from the project's paths, written into a string literal (#85).
-  test("the schema's import path is written as an escaped string literal", () => {
+  test("the schema's import path is written as an escaped string literal", async () => {
     const source = renderBase("ApplicationRecord", '../db/a"b\\c');
 
     expect(source).toContain('import { schema } from "../db/a\\"b\\\\c";');
   });
 
-  test("its shared method, scope and callback are there to uncomment, each saying what it does", () => {
+  test("its shared method, scope and callback are there to uncomment, each saying what it does", async () => {
     const source = renderBase("ApplicationRecord", "../db/schema");
 
     expect(source).toContain("  // A method every record has:\n  // label() {");

@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { runSchema, watchSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { d1Config, withD1Config } from "../../support/d1-config.ts";
+import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
 const scratch = scratchDirs();
@@ -20,8 +21,12 @@ function project(files: Record<string, string>): string {
   return dir;
 }
 
-/** Runs the command, collecting what it prints. */
+/**
+ * Runs the command, collecting what it prints, once the project's local D1s are migrated, as
+ * `arbor migrate` leaves them; a project whose config can't be loaded is left as it is.
+ */
 async function run(cwd: string, options: Parameters<typeof runSchema>[0] = {}) {
+  await migrateLocalD1(cwd).catch(() => {});
   const output: string[] = [];
   const code = await runSchema({ cwd, ...options }, (line) => output.push(line));
   return { code, output: output.join("\n") };
@@ -69,7 +74,7 @@ describe("arbor schema", () => {
     expect(readFileSync(join(cwd, "src/models/application-record.ts"), "utf8")).toContain(
       'import { schema } from "../db/schema";',
     );
-    expect(schema).toContain("/** users — last changed by 0002_add_bio.sql */");
+    expect(schema).toContain("export const users = {");
     expect(schema).toContain('  bio: "string",');
   });
 
@@ -84,8 +89,7 @@ database_id = "x"
 migrations_dir = "db/migrate"
 migrations_table = "seen"
 `,
-      "db/migrate/0001_create.sql":
-        "CREATE TABLE seen (id INTEGER PRIMARY KEY); CREATE TABLE posts (id INTEGER PRIMARY KEY);",
+      "db/migrate/0001_create.sql": "CREATE TABLE posts (id INTEGER PRIMARY KEY);",
     });
 
     expect((await run(cwd)).code).toBe(0);
@@ -234,12 +238,14 @@ migrations_table = "seen"
 
   test("--out and --migrations choose other places", async () => {
     const cwd = project({
-      "wrangler.jsonc": wranglerJsonc,
+      "wrangler.jsonc": `{ "d1_databases": [{ "binding": "DB", "migrations_dir": "sql" }] }`,
       "sql/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
     });
 
     expect((await run(cwd, { out: "app/schema.ts", migrations: "sql" })).code).toBe(0);
-    expect(readFileSync(join(cwd, "app/schema.ts"), "utf8")).toContain("export const users");
+    const schema = readFileSync(join(cwd, "app/schema.ts"), "utf8");
+    expect(schema).toContain("from sql/");
+    expect(schema).toContain("export const users");
     expect(readFileSync(join(cwd, "src/models/application-record.ts"), "utf8")).toContain(
       'import { schema } from "../../app/schema";',
     );
@@ -273,25 +279,7 @@ migrations_table = "seen"
     const { code } = await run(cwd);
 
     expect(code).toBe(0);
-    expect(generatedSchema(cwd)).toContain("/** users — last changed by 10_add_bio.sql */");
-  });
-
-  test("a broken migration is reported, and the last good schema.ts is kept", async () => {
-    const cwd = project({
-      "wrangler.jsonc": wranglerJsonc,
-      "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
-    });
-    await run(cwd);
-    const before = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
-    writeFileSync(join(cwd, "migrations/0002.sql"), "ALTER TABLE user ADD COLUMN x TEXT;");
-
-    const { code, output } = await run(cwd);
-
-    expect(code).toBe(1);
-    expect(output).toMatch(
-      /^0002\.sql: .*no such table: user\nKept src\/db\/schema\.ts as it was$/,
-    );
-    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toBe(before);
+    expect(generatedSchema(cwd)).toContain('  bio: "string",');
   });
 
   test("first notes a D1 database arbor.jsonc doesn't name", async () => {
@@ -366,7 +354,7 @@ migrations_dir = "db\\u002Fmigrate"
 
     const schema = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
     expect(code).toBe(0);
-    expect(schema).toContain("/** users — last changed by 0002_bio/migration.sql */");
+    expect(schema).toContain('  bio: "string",');
   });
 
   test("migrations from Drizzle get notes on the columns worth checking", async () => {
@@ -445,43 +433,25 @@ Wrote src/models/application-record.ts
 Note: migrations/ has its migrations in folders, as Drizzle writes them; set migrations_pattern to "migrations/*/migration.sql" in wrangler.jsonc, so they're read`);
   });
 
-  test("--watch regenerates when a migration changes", async () => {
+  test("--watch doesn't regenerate when a migration is added: arbor migrate does", async () => {
     const cwd = project({
       "wrangler.jsonc": wranglerJsonc,
       "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
     });
-    const stop = await watchSchema({ cwd }, () => {});
-
-    await expect
-      .poll(() => {
-        writeMigration(cwd, "ALTER TABLE users ADD COLUMN name TEXT;");
-        return generatedSchema(cwd);
-      }, watchPoll)
-      .toContain('  name: "string",');
-    stop();
-  }, 60_000);
-
-  test("--watch carries on after a broken migration, and regenerates once it's fixed", async () => {
-    const cwd = project({
-      "wrangler.jsonc": wranglerJsonc,
-      "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
-    });
+    await run(cwd);
+    const before = generatedSchema(cwd);
     const output: string[] = [];
     const stop = await watchSchema({ cwd }, (line) => output.push(line));
-    await expect
-      .poll(() => {
-        writeMigration(cwd, "ALTER TABLE user ADD COLUMN name TEXT;");
-        return output.join("\n");
-      }, watchPoll)
-      .toContain("no such table: user");
+    await expect.poll(() => output.length, watchPoll).toBeGreaterThan(0);
+    const said = output.length;
 
-    await expect
-      .poll(() => {
-        writeMigration(cwd, "ALTER TABLE users ADD COLUMN name TEXT;");
-        return generatedSchema(cwd);
-      }, watchPoll)
-      .toContain('  name: "string",');
+    writeMigration(cwd, "ALTER TABLE users ADD COLUMN name TEXT;");
+    // oxlint-disable-next-line arbor/no-fixed-delay -- waits for a regeneration that must not happen
+    await new Promise((resolve) => setTimeout(resolve, 500));
     stop();
+
+    expect(output.length).toBe(said);
+    expect(generatedSchema(cwd)).toBe(before);
   }, 60_000);
 });
 
@@ -534,6 +504,22 @@ export class FeaturedPost extends Post {}
       'declare module "../models/user" {\n  interface User extends TableAttributes<typeof users',
     );
     expect(schema).not.toContain("FeaturedPost");
+  });
+
+  // A Model imports the schema by its real path, which differs from cwd's when a folder on the
+  // way is a link (/tmp on macOS), so the stand-in schema is evaluated under its real path.
+  test("lists its Models when schema.ts isn't there yet, run through a link to the project", async () => {
+    const cwd = await withModels({
+      "user.ts": `${base}export class User extends ApplicationRecord {}\n`,
+    });
+    rmSync(join(cwd, "src/db/schema.ts"));
+    const linked = join(scratch("link-"), "app");
+    symlinkSync(cwd, linked);
+
+    const { code } = await run(linked);
+
+    expect(code).toBe(0);
+    expect(generatedSchema(cwd)).toContain('  models: { User: "users" },');
   });
 
   test("lists a Model by its modelName, and adds its attributes to its class", async () => {

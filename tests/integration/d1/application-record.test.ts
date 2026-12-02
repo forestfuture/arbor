@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, expectTypeOf, test, vi } from "vite-plus/test";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
+import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { connect, type QueryEvent } from "../../../packages/arbor/src/adapters/d1/index.ts";
 import { audited } from "../../fixtures/models/auditable.ts";
 import { Comment } from "../../fixtures/models/comment.ts";
@@ -27,6 +28,7 @@ describe("Models extending the app's base class", () => {
 
   test("the fixtures' schemas are what their migrations and Models generate", async () => {
     const cwd = new URL("../../fixtures/", import.meta.url).pathname;
+    await migrateLocalD1(cwd);
     const output: string[] = [];
 
     const options = { cwd, models: "models", out: ".", check: true };

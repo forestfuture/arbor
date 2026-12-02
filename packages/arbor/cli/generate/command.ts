@@ -1,4 +1,4 @@
-// `arbor g model` and `g migration`: plans and writes a migration, a Model, and the schema.
+// `arbor g model` and `g migration`: plans and writes a migration and a Model, which `arbor migrate` then applies.
 import { dirname, join, relative, resolve } from "node:path";
 import {
   apply,
@@ -13,16 +13,14 @@ import { importPath, shown, slashed } from "../project/paths.ts";
 import { classify } from "../project/names.ts";
 import {
   readProject,
+  withLocalSchemas,
   type DatabaseSnapshot,
-  type FoundModel,
   type ProjectSnapshot,
 } from "../project/snapshot.ts";
 import { defaultModels, isOneModelsFile } from "../project/targets.ts";
 import { chooseDatabase, loadForCommand } from "../project/databases.ts";
-import { byVersion, type Migration } from "../project/migrations.ts";
-import { withModels } from "../schema/models.ts";
 import type { GeneratedTable } from "../adapter.ts";
-import { schemaRefusal, schemaWrites, type SchemaTables } from "../schema/writes.ts";
+import { baseWrites, schemaRefusal } from "../schema/writes.ts";
 import { parseColumns, type ColumnArg } from "./columns.ts";
 import { appendModel, modelFileName, modelSource, type ModelToWrite } from "./model-file.ts";
 import { migrationFileName } from "./migration-file.ts";
@@ -45,7 +43,7 @@ export interface GenerateOptions {
   timestamps?: boolean;
   /** Where Model files go (`src/models`), or one file they're all appended to (`src/models.ts`). */
   models?: string;
-  /** The schema file to regenerate (or, with several databases, the folder), as for `schema`. */
+  /** The schema file `migrate` regenerates (or, with several databases, the folder), as for `schema`. */
   out?: string;
 }
 
@@ -61,11 +59,9 @@ interface Request {
 
 /** Everything a generator writes, once it's all been checked. */
 interface Checked {
-  /** The database, with the new migration among its migrations. */
   db: DatabaseSnapshot;
   migration: FileToWrite;
   model?: FileToWrite;
-  schema: SchemaTables;
   notes: string[];
 }
 
@@ -123,7 +119,7 @@ function patternRefusal({ project, db }: Request, path: string): string | undefi
  * Each table's key column's type, for the columns that reference it: as the adapter read it, or
  * else by its attribute's type.
  */
-function keyTypes(tables: readonly GeneratedTable[]): Map<string, string> {
+function keyTypesOf(tables: readonly GeneratedTable[]): Map<string, string> {
   return new Map(
     tables.map((table) => {
       const spec = table.attributes[table.primaryKey]!;
@@ -169,35 +165,27 @@ function modelFile(request: Request): FileToWrite | Plan {
     : refused(`${shown(cwd, path)}: ${appended.error}`);
 }
 
-/** The migration, checked by applying it after the others in memory; or why it was refused. */
-async function checkedMigration(
-  request: Request,
-  existing: readonly Migration[],
-): Promise<
-  { migration: FileToWrite; after: Migration[]; schema: SchemaTables; notes: string[] } | Plan
-> {
+/**
+ * Each table's key type, from the local database when it could be read; none otherwise, and the
+ * adapter guesses the key type of a table a column references, saying so.
+ */
+function keyTypes({ db }: Request): Map<string, string> {
+  return db.local?.ok === true ? keyTypesOf(db.local.tables) : new Map();
+}
+
+/** The migration: its SQL from the adapter, in a file named after the others; or why it was refused. */
+function plannedMigration(request: Request): { migration: FileToWrite; notes: string[] } | Plan {
   const { db, options, columns } = request;
   const { target } = db;
-  const { adapter } = target;
-  const { migrationsTable, entry } = target.database;
-  const current = await adapter.readSchema(existing, { migrationsTable, entry });
-  if (!current.ok) return refused(...current.errors);
-  const keys = keyTypes(current.tables);
   const stem =
     request.className === undefined ? options.name : `create_${tableize(request.className)}`;
-  const result = adapter.migration({ name: stem, columns, keys, options });
+  const keys = keyTypes(request);
+  const result = target.adapter.migration({ name: stem, columns, keys, options });
   if (!result.ok) return refused(result.error);
-  const name = migrationFileName(
-    existing.map((each) => each.name),
-    stem,
-    new Date(),
-  );
-  // In the order they're applied in, which a migration with no number may change.
-  const after = [...existing, { name, sql: result.sql }].sort((a, b) => byVersion(a.name, b.name));
-  const checked = await adapter.readSchema(after, { migrationsTable, entry });
-  if (!checked.ok) return refused(...checked.errors);
+  const existing = (db.migrations ?? []).map((each) => each.name);
+  const name = migrationFileName(existing, stem, new Date());
   const migration = { path: join(target.migrationsDir, name), source: result.sql };
-  return { migration, after, schema: checked, notes: result.notes ?? [] };
+  return { migration, notes: result.notes ?? [] };
 }
 
 /** The request: the database, the columns and the names, each checked. */
@@ -207,10 +195,9 @@ function requestFor(
 ): (Request & { notes: string[] }) | Plan {
   const db = databaseFor(project, options);
   if (typeof db === "string") return unusable(db);
-  // Checked first, so a generator never plans a migration whose schema it then can't write.
+  // Checked first, so a generator never plans a migration whose schema `migrate` can't write.
   const refusal = schemaRefusal(project.cwd, db);
   if (refusal !== undefined) return refused(refusal);
-  if (db.modelErrors.length > 0) return refused(...db.modelErrors);
   const parsed = parseColumns(options.columns);
   if (!parsed.ok) return refused(...parsed.errors);
   const request = { project, db, options, columns: parsed.columns, notes: [] as string[] };
@@ -224,67 +211,47 @@ function requestFor(
   return { ...request, className: model.className };
 }
 
-/** The Models found, with the one `g model` writes in place of any of its name. */
-function withModel(models: readonly FoundModel[], added: FoundModel): FoundModel[] {
-  return [...models.filter((each) => each.className !== added.className), added];
-}
-
 /** Checks everything a generator would write, before anything is written. */
-async function checkedFor(
-  project: ProjectSnapshot,
-  options: GenerateOptions,
-): Promise<Checked | Plan> {
+function checkedFor(project: ProjectSnapshot, options: GenerateOptions): Checked | Plan {
   const request = requestFor(project, options);
   if (isPlan(request)) return request;
   const model = request.className === undefined ? undefined : modelFile(request);
   if (model !== undefined && isPlan(model)) return model;
-  const checked = await checkedMigration(request, request.db.migrations ?? []);
-  if (isPlan(checked)) return checked;
-  const refusal = patternRefusal(request, checked.migration.path);
+  const planned = plannedMigration(request);
+  if (isPlan(planned)) return planned;
+  const refusal = patternRefusal(request, planned.migration.path);
   if (refusal !== undefined) return unusable(refusal);
-  const { migration, schema } = checked;
-  // The schema is planned from the migrations and Models as they'll be, the new ones included.
-  const models =
-    model === undefined || request.className === undefined
-      ? request.db.models
-      : withModel(request.db.models, {
-          className: request.className,
-          table: tableize(request.className),
-          file: model.path,
-        });
-  const db = { ...request.db, migrations: checked.after, models };
-  return { db, migration, model, schema, notes: [...request.notes, ...checked.notes] };
+  const { db } = request;
+  return { db, migration: planned.migration, model, notes: [...request.notes, ...planned.notes] };
 }
 
 /**
- * What `g model` or `g migration` writes and prints for a project: a migration (and a Model),
- * checked against the existing migrations, then the schema regenerated with it.
+ * What `g model` or `g migration` writes and prints for a project: a migration (and a Model, with
+ * the base class it imports when that's missing), then that `arbor migrate` applies it and writes
+ * the schema.
  */
-export async function planGenerate(
-  project: ProjectSnapshot,
-  options: GenerateOptions,
-): Promise<Plan> {
-  const checked = await checkedFor(project, options);
+export function planGenerate(project: ProjectSnapshot, options: GenerateOptions): Plan {
+  const checked = checkedFor(project, options);
   if (isPlan(checked)) return checked;
   const { db, migration, model, notes } = checked;
   const { cwd } = project;
   const own = model === undefined ? [migration] : [migration, model];
-  const schema = schemaWrites(project, db, checked.schema);
+  const out = shown(cwd, db.target.out);
   return {
     steps: [
       ...own.map((file) => written(file, `Wrote ${shown(cwd, file.path)}`)),
-      ...schema.steps,
+      ...(model === undefined ? [] : baseWrites(cwd, db)),
       ...notes.map((note) => printed(`Note: ${note}`)),
-      printed("Next: npx arbor migrate"),
+      printed(`Next: npx arbor migrate, which applies it and writes ${out}`),
     ],
     code: 0,
   };
 }
 
 /**
- * `arbor g model` and `g migration` (#66, #70): write a migration (and a Model), checked
- * against the existing migrations first, then regenerate the schema with the project's Models.
- * Resolves to the exit code.
+ * `arbor g model` and `g migration` (#66, #70): write a migration (and a Model), for `arbor
+ * migrate` to apply, which writes the schema. A column that references a table reads its key's
+ * type from the local database. Resolves to the exit code.
  */
 export async function runGenerate(options: GenerateOptions, print: Print): Promise<number> {
   const cwd = resolve(options.cwd ?? process.cwd());
@@ -298,6 +265,9 @@ export async function runGenerate(options: GenerateOptions, print: Print): Promi
     print(read);
     return 1;
   }
-  const project = await withModels(read, { models });
-  return apply(await planGenerate(project, options), cwd, print);
+  // Only a reference needs a table's key type, which the local database has.
+  const parsed = parseColumns(options.columns);
+  const references = parsed.ok && parsed.columns.some((column) => column.type === "references");
+  const project = references ? await withLocalSchemas(read) : read;
+  return apply(planGenerate(project, options), cwd, print);
 }

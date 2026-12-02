@@ -14,20 +14,19 @@ import {
 import { capturedStreams } from "../../support/console.ts";
 import { createTestDatabase, type TestDatabase } from "../../support/d1.ts";
 import { openPgSchema, type PgSchema } from "../../support/pg.ts";
+import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { writePgProject } from "../../support/pg-project.ts";
 import { scratchDirs } from "../../support/scratch.ts";
-
-// PGlite starts for each schema read, which takes seconds with coverage on.
-const pgliteTimeout = { timeout: 60_000 };
 
 const scratch = scratchDirs();
 const quiet = () => {};
 
 // The Postgres side of a project whose databases use different adapters (#305). Its D1 side, which
 // needs no server, is in tests/integration/d1/cli-mixed-adapters.test.ts.
-describe("migrate and console on a mixed project's Postgres database", pgliteTimeout, () => {
+describe("migrate and console on a mixed project's Postgres database", { timeout: 60_000 }, () => {
   let schema: PgSchema;
   let cwd: string;
+  let first: Awaited<ReturnType<typeof migrating>>;
   beforeAll(async () => {
     schema = await openPgSchema([]);
     // Inside the repo, so `schema` finds the Models by the base classes it wrote.
@@ -40,6 +39,8 @@ describe("migrate and console on a mixed project's Postgres database", pgliteTim
         "pg-migrations/1_users.sql": "CREATE TABLE users (id UUID PRIMARY KEY, name TEXT);",
       },
     );
+    await migrateLocalD1(cwd);
+    first = await migrating();
     await runSchema({ cwd }, quiet);
     writeFileSync(
       join(cwd, "src/models/post.ts"),
@@ -50,12 +51,12 @@ describe("migrate and console on a mixed project's Postgres database", pgliteTim
       'import { HyperdriveRecord } from "./hyperdrive-record";\nexport class User extends HyperdriveRecord {}\n',
     );
     await runSchema({ cwd }, quiet);
-    // Each schema run starts PGlite, and a hook's limit isn't the describe's.
+    // Wrangler starts for each D1 read, and a hook's limit isn't the describe's.
   }, 120_000);
   afterAll(() => schema.dispose());
 
-  test("migrate --database HYPERDRIVE applies its migrations with the PostgreSQL adapter", async () => {
-    const { code, applied } = await migrating();
+  test("migrate --database HYPERDRIVE applies its migrations with the PostgreSQL adapter", () => {
+    const { code, applied } = first;
 
     expect([code, applied]).toEqual([
       0,
@@ -64,7 +65,6 @@ describe("migrate and console on a mixed project's Postgres database", pgliteTim
   });
 
   test("console --database HYPERDRIVE opens it, with every Model", async () => {
-    await migrating();
     const streams = capturedStreams();
 
     const opened = await runConsole(
@@ -87,14 +87,21 @@ describe("migrate and console on a mixed project's Postgres database", pgliteTim
 
   // Each database through its own adapter, in arbor.jsonc's order (#313).
   test("migrate without --database applies D1's migrations, then Postgres's, each through its adapter", async () => {
+    writeFileSync(
+      join(cwd, "migrations/0002_tags.sql"),
+      "CREATE TABLE tags (id INTEGER PRIMARY KEY);",
+    );
+    writeFileSync(
+      join(cwd, "pg-migrations/2_tags.sql"),
+      "CREATE TABLE tags (id UUID PRIMARY KEY);",
+    );
+
     const { code, applied } = await migrating({ every: true });
 
     expect(code).toBe(0);
-    const hyperdrive = applied.indexOf(
-      "Local database HYPERDRIVE (active_record_test on localhost)\n",
-    );
-    expect(applied.indexOf("0001_posts.sql")).toBeGreaterThan(-1);
-    expect(hyperdrive).toBeGreaterThan(applied.indexOf("0001_posts.sql"));
+    const hyperdrive = applied.indexOf("Applied 2_tags.sql");
+    expect(applied.indexOf("0002_tags.sql")).toBeGreaterThan(-1);
+    expect(hyperdrive).toBeGreaterThan(applied.indexOf("0002_tags.sql"));
   }, 120_000);
 
   /** `migrate --database HYPERDRIVE`, or with `every` no `--database`: its code, and what it printed. */

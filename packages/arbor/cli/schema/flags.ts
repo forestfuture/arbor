@@ -11,12 +11,12 @@ export const schemaSubcommand = defineSubcommand({
     migrations: { type: "string" },
     models: { type: "string" },
   },
-  usage: `  arbor schema [options]              Generate src/db/schema.ts from your migrations`,
+  usage: `  arbor schema [options]              Generate src/db/schema.ts from your local database`,
   flagHelp: `Options for schema:
   --check             Fail if the generated schema is out of date (for CI)
-  --watch             Regenerate whenever a migration changes
+  --watch             Regenerate whenever a Model file changes
   --out <file>        Write here instead (a folder, with several databases)
-  --migrations <dir>  Read migrations from here instead
+  --migrations <dir>  Look for pending migrations here instead
   --models <dir>      Write ApplicationRecord here (src/models by default)`,
   action({ values, positionals }, print, fail) {
     const { watch, help: _, ...options } = values;
