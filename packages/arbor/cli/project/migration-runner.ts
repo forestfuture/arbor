@@ -44,7 +44,7 @@ export function migrationFiles(dir: string): MigrationFile[] | string {
 }
 
 /** The database the runner migrates, as its family reaches it: its lock, its transaction and its SQL. */
-export interface MigratedDatabase {
+export interface MigrationTarget {
   /** The table that records each applied migration's version. */
   table: string;
   /** The version column's type, which the table is created with: `TEXT`. */
@@ -65,7 +65,7 @@ export interface MigratedDatabase {
  * The versions already applied, once the table that records them is there; or why they can't be
  * read, such as a table of that name that isn't a record of versions.
  */
-async function appliedVersions(database: MigratedDatabase): Promise<Set<string> | string> {
+async function appliedVersions(database: MigrationTarget): Promise<Set<string> | string> {
   const { table, versionType } = database;
   const name = quoteIdentifier(table);
   try {
@@ -81,7 +81,7 @@ async function appliedVersions(database: MigratedDatabase): Promise<Set<string> 
 
 /** Applies one migration and records its version, in one transaction; why it failed, if it did. */
 async function applyOne(
-  database: MigratedDatabase,
+  database: MigrationTarget,
   { sql, version }: MigrationFile,
 ): Promise<string | undefined> {
   const { table, placeholder } = database;
@@ -99,7 +99,7 @@ async function applyOne(
 
 /** Applies the files not applied yet, saying each; false once one fails, and none after it run. */
 async function applyPending(
-  database: MigratedDatabase,
+  database: MigrationTarget,
   files: readonly MigrationFile[],
   say: (line: string) => void,
 ): Promise<boolean> {
@@ -126,7 +126,7 @@ async function applyPending(
  * it does goes to `say`; it resolves to the exit code.
  */
 export async function runMigrations(
-  database: MigratedDatabase,
+  database: MigrationTarget,
   files: readonly MigrationFile[],
   say: (line: string) => void,
 ): Promise<number> {

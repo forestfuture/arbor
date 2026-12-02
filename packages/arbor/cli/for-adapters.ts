@@ -7,8 +7,8 @@ export {
   migrationFiles,
   recordRefusal,
   runMigrations,
-  type MigratedDatabase,
   type MigrationFile,
+  type MigrationTarget,
 } from "./project/migration-runner.ts";
 export { byName, byVersion, type Migration } from "./project/migrations.ts";
 export { versionsOf } from "./project/versions.ts";
