@@ -152,6 +152,27 @@ describe("arbor schema, on Postgres", () => {
     ]);
   });
 
+  test("reads the versions of a schema_migrations further along the search path, as the database finds it", async () => {
+    const [own, other] = [await schemas(), await schemas()];
+    const nameOf = ({ url }: { url: string }) =>
+      new URL(url).searchParams.get("options")!.replace("-c search_path=", "");
+    await own.pool.query({ text: "CREATE TABLE users (id UUID PRIMARY KEY)" });
+    await other.pool.query({ text: "CREATE TABLE schema_migrations (version TEXT PRIMARY KEY)" });
+    await other.pool.query({ text: "INSERT INTO schema_migrations (version) VALUES ('1')" });
+    const url = new URL(own.url);
+    url.searchParams.set("options", `-c search_path=${nameOf(own)},${nameOf(other)}`);
+    const cwd = writePgProject(
+      scratch("pg-schema-", true),
+      { HYPERDRIVE: { url: url.href } },
+      { "migrations/1_users.sql": "CREATE TABLE users (id UUID PRIMARY KEY);" },
+    );
+
+    const { code, output } = await run(cwd);
+
+    expect(code).toBe(0);
+    expect(output).toContain("Wrote src/db/schema.ts (1 table)");
+  });
+
   test("never reads the remote database: an entry with only remoteUrl is refused", async () => {
     const { url } = await schemas();
     const cwd = writePgProject(
