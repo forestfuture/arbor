@@ -5,7 +5,7 @@ import { AnyDatabase } from "../../../packages/arbor/src/database.ts";
 import { DatabaseExecutor } from "../../../packages/arbor/src/executor.ts";
 import { connect } from "../../../packages/arbor/src/adapters/d1/index.ts";
 import { createTestDatabase } from "../d1.ts";
-import type { Harness, SchemaName } from "../harness.ts";
+import type { ConnectOptions, Harness, SchemaName } from "../harness.ts";
 
 const sqlite = (name: string) => new URL(`../../fixtures/sqlite/${name}.sql`, import.meta.url);
 // The schema D1's own tests use, also a Wrangler fixture's migration, and the suite's own tables.
@@ -26,7 +26,9 @@ export async function openD1Harness(schema: SchemaName): Promise<Harness> {
   const { db, dispose } = await createTestDatabase(schemas[schema]);
   return {
     adapter: "d1",
-    connect({ onQuery, cache, driver } = {}) {
+    // Typed here: tsrs drops the context of a destructured parameter with a default
+    // (oxc-project/tsrs#1019). Drop the annotation once tsrs has microsoft/TypeScript#65556.
+    connect({ onQuery, cache, driver }: ConnectOptions = {}) {
       if (driver === undefined) return connect(db, { onQuery, cache });
       return new AnyDatabase(
         new DatabaseExecutor(d1Adapter, driver(new D1Driver(db)), onQuery, cache),

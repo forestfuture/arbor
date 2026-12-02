@@ -7,7 +7,7 @@ import { PoolClients } from "../../../packages/arbor/src/adapters/postgresql/cli
 import { PgDriver } from "../../../packages/arbor/src/adapters/postgresql/driver.ts";
 import { connect } from "../../../packages/arbor/src/adapters/postgresql/index.ts";
 import { typeParsers } from "../../../packages/arbor/src/adapters/postgresql/type-parsers.ts";
-import type { Harness, SchemaName } from "../harness.ts";
+import type { ConnectOptions, Harness, SchemaName } from "../harness.ts";
 import { openPgSchema } from "../pg.ts";
 
 const postgres = (name: string) => new URL(`../../fixtures/postgres/${name}.sql`, import.meta.url);
@@ -57,7 +57,9 @@ export async function openPgHarness(schema: SchemaName): Promise<Harness> {
   const { pool } = opened;
   return {
     adapter: "pg",
-    connect({ onQuery, cache, driver } = {}) {
+    // Typed here: tsrs drops the context of a destructured parameter with a default
+    // (oxc-project/tsrs#1019). Drop the annotation once tsrs has microsoft/TypeScript#65556.
+    connect({ onQuery, cache, driver }: ConnectOptions = {}) {
       if (driver === undefined) return connect(pool, { onQuery, cache });
       const own = driver(new PgDriver(new PoolClients(pool)));
       return new AnyDatabase(new DatabaseExecutor(pgAdapter, own, onQuery, cache));
