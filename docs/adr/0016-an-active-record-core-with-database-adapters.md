@@ -8,6 +8,8 @@
 
 **Amended by #692**: `/sqlite` is the third adapter, and the first outside the Worker runtime, to test the adapter interface. `/adapter` gains `sqliteConstraintFailure` and `sqliteMissingTable`, which read SQLite's errors for D1 and `/sqlite` alike.
 
+**Amended by #691**: what a family's plugins share is the core command's, exported from `/cli`, since plugins can't import each other: SQLite's schema reading, conventions, `CHECK (… IN …)` reader and migration SQL, in `cli/sqlite/`, which D1's plugin and the coming `/sqlite` plugin both use; and one migration runner rule, which each plugin whose migrations the command applies supplies with its lock, its transaction and its version column's type. The command records applied migrations in `schema_migrations` unless a plugin names its own record, as D1's names Wrangler's `d1_migrations`.
+
 The library splits into `@forestfuture/arbor`, which holds Models, Relations, validations, callbacks and associations, and one adapter per database: `@forestfuture/d1-record` and `@forestfuture/pg-record` (#260). An adapter holds its driver, its SQL dialect, its type mapping, its constraint errors and its schema reader. The generated schema names the adapter, so regenerating it moves an app to another database with its Models and application code unchanged.
 
 The reason is lock-in. An app on d1-record that outgrew D1 had no way forward except rewriting its data handling, yet most of the library never depended on D1.
