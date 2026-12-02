@@ -17,13 +17,8 @@ const failed = (error: string): SchemaResult => ({ ok: false, errors: [error] })
 const missingKey = (name: string) =>
   `${name}: no primary key; Arbor needs one (id INTEGER PRIMARY KEY, or id TEXT PRIMARY KEY)`;
 
-/** Versions in the order they're applied: as numbers, which text can hold past 2^53. */
-function byNumber(a: string, b: string): number {
-  return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
-}
-
 /**
- * The versions the runner's table records, in order; none when there's no table yet. Or why it
+ * The versions the runner's table records; none when there's no table yet. Or why it
  * isn't a record of versions.
  */
 async function appliedVersions(query: SqliteQuery, table: string): Promise<string[] | string> {
@@ -35,7 +30,7 @@ async function appliedVersions(query: SqliteQuery, table: string): Promise<strin
   );
   if (refused !== undefined) return refused;
   const rows = await query(`SELECT version FROM "${table.replaceAll('"', '""')}"`);
-  return rows.map((row) => String(row.version)).sort(byNumber);
+  return rows.map((row) => String(row.version));
 }
 
 /** A migrated database's tables, and the migrations it has applied, as their files. */
