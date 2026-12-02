@@ -15,7 +15,8 @@ export type Expr =
   | LinkedKey
   | PlaceInList
   | Aggregate
-  | Literal;
+  | Literal
+  | Counter;
 
 /** A value bound apart from the SQL, already stored as its column holds it (and maybe `Filtered`). */
 export interface Param {
@@ -100,6 +101,17 @@ export interface Aggregate {
 export interface Literal {
   readonly kind: "literal";
   readonly value: number;
+}
+
+/**
+ * A counter's new value: `column`'s value, a NULL counting as 0, changed by `by`, so writes made
+ * at the same time all count (#351).
+ */
+export interface Counter {
+  readonly kind: "counter";
+  readonly column: string;
+  readonly change: "+" | "-";
+  readonly by: Expr;
 }
 
 /** What a bulk row's cell is, as far as a writer reading it from JSON needs to know. */
