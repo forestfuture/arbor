@@ -53,6 +53,11 @@ export interface MigrationTarget {
   placeholder: string;
   /** Runs SQL (a migration's may be several statements) with its bound values; its rows. */
   query(sql: string, values?: readonly unknown[]): Promise<Record<string, unknown>[]>;
+  /**
+   * Runs a migration's SQL, which may be several statements, when `query` runs only one at a time,
+   * as a prepared statement does.
+   */
+  exec?(sql: string): Promise<void>;
   /** The names of a table's columns. */
   columns(table: string): Promise<string[]>;
   /** Runs `body` in one transaction: committed once it resolves, rolled back if it throws. */
@@ -87,7 +92,7 @@ async function applyOne(
   const { table, placeholder } = database;
   try {
     await database.transaction(async () => {
-      await database.query(sql);
+      await (database.exec === undefined ? database.query(sql) : database.exec(sql));
       const insert = `INSERT INTO ${quoteIdentifier(table)} (version) VALUES (${placeholder})`;
       await database.query(insert, [version]);
     });
