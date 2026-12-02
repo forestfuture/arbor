@@ -35,9 +35,14 @@ declare module "pg" {
     release(error?: Error | boolean): void;
   }
 
-  /** For tests: the adapter takes the app's Pool, typed by its own `Pool`. */
+  /** A binding's own pool on Node, and tests': `connect` takes the app's Pool, typed by its own `Pool`. */
   class Pool {
-    constructor(config: { connectionString: string; options?: string; max?: number });
+    constructor(config: {
+      connectionString: string;
+      options?: string;
+      max?: number;
+      allowExitOnIdle?: boolean;
+    });
     connect(): Promise<PoolClient>;
     query(config: QueryConfig): Promise<QueryResult>;
     end(): Promise<void>;

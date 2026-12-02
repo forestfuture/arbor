@@ -12,9 +12,11 @@ abstract class D1Record extends Model {
   static override schema = { adapter: d1({ binding: "DB" }), tables: {}, models: {} };
 }
 
+// A binding no variable sets: the test environment's DATABASE_URL names the server, and with it
+// unset, the request's only Postgres database serves.
 abstract class PgRecord extends Model {
   static override schema = {
-    adapter: postgresql({ binding: "DATABASE_URL" }),
+    adapter: postgresql({ binding: "LINKED_DATABASE_URL" }),
     tables: {},
     models: {},
   };

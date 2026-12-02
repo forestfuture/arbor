@@ -3,7 +3,7 @@
 // made or checked.
 import { InvalidModel } from "./errors.ts";
 import { signerFor, type Signer, type SigningFeature } from "./message-signing.ts";
-import { workersEnv, type WorkersEnv } from "./workers-env.ts";
+import { processEnv, workersEnv, type WorkersEnv } from "./workers-env.ts";
 
 /** What a Model's `signingSecret` reads secrets from: the Worker's env, by name. */
 export type SigningEnv = Readonly<Record<string, string | undefined>>;
@@ -31,11 +31,6 @@ async function envForSecrets(): Promise<SigningEnv> {
   workerEnv ??= workersEnv(() => import("cloudflare:workers"));
   const env = (await workerEnv) ?? processEnv();
   return (env ?? {}) as SigningEnv;
-}
-
-/** `process.env`, where there's one: Node, and Workers with Node.js compatibility. */
-function processEnv(): Record<string, unknown> | undefined {
-  return (globalThis as { process?: { env?: Record<string, unknown> } }).process?.env;
 }
 
 /** A signer for `model`'s `feature` tokens; `InvalidModel` when its secrets are unset or short. */

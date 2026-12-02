@@ -1,6 +1,6 @@
 // The PostgreSQL adapter: what the core needs from Postgres besides sending statements.
 import { type Adapter, PostgresWriter, type SchemaAdapter } from "@forestfuture/arbor/adapter";
-import { databaseFor } from "./current-database.ts";
+import { pgLookup } from "./current-database.ts";
 import { constraintFailure, missingTable } from "./errors.ts";
 
 export const pgAdapter: Adapter = {
@@ -11,7 +11,7 @@ export const pgAdapter: Adapter = {
   constraintFailure,
   missingTable,
   refusal: () => undefined,
-  databaseFor,
+  databaseFor: (binding, requested) => pgLookup.databaseFor(binding, requested),
 };
 
 /** The Postgres database a generated schema's Models query: `adapter: postgresql({ binding: "HYPERDRIVE" })`. */

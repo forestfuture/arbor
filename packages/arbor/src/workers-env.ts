@@ -27,3 +27,8 @@ export async function workersEnv(
     throw error;
   }
 }
+
+/** `process.env`, where there's one: Node, Bun, and Workers with Node.js compatibility. */
+export function processEnv(): WorkersEnv | undefined {
+  return (globalThis as { process?: { env?: WorkersEnv } }).process?.env;
+}

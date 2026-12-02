@@ -1,6 +1,6 @@
 // The D1 adapter: what the core needs from D1 besides sending statements.
 import { type Adapter, type SchemaAdapter, SqliteWriter } from "@forestfuture/arbor/adapter";
-import { databaseFor } from "./current-binding.ts";
+import { d1Lookup } from "./current-binding.ts";
 import { constraintFailure, missingTable, outsideRequest } from "./errors.ts";
 
 export const d1Adapter: Adapter = {
@@ -12,7 +12,7 @@ export const d1Adapter: Adapter = {
   constraintFailure,
   missingTable,
   refusal: outsideRequest,
-  databaseFor,
+  databaseFor: (binding, requested) => d1Lookup.databaseFor(binding, requested),
 };
 
 /** The D1 database a generated schema's Models query: `adapter: d1({ binding: "DB" })`. */

@@ -16,8 +16,10 @@ class User extends D1Record.define({
   email: { type: "string", null: false },
 }) {}
 
+// A binding no variable sets: the test environment's DATABASE_URL names the server, and with it
+// unset, the request's only Postgres database serves.
 abstract class PgRecord extends Model {
-  static override schema = { adapter: postgresql({ binding: "DATABASE_URL" }), tables: {} };
+  static override schema = { adapter: postgresql({ binding: "MIXED_DATABASE_URL" }), tables: {} };
 }
 
 class Member extends PgRecord.define({ id: { type: "integer", null: false } }) {
