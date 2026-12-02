@@ -4,6 +4,8 @@
 
 **Amended by ADR-0026**: an adapter names its family's writer instead of holding a SQL dialect, and the core no longer assumes `RETURNING` or `ON CONFLICT`.
 
+**Amended by #689**: finding a Model's database is the core's `DatabaseLookup`, exported from `/adapter`, which each adapter subclasses with how it keys a binding and opens its own database; `onlyRequested` and `workersEnv` leave `/adapter`.
+
 The library splits into `@forestfuture/arbor`, which holds Models, Relations, validations, callbacks and associations, and one adapter per database: `@forestfuture/d1-record` and `@forestfuture/pg-record` (#260). An adapter holds its driver, its SQL dialect, its type mapping, its constraint errors and its schema reader. The generated schema names the adapter, so regenerating it moves an app to another database with its Models and application code unchanged.
 
 The reason is lock-in. An app on d1-record that outgrew D1 had no way forward except rewriting its data handling, yet most of the library never depended on D1.

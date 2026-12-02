@@ -54,7 +54,7 @@ Build records with `User.build(…)`. A record made with `new User()` has no dat
 :::
 
 :::note
-The binding is only there during a request, inside a Worker. Tests and scripts that run in Node get their database from `withDatabase`. See [Testing](./testing).
+A D1 binding is only there during a request, inside a Worker. Tests and scripts that run in Node get their database from `withDatabase`. See [Testing](./testing). On Postgres, Node reads the binding from the environment variable of that name. See [PostgreSQL](./postgresql#connecting).
 :::
 
 ## Using the request’s database

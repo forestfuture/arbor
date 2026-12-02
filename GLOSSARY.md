@@ -333,7 +333,7 @@ A statement as the core builds it from a **Model** and its **Relation**: what to
 _Avoid_: Statement (a **Batch**'s bulk write), query, AST
 
 **Binding**:
-The name the app's config gives the database a Model queries, in the **Generated schema** its **Base class** holds (`d1({ binding: "DB" })`). On D1, it's a binding from the Wrangler config, `env.DB`. On Postgres, it's a Hyperdrive binding (`env.HYPERDRIVE`) or a variable holding a connection string (`env.DATABASE_URL`), and the **Project config** declares it, with its local and remote connection strings for the command.
+The name the app's config gives the database a Model queries, in the **Generated schema** its **Base class** holds (`d1({ binding: "DB" })`). On D1, it's a binding from the Wrangler config, `env.DB`. On Postgres, it's a Hyperdrive binding (`env.HYPERDRIVE`) or a variable holding a connection string (`env.DATABASE_URL`), and the **Project config** declares it, with its local and remote connection strings for the command. Outside a Worker (Node, Bun), it's the process's environment variable of that name (`process.env.DATABASE_URL`), on every adapter but D1, whose bindings no variable can hold.
 _Avoid_: Connection name, database name
 
 **Session**:

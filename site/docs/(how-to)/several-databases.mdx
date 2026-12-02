@@ -126,7 +126,7 @@ To pass per-request options without Sessions, such as `onQuery`, open the databa
 
 ## Testing with several databases
 
-Outside a Worker, a Model can’t look up its binding. Give your tests the bindings by mocking `cloudflare:workers`. First, let Vitest’s mocks reach Arbor:
+Outside a Worker, a D1 Model can’t look up its binding. Give your tests the bindings by mocking `cloudflare:workers`. First, let Vitest’s mocks reach Arbor:
 
 ```ts vitest.config.ts
 import { defineConfig } from "vitest/config";

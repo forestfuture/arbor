@@ -46,17 +46,19 @@ Your schema names the binding with `adapter: postgresql({ binding: "HYPERDRIVE" 
 On Workers, use Hyperdrive. It pools connections, so a new client doesn’t mean a new connection to Postgres.
 :::
 
-On Node, pass your own Pool, which your app ends when it shuts down:
+On Node, your schema’s binding is the environment variable of that name. With `adapter: postgresql({ binding: "DATABASE_URL" })` and `DATABASE_URL` set, `User.find(id)` works with nothing to set up. The first query opens a pool from the connection string, and every later query uses it. The pool never keeps your process running, so a script exits when its work is done. If the variable isn’t set, a query throws `NoDatabase` naming it.
+
+To choose the pool’s settings, pass your own Pool, which your app ends when it shuts down:
 
 ```ts
 import pg from "pg";
 import { connect } from "@forestfuture/arbor/postgresql";
 
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 20 });
 const db = connect(pool);
 ```
 
-Outside a Worker there’s no binding, so wrap each request in `withDatabase(db, …)` for your Models’ statics.
+Wrap each request in `withDatabase(db, …)`. A Pool built from the variable’s connection string then serves your Models in place of the library’s own.
 
 Opening a client from a binding or a connection string waits up to 10 seconds for Postgres to answer. After that, the query fails with `Error: timeout expired`. Each query waiting for that client tries again, and can wait as long. To change the limit, set `connect_timeout` to a number of seconds:
 
