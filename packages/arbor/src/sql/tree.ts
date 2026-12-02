@@ -205,6 +205,18 @@ export interface Delete {
   readonly target: Target;
 }
 
+/**
+ * A record's write that must change its row (an update or a delete by its key and `lockVersion`,
+ * #357), checked so the whole atomic batch fails when it changed none, with an error whose
+ * message holds `marker`. A database writes it as one statement or several, the write's result
+ * first.
+ */
+export interface GuardedWrite {
+  readonly kind: "guardedWrite";
+  readonly write: Update | Delete;
+  readonly marker: Param;
+}
+
 /** The rows an update or a delete writes. */
 export type Target = Matching | Picked;
 
