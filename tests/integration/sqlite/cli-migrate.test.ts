@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { scratchDirs } from "../../support/scratch.ts";
 import {
   migrateSqliteProject as migrated,
@@ -208,5 +208,60 @@ describe("migrate, on /sqlite", () => {
 
     expect(code).toBe(1);
     expect(printed).toContain("schema_migrations has no version column");
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+// The file an entry's path names, as the library opens it, and the driver the command leaves to the app (#694).
+describe("migrate, on /sqlite, finding the file", () => {
+  test("migrates the file a file: URL names, as a ${NAME} in the path reads it", async () => {
+    const cwd = writeSqliteProject(
+      scratch("sqlite-migrate-", true),
+      { DATABASE_URL: { path: "${DATABASE_URL}" } },
+      createUsers,
+    );
+    const file = join(cwd, "db/shop.sqlite3");
+    vi.stubEnv("DATABASE_URL", `file://${file}`);
+
+    const { code, printed } = await migrated(cwd);
+
+    expect([code, printed.split("\n")[0]]).toEqual([0, `Local database DATABASE_URL (${file})`]);
+    const database = new DatabaseSync(file);
+    expect(database.prepare("SELECT count(*) AS count FROM schema_migrations").get()).toEqual({
+      count: 2,
+    });
+    database.close();
+  });
+
+  test("refuses a path that opens a database in memory, which the command can't keep", async () => {
+    const cwd = writeSqliteProject(
+      scratch("sqlite-migrate-", true),
+      { DATABASE_URL: { path: "file:shop?mode=memory" } },
+      createUsers,
+    );
+
+    const { code, printed } = await migrated(cwd);
+
+    expect([code, printed]).toEqual([
+      1,
+      "DATABASE_URL's path opens a database in memory, not a file\n",
+    ]);
+  });
+
+  // better-sqlite3 isn't installed here, so the run shows the command never loads it.
+  test("migrates through node:sqlite whatever driver the entry names for the app", async () => {
+    const cwd = writeSqliteProject(
+      scratch("sqlite-migrate-", true),
+      { DATABASE_URL: { driver: "better-sqlite3" } },
+      createUsers,
+    );
+
+    const { code } = await migrated(cwd);
+
+    expect(code).toBe(0);
+    expect(versions(cwd)).toEqual(["20261108090503", "20261108090504"]);
   });
 });

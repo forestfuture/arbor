@@ -1,5 +1,4 @@
 // Reads a migrated /sqlite database's tables and columns from the file its entry's `path` names, and the migrations it has applied.
-import { existsSync } from "node:fs";
 import {
   appliedFiles,
   recordRefusal,
@@ -9,7 +8,7 @@ import {
   type SqliteQuery,
 } from "@forestfuture/arbor/cli";
 import { openFile, queryOn } from "./connection.ts";
-import { databaseFile } from "./file.ts";
+import { existingFile } from "./file.ts";
 
 /** A read that failed, saying why. */
 const failed = (error: string): SchemaResult => ({ ok: false, errors: [error] });
@@ -51,19 +50,15 @@ async function schemaOn(query: SqliteQuery, chosen: ChosenDatabase): Promise<Sch
 
 /**
  * The tables of the file the chosen entry's `path` names, which `migrate` migrates, and the
- * migrations it has applied; or why they can't be read. A missing file is refused, not created.
+ * migrations it has applied, read without changing the file; or why they can't be read. A missing
+ * file is refused, not created.
  */
 export async function readLocalSchema(_cwd: string, chosen: ChosenDatabase): Promise<SchemaResult> {
-  const file = databaseFile(chosen);
+  const file = existingFile(chosen);
   if (typeof file === "string") return failed(file);
-  if (!existsSync(file.path)) {
-    return failed(
-      `${chosen.binding} has no database at ${file.shown}: run \`arbor migrate\` first`,
-    );
-  }
   let database;
   try {
-    database = openFile(file.path);
+    database = openFile(file.path, { readOnly: true });
     return await schemaOn(queryOn(database), chosen);
   } catch (error) {
     return failed(`Couldn't read ${file.shown}: ${(error as Error).message}`);

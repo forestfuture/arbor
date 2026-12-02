@@ -126,7 +126,7 @@ On SQLite, the file holds a database’s settings too:
 
 | Setting         |                                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------ |
-| `path`          | Its file, relative to `arbor.jsonc` (`storage/development.sqlite3` by default).                        |
+| `path`          | Its file, or a `file:` URL, relative to `arbor.jsonc` (`storage/development.sqlite3` by default).      |
 | `driver`        | `better-sqlite3` to have your Models use it, which `arbor schema` writes into the schema’s `sqlite()`. |
 | `migrationsDir` | Its migrations folder, relative to the file (`migrations` by default).                                 |
 

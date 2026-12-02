@@ -10,13 +10,16 @@ function nodeSqlite(): typeof import("node:sqlite") {
 /**
  * The file at `path`, open as the library opens one: waiting up to 5 seconds for another
  * process's lock, in WAL mode, with its foreign keys checked. SQLite creates it when it's missing.
+ * Read-only, it's left as it is: its journal mode unchanged, and nothing written.
  */
-export function openFile(path: string): DatabaseSync {
-  const database = new (nodeSqlite().DatabaseSync)(path);
+export function openFile(path: string, { readOnly = false } = {}): DatabaseSync {
+  const database = new (nodeSqlite().DatabaseSync)(path, { readOnly });
   try {
     database.exec("PRAGMA busy_timeout = 5000");
-    database.exec("PRAGMA journal_mode = WAL");
-    database.exec("PRAGMA foreign_keys = ON");
+    if (!readOnly) {
+      database.exec("PRAGMA journal_mode = WAL");
+      database.exec("PRAGMA foreign_keys = ON");
+    }
     return database;
   } catch (error) {
     database.close();

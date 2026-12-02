@@ -68,6 +68,37 @@ describe("arbor schema, on /sqlite", () => {
     expect(schema).not.toContain("schema_migrations");
   });
 
+  test("reads the path relative to the config file's folder, wherever the command runs", async () => {
+    const cwd = scratch("sqlite-schema-", true);
+    writeSqliteProject(
+      join(cwd, "app"),
+      { DATABASE_URL: { path: "db/shop.sqlite3" } },
+      {
+        "migrations/20261108090503_create_users.sql": createUsers,
+      },
+    );
+    migratedFile(cwd, "app/db/shop.sqlite3", createUsers, ["20261108090503"]);
+
+    const { code, output } = await run(cwd, { config: "app/arbor.jsonc" });
+
+    expect([code, output.split("\n")[0]]).toEqual([
+      0,
+      "Wrote src/db/schema.ts (1 table) from app/migrations/",
+    ]);
+  });
+
+  test("reads the file without changing it, leaving its journal mode as it is", async () => {
+    const cwd = project();
+    migratedFile(cwd, "storage/development.sqlite3", createUsers, ["20261108090503"]);
+
+    const { code } = await run(cwd);
+
+    const database = new DatabaseSync(join(cwd, "storage/development.sqlite3"));
+    const mode = database.prepare("PRAGMA journal_mode").get();
+    database.close();
+    expect([code, mode]).toEqual([0, { journal_mode: "delete" }]);
+  });
+
   test("reads the path relative to arbor.jsonc's folder, with ${NAME} read from the environment", async () => {
     const cwd = project({ DATABASE_URL: { path: "${SHOP_FILE}" } });
     migratedFile(cwd, "db/shop.sqlite3", createUsers, ["20261108090503"]);
