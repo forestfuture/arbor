@@ -1,8 +1,22 @@
-// Reads tables and their columns from Postgres's catalog, in the current schema.
+// Reads tables and their columns from Postgres's catalog, in the current schema; and a table's column names, found as a statement naming it finds it.
 import { checkedNames, type CheckConstraint } from "./checks.ts";
 
 /** Sends one statement and returns its rows. */
 export type Query = (sql: string) => Promise<Record<string, unknown>[]>;
+
+/** A name as a SQL string literal: `it's` → `'it''s'`. */
+const literal = (name: string) => `'${name.replaceAll("'", "''")}'`;
+
+/**
+ * The names of a table's columns, in order, with the table found as a statement naming it finds
+ * it: along the search path. None when there's no such table.
+ */
+export async function columnNames(query: Query, table: string): Promise<string[]> {
+  const rows = await query(
+    `SELECT attname FROM pg_attribute WHERE attrelid = to_regclass(quote_ident(${literal(table)})) AND attnum > 0 AND NOT attisdropped ORDER BY attnum`,
+  );
+  return rows.map((row) => String(row.attname));
+}
 
 /** One column as the catalog describes it. */
 export interface Column {

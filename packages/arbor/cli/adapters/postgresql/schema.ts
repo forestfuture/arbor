@@ -7,7 +7,7 @@ import {
   type ChosenDatabase,
   type SchemaResult,
 } from "@forestfuture/arbor/cli";
-import { columnsByTable, type Query } from "./catalog.ts";
+import { columnNames, columnsByTable, type Query } from "./catalog.ts";
 import { connected } from "./client.ts";
 import { convert } from "./conventions.ts";
 import { target } from "./targets.ts";
@@ -30,13 +30,7 @@ async function appliedVersions(query: Query, table: string): Promise<string[] | 
   const literal = `'${table.replaceAll("'", "''")}'`;
   const [found] = await query(`SELECT to_regclass(quote_ident(${literal})) AS "table"`);
   if ((found?.table ?? null) === null) return [];
-  const columns = await query(
-    `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ${literal}`,
-  );
-  const refused = recordRefusal(
-    table,
-    columns.map((row) => String(row.column_name)),
-  );
+  const refused = recordRefusal(table, await columnNames(query, table));
   if (refused !== undefined) return refused;
   const rows = await query(`SELECT version FROM "${table.replaceAll('"', '""')}"`);
   return rows.map((row) => String(row.version)).sort(byNumber);

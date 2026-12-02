@@ -1,14 +1,11 @@
 // Postgres's part in the core's migration runner: a `pg` client on the database, its advisory lock, its transaction, and a `TEXT` version column.
 import { runMigrations, type MigratedDatabase, type MigrationFile } from "@forestfuture/arbor/cli";
+import { columnNames } from "./catalog.ts";
 import { connected, type Client } from "./client.ts";
 import { hostOf } from "./urls.ts";
 
 /** One lock per database and schema: a run while another holds it is refused. */
 const lock = `hashtext('arbor migrate ' || current_database() || '.' || current_schema())`;
-
-/** The columns of a table in the current schema, by its name. */
-const columnsQuery =
-  "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1";
 
 /** Takes the advisory lock: why it couldn't, if it couldn't. */
 async function takeLock(client: Client): Promise<string | undefined> {
@@ -31,8 +28,7 @@ function migrated(client: Client, table: string): MigratedDatabase {
     versionType: "TEXT",
     placeholder: "$1",
     query,
-    columns: async (name) =>
-      (await query(columnsQuery, [name])).map((row) => String(row["column_name"])),
+    columns: (name) => columnNames(query, name),
     async transaction(body) {
       try {
         await query("BEGIN");
