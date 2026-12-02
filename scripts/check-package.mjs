@@ -25,6 +25,8 @@ const expected = {
     "dist/index.mjs",
     "dist/postgresql.d.mts",
     "dist/postgresql.mjs",
+    "dist/sqlite.d.mts",
+    "dist/sqlite.mjs",
     "llms-full.txt",
     "package.json",
     "skills/arbor/SKILL.md",
@@ -82,6 +84,10 @@ function packagesOf(file, seen = new Set()) {
 }
 const outside = (file) => [...packagesOf(file)].filter((name) => name !== "cloudflare:workers");
 if (outside("d1.mjs").length > 0) fail(`dist/d1.mjs reaches ${outside("d1.mjs").join(", ")}`);
+// node:sqlite is loaded at runtime with process.getBuiltinModule, never imported.
+if (outside("sqlite.mjs").length > 0) {
+  fail(`dist/sqlite.mjs reaches ${outside("sqlite.mjs").join(", ")}`);
+}
 if (outside("postgresql.mjs").join() !== "pg") {
   fail(`dist/postgresql.mjs reaches ${outside("postgresql.mjs").join(", ")}, not pg alone`);
 }

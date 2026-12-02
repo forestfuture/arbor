@@ -375,7 +375,9 @@ describe("the request cache", () => {
       expect(loaded.map((user) => user.loaded("posts").map(({ title }) => title))).toEqual([
         ["Hello"],
       ]);
-      expect(events.map(({ cached }) => cached)).toEqual([true, undefined]);
+      // In whichever order they land: a synchronous driver's read can land before the cached answer.
+      const answered = events.map(({ model, cached }) => `${model}: ${cached ? "cached" : "sent"}`);
+      expect(answered.sort()).toEqual(["Post: sent", "User: cached"]);
     });
 
     test("that fails, binding a value the cache can't key, leaves no rejection unhandled", async () => {

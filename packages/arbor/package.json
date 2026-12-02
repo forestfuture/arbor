@@ -41,6 +41,7 @@
     "./cli": "./cli/for-adapters.ts",
     "./d1": "./src/adapters/d1/index.ts",
     "./postgresql": "./src/adapters/postgresql/index.ts",
+    "./sqlite": "./src/adapters/sqlite/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -53,6 +54,7 @@
       "./cli": "./dist/cli.mjs",
       "./d1": "./dist/d1.mjs",
       "./postgresql": "./dist/postgresql.mjs",
+      "./sqlite": "./dist/sqlite.mjs",
       "./package.json": "./package.json"
     },
     "access": "public"

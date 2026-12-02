@@ -8,6 +8,8 @@ import type { CacheOptions, QueryListener } from "../../packages/arbor/src/execu
 const harnesses = {
   d1: async (schema: SchemaName) => (await import("./harnesses/d1.ts")).openD1Harness(schema),
   pg: async (schema: SchemaName) => (await import("./harnesses/pg.ts")).openPgHarness(schema),
+  sqlite: async (schema: SchemaName) =>
+    (await import("./harnesses/sqlite.ts")).openSqliteHarness(schema),
 } satisfies Record<string, (schema: SchemaName) => Promise<Harness>>;
 
 /** The adapters the conformance suite runs against, each through its own harness. */

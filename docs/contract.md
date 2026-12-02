@@ -56,7 +56,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [connecting](<../site/docs/(basics)/connecting.mdx>), [query-databases](<../site/docs/(background)/query-databases.md>), [several-databases](<../site/docs/(how-to)/several-databases.mdx>), [read-your-own-writes](<../site/docs/(how-to)/read-your-own-writes.mdx>), [d1](<../site/docs/(adapters)/d1.mdx>), [postgres](<../site/docs/(adapters)/postgres.mdx>).
-_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/database-lookup.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`.
+_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapters/sqlite/`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/database-lookup.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`.
 
 A query finds its database one of three ways (#77):
 
@@ -1439,7 +1439,7 @@ _Code:_ `arbor/src/optimistic-locking.ts`, `arbor/src/lock-version.ts`, `arbor/s
 _Portable._
 
 _Guide:_ [errors](<../site/docs/(basics)/errors.mdx>).
-_Code:_ `arbor/src/constraints.ts`, `arbor/src/adapters/d1/errors.ts`.
+_Code:_ `arbor/src/constraints.ts`, `arbor/src/sql/sqlite/error-reader.ts`, `arbor/src/adapters/d1/errors.ts`, `arbor/src/adapters/sqlite/errors.ts`.
 
 - `RecordNotUnique`, `InvalidForeignKey`, `NotNullViolation` and `CheckViolation`, all subclasses of `ConstraintViolation`, are recognized from D1 error messages on insert, update and delete, and (Postgres) from Postgres's SQLSTATE codes, whose errors name their table and columns even in a batch (an allowed difference).
   They carry the original error as `cause` (on Postgres, without its `detail`, `where` and `internalQuery`, where Postgres writes a row's values, so neither `cause` nor `onQuery`'s `error` puts them in a log; #269), and `.table`, `.columns` and `.attributes` where the message names them (SQLite's foreign-key and check messages don't name a column).
