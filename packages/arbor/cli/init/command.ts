@@ -1,10 +1,11 @@
 // `arbor init`: writes the project's `arbor.jsonc`, naming its databases and their adapters, from what each adapter's plugin finds (#301, #305).
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import type { CliAdapter, InitResult } from "../adapter.ts";
+import type { CliAdapter, IgnoredFile, InitResult } from "../adapter.ts";
 import { apply, printed, printing, written, type Plan, type Print } from "../plan.ts";
 import { adapterNames, loadAdapters, pluginOf } from "../project/adapters.ts";
 import { configFileName, parseJsonc } from "../project/config-file.ts";
+import { ignoreSteps } from "./gitignore.ts";
 import { withEntries } from "./insert.ts";
 import { corePackage } from "../project/load.ts";
 import { listed } from "../project/names.ts";
@@ -88,12 +89,35 @@ async function pluginsAdding(inFile: CliAdapter[], adapter: string | undefined) 
   return plugin.unsupported?.() ?? [plugin];
 }
 
-/** A database init adds: its binding and adapter, its entry as the plugin wrote it, and any note on it. */
+/**
+ * A database init adds: its binding and adapter, its entry as the plugin wrote it, any notes on
+ * it, and the file it keeps out of git.
+ */
 interface Added {
   binding: string;
   adapter: string;
   entry: Record<string, unknown>;
-  note?: string;
+  notes: readonly string[];
+  ignored?: IgnoredFile;
+}
+
+/** A database's notes, as `Note:` lines. */
+const noteSteps = (notes: string | readonly string[] | undefined) =>
+  [notes ?? []].flat().map((note) => printed(`Note: ${note}`));
+
+/** The databases one plugin found that the file doesn't name, with their notes and ignored files. */
+function addedBy(
+  plugin: CliAdapter,
+  found: Exclude<InitResult, string | undefined>,
+  inFile: object,
+): Added[] {
+  return Object.entries(found.databases)
+    .filter(([binding]) => !Object.hasOwn(inFile, binding))
+    .map(([binding, entry]) => {
+      const notes = [found.notes?.[binding] ?? []].flat();
+      const ignored = found.gitignore?.[binding];
+      return { binding, adapter: plugin.name, entry, notes, ...(ignored && { ignored }) };
+    });
 }
 
 /**
@@ -106,10 +130,7 @@ function missingFrom(dir: string, plugins: CliAdapter[], inFile: object, newAdap
   for (const plugin of plugins) {
     const found = plugin.init(dir, newAdapter);
     if (typeof found === "string") return found;
-    for (const [binding, entry] of Object.entries(found?.databases ?? {})) {
-      if (Object.hasOwn(inFile, binding)) continue;
-      added.push({ binding, adapter: plugin.name, entry, note: found?.notes?.[binding] });
-    }
+    if (found !== undefined) added.push(...addedBy(plugin, found, inFile));
   }
   return added;
 }
@@ -153,8 +174,15 @@ async function planAdding(cwd: string, path: string, options: InitOptions): Prom
     added.map(({ binding, adapter, entry }) => [binding, { adapter, ...entry }] as const),
   );
   if (source === undefined) return printing([`${name}'s databases couldn't be found to add to`], 1);
-  const notes = added.flatMap((each) => each.note ?? []).map((note) => printed(`Note: ${note}`));
-  return { steps: [written({ path, source }, addedLine(name, added)), ...notes], code: 0 };
+  const ignored = ignoreSteps(
+    dirname(path),
+    added.flatMap((each) => each.ignored ?? []),
+  );
+  const notes = noteSteps(added.flatMap((each) => each.notes));
+  return {
+    steps: [written({ path, source }, addedLine(name, added)), ...ignored, ...notes],
+    code: 0,
+  };
 }
 
 /** What `init` does: write the file, and say what's next; or say why it can't. */
@@ -175,11 +203,13 @@ async function planInit(options: InitOptions): Promise<Plan> {
       : await chosenEntries(dir, options.adapter);
   if (typeof found === "string") return printing([found], 1);
   const bindings = listed(Object.keys(found.result.databases), "and");
-  const notes = Object.values(found.result.notes ?? {}).map((note) => printed(`Note: ${note}`));
+  const notes = noteSteps(Object.values(found.result.notes ?? {}).flat());
+  const ignored = ignoreSteps(dir, Object.values(found.result.gitignore ?? {}));
   const file = { path, source: source(schemaLink(cwd, dir), found) };
   return {
     steps: [
       written(file, `Wrote ${name} (${bindings}, on ${found.name})`),
+      ...ignored,
       ...notes,
       printed("Next: npx arbor schema"),
     ],

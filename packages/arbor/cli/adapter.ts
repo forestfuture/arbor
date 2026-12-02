@@ -147,6 +147,12 @@ export interface OpenBinding {
   dispose: () => Promise<void>;
 }
 
+/** A file to keep out of git: its path from the project's folder, and the `.gitignore` line that does. */
+export interface IgnoredFile {
+  path: string;
+  line: string;
+}
+
 /**
  * The databases `init` writes for an adapter, as `arbor.jsonc` entries (its `adapter` is
  * added), and notes for a person; or why it can't write them; or undefined when nothing in the
@@ -155,8 +161,13 @@ export interface OpenBinding {
 export type InitResult =
   | {
       databases: Record<string, Record<string, unknown>>;
-      /** A note for a person about a database, such as a guess it holds, by its binding. */
-      notes?: Record<string, string>;
+      /** Notes for a person about a database, such as a guess it holds, by its binding. */
+      notes?: Record<string, string | readonly string[]>;
+      /**
+       * A file a database keeps in the project's folder, by its binding: its path there, and the
+       * line `init` adds to `.gitignore` when nothing in it ignores the file already.
+       */
+      gitignore?: Record<string, IgnoredFile>;
     }
   | string
   | undefined;
