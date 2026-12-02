@@ -1,4 +1,4 @@
-// The one rule `arbor migrate` applies migrations by, wherever the command applies them itself: the folder's files in order, their versions, the pending ones, each applied with its version's row in one transaction, what happened, and the exit code (#691); and the record's default name, and what isn't a record.
+// The one rule `arbor migrate` applies migrations by, wherever the command applies them itself: the folder's files in order, their versions, the pending ones, each applied with its version's row in one transaction unless another run applied it meanwhile, what happened, and the exit code (#691); and the record's default name, and what isn't a record.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { quoteIdentifier } from "../../src/sql/quote.ts";
@@ -84,25 +84,41 @@ async function appliedVersions(database: MigrationTarget): Promise<Set<string> |
   }
 }
 
-/** Applies one migration and records its version, in one transaction; why it failed, if it did. */
+/** Whether the version is recorded as applied, read inside the transaction about to apply it. */
+async function isRecorded(database: MigrationTarget, version: string): Promise<boolean> {
+  const { table, placeholder } = database;
+  const select = `SELECT version FROM ${quoteIdentifier(table)} WHERE version = ${placeholder}`;
+  return (await database.query(select, [version])).length > 0;
+}
+
+/**
+ * Applies one migration and records its version, in one transaction, unless another run applied
+ * it after this one read the versions: whether it applied it, or why it failed.
+ */
 async function applyOne(
   database: MigrationTarget,
   { sql, version }: MigrationFile,
-): Promise<string | undefined> {
+): Promise<boolean | string> {
   const { table, placeholder } = database;
+  let applied = false;
   try {
     await database.transaction(async () => {
+      if (await isRecorded(database, version)) return;
       await (database.exec === undefined ? database.query(sql) : database.exec(sql));
       const insert = `INSERT INTO ${quoteIdentifier(table)} (version) VALUES (${placeholder})`;
       await database.query(insert, [version]);
+      applied = true;
     });
-    return undefined;
+    return applied;
   } catch (error) {
     return (error as Error).message;
   }
 }
 
-/** Applies the files not applied yet, saying each; false once one fails, and none after it run. */
+/**
+ * Applies the files not applied yet, saying each, and skipping one another run applied meanwhile;
+ * false once one fails, and none after it run.
+ */
 async function applyPending(
   database: MigrationTarget,
   files: readonly MigrationFile[],
@@ -113,16 +129,17 @@ async function applyPending(
     say(applied);
     return false;
   }
-  const pending = files.filter((file) => !applied.has(file.version));
-  if (pending.length === 0) say("No migrations to apply");
-  for (const file of pending) {
-    const failure = await applyOne(database, file);
-    if (failure !== undefined) {
-      say(`${file.file} failed: ${failure}`);
+  let count = 0;
+  for (const file of files.filter((each) => !applied.has(each.version))) {
+    const outcome = await applyOne(database, file);
+    if (typeof outcome === "string") {
+      say(`${file.file} failed: ${outcome}`);
       return false;
     }
-    say(`Applied ${file.file}`);
+    if (outcome) say(`Applied ${file.file}`);
+    count += outcome ? 1 : 0;
   }
+  if (count === 0) say("No migrations to apply");
   return true;
 }
 
