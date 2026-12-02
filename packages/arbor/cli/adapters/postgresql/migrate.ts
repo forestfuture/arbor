@@ -1,7 +1,8 @@
-// `arbor migrate` on Postgres: the runner applies the database's migrations to its local url, or with `--remote` its remoteUrl.
-import type { ChosenDatabase, MigrateOutput } from "@forestfuture/arbor/cli";
+// `arbor migrate` on Postgres: the core's runner applies the database's migrations to its local url, or with `--remote` its remoteUrl.
+import { migrationFiles, type ChosenDatabase, type MigrateOutput } from "@forestfuture/arbor/cli";
+import { migrateOn } from "./runner.ts";
 import { target } from "./targets.ts";
-import { migrationFiles, runMigrations } from "./runner.ts";
+import { ownTransactions } from "./transaction-control.ts";
 
 /** Applies the chosen database's pending migrations, locally or remotely; the exit code. */
 export async function migrate(
@@ -19,6 +20,8 @@ export async function migrate(
   if (typeof reached === "string") return refused(reached);
   const files = migrationFiles(chosen.migrationsDir);
   if (typeof files === "string") return refused(files);
+  const own = ownTransactions(files.map(({ file, sql }) => ({ name: file, sql })));
+  if (own !== undefined) return refused(own);
   say(reached.description);
-  return runMigrations(reached.url, files, say);
+  return migrateOn(reached.url, files, say);
 }
