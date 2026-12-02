@@ -19,7 +19,10 @@ import type { StatementEvent } from "./verbose.ts";
  * against.
  */
 interface Library {
-  connect: (binding: unknown, options?: { onQuery?: (event: StatementEvent) => void }) => unknown;
+  connect: (
+    binding: unknown,
+    options?: { onQuery?: (event: StatementEvent) => void; [option: string]: unknown },
+  ) => unknown;
   withDatabase: (database: unknown, run: () => unknown) => Promise<unknown>;
   Model: abstract new (...args: never[]) => unknown;
 }

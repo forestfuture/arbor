@@ -719,7 +719,7 @@ Both then print the next step (`npx arbor migrate`, which applies the migration 
 _Portable: the session, its commands and `-e` are the core's; each adapter opens its own database._
 
 _Guide:_ [console](<../site/docs/(how-to)/console.mdx>), [command-line](<../site/docs/(basics)/command-line.mdx>).
-_Code:_ `arbor/cli/console/`, `arbor/cli/adapters/d1/binding.ts`, `arbor/cli/adapters/d1/installed-wrangler.ts`, `arbor/cli/adapters/d1/remote.ts`, `arbor/cli/adapters/postgresql/open.ts`, `arbor/cli/adapters/postgresql/targets.ts`.
+_Code:_ `arbor/cli/console/`, `arbor/cli/adapters/d1/binding.ts`, `arbor/cli/adapters/d1/installed-wrangler.ts`, `arbor/cli/adapters/d1/remote.ts`, `arbor/cli/adapters/postgresql/open.ts`, `arbor/cli/adapters/postgresql/targets.ts`, `arbor/cli/adapters/sqlite/open.ts`.
 See ADR-0014.
 
 - `arbor console` (also `c`; options `--database`, `--models`, `--config`, `--no-history`, `--history`, `--verbose`, `--remote`, `--yes`, `-e`/`--eval`) opens the project's database in a REPL (#104).
