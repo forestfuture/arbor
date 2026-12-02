@@ -46,7 +46,7 @@ export abstract class DatabaseLookup<Key> {
   protected abstract open(value: unknown, key: Key, place: BindingPlace): AnyDatabase;
 
   /** What `NoDatabase` says when a Worker's env has no usable value for `binding`. */
-  protected abstract notInWorker(binding: string): string;
+  protected abstract notInWorkerMessage(binding: string): string;
 
   /** The database a query on `binding` uses now: one of `requested`, or the binding's own. */
   async databaseFor(
@@ -80,7 +80,7 @@ export abstract class DatabaseLookup<Key> {
         this.#own(value, key, place, binding)
       );
     }
-    if (place === "worker") throw new NoDatabase(this.notInWorker(binding));
+    if (place === "worker") throw new NoDatabase(this.notInWorkerMessage(binding));
     if (requested.length > 0) return this.#onlyRequested(requested, binding);
     throw new NoDatabase(
       `${binding} isn't set in this process's environment; set it, or wrap the code in ` +
