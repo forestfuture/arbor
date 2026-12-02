@@ -311,11 +311,21 @@ export function compileUpdate(
   storedKey: unknown,
   returning: readonly string[] = [],
 ): KeyedWrite {
+  return updateByKey(model, setsOf(model, changes), storedKey, returning);
+}
+
+/** `compileUpdate` of sets built already: what each column is set to, as the tree's nodes. */
+export function updateByKey(
+  model: ModelClass<Model>,
+  sets: Tree.Update["sets"],
+  storedKey: unknown,
+  returning: readonly string[] = [],
+): KeyedWrite {
   const columns = returning.map((name) => attributeFor(model, name).column);
   const tree: KeyedWrite["tree"] = {
     kind: "update",
     table: model.table,
-    sets: setsOf(model, changes),
+    sets,
     target: byKey(model, storedKey),
     ...(columns.length > 0 && { returning: { kind: "columns", columns } }),
   };
