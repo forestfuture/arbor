@@ -15,7 +15,7 @@ import { withModels } from "../schema/models.ts";
 export type AppliedBefore = ReadonlyMap<string, readonly string[]>;
 
 const bindingOf = (db: DatabaseSnapshot) => db.target.database.binding;
-const appliedOf = (db: DatabaseSnapshot) => (db.local?.ok === true ? db.local.applied : []);
+const appliedOf = (db: DatabaseSnapshot) => db.local?.applied ?? [];
 
 /** Whether a database has applied a migration since `before`. */
 const hasAppliedSince = (db: DatabaseSnapshot, before: AppliedBefore) =>
@@ -49,8 +49,8 @@ export async function appliedBefore(
 
 /**
  * Writes the schema of each of these databases that has applied a migration since `before`, as
- * `arbor schema` does, with the Models built on it, and says why for one it can't read; or with
- * `check`, checks every one's, as `arbor schema --check` does. Resolves to the exit code.
+ * `arbor schema` does, with the Models built on it, or says why it can't; or with `check`,
+ * checks every one's, as `arbor schema --check` does. Resolves to the exit code.
  */
 export async function writeMigratedSchemas(
   loaded: LoadedProject,
@@ -64,10 +64,7 @@ export async function writeMigratedSchemas(
     return 1;
   }
   const check = options.check === true;
-  // One that can't be read now goes too, to say why: what was applied may be what broke it.
-  const changed = project.databases.filter(
-    (db) => check || db.local?.ok !== true || hasAppliedSince(db, before),
-  );
+  const changed = project.databases.filter((db) => check || hasAppliedSince(db, before));
   if (changed.length === 0) return 0;
   const withChanged = await withModels(
     { ...project, databases: changed },

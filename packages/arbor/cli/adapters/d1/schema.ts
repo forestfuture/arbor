@@ -119,5 +119,5 @@ export async function schemaOn(
     tables.push({ name, columns: await columnsOf(query, name, definition) });
   }
   const result = generatedSchema(tables, { convert, missingKey });
-  return result.ok ? { ...result, applied: await appliedIn(query, migrationsTable) } : result;
+  return { ...result, applied: await appliedIn(query, migrationsTable) };
 }

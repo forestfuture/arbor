@@ -46,7 +46,7 @@ export async function schemaOn(query: Query, table = defaultTable): Promise<Sche
       keyType: columns.find((column) => column.primaryKey)?.declared,
     }));
   const result = generatedSchema(tables, { convert, missingKey });
-  return result.ok ? { ...result, applied: await appliedVersions(query, table) } : result;
+  return { ...result, applied: await appliedVersions(query, table) };
 }
 
 /**
@@ -89,8 +89,7 @@ export async function readLocalSchema(
   try {
     const query: Query = async (sql) => (await client.query({ text: sql })).rows;
     const result = await schemaOn(query, migrationsTable);
-    if (!result.ok) return result;
-    const applied = asFiles(result.applied, chosen.migrationsDir);
+    const applied = asFiles(result.applied ?? [], chosen.migrationsDir);
     return typeof applied === "string" ? { ok: false, errors: [applied] } : { ...result, applied };
   } catch (error) {
     return { ok: false, errors: [`Couldn't read ${chosen.binding}: ${(error as Error).message}`] };
