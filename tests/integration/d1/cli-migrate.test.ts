@@ -99,6 +99,17 @@ describe("migrate", () => {
     expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toBe("// Edited\n");
   }, 120_000);
 
+  test("says why it can't write the schema of a database it migrated, and exits 1", async () => {
+    const cwd = project();
+    writeFileSync(join(cwd, "migrations/0002_create_logs.sql"), "CREATE TABLE logs (line TEXT);\n");
+
+    const { code, lines } = await migrated(cwd);
+
+    expect(code).toBe(1);
+    expect(lines.join("\n")).toContain("logs: no primary key");
+    expect(existsSync(join(cwd, "src/db/schema.ts"))).toBe(false);
+  }, 120_000);
+
   // For CI: a fresh database is migrated, and the committed schema checked against it.
   test("--check applies the migrations, then checks the schema instead of writing it", async () => {
     const cwd = project();

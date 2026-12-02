@@ -510,6 +510,7 @@ _Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters
   There's no status or rollback, on either adapter.
 - Locally, `migrate` then writes the schema of each database it applied a migration to, as `schema` does, with its Models (#690); it takes `--out` and `--models` as `schema` does.
   It compares the migrations each database had applied before it ran with those after, so a run with nothing to apply leaves the schema as it is, and a run that stops at a failing database writes the schemas of the ones before it.
+  A migrated database whose schema it can't read (a table without a primary key, say) is reported as `schema` reports it, and the run exits 1.
   `--check` (for CI, on a fresh local database) checks each migrated database's schema in place of writing it, as `schema --check` does, exiting 1 when one is out of date; it's refused with `--remote`, after which nothing is written.
 - The generators' next step is `npx arbor migrate`, which migrates every database (#313) and writes the schema, with the run's `--config`, `--out` and `--models`.
 
@@ -521,7 +522,7 @@ _Guide:_ [schema](<../site/docs/(background)/schema.md>), [adopt-a-database](<..
 _Code:_ `arbor/cli/schema/`, `arbor/cli/project/`, `arbor/cli/adapters/d1/schema.ts`, `arbor/cli/adapters/d1/local-schema.ts`, `arbor/cli/adapters/d1/conventions.ts`, `arbor/cli/adapters/d1/checks.ts`, `arbor/cli/adapters/d1/wrangler.ts`, `arbor/cli/adapters/postgresql/schema.ts`, `arbor/cli/adapters/postgresql/catalog.ts`, `arbor/cli/adapters/postgresql/conventions.ts`, `arbor/cli/adapters/postgresql/checks.ts`, `arbor/src/generated-model.ts`, `arbor/src/spec-keys.ts`, `arbor/cli/source.ts`, `arbor/src/attribute-aliases.ts`.
 
 `npx arbor schema` (Node 22.13+) writes `src/db/schema.ts` from each database's migrated local copy and the project's Models (#690, ADR-0027; one file per binding when there are several); it never reads the remote database.
-A local database that isn't there, or a server it can't reach, is refused, saying to start it or run `arbor migrate` (``DB has no local database in .wrangler/state: run `arbor migrate` first``).
+A local database that isn't there, or a server it can't reach, is refused, saying to run `arbor migrate` (or on Postgres to start the server or create the database) (``DB has no local database in .wrangler/state: run `arbor migrate` first``).
 It compares the migrations the database has applied with its migrations folder (on D1, the one its Wrangler config names, with `migrations_dir`, `migrations_pattern` and `migrations_table`): migrations it hasn't applied are refused, named, saying to run `arbor migrate` first (`DB has pending migrations: 0002_add_name.sql`), with or without `--check`; migrations it has applied that the folder doesn't have, as after switching branches, are written as the database has them, with a note naming them.
 The header names the latest migration applied (`// Latest migration: 0002_add_name.sql`), outside the fingerprint.
 Local databases are read one after another, since two D1 databases in one Wrangler config share local state Wrangler locks.

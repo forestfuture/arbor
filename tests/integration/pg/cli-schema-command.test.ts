@@ -91,4 +91,58 @@ describe("arbor schema, on Postgres", () => {
       "\n// Latest migration: 2_posts.sql\n",
     );
   });
+
+  // As after switching to a branch without it: a version no file has keeps its number.
+  test("writes a migration the database applied that the folder doesn't have, with a note", async () => {
+    const { url } = await schemas();
+    const cwd = writePgProject(
+      scratch("pg-schema-", true),
+      { HYPERDRIVE: { url } },
+      {
+        "migrations/1_users.sql": "CREATE TABLE users (id UUID PRIMARY KEY);",
+        "migrations/2_posts.sql": "CREATE TABLE posts (id UUID PRIMARY KEY);",
+      },
+    );
+    await migratePgProject(cwd);
+    rmSync(join(cwd, "migrations/2_posts.sql"));
+    rmSync(join(cwd, "src/db/schema.ts"));
+
+    const { code, output } = await run(cwd);
+
+    expect(code).toBe(0);
+    expect(output).toContain(
+      "HYPERDRIVE's local database has applied migrations that aren't in migrations/ (2); the schema includes what they did",
+    );
+    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toContain("export const posts = {");
+  });
+
+  test("refuses a database it can't connect to, saying what to do", async () => {
+    const { url } = await schemas();
+    const missing = new URL(url);
+    missing.pathname = "/arbor_no_such_database";
+    const cwd = writePgProject(
+      scratch("pg-schema-", true),
+      { HYPERDRIVE: { url: missing.href } },
+      { "migrations/1_users.sql": "CREATE TABLE users (id UUID PRIMARY KEY);" },
+    );
+
+    const { code, output } = await run(cwd);
+
+    expect(code).toBe(1);
+    expect(output).toMatch(/^Couldn't connect to .*; start the server, or create the database/);
+  });
+
+  test("never reads the remote database: an entry with only remoteUrl is refused", async () => {
+    const { url } = await schemas();
+    const cwd = writePgProject(
+      scratch("pg-schema-", true),
+      { HYPERDRIVE: { remoteUrl: url } },
+      { "migrations/1_users.sql": "CREATE TABLE users (id UUID PRIMARY KEY);" },
+    );
+
+    const { code, output } = await run(cwd);
+
+    expect(code).toBe(1);
+    expect(output).toContain("arbor schema needs");
+  });
 });

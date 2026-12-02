@@ -17,8 +17,12 @@ export type AppliedBefore = ReadonlyMap<string, readonly string[]>;
 const bindingOf = (db: DatabaseSnapshot) => db.target.database.binding;
 const appliedOf = (db: DatabaseSnapshot) => (db.local?.ok === true ? db.local.applied : []);
 
+/** Whether a database has applied a migration since `before`. */
+const hasAppliedSince = (db: DatabaseSnapshot, before: AppliedBefore) =>
+  appliedOf(db).some((name) => !(before.get(bindingOf(db)) ?? []).includes(name));
+
 /** The project with only these databases, each with its local database read; or why it can't be read. */
-async function readOnly(
+async function readBindings(
   loaded: LoadedProject,
   options: ProjectOptions & { cwd: string },
   bindings: readonly string[],
@@ -38,15 +42,15 @@ export async function appliedBefore(
   options: ProjectOptions & { cwd: string },
   bindings: readonly string[],
 ): Promise<AppliedBefore | string> {
-  const project = await readOnly(loaded, options, bindings);
+  const project = await readBindings(loaded, options, bindings);
   if (typeof project === "string") return project;
   return new Map(project.databases.map((db) => [bindingOf(db), appliedOf(db)]));
 }
 
 /**
  * Writes the schema of each of these databases that has applied a migration since `before`, as
- * `arbor schema` does, with the Models built on it; or with `check`, checks every one's, as
- * `arbor schema --check` does. Resolves to the exit code.
+ * `arbor schema` does, with the Models built on it, and says why for one it can't read; or with
+ * `check`, checks every one's, as `arbor schema --check` does. Resolves to the exit code.
  */
 export async function writeMigratedSchemas(
   loaded: LoadedProject,
@@ -54,15 +58,15 @@ export async function writeMigratedSchemas(
   before: AppliedBefore,
   print: Print,
 ): Promise<number> {
-  const project = await readOnly(loaded, options, [...before.keys()]);
+  const project = await readBindings(loaded, options, [...before.keys()]);
   if (typeof project === "string") {
     print(project);
     return 1;
   }
   const check = options.check === true;
+  // One that can't be read now goes too, to say why: what was applied may be what broke it.
   const changed = project.databases.filter(
-    (db) =>
-      check || appliedOf(db).some((name) => !(before.get(bindingOf(db)) ?? []).includes(name)),
+    (db) => check || db.local?.ok !== true || hasAppliedSince(db, before),
   );
   if (changed.length === 0) return 0;
   const withChanged = await withModels(
