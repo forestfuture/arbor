@@ -51,9 +51,17 @@ export function schemaRefusal(cwd: string, db: DatabaseSnapshot): string | undef
   return undefined;
 }
 
-/** The adapter a schema imports: the plugin's name is its factory's, from the adapter's package. */
-export function schemaAdapterOf(adapter: Pick<CliAdapter, "name">): SchemaSource["adapter"] {
-  return { factory: adapter.name, from: adapterEntry(adapter) };
+/**
+ * The adapter a schema imports: the plugin's name is its factory's, from the adapter's package,
+ * with what the database's entry gives its factory besides the binding.
+ */
+export function schemaAdapterOf(
+  adapter: Pick<CliAdapter, "name" | "factorySettings">,
+  entry: Record<string, unknown> = {},
+): SchemaSource["adapter"] {
+  const settings = adapter.factorySettings?.(entry) ?? {};
+  const imported = { factory: adapter.name, from: adapterEntry(adapter) };
+  return Object.keys(settings).length === 0 ? imported : { ...imported, settings };
 }
 
 /** What a database's schema is rendered from: its adapter, tables and binding, and the Models found. */
@@ -67,7 +75,7 @@ export function schemaSourceOf(db: DatabaseSnapshot, tables: SchemaSource["table
     enumScopes,
   }));
   return {
-    adapter: schemaAdapterOf(target.adapter),
+    adapter: schemaAdapterOf(target.adapter, target.database.entry),
     tables,
     binding: target.database.binding,
     models,

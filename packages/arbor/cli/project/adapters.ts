@@ -20,6 +20,10 @@ const adapters: Readonly<Record<string, Registered>> = {
     entry: "@forestfuture/arbor/postgresql",
     plugin: async () => (await import("../adapters/postgresql/plugin.ts")).cli,
   },
+  sqlite: {
+    entry: "@forestfuture/arbor/sqlite",
+    plugin: async () => (await import("../adapters/sqlite/plugin.ts")).cli,
+  },
 };
 
 /** The adapters' names, in the registry's order. */

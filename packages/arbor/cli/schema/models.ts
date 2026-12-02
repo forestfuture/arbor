@@ -72,7 +72,7 @@ async function freshSchemas(
     if (result === undefined || !result.ok) continue;
     const source = renderSchema(
       {
-        adapter: schemaAdapterOf(db.target.adapter),
+        adapter: schemaAdapterOf(db.target.adapter, database.entry),
         tables: result.tables,
         binding: database.binding,
         models: [],
