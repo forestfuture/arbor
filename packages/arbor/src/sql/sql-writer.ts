@@ -8,6 +8,7 @@ import { writeAggregation, writePredicate, writeReadValue, writeSelect } from ".
 import type {
   AsText,
   Expr,
+  GuardedWrite,
   InList,
   JsonRows,
   Limited,
@@ -67,6 +68,12 @@ export abstract class SqlWriter {
    * value not in it. The first place a value has is its own.
    */
   abstract placeInList(placeInList: PlaceInList, out: Out): string;
+
+  /**
+   * A guarded write's statements (#357): the write, its result first, and a check that fails the
+   * batch with an error holding the marker when the write changed no row.
+   */
+  abstract writeGuarded(guarded: GuardedWrite): Written[];
 
   /** `tree` as SQL, with the values it binds. */
   write(tree: SqlTree): Written {

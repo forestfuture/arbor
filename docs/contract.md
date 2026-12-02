@@ -1403,7 +1403,7 @@ _Code:_ `arbor/src/attribute-writes.ts`, `arbor/src/counters.ts`, `arbor/src/mod
 _Portable._
 
 _Guide:_ [optimistic-locking](<../site/docs/(basics)/optimistic-locking.mdx>).
-_Code:_ `arbor/src/optimistic-locking.ts`, `arbor/src/lock-version.ts`, `arbor/src/lifecycle.ts`, `arbor/src/touch.ts`, `arbor/src/association-touch.ts`, `arbor/src/sql/`, `arbor/src/adapters/d1/dialect.ts`, `arbor/src/adapters/postgresql/dialect.ts`.
+_Code:_ `arbor/src/optimistic-locking.ts`, `arbor/src/lock-version.ts`, `arbor/src/lifecycle.ts`, `arbor/src/touch.ts`, `arbor/src/association-touch.ts`, `arbor/src/sql/`.
 
 - **Turning it on (#357):** a Model with an integer `lockVersion` attribute (column `lock_version`) locks, as Rails' `lock_version` does, as `updatedAt` turns timestamps on.
   There's no setting to name another attribute or to turn it off (Rails' `locking_column` and `lock_optimistically`; #523).
@@ -1415,7 +1415,7 @@ _Code:_ `arbor/src/optimistic-locking.ts`, `arbor/src/lock-version.ts`, `arbor/s
   Its `afterRollback` callbacks run.
   A destroy's dependents on another database (#228) are written before its batch, as separate writes, so a stale destroy leaves them destroyed, as any refused destroy does (#524).
   The record keeps its changes and the version it had; `reload()` reads the row's, then the changes can be made again.
-- How a stale write refuses its batch (ADR-0024): each adapter's dialect sends a guard with the write that fails when it changed no row.
+- How a stale write refuses its batch (ADR-0024): each family of databases' writer sends a guard with the write that fails when it changed no row.
   (D1) A `SELECT` after it, reading `changes()`, fails with a JSON path that isn't one.
   (Postgres) The write is a CTE `RETURNING 1`, and the statement casts a marker to an integer when it returned nothing.
   Either error names the write by a marker of the library's, which Postgres's error keeps, and is thrown as `StaleRecord`.

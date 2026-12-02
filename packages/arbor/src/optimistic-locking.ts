@@ -7,6 +7,7 @@ import { columnHolds } from "./condition-values.ts";
 import { state } from "./record-state.ts";
 import type { PreparedWrite } from "./unit-of-work.ts";
 import { isLocking, lockVersion } from "./lock-version.ts";
+import { param } from "./sql/tree.ts";
 
 /** The record's lock version: the one loaded, or one assigned, as from a form; a NULL reads as 0. */
 export function versionOf(record: Model): number {
@@ -45,7 +46,8 @@ export function lockOf(record: Model, action: StaleAction): Lock | undefined {
     guarded: (write) => {
       const { executor } = record[state];
       const { tree, model } = withVersion(write, expected);
-      return executor.dialect.staleGuard({ ...executor.writer.write(tree), model }, marker);
+      const guarded = { kind: "guardedWrite", write: tree, marker: param(marker) } as const;
+      return executor.writer.writeGuarded(guarded).map((written) => ({ ...written, model }));
     },
     failed: (error) =>
       isMentioned(error, marker) ? new StaleRecord(record, action, { cause: error }) : undefined,
