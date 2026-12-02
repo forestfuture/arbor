@@ -1,4 +1,4 @@
-// SQLite's SQL, which is D1's and any other SQLite's: bulk rows and lists read from JSON with json_each, and an offset only after a limit.
+// SQLite's SQL, which is D1's and any other SQLite's: bulk rows and lists read from JSON with json_each, an offset only after a limit, and the stale guard as a check of changes() sent after the write.
 import { hexOf } from "../../binary-values.ts";
 import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
 import {
