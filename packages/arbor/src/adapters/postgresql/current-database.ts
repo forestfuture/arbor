@@ -29,8 +29,19 @@ function bindingClients(connectionString: string, place: BindingPlace): Clients 
   });
   pool.on("error", () => {});
   // An open that took too long fails with libpq's error, as a client opened from a string does.
-  return new PoolClients({ connect: () => openedWithin(() => pool.connect(), timeoutMs) });
+  return new PoolClients({
+    connect: () =>
+      openedWithin(
+        () => pool.connect(),
+        timeoutMs,
+        (error) => !isPoolWait(error),
+      ),
+  });
 }
+
+/** Whether `pg`'s pool gave up waiting for one of its clients to be free, rather than opening one. */
+const isPoolWait = (error: unknown) =>
+  error instanceof Error && error.message === "timeout exceeded when trying to connect";
 
 /** Postgres's lookup: a binding is keyed by its connection string, a Hyperdrive binding's included. */
 class PgLookup extends DatabaseLookup<string> {
