@@ -1,4 +1,4 @@
-// The `Database` that `connect` returns: a SQLite file the library opens, kept one per file, or an open handle the app passes.
+// The `Database` that `connect` returns: a SQLite file the library opens with either driver, kept one per file per driver, or an open handle the app passes.
 import {
   AnyDatabase,
   type CacheOptions,
@@ -10,13 +10,13 @@ import { sqliteAdapter } from "./adapter.ts";
 import { SqliteDriver, type SqliteMeta } from "./driver.ts";
 import {
   type BetterSqlite3Database,
-  handleOf,
+  asHandle,
   isBetterSqlite3,
   openBetterSqlite3,
 } from "./better-sqlite3.ts";
 import {
   checkVersion,
-  openFile,
+  openNodeSqlite,
   pathOf,
   pathOfHandle,
   type SqliteDriverName,
@@ -58,7 +58,7 @@ const opened: Record<SqliteDriverName, Map<string, SqliteHandle>> = {
 export function handleOn(source: string, driver: SqliteDriverName = "node:sqlite"): SqliteHandle {
   const path = pathOf(source, driver);
   const open = () =>
-    driver === "better-sqlite3" ? openBetterSqlite3(source, path) : openFile(source);
+    driver === "better-sqlite3" ? openBetterSqlite3(source, path) : openNodeSqlite(source);
   if (path === undefined) return open();
   let handle = opened[driver].get(path);
   if (handle === undefined) {
@@ -82,7 +82,7 @@ function partsOf(
   if (typeof source === "string") {
     return { handle: handleOn(source, driver), path: pathOf(source, driver) };
   }
-  const handle = isBetterSqlite3(source) ? handleOf(source) : source;
+  const handle = isBetterSqlite3(source) ? asHandle(source) : source;
   checkVersion(handle);
   return { handle, path: pathOfHandle(handle) };
 }
