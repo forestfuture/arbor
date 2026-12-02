@@ -56,12 +56,7 @@ import {
   lockOf,
 } from "./optimistic-locking.ts";
 import { leaveToAutosaves, touchesOf, touchesOfSave } from "./association-touch.ts";
-import {
-  countersOnDestroy,
-  countersOnInsert,
-  countersOnUpdate,
-  noCounterChanges,
-} from "./counter-caches.ts";
+import { counterChanges } from "./record-counters.ts";
 import {
   combine,
   inGroup,
@@ -369,7 +364,7 @@ function saveWrite(record: Model, isInsert: boolean, wrapped: Wrapped): Prepared
   if (isInsert) {
     const own = [...recordState.insertAssignments(), ...firstVersion(record)];
     const insert = compileInsert(model, [...own, ...timestampsFor(model, "insert", own)]);
-    const counters = countersOnInsert(record);
+    const counters = counterChanges(record, "insert");
     return {
       statements: counters.around([insert]),
       commit: (results) => {
@@ -392,7 +387,7 @@ function saveWrite(record: Model, isInsert: boolean, wrapped: Wrapped): Prepared
     const commit = () => recordState.commitUpdate([]);
     return { statements: [], commit, after, afterCommit, afterRollback };
   }
-  const counters = countersOnUpdate(record);
+  const counters = counterChanges(record, "update");
   // A locked record's update matches only its version, and sets the next (#357).
   const lock = lockOf(record, "update");
   recordState.isSavingVersion = lock !== undefined;
@@ -466,7 +461,7 @@ export async function prepareDestroy(record: Model, claimed: Claimed): Promise<D
 function destroyWrite(record: Model, wrapped: Wrapped): PreparedWrite {
   const recordState = record[state];
   const hasRow = !recordState.isNew;
-  const counters = hasRow ? countersOnDestroy(record) : noCounterChanges;
+  const counters = counterChanges(record, "destroy");
   const lock = hasRow ? lockOf(record, "destroy") : undefined;
   const deleted = () => compileDelete(modelOf(record), recordState.storedKey);
   return {
