@@ -8,7 +8,7 @@ import { isDestroyedThrough } from "./destroyed-through.ts";
 import type { StatementResult } from "./driver.ts";
 import { Model, modelOf, type ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
-import { type Expr, type Predicate, selectOne } from "./sql/tree.ts";
+import { type Expr, type Predicate, selectValue } from "./sql/tree.ts";
 
 /** What a record's write does to its counter caches: its insert, update or destroy. */
 export function counterChanges(
@@ -165,7 +165,7 @@ function changeThroughRow(
   const selected = isMixedType
     ? textOf(key)
     : linkedKeyOf(key, attributeFor(counter.target, counter.targetKey));
-  const select = selectOne(selected, { from: owner.table, where: row });
+  const select = selectValue(selected, { from: owner.table, where: row });
   const rowsKey: Expr = { kind: "subquery", select };
   return compileCountersChange([counter], changeBy(counter, by), rowsKey, {
     asTextKey: isMixedType,
@@ -196,7 +196,7 @@ function changeByOwnKey(
   const foreignKey = attributeFor(owner, counter.foreignKey);
   const withKey = [...row, columnHolds(foreignKey, foreignKey.store(value))];
   const one = { kind: "literal", value: 1 } as const;
-  const select = selectOne(one, { from: owner.table, where: withKey });
+  const select = selectValue(one, { from: owner.table, where: withKey });
   const rowExists = { kind: "exists", select } as const;
   return compileCountersChange([counter], change, keyed(counter, key), { rowExists });
 }

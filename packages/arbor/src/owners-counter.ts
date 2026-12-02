@@ -14,7 +14,7 @@ import { addToCount, countersOf, type CounterCache } from "./counter-caches.ts";
 import { compileCountersChange, keyed } from "./counter-sql.ts";
 import type { Executor } from "./executor.ts";
 import { modelOf, type Model, type ModelClass, type QueryableClass } from "./model.ts";
-import { type ColumnSet, type Expr, selectOne, type Update } from "./sql/tree.ts";
+import { type ColumnSet, type Expr, selectValue, type Update } from "./sql/tree.ts";
 import type { QueryDescription } from "./query.ts";
 import { state } from "./record-state.ts";
 import { queryOf } from "./query.ts";
@@ -191,7 +191,7 @@ export async function resetCounters(
 }
 
 /** A count of no records: 0. */
-const noRecords = selectOne({ kind: "literal", value: 0 });
+const noRecords = selectValue({ kind: "literal", value: 0 });
 
 /**
  * The counters `names` reset, each by the hasMany whose records it counts, checked before anything
