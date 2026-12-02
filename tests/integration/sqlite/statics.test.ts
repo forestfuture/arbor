@@ -1,8 +1,10 @@
+import { symlinkSync } from "node:fs";
 import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { Model, NoDatabase, withDatabase } from "../../../packages/arbor/src/index.ts";
 import { connect, sqlite } from "../../../packages/arbor/src/adapters/sqlite/index.ts";
+import { scratchDirs } from "../../support/scratch.ts";
 import { openSqliteFile, usersTable } from "../../support/sqlite.ts";
 
 /** A binding of this file's own, set per test. */
@@ -26,6 +28,7 @@ function listened(): { sent: string[]; onQuery: (event: { sql: string }) => void
 }
 
 const file = openSqliteFile();
+const scratch = scratchDirs();
 afterAll(() => file.dispose());
 afterEach(() => void vi.unstubAllEnvs());
 
@@ -52,6 +55,32 @@ describe("a Model's statics on /sqlite", () => {
 
   test("a request database on the file, opened from a handle, serves", async () => {
     vi.stubEnv(BINDING, file.path);
+    const handle = new DatabaseSync(file.path);
+    const { sent, onQuery } = listened();
+
+    await withDatabase(connect(handle, { onQuery }), () => User.count());
+
+    expect(sent).toHaveLength(1);
+    handle.close();
+  });
+
+  test("a relative file: URL names the file in the working directory", async () => {
+    const path = join(scratch("sqlite-url-"), "test.sqlite3");
+    const handle = new DatabaseSync(path);
+    handle.exec(usersTable);
+    vi.stubEnv(BINDING, `file:${relative(process.cwd(), path)}`);
+    const { sent, onQuery } = listened();
+
+    await withDatabase(connect(handle, { onQuery }), () => User.count());
+
+    expect(sent).toHaveLength(1);
+    handle.close();
+  });
+
+  test("a path through a link names the file it links to", async () => {
+    const link = join(file.folder, "link.sqlite3");
+    symlinkSync(file.path, link);
+    vi.stubEnv(BINDING, link);
     const handle = new DatabaseSync(file.path);
     const { sent, onQuery } = listened();
 
