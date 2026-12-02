@@ -56,7 +56,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [connecting](<../site/docs/(basics)/connecting.mdx>), [query-databases](<../site/docs/(background)/query-databases.md>), [several-databases](<../site/docs/(how-to)/several-databases.mdx>), [read-your-own-writes](<../site/docs/(how-to)/read-your-own-writes.mdx>), [d1](<../site/docs/(adapters)/d1.mdx>), [postgres](<../site/docs/(adapters)/postgres.mdx>).
-_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/dialect.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/request-database.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`.
+_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/request-database.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`.
 
 A query finds its database one of three ways (#77):
 
