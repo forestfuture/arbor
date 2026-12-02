@@ -19,10 +19,10 @@ Rails doesn’t keep its connection on the class either: each thread checks one 
 A query finds its database in one of three ways, in this order:
 
 1. **The request’s database.** Inside `withDatabase(connect(env.DB, { session, onQuery }), fn)`, everything `fn` awaits uses that database, kept in the request’s `AsyncLocalStorage`, never on a class. It’s matched to Models by binding, so a request can open several.
-2. **The Model’s binding.** Outside `withDatabase`, a Model uses the D1 binding named in the generated schema its base class holds, read from `cloudflare:workers`. The binding is the same object for every request, and the database made for it holds nothing per request (no Session, no listener), so sharing it is safe. This is what makes `Product.find(id)` work with no setup.
+2. **The Model’s binding.** Outside `withDatabase`, a Model uses the binding named in the generated schema its base class holds, read from `cloudflare:workers`. On Node or Bun, a Postgres binding is the environment variable of that name, such as `DATABASE_URL`. A D1 binding is only there inside a Worker. The binding is the same object for every request, and the database made for it holds nothing per request (no Session, no listener), so sharing it is safe. This is what makes `Product.find(id)` work with no setup.
 3. **An explicit database.** `connect(env.DB).model(Product)` always uses that database, whatever `withDatabase` says. It suits code that passes its database around, or uses two at once.
 
-Most apps only ever use the second. The first exists for what belongs to a request: Sessions, per-request logging, and tests, which run outside a Worker and have no binding to find.
+Most apps only ever use the second. The first exists for what belongs to a request: Sessions, per-request logging, and D1 tests, which run outside a Worker and have no binding to find.
 
 ## Which do I need?
 
@@ -31,6 +31,7 @@ Most apps only ever use the second. The first exists for what belongs to a reque
 | A Worker with one D1 database                                | Nothing: `User.find(id)` uses its binding                            |
 | D1 read replication, reading your own writes                 | [A Session per request](./read-your-own-writes)                      |
 | Logging queries, or `Server-Timing`                          | [`onQuery`](./logging), app-wide or per request                      |
+| A Node or Bun server or script on Postgres                   | Set `DATABASE_URL`: `User.find(id)` reads it                         |
 | Vitest tests, seed or migration scripts                      | [`withDatabase(connect(binding), …)`](./testing), or `db.model(...)` |
 | Several D1 databases                                         | [One base class per binding](./several-databases)                    |
 | A compatibility date before 2026-08-04, using `withDatabase` | Add `nodejs_compat` to your Wrangler config’s `compatibility_flags`  |
@@ -39,6 +40,6 @@ Most apps only ever use the second. The first exists for what belongs to a reque
 
 - **Records remember.** A record keeps the database it was loaded through, or first saved through, and so do the records saved with it (autosaved records, a `belongsTo` target), so `post.save()` and `post.user()` use it later, even after `withDatabase` has returned.
 - **One query or write, one database.** `merge`, `or`, scopes, batches, and saves each run on one database. What counts is the database each side resolves to when it runs, so inside `withDatabase` a loaded record’s `user.posts()` merges with `Post.published()`. Two databases are refused with `IncompatibleRelation`, before anything is written.
-- **Errors say where the database should come from.** A query outside a Worker with no `withDatabase`, a Model with no binding, or a query at a module’s top level (where Workers allow no I/O) each throws `NoDatabase`, saying what to do.
+- **Errors say where the database should come from.** A D1 query outside a Worker with no `withDatabase`, a Postgres binding whose environment variable isn’t set, a Model with no binding, or a query at a module’s top level (where Workers allow no I/O) each throws `NoDatabase`, saying what to do.
 
 For the options themselves, see [Connections](./connecting).
