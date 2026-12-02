@@ -1,22 +1,33 @@
 import { describe, expect, test } from "vite-plus/test";
-import { fingerprintOf } from "../../packages/arbor/cli/schema/render.ts";
-import { schemaOf } from "../../packages/arbor/cli/adapters/d1/schema.ts";
+import { fingerprintOf } from "../../../packages/arbor/cli/schema/render.ts";
+import { migrationFor } from "../../../packages/arbor/cli/adapters/d1/migration.ts";
+import { parseColumns } from "../../../packages/arbor/cli/generate/columns.ts";
+import { d1SchemaReader } from "../../support/d1-schema.ts";
 
-/** The tables a set of migrations makes, as the schema command reads them. */
-function tables(...sql: string[]) {
-  const result = schemaOf(sql.map((text, index) => ({ name: `000${index + 1}_m.sql`, sql: text })));
+const read = d1SchemaReader();
+
+/** The tables a local D1 has once these migrations are applied, as the schema command reads them. */
+async function tables(...sql: string[]) {
+  const result = await read(sql);
   if (!result.ok) throw new Error(result.errors.join("\n"));
   return result;
 }
 
-function attributes(sql: string) {
-  return tables(sql).tables[0]!.attributes;
+/** Columns as the generators' syntax gives them, or the errors joined. */
+function columns(...args: string[]) {
+  const result = parseColumns(args);
+  if (!result.ok) throw new Error(result.errors.join("\n"));
+  return result.columns;
 }
 
-describe("schemaOf: from migrations to table schemas", () => {
-  test("declared types decide each attribute's type", () => {
+async function attributes(sql: string) {
+  return (await tables(sql)).tables[0]!.attributes;
+}
+
+describe("a migrated D1's tables, read as table schemas", () => {
+  test("declared types decide each attribute's type", async () => {
     expect(
-      attributes(`CREATE TABLE things (
+      await attributes(`CREATE TABLE things (
         id INTEGER PRIMARY KEY, a INTEGER, b INT, c BIGINT, d TEXT, e VARCHAR(40), f CHAR(2),
         g REAL, h FLOAT, i DOUBLE, j BOOLEAN, k DATETIME, l TIMESTAMP, m DATE, n JSON, o BLOB,
         p NUMERIC, q DECIMAL(10, 2), r TIME
@@ -43,9 +54,9 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("a TEXT column checked with json_valid is json, as D1 stores JSON in TEXT", () => {
+  test("a TEXT column checked with json_valid is json, as D1 stores JSON in TEXT", async () => {
     expect(
-      attributes(`CREATE TABLE things (
+      await attributes(`CREATE TABLE things (
         id INTEGER PRIMARY KEY,
         settings TEXT CHECK (json_valid(settings)),
         meta TEXT,
@@ -54,12 +65,14 @@ describe("schemaOf: from migrations to table schemas", () => {
     ).toMatchObject({ settings: { type: "json" }, meta: { type: "json" } });
   });
 
-  test("a TEXT column checked IN a list of strings is a generated enum, without methods (#64)", () => {
+  test("a TEXT column checked IN a list of strings is a generated enum, without methods (#64)", async () => {
     expect(
-      attributes(`CREATE TABLE posts (
+      (
+        await attributes(`CREATE TABLE posts (
         id INTEGER PRIMARY KEY,
         status TEXT NOT NULL CHECK (status IN ('draft', 'published'))
-      )`).status,
+      )`)
+      ).status,
     ).toEqual({
       type: "string",
       null: false,
@@ -69,12 +82,12 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("a generated enum's CHECK may be the table's, quote its column, let NULL through, or repeat a name (#64)", () => {
+  test("a generated enum's CHECK may be the table's, quote its column, let NULL through, or repeat a name (#64)", async () => {
     const names = ["draft", "published"];
     const generated = { type: "string", enum: names, scopes: false, instanceMethods: false };
 
     expect(
-      attributes(`CREATE TABLE posts (
+      await attributes(`CREATE TABLE posts (
         id INTEGER PRIMARY KEY, a TEXT, b TEXT, c TEXT, d TEXT, e TEXT, f TEXT,
         CHECK (a IN ('draft', 'published')),
         CONSTRAINT b_named check ("b" in ('draft','published')),
@@ -93,8 +106,8 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("any other CHECK leaves its column as it was: NOT IN, more conditions, numbers, two lists (#64)", () => {
-    const result = attributes(`CREATE TABLE posts (
+  test("any other CHECK leaves its column as it was: NOT IN, more conditions, numbers, two lists (#64)", async () => {
+    const result = await attributes(`CREATE TABLE posts (
       id INTEGER PRIMARY KEY,
       a TEXT CHECK (a NOT IN ('x')),
       b TEXT CHECK (b IN ('x', 'y') AND length(b) > 0),
@@ -120,9 +133,9 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("a CHECK in a SQL comment isn't read (#64)", () => {
+  test("a CHECK in a SQL comment isn't read (#64)", async () => {
     expect(
-      attributes(`CREATE TABLE posts (
+      await attributes(`CREATE TABLE posts (
         id INTEGER PRIMARY KEY,
         a TEXT, -- CHECK (a IN ('x', 'y'))
         b TEXT /* CHECK (b IN ('x', 'y')) */
@@ -134,9 +147,9 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("a name quoted with [] or `` that holds ' or -- doesn't hide or reveal a CHECK (#64)", () => {
+  test("a name quoted with [] or `` that holds ' or -- doesn't hide or reveal a CHECK (#64)", async () => {
     expect(
-      attributes(`CREATE TABLE posts (
+      await attributes(`CREATE TABLE posts (
         id INTEGER PRIMARY KEY,
         [it's] TEXT, -- CHECK (s IN ('z', 'q'))
         s TEXT,
@@ -145,24 +158,16 @@ describe("schemaOf: from migrations to table schemas", () => {
       )`),
     ).toMatchObject({ s: { type: "string" }, t: { enum: ["a", "b"] } });
     expect(
-      attributes(
-        "CREATE TABLE p (id INTEGER PRIMARY KEY, [it's] TEXT, -- CHECK (s IN ('z'))\n s TEXT)",
+      (
+        await attributes(
+          "CREATE TABLE p (id INTEGER PRIMARY KEY, [it's] TEXT, -- CHECK (s IN ('z'))\n s TEXT)",
+        )
       ).s,
     ).toEqual({ type: "string" });
   });
 
-  test("an unclosed name in a comment or a string doesn't slow reading CHECKs (#64)", () => {
-    const comment = "CHECK ([".repeat(16_000);
-    const started = performance.now();
-
-    attributes(`CREATE TABLE posts (id INTEGER PRIMARY KEY, a TEXT -- ${comment}\n)`);
-    attributes(`CREATE TABLE posts (id INTEGER PRIMARY KEY, a TEXT DEFAULT '${comment}')`);
-
-    expect(performance.now() - started).toBeLessThan(1000);
-  });
-
-  test("names refine only a plain TEXT or INTEGER: …_at is a datetime in TEXT, is_/has_ a boolean in INTEGER", () => {
-    const result = tables(`CREATE TABLE things (
+  test("names refine only a plain TEXT or INTEGER: …_at is a datetime in TEXT, is_/has_ a boolean in INTEGER", async () => {
+    const result = await tables(`CREATE TABLE things (
       id INTEGER PRIMARY KEY, published_at TEXT, synced_at INTEGER, is_active INTEGER,
       has_children INTEGER, archived_at DATETIME, is_label TEXT
     )`);
@@ -181,8 +186,8 @@ describe("schemaOf: from migrations to table schemas", () => {
     ]);
   });
 
-  test("a datetime column with a number or an epoch function as its default is noted, naming storage (#73)", () => {
-    const result = tables(`CREATE TABLE things (
+  test("a datetime column with a number or an epoch function as its default is noted, naming storage (#73)", async () => {
+    const result = await tables(`CREATE TABLE things (
       id INTEGER PRIMARY KEY,
       a DATETIME DEFAULT 0,
       b TIMESTAMP DEFAULT (unixepoch()),
@@ -200,8 +205,8 @@ describe("schemaOf: from migrations to table schemas", () => {
     ]);
   });
 
-  test("a datetime whose default is SQLite's own date text is listed beside the tables (#143)", () => {
-    const result = tables(`CREATE TABLE things (
+  test("a datetime whose default is SQLite's own date text is listed beside the tables (#143)", async () => {
+    const result = await tables(`CREATE TABLE things (
       id INTEGER PRIMARY KEY,
       a DATETIME DEFAULT CURRENT_TIMESTAMP,
       b TIMESTAMP DEFAULT (datetime('now')),
@@ -215,9 +220,9 @@ describe("schemaOf: from migrations to table schemas", () => {
     expect(result.textDates).toEqual(["things.a", "things.b", "things.f_at"]);
   });
 
-  test("listing them leaves the tables and the schema's fingerprint as they were (#143)", () => {
-    const plain = tables(`CREATE TABLE things (id INTEGER PRIMARY KEY, a DATETIME)`);
-    const defaulted = tables(
+  test("listing them leaves the tables and the schema's fingerprint as they were (#143)", async () => {
+    const plain = await tables(`CREATE TABLE things (id INTEGER PRIMARY KEY, a DATETIME)`);
+    const defaulted = await tables(
       `CREATE TABLE things (id INTEGER PRIMARY KEY, a DATETIME DEFAULT CURRENT_TIMESTAMP)`,
     );
 
@@ -232,9 +237,9 @@ describe("schemaOf: from migrations to table schemas", () => {
     expect(fingerprintOf(schema(defaulted.tables))).toBe(fingerprintOf(schema(plain.tables)));
   });
 
-  test("NOT NULL columns and the primary key are null: false", () => {
+  test("NOT NULL columns and the primary key are null: false", async () => {
     expect(
-      attributes("CREATE TABLE things (id INTEGER PRIMARY KEY, a TEXT NOT NULL, b TEXT)"),
+      await attributes("CREATE TABLE things (id INTEGER PRIMARY KEY, a TEXT NOT NULL, b TEXT)"),
     ).toEqual({
       id: { type: "integer", null: false },
       a: { type: "string", null: false },
@@ -242,35 +247,35 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("a BLOB's default stays with D1: a spec has no literal for bytes (#20)", () => {
-    const { i, j } = attributes(
+  test("a BLOB's default stays with D1: a spec has no literal for bytes (#20)", async () => {
+    const { i, j } = await attributes(
       "CREATE TABLE things (id INTEGER PRIMARY KEY, i BLOB DEFAULT '[1]', j BLOB DEFAULT x'00')",
     );
 
     expect([i, j]).toEqual([{ type: "binary" }, { type: "binary" }]);
   });
 
-  test("a TEXT primary key is generated in code; an INTEGER one is left to D1", () => {
-    expect(attributes("CREATE TABLE things (id TEXT PRIMARY KEY)").id).toEqual({
+  test("a TEXT primary key is generated in code; an INTEGER one is left to D1", async () => {
+    expect((await attributes("CREATE TABLE things (id TEXT PRIMARY KEY)")).id).toEqual({
       type: "string",
       null: false,
       generateId: true,
     });
-    expect(attributes("CREATE TABLE things (id INTEGER PRIMARY KEY)").id).toEqual({
+    expect((await attributes("CREATE TABLE things (id INTEGER PRIMARY KEY)")).id).toEqual({
       type: "integer",
       null: false,
     });
   });
 
-  test("the primary key needn't be called id", () => {
-    const [table] = tables("CREATE TABLE things (code TEXT PRIMARY KEY, name TEXT)").tables;
+  test("the primary key needn't be called id", async () => {
+    const [table] = (await tables("CREATE TABLE things (code TEXT PRIMARY KEY, name TEXT)")).tables;
 
     expect(table!.primaryKey).toBe("code");
   });
 
-  test("simple literal defaults are copied, so new records show them; expressions stay with D1", () => {
+  test("simple literal defaults are copied, so new records show them; expressions stay with D1", async () => {
     expect(
-      attributes(`CREATE TABLE things (
+      await attributes(`CREATE TABLE things (
         id INTEGER PRIMARY KEY, a INTEGER DEFAULT 3, b REAL DEFAULT -1.5, c TEXT DEFAULT 'it''s',
         d BOOLEAN DEFAULT TRUE, e BOOLEAN NOT NULL DEFAULT 0, f TEXT DEFAULT CURRENT_TIMESTAMP,
         g INTEGER DEFAULT (1 + 1), h TEXT DEFAULT NULL
@@ -285,30 +290,33 @@ describe("schemaOf: from migrations to table schemas", () => {
       g: { type: "integer" },
       h: { type: "string" },
     });
-    const plain = attributes(
+    const plain = await attributes(
       "CREATE TABLE things (id INTEGER PRIMARY KEY, f TEXT DEFAULT CURRENT_TIMESTAMP)",
     );
     expect(plain.f).not.toHaveProperty("default");
   });
 
-  test("a declared type's size may span lines (#404)", () => {
+  test("a declared type's size may span lines (#404)", async () => {
     expect(
-      attributes("CREATE TABLE things (id INTEGER PRIMARY KEY, price DECIMAL(10,\n 2))").price,
+      (await attributes("CREATE TABLE things (id INTEGER PRIMARY KEY, price DECIMAL(10,\n 2))"))
+        .price,
     ).toEqual({ type: "decimal", precision: 10, scale: 2 });
   });
 
-  test("a decimal's size gives its precision and scale (#398)", () => {
+  test("a decimal's size gives its precision and scale (#398)", async () => {
     expect(
-      attributes("CREATE TABLE things (id INTEGER PRIMARY KEY, a DECIMAL(10, 2), b NUMERIC(6))"),
+      await attributes(
+        "CREATE TABLE things (id INTEGER PRIMARY KEY, a DECIMAL(10, 2), b NUMERIC(6))",
+      ),
     ).toMatchObject({
       a: { type: "decimal", precision: 10, scale: 2 },
       b: { type: "decimal", precision: 6 },
     });
   });
 
-  test("a bare decimal, or one whose size no NUMERIC(p, s) has, gets no precision or scale (#398)", () => {
+  test("a bare decimal, or one whose size no NUMERIC(p, s) has, gets no precision or scale (#398)", async () => {
     expect(
-      attributes(`CREATE TABLE things (
+      await attributes(`CREATE TABLE things (
         id INTEGER PRIMARY KEY, c DECIMAL, d NUMERIC(2, 5), e DECIMAL(10.5),
         f DECIMAL(99999999999999999999), g NUMERIC(0)
       )`),
@@ -322,21 +330,29 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("a sized decimal's default is rounded to its scale (#398)", () => {
+  test("a sized decimal's default is rounded to its scale (#398)", async () => {
     expect(
-      attributes("CREATE TABLE things (id INTEGER PRIMARY KEY, a DECIMAL(10, 2) DEFAULT 1.555)").a,
+      (
+        await attributes(
+          "CREATE TABLE things (id INTEGER PRIMARY KEY, a DECIMAL(10, 2) DEFAULT 1.555)",
+        )
+      ).a,
     ).toEqual({ type: "decimal", precision: 10, scale: 2, default: { literal: "1.56" } });
   });
 
-  test("a sized decimal's default past its precision is left to D1 (#398)", () => {
+  test("a sized decimal's default past its precision is left to D1 (#398)", async () => {
     expect(
-      attributes("CREATE TABLE things (id INTEGER PRIMARY KEY, b DECIMAL(4, 2) DEFAULT 123.4)").b,
+      (
+        await attributes(
+          "CREATE TABLE things (id INTEGER PRIMARY KEY, b DECIMAL(4, 2) DEFAULT 123.4)",
+        )
+      ).b,
     ).toEqual({ type: "decimal", precision: 4, scale: 2 });
   });
 
-  test("a decimal's, a date's and a time's literal defaults are copied in their one form (#391)", () => {
+  test("a decimal's, a date's and a time's literal defaults are copied in their one form (#391)", async () => {
     expect(
-      attributes(`CREATE TABLE things (
+      await attributes(`CREATE TABLE things (
         id INTEGER PRIMARY KEY, a DECIMAL DEFAULT 1.50, b DECIMAL DEFAULT '0.10', c DATE DEFAULT '2026-01-02',
         d TIME DEFAULT '09:30', e DATE DEFAULT CURRENT_DATE, f TIME DEFAULT CURRENT_TIME,
         g DATE DEFAULT '2026-02-30', h DECIMAL DEFAULT 'abc'
@@ -354,9 +370,11 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("attributes are camelCase; a column whose name doesn't round-trip keeps it", () => {
+  test("attributes are camelCase; a column whose name doesn't round-trip keeps it", async () => {
     expect(
-      attributes("CREATE TABLE things (id INTEGER PRIMARY KEY, price_cents INTEGER, htmlURL TEXT)"),
+      await attributes(
+        "CREATE TABLE things (id INTEGER PRIMARY KEY, price_cents INTEGER, htmlURL TEXT)",
+      ),
     ).toEqual({
       id: { type: "integer", null: false },
       priceCents: { type: "integer" },
@@ -364,8 +382,8 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("a foreign key without a declared type takes the referenced column's type", () => {
-    const result = tables(
+  test("a foreign key without a declared type takes the referenced column's type", async () => {
+    const result = await tables(
       "CREATE TABLE users (id TEXT PRIMARY KEY)",
       "CREATE TABLE posts (id INTEGER PRIMARY KEY, user_id REFERENCES users (id) NOT NULL)",
     );
@@ -376,33 +394,29 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("each table records the migration that last changed it, and later migrations apply", () => {
-    const result = tables(
+  test("the migrations it has applied, as Wrangler's table records them, in the order applied", async () => {
+    const result = await tables(
       "CREATE TABLE users (id INTEGER PRIMARY KEY)",
-      "CREATE TABLE posts (id INTEGER PRIMARY KEY)",
-      "ALTER TABLE users ADD COLUMN bio TEXT",
+      `CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE);
+        INSERT INTO d1_migrations (id, name) VALUES (2, '10_add_bio.sql'), (1, '9_create_users.sql')`,
     );
 
-    expect(result.tables.map((table) => [table.name, table.lastChangedBy])).toEqual([
-      ["posts", "0002_m.sql"],
-      ["users", "0003_m.sql"],
-    ]);
-    expect(result.tables[1]!.attributes).toHaveProperty("bio");
+    expect(result.applied).toEqual(["9_create_users.sql", "10_add_bio.sql"]);
   });
 
-  test("SQLite's, Cloudflare's and the migrations' own tables, and views, are left out", () => {
-    const result = schemaOf(
+  test("none applied, with no migrations table yet", async () => {
+    expect((await tables("CREATE TABLE users (id INTEGER PRIMARY KEY)")).applied).toEqual([]);
+  });
+
+  test("SQLite's, Cloudflare's and the migrations' own tables, and views, are left out", async () => {
+    const result = await read(
       [
-        {
-          name: "0001_m.sql",
-          sql: `CREATE TABLE things (id INTEGER PRIMARY KEY);
-            CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT);
-            CREATE TABLE _cf_kv (key TEXT PRIMARY KEY);
-            CREATE TABLE seen (id INTEGER PRIMARY KEY);
-            CREATE VIEW recent AS SELECT * FROM things;`,
-        },
+        `CREATE TABLE things (id INTEGER PRIMARY KEY);
+          CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY, name TEXT);
+          CREATE TABLE seen (id INTEGER PRIMARY KEY, name TEXT);
+          CREATE VIEW recent AS SELECT * FROM things;`,
       ],
-      { migrationsTable: "seen" },
+      "seen",
     );
 
     expect(result.ok && result.tables.map((table) => table.name)).toEqual([
@@ -411,13 +425,8 @@ describe("schemaOf: from migrations to table schemas", () => {
     ]);
   });
 
-  test("columns the library can't hold, and composite keys, are errors that say what to do", () => {
-    const result = schemaOf([
-      {
-        name: "0001_m.sql",
-        sql: `CREATE TABLE pairs (a INTEGER, b INTEGER, PRIMARY KEY (a, b));`,
-      },
-    ]);
+  test("columns the library can't hold, and composite keys, are errors that say what to do", async () => {
+    const result = await read(["CREATE TABLE pairs (a INTEGER, b INTEGER, PRIMARY KEY (a, b));"]);
 
     expect(result).toEqual({
       ok: false,
@@ -427,20 +436,8 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("a migration that fails names its file and SQLite's message", () => {
-    const result = schemaOf([
-      { name: "0001_ok.sql", sql: "CREATE TABLE things (id INTEGER PRIMARY KEY)" },
-      { name: "0002_typo.sql", sql: "ALTER TABLE thing ADD COLUMN x TEXT" },
-    ]);
-
-    expect(result).toEqual({
-      ok: false,
-      errors: [expect.stringMatching(/^0002_typo\.sql: .*no such table: thing/)],
-    });
-  });
-
-  test("virtual tables, and the shadow tables SQLite keeps for them, are left out", () => {
-    const result = tables(
+  test("virtual tables, and the shadow tables SQLite keeps for them, are left out", async () => {
+    const result = await tables(
       "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)",
       "CREATE VIRTUAL TABLE notes_search USING fts5(body)",
     );
@@ -448,8 +445,8 @@ describe("schemaOf: from migrations to table schemas", () => {
     expect(result.tables.map((table) => table.name)).toEqual(["notes"]);
   });
 
-  test("a foreign key that names no column takes the parent's primary key's type", () => {
-    const result = tables(
+  test("a foreign key that names no column takes the parent's primary key's type", async () => {
+    const result = await tables(
       "CREATE TABLE orgs (oid INTEGER PRIMARY KEY)",
       "CREATE TABLE teams (id INTEGER PRIMARY KEY, org_id REFERENCES orgs)",
     );
@@ -459,8 +456,8 @@ describe("schemaOf: from migrations to table schemas", () => {
     });
   });
 
-  test("names refine only a column declared exactly TEXT or INTEGER", () => {
-    const result = tables(`CREATE TABLE things (
+  test("names refine only a column declared exactly TEXT or INTEGER", async () => {
+    const result = await tables(`CREATE TABLE things (
       id INTEGER PRIMARY KEY, has_x BIGINT, seen_at VARCHAR(20), done_at, payload_at TEXT CHECK (json_valid(payload_at))
     )`);
 
@@ -473,8 +470,8 @@ describe("schemaOf: from migrations to table schemas", () => {
     expect(result.notes).toEqual([expect.stringContaining("things.done_at: has no declared type")]);
   });
 
-  test("a column with no declared type, or one SQLite gives no affinity, is noted as a string (#159)", () => {
-    const result = tables(`CREATE TABLE things (
+  test("a column with no declared type, or one SQLite gives no affinity, is noted as a string (#159)", async () => {
+    const result = await tables(`CREATE TABLE things (
       id INTEGER PRIMARY KEY, a, b UUID, c TEXT, d ANY, e BLOB_ISH, f TEXT CHECK (json_valid(f))
     )`);
 
@@ -486,17 +483,19 @@ describe("schemaOf: from migrations to table schemas", () => {
     ]);
   });
 
-  test("a primary key's own literal default wins over a key generated in code", () => {
-    expect(attributes("CREATE TABLE things (code TEXT PRIMARY KEY DEFAULT 'main')").code).toEqual({
+  test("a primary key's own literal default wins over a key generated in code", async () => {
+    expect(
+      (await attributes("CREATE TABLE things (code TEXT PRIMARY KEY DEFAULT 'main')")).code,
+    ).toEqual({
       type: "string",
       null: false,
       default: { literal: "main" },
     });
   });
 
-  test("defaults are copied for json and datetime columns, and large integers are left to D1", () => {
+  test("defaults are copied for json and datetime columns, and large integers are left to D1", async () => {
     expect(
-      attributes(`CREATE TABLE things (
+      await attributes(`CREATE TABLE things (
         id INTEGER PRIMARY KEY,
         settings TEXT DEFAULT '{"a":[1]}' CHECK (json_valid(settings)),
         tags JSON DEFAULT '[]',
@@ -512,39 +511,40 @@ describe("schemaOf: from migrations to table schemas", () => {
       flag: { default: { literal: 1 } },
     });
     expect(
-      attributes(
-        "CREATE TABLE things (id INTEGER PRIMARY KEY, big INTEGER DEFAULT 99999999999999999999)",
+      (
+        await attributes(
+          "CREATE TABLE things (id INTEGER PRIMARY KEY, big INTEGER DEFAULT 99999999999999999999)",
+        )
       ).big,
     ).not.toHaveProperty("default");
   });
 
-  test("a leading underscore stays, and json_valid finds quoted names", () => {
+  test("a leading underscore stays, and json_valid finds quoted names", async () => {
     expect(
-      attributes(`CREATE TABLE things (
+      await attributes(`CREATE TABLE things (
         id INTEGER PRIMARY KEY, _secret TEXT, "my col" TEXT CHECK (json_valid("my col"))
       )`),
     ).toMatchObject({ _secret: { type: "string" }, "my col": { type: "json" } });
   });
 
-  test("tables are in plain character order, whatever the machine's locale", () => {
+  test("tables are in plain character order, whatever the machine's locale", async () => {
     expect(
-      tables(
-        "CREATE TABLE a (id INTEGER PRIMARY KEY)",
-        "CREATE TABLE B (id INTEGER PRIMARY KEY)",
-        "CREATE TABLE _z (id INTEGER PRIMARY KEY)",
+      (
+        await tables(
+          "CREATE TABLE a (id INTEGER PRIMARY KEY)",
+          "CREATE TABLE B (id INTEGER PRIMARY KEY)",
+          "CREATE TABLE _z (id INTEGER PRIMARY KEY)",
+        )
       ).tables.map((table) => table.name),
     ).toEqual(["B", "_z", "a"]);
   });
 
-  test("a table with no primary key, and names that would collide, are errors that say what to do", () => {
-    const result = schemaOf([
-      {
-        name: "0001_m.sql",
-        sql: `CREATE TABLE logs (message TEXT);
-          CREATE TABLE things (id INTEGER PRIMARY KEY, user_id INTEGER, userId INTEGER);
-          CREATE TABLE line_items (id INTEGER PRIMARY KEY);
-          CREATE TABLE "line-items" (id INTEGER PRIMARY KEY);`,
-      },
+  test("a table with no primary key, and names that would collide, are errors that say what to do", async () => {
+    const result = await read([
+      `CREATE TABLE logs (message TEXT);
+        CREATE TABLE things (id INTEGER PRIMARY KEY, user_id INTEGER, userId INTEGER);
+        CREATE TABLE line_items (id INTEGER PRIMARY KEY);
+        CREATE TABLE "line-items" (id INTEGER PRIMARY KEY);`,
     ]);
 
     expect(result).toEqual({
@@ -554,6 +554,41 @@ describe("schemaOf: from migrations to table schemas", () => {
         "logs: no primary key; Arbor needs one (id INTEGER PRIMARY KEY, or id TEXT PRIMARY KEY)",
         "things: columns user_id and userId would both be the attribute userId; rename one",
       ],
+    });
+  });
+
+  test("the SQL the generator writes reads back by the conventions", async () => {
+    const generated = migrationFor(
+      "CreateProducts",
+      columns(
+        "name:string!",
+        "active:boolean!=false",
+        "settings:json",
+        "price:real=1.5",
+        "photo:binary",
+        "cost:decimal=0.10",
+        "rate:decimal{5,3}",
+        "startsOn:date=2026-01-02",
+        "opensAt:time=09:00",
+      ),
+      new Map(),
+      {},
+    );
+    const result = await read([generated.ok ? generated.sql : generated.error]);
+
+    expect(result.ok && result.tables[0]!.attributes).toEqual({
+      id: { type: "string", null: false, generateId: true },
+      name: { type: "string", null: false },
+      active: { type: "boolean", null: false, default: { literal: false } },
+      settings: { type: "json" },
+      price: { type: "real", default: { literal: 1.5 } },
+      photo: { type: "binary" },
+      cost: { type: "decimal", default: { literal: "0.1" } },
+      rate: { type: "decimal", precision: 5, scale: 3 },
+      startsOn: { type: "date", default: { literal: "2026-01-02" } },
+      opensAt: { type: "time", default: { literal: "09:00:00" } },
+      createdAt: { type: "datetime", null: false },
+      updatedAt: { type: "datetime", null: false },
     });
   });
 });

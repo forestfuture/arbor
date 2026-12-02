@@ -8,7 +8,7 @@ import { isIdentifier } from "../project/names.ts";
  * The generated file's format. Bump it when the output changes, so `--check` reports files an
  * older version of the command wrote (its fingerprint covers the format as well as the schema).
  */
-const format = 8;
+const format = 9;
 
 /**
  * An object key: bare when it's an identifier, quoted otherwise (`"first name"`). `__proto__` is
@@ -66,17 +66,11 @@ function specSource(spec: Spec): string {
   return parts.length === 1 ? JSON.stringify(spec.type) : `{ ${parts.join(", ")} }`;
 }
 
-/** Text safe inside a `/** … *\/` comment. */
-function commentText(text: string): string {
-  return text.replaceAll("*/", "*\\/");
-}
-
 function tableSource(table: GeneratedTable): string {
   const attributes = Object.entries(table.attributes)
     .map(([name, spec]) => `  ${keySource(name)}: ${specSource(spec)},`)
     .join("\n");
-  return `/** ${commentText(table.name)} — last changed by ${commentText(table.lastChangedBy)} */
-export const ${table.exportName} = {
+  return `export const ${table.exportName} = {
 ${attributes}
 } as const;`;
 }

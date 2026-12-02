@@ -12,8 +12,10 @@ import type { Miniflare } from "miniflare";
 import { startMiniflare } from "../../support/miniflare.ts";
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { runGenerate } from "../../../packages/arbor/cli/generate/command.ts";
+import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { connect } from "../../../packages/arbor/src/adapters/d1/index.ts";
 import { d1Config, withD1Config } from "../../support/d1-config.ts";
+import { migrateLocalD1 } from "../../support/local-d1.ts";
 
 // Inside tests/ (gitignored), so a generated project's imports of the library resolve as they
 // do in the repo, through tsconfig.json's paths.
@@ -53,6 +55,15 @@ async function generate(
   return { code, output: output.join("\n") };
 }
 
+/** Migrates the project's local D1, as `arbor migrate` would, and writes its schema. */
+async function migrated(cwd: string): Promise<void> {
+  await migrateLocalD1(cwd);
+  const output: string[] = [];
+  if ((await runSchema({ cwd }, (line) => output.push(line))) !== 0) {
+    throw new Error(output.join("\n"));
+  }
+}
+
 /** A generated Model file's classes, loaded as an app would import them (typed loosely). */
 async function modelsIn(cwd: string, path: string) {
   const models: Record<string, any> = await import(join(cwd, path));
@@ -71,22 +82,7 @@ afterEach(() => {
 const read = (cwd: string, path: string) => readFileSync(join(cwd, path), "utf8");
 
 describe("arbor g model", () => {
-  test("refuses to write one file twice, such as a schema --out naming the new Model", async () => {
-    const cwd = project({ "migrations/.keep": "" });
-
-    const { code, output } = await generate(cwd, ["model", "Product"], {
-      out: "src/models/product.ts",
-    });
-
-    expect(code).toBe(1);
-    expect(output).toBe(
-      "src/models/product.ts would be written twice; choose another --out or name\nWrote nothing",
-    );
-    expect(existsSync(join(cwd, "src/models/product.ts"))).toBe(false);
-    expect(readdirSync(join(cwd, "migrations"))).toEqual([".keep"]);
-  });
-
-  test("writes a migration and a Model, regenerates the schema, and says what's next", async () => {
+  test("writes a migration and a Model, and says arbor migrate writes the schema", async () => {
     const cwd = project();
 
     const { code, output } = await generate(cwd, [
@@ -99,14 +95,15 @@ describe("arbor g model", () => {
     expect(code).toBe(0);
     expect(output).toBe(`Wrote migrations/20261108090503_create_products.sql
 Wrote src/models/product.ts
-Wrote src/db/schema.ts (1 table) from migrations/
 Wrote src/models/application-record.ts
-Next: npx arbor migrate`);
+Next: npx arbor migrate, which applies it and writes src/db/schema.ts`);
     expect(read(cwd, "src/models/product.ts"))
       .toBe(`import { ApplicationRecord } from "./application-record";
 
 export class Product extends ApplicationRecord {}
 `);
+    expect(existsSync(join(cwd, "src/db/schema.ts"))).toBe(false);
+    await migrated(cwd);
     expect(read(cwd, "src/db/schema.ts")).toContain(
       '  priceCents: { type: "integer", null: false, default: () => 0 },',
     );
@@ -121,9 +118,10 @@ export class Product extends ApplicationRecord {}
     );
   });
 
-  test("a reference takes its table's key type, and its belongsTo imports the target's file", async () => {
+  test("a reference takes its table's key type from the local database, and its belongsTo imports the target's file", async () => {
     const cwd = project();
     await generate(cwd, ["model", "Order", "total:integer"], { integerId: true });
+    await migrateLocalD1(cwd);
 
     const { code } = await generate(cwd, [
       "model",
@@ -147,16 +145,15 @@ export class LineItem extends ApplicationRecord {
 `);
   });
 
-  test("--models puts Models and ApplicationRecord in another folder, for both commands", async () => {
+  test("--models puts Models and ApplicationRecord in another folder", async () => {
     const cwd = project();
 
     const model = await generate(cwd, ["model", "Product"], { models: "src/app/models" });
 
     expect(model.output).toBe(`Wrote migrations/20261108090503_create_products.sql
 Wrote src/app/models/product.ts
-Wrote src/db/schema.ts (1 table) from migrations/
 Wrote src/app/models/application-record.ts
-Next: npx arbor migrate`);
+Next: npx arbor migrate, which applies it and writes src/db/schema.ts`);
     expect(read(cwd, "src/app/models/product.ts")).toContain(
       'import { ApplicationRecord } from "./application-record";',
     );
@@ -179,7 +176,7 @@ Next: npx arbor migrate`);
     expect(existsSync(join(cwd, "src/models"))).toBe(false);
   });
 
-  test("--out regenerates another schema file, as in a Drizzle project with its own src/db/schema/", async () => {
+  test("--out names another schema file, as in a Drizzle project with its own src/db/schema/", async () => {
     const cwd = project({ "src/db/schema/index.ts": "export {};" });
 
     const { code, output } = await generate(cwd, ["model", "Product"], {
@@ -187,13 +184,16 @@ Next: npx arbor migrate`);
     });
 
     expect(code).toBe(0);
-    expect(output).toContain("Wrote src/db/arbor.ts (1 table) from migrations/");
+    expect(output).toContain(
+      "Next: npx arbor migrate, which applies it and writes src/db/arbor.ts",
+    );
     expect(read(cwd, "src/models/application-record.ts")).toContain('from "../db/arbor";');
   });
 
   test("--models appends to one file", async () => {
     const cwd = project();
     await generate(cwd, ["model", "User", "email:string!:unique"], { models: "src/models.ts" });
+    await migrateLocalD1(cwd);
 
     await generate(cwd, ["model", "Post", "user:references"], { models: "src/models.ts" });
 
@@ -208,19 +208,13 @@ export class Post extends ApplicationRecord {
 `);
   });
 
-  test("refuses, writing nothing, when the table or the Model file already exists", async () => {
+  test("refuses, writing nothing, when the Model file already exists", async () => {
     const cwd = project();
     await generate(cwd, ["model", "Product"]);
 
     expect(await generate(cwd, ["model", "Product"])).toEqual({
       code: 1,
       output: "src/models/product.ts already exists\nWrote nothing",
-    });
-    expect(await generate(cwd, ["model", "Product"], { models: "src/other" })).toEqual({
-      code: 1,
-      output: expect.stringMatching(
-        /^20261108090504_create_products\.sql: .*table products already exists\nWrote nothing$/,
-      ),
     });
     expect(readdirSync(join(cwd, "migrations"))).toEqual(["20261108090503_create_products.sql"]);
   });
@@ -273,9 +267,11 @@ describe("arbor g migration", () => {
     expect(added.code).toBe(0);
     expect(added.output).toMatch(/^Wrote migrations\/20261108090503_add_sku_to_products\.sql\n/);
     expect(removed.code).toBe(0);
-    expect(read(cwd, "src/db/schema.ts")).toContain(
-      "/** products — last changed by 20261108090504_remove_sku_from_products.sql */",
+    expect(read(cwd, "migrations/20261108090504_remove_sku_from_products.sql")).toContain(
+      "ALTER TABLE products DROP COLUMN sku;",
     );
+    await migrated(cwd);
+    expect(read(cwd, "src/db/schema.ts")).toContain("export const products = {");
     expect(read(cwd, "src/db/schema.ts")).not.toContain("sku:");
   });
 
@@ -320,11 +316,11 @@ describe("arbor g migration", () => {
   test("with several databases, writes for the first unless --database names another", async () => {
     const cwd = twoDatabases();
 
-    expect((await generate(cwd, ["model", "Product"])).output).toContain(
-      "Wrote migrations/20261108090503_create_products.sql\nWrote src/models/product.ts\nWrote src/db/DB.ts",
+    expect((await generate(cwd, ["model", "Product"])).output).toBe(
+      "Wrote migrations/20261108090503_create_products.sql\nWrote src/models/product.ts\nWrote src/models/db-record.ts\nNext: npx arbor migrate, which applies it and writes src/db/DB.ts",
     );
-    expect((await generate(cwd, ["model", "Entry"], { database: "LOGS" })).output).toContain(
-      "Wrote logs/20261108090503_create_entries.sql\nWrote src/models/entry.ts\nWrote src/db/LOGS.ts",
+    expect((await generate(cwd, ["model", "Entry"], { database: "LOGS" })).output).toBe(
+      "Wrote logs/20261108090503_create_entries.sql\nWrote src/models/entry.ts\nWrote src/models/logs-record.ts\nNext: npx arbor migrate, which applies it and writes src/db/LOGS.ts",
     );
   });
 
@@ -332,7 +328,9 @@ describe("arbor g migration", () => {
   test("with several databases, the next step is plain migrate", async () => {
     const { output } = await generate(twoDatabases(), ["model", "Entry"], { database: "LOGS" });
 
-    expect(output.split("\n").at(-1)).toBe("Next: npx arbor migrate");
+    expect(output.split("\n").at(-1)).toBe(
+      "Next: npx arbor migrate, which applies it and writes src/db/LOGS.ts",
+    );
   });
 
   test("a migrations_pattern the file wouldn't match is refused", async () => {
@@ -360,6 +358,7 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
     await generate(cwd, ["model", "User", "email:string!:unique", "admin:boolean!=false"]);
     await generate(cwd, ["model", "Post", "user:references", "title:string!", "meta:json"]);
     await generate(cwd, ["migration", "AddViewsToPosts", "views:integer!=0:index"]);
+    await migrated(cwd);
     mf = startMiniflare({ d1: { DB: "DB" } });
     const binding = await mf.getD1Database("DB");
     for (const file of readdirSync(join(cwd, "migrations")).sort()) {
@@ -386,6 +385,7 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
   test("a generated reference can be removed again, and the migrations still apply to D1", async () => {
     const cwd = project();
     await generate(cwd, ["model", "User"]);
+    await migrateLocalD1(cwd);
     await generate(cwd, ["model", "Post", "user:references", "title"]);
     const removed = await generate(cwd, ["migration", "RemoveUserFromPosts", "user:references"]);
     const local = startMiniflare({ d1: { DB: "DB" } });
@@ -396,6 +396,7 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
         await binding.exec(read(cwd, `migrations/${file}`).replaceAll("\n", " "));
       }
       expect(removed.code).toBe(0);
+      await migrated(cwd);
       expect(read(cwd, "src/db/schema.ts")).not.toContain("userId");
     } finally {
       await local.dispose();

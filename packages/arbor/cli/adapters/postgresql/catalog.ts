@@ -1,7 +1,7 @@
-// Reads tables and their columns from Postgres's catalog, in the current schema: the same queries on PGlite and on a server.
+// Reads tables and their columns from Postgres's catalog, in the current schema.
 import { checkedNames, type CheckConstraint } from "./checks.ts";
 
-/** Sends one statement and returns its rows: PGlite's or a `pg` client's, wrapped alike. */
+/** Sends one statement and returns its rows. */
 export type Query = (sql: string) => Promise<Record<string, unknown>[]>;
 
 /** One column as the catalog describes it. */
@@ -79,25 +79,6 @@ async function checksByTable(query: Query): Promise<Map<string, CheckConstraint[
     byTable.set(String(row.table), checks);
   }
   return byTable;
-}
-
-/** Each table's columns and constraints as one line of text, to tell when a migration changed it. */
-const definitionsQuery = `
-SELECT c.relname AS "table",
-  (SELECT string_agg(concat_ws(' ', a.attname, format_type(a.atttypid, a.atttypmod),
-      a.attnotnull, pg_get_expr(d.adbin, d.adrelid)), ', ' ORDER BY a.attnum)
-    FROM pg_attribute a
-    LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
-    WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped) || ' | ' ||
-  COALESCE((SELECT string_agg(pg_get_constraintdef(k.oid), ', ' ORDER BY k.conname)
-    FROM pg_constraint k WHERE k.conrelid = c.oid), '') AS "definition"
-FROM pg_class c
-WHERE ${ownTables}`;
-
-/** Each table's definition, by name. */
-export async function definitions(query: Query): Promise<Map<string, string>> {
-  const rows = await query(definitionsQuery);
-  return new Map(rows.map((row) => [String(row.table), String(row.definition)]));
 }
 
 /** Every column of the current schema's tables, by table, in column order. */

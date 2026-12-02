@@ -6,7 +6,7 @@ import type {
   DatabaseSnapshot,
   ProjectSnapshot,
 } from "../../packages/arbor/cli/project/snapshot.ts";
-import type { CliAdapter } from "../../packages/arbor/cli/adapter.ts";
+import type { CliAdapter, GeneratedTable, SchemaResult } from "../../packages/arbor/cli/adapter.ts";
 import { cli } from "../../packages/arbor/cli/adapters/d1/plugin.ts";
 
 // Migrations are named for the UTC second they're written in, so the clock is set.
@@ -25,7 +25,28 @@ function shown(plan: Plan) {
   return { files: filesOf(plan).map((file) => file.path), lines: linesOf(plan), code: plan.code };
 }
 
-/** A project with one database, `DB`, on `adapter`, as `readProject` would read it from disk. */
+/** The users table, as a local database migrated with 0001_users.sql reads. */
+const usersTable: GeneratedTable = {
+  name: "users",
+  exportName: "users",
+  primaryKey: "id",
+  keyType: "INTEGER",
+  attributes: { id: { type: "integer", null: false } },
+};
+
+/** The local database, migrated with 0001_users.sql, as its adapter reads it. */
+const migrated: SchemaResult = {
+  ok: true,
+  tables: [usersTable],
+  notes: [],
+  textDates: [],
+  applied: ["0001_users.sql"],
+};
+
+/**
+ * A project with one database, `DB`, on `adapter`, as `readProject` would read it from disk, and
+ * its local database read.
+ */
 function project(
   database: Partial<DatabaseSnapshot> = {},
   adapter: CliAdapter = cli,
@@ -56,6 +77,7 @@ function project(
         toolsFound: [],
         models: [],
         modelErrors: [],
+        local: migrated,
         ...database,
       },
     ],
@@ -64,7 +86,7 @@ function project(
 
 describe("planSchema: what arbor schema writes and prints, from a snapshot", () => {
   test("a new project gets its schema and its base class", async () => {
-    const plan = await planSchema(project(), false);
+    const plan = planSchema(project(), false);
 
     expect(filesOf(plan).map((file) => file.path)).toEqual([
       `${cwd}/src/db/schema.ts`,
@@ -78,7 +100,7 @@ describe("planSchema: what arbor schema writes and prints, from a snapshot", () 
   });
 
   test("a schema file Arbor didn't write is left alone, and nothing is written", async () => {
-    const plan = await planSchema(project({ schema: "export const users = {};\n" }), false);
+    const plan = planSchema(project({ schema: "export const users = {};\n" }), false);
 
     expect(filesOf(plan)).toEqual([]);
     expect(linesOf(plan)).toEqual([
@@ -90,7 +112,7 @@ describe("planSchema: what arbor schema writes and prints, from a snapshot", () 
   });
 
   test("a missing migrations folder writes nothing", async () => {
-    const plan = await planSchema(project({ migrations: undefined }), false);
+    const plan = planSchema(project({ migrations: undefined }), false);
 
     expect(linesOf(plan)).toEqual([
       "No migrations folder at migrations/",
@@ -100,8 +122,8 @@ describe("planSchema: what arbor schema writes and prints, from a snapshot", () 
   });
 
   test("with check, an up-to-date schema passes and nothing is written", async () => {
-    const written = filesOf(await planSchema(project(), false))[0]!.source;
-    const plan = await planSchema(project({ schema: written, hasBase: true }), true);
+    const written = filesOf(planSchema(project(), false))[0]!.source;
+    const plan = planSchema(project({ schema: written, hasBase: true }), true);
 
     expect(shown(plan)).toEqual({ files: [], lines: ["src/db/schema.ts is up to date"], code: 0 });
   });
@@ -109,7 +131,7 @@ describe("planSchema: what arbor schema writes and prints, from a snapshot", () 
   test("lists the Models found, adding each one's attributes to its class", async () => {
     const user = { className: "User", table: "users", file: `${cwd}/src/models/user.ts` };
 
-    const source = filesOf(await planSchema(project({ models: [user] }), false))[0]!.source;
+    const source = filesOf(planSchema(project({ models: [user] }), false))[0]!.source;
 
     expect(source).toContain('  models: { User: "users" },');
     expect(source).toContain('declare module "../models/user" {\n  interface User extends');
@@ -118,7 +140,7 @@ describe("planSchema: what arbor schema writes and prints, from a snapshot", () 
   test("a Model file that can't be read writes nothing, and keeps the last good file", async () => {
     const error = "Couldn't load src/models/user.ts: Unexpected token";
 
-    const plan = await planSchema(
+    const plan = planSchema(
       project({ schema: "// schema: 0123456789ab\n", modelErrors: [error] }),
       false,
     );
@@ -131,13 +153,10 @@ describe("planSchema: what arbor schema writes and prints, from a snapshot", () 
   });
 
   test("with check, a Model the schema doesn't list makes it out of date", async () => {
-    const written = filesOf(await planSchema(project(), false))[0]!.source;
+    const written = filesOf(planSchema(project(), false))[0]!.source;
     const user = { className: "User", table: "users", file: `${cwd}/src/models/user.ts` };
 
-    const plan = await planSchema(
-      project({ schema: written, hasBase: true, models: [user] }),
-      true,
-    );
+    const plan = planSchema(project({ schema: written, hasBase: true, models: [user] }), true);
 
     expect(shown(plan)).toEqual({
       files: [],
@@ -147,7 +166,7 @@ describe("planSchema: what arbor schema writes and prints, from a snapshot", () 
   });
 
   test("Drizzle's config files earn its notes with a new schema", async () => {
-    const plan = await planSchema(project({ toolsFound: ["Drizzle"] }), false);
+    const plan = planSchema(project({ toolsFound: ["Drizzle"] }), false);
 
     expect(linesOf(plan).at(-1)).toMatch(/^Note: these migrations look like Drizzle's\./);
   });
@@ -156,23 +175,40 @@ describe("planSchema: what arbor schema writes and prints, from a snapshot", () 
 describe("planGenerate: what g model and g migration write and print, from a snapshot", () => {
   const product = { kind: "model", name: "Product", columns: ["name:string!"] } as const;
 
-  test("g model writes its migration, its Model, the schema, and the base class", async () => {
-    const plan = await planGenerate(project(), product);
+  test("g model writes its migration, its Model and the base class, and says arbor migrate writes the schema", async () => {
+    const plan = planGenerate(project(), product);
 
     expect(filesOf(plan).map((file) => file.path)).toEqual([
       `${cwd}/migrations/20261108090503_create_products.sql`,
       `${cwd}/src/models/product.ts`,
-      `${cwd}/src/db/schema.ts`,
       `${cwd}/src/models/application-record.ts`,
     ]);
     expect(linesOf(plan)).toEqual([
       "Wrote migrations/20261108090503_create_products.sql",
       "Wrote src/models/product.ts",
-      "Wrote src/db/schema.ts (2 tables) from migrations/",
       "Wrote src/models/application-record.ts",
-      "Next: npx arbor migrate",
+      "Next: npx arbor migrate, which applies it and writes src/db/schema.ts",
     ]);
     expect(plan.code).toBe(0);
+  });
+
+  test("a reference takes its table's key type from the local database", async () => {
+    const order = { kind: "model", name: "Order", columns: ["user:references"] } as const;
+
+    const plan = planGenerate(project(), order);
+
+    expect(filesOf(plan)[0]!.source).toContain("user_id INTEGER NOT NULL REFERENCES users (id)");
+    expect(linesOf(plan).join("\n")).not.toContain("Note:");
+  });
+
+  test("a reference's key type is guessed, and noted, when the local database can't be read", async () => {
+    const order = { kind: "model", name: "Order", columns: ["user:references"] } as const;
+    const unread: SchemaResult = { ok: false, errors: ["DB has no local database"] };
+
+    const plan = planGenerate(project({ local: unread }), order);
+
+    expect(filesOf(plan)[0]!.source).toContain("user_id TEXT NOT NULL REFERENCES users (id)");
+    expect(linesOf(plan).join("\n")).toContain("Note:");
   });
 
   test("a Model file that already exists is refused, and nothing is written", async () => {
@@ -180,7 +216,7 @@ describe("planGenerate: what g model and g migration write and print, from a sna
       ...project(),
       files: new Map([[`${cwd}/src/models/product.ts`, "// mine\n"]]),
     };
-    const plan = await planGenerate(existing, product);
+    const plan = planGenerate(existing, product);
 
     expect(shown(plan)).toEqual({
       files: [],
@@ -190,7 +226,7 @@ describe("planGenerate: what g model and g migration write and print, from a sna
   });
 
   test("a schema file Arbor didn't write is refused before anything else", async () => {
-    const plan = await planGenerate(project({ schema: "export {};\n" }), {
+    const plan = planGenerate(project({ schema: "export {};\n" }), {
       ...product,
       columns: ["x:nope"],
     });
@@ -206,13 +242,13 @@ describe("planGenerate: what g model and g migration write and print, from a sna
       ...project(),
       files: new Map([[models, "export class Product extends ApplicationRecord {}\n"]]),
     };
-    const plan = await planGenerate(existing, { ...product, models: "src/models.ts" });
+    const plan = planGenerate(existing, { ...product, models: "src/models.ts" });
 
     expect(linesOf(plan)).toEqual(["src/models.ts already has Product", "Wrote nothing"]);
   });
 
   test("a schema file that would take over a folder's imports is refused", async () => {
-    const plan = await planGenerate(project({ schemaFolder: true }), product);
+    const plan = planGenerate(project({ schemaFolder: true }), product);
 
     expect(linesOf(plan)[0]).toMatch(
       /^src\/db\/schema.ts would take over imports of the folder src\/db\/schema\//,
@@ -221,7 +257,7 @@ describe("planGenerate: what g model and g migration write and print, from a sna
   });
 
   test("a --database the config doesn't bind is refused, naming the bindings it has", async () => {
-    expect(shown(await planGenerate(project(), { ...product, database: "CACHE" }))).toEqual({
+    expect(shown(planGenerate(project(), { ...product, database: "CACHE" }))).toEqual({
       files: [],
       lines: ["No database is bound as CACHE; this config has DB"],
       code: 1,
@@ -237,7 +273,7 @@ describe("planGenerate: what g model and g migration write and print, from a sna
         database: { ...one.target.database, migrationsPattern: "migrations/*/migration.sql" },
       },
     };
-    const plan = await planGenerate({ ...project(), databases: [nested] }, product);
+    const plan = planGenerate({ ...project(), databases: [nested] }, product);
 
     expect(linesOf(plan)).toEqual([
       "migrations/20261108090503_create_products.sql wouldn't match migrations_pattern " +
@@ -245,41 +281,15 @@ describe("planGenerate: what g model and g migration write and print, from a sna
         "migration with your migration tool instead",
     ]);
   });
-
-  test("the new migration is checked in the order Wrangler applies them", async () => {
-    const plan = await planGenerate(
-      project({
-        migrations: [{ name: "init.sql", sql: "CREATE TABLE users (id TEXT PRIMARY KEY);" }],
-      }),
-      { kind: "migration", name: "AddSkuToUsers", columns: ["sku"] },
-    );
-
-    // 20261108090503_add_sku_to_users.sql sorts before init.sql, so Wrangler would run it first, and fail.
-    expect(filesOf(plan)).toEqual([]);
-    expect(plan.code).toBe(1);
-    expect(linesOf(plan).at(-1)).toBe("Wrote nothing");
-  });
 });
 
 // The core plans with whatever adapter the project uses (#278): a stand-in here, not D1's plugin.
 describe("planning with another adapter's plugin", () => {
-  const readSchemas: string[][] = [];
   const stub: CliAdapter = {
     name: "stub",
     init: () => undefined,
     databases: () => ({ ok: false, error: "unused" }),
-    async readSchema(migrations) {
-      readSchemas.push(migrations.map((migration) => migration.name));
-      const id = { type: "string", null: false } as const;
-      const tables = migrations.map((migration) => ({
-        name: migration.name.replace(/^\d+_|\.sql$/g, ""),
-        exportName: "items",
-        primaryKey: "id",
-        lastChangedBy: migration.name,
-        attributes: { id },
-      }));
-      return { ok: true, tables, notes: [], textDates: [] };
-    },
+    readSchema: async () => ({ ok: false, errors: ["unused"] }),
     migration: () => ({ ok: true, sql: "-- stub\n" }),
     remote: () => "unused",
     stateFolder: () => "unused",
@@ -287,28 +297,31 @@ describe("planning with another adapter's plugin", () => {
     migrate: async () => 0,
   };
 
-  test("the schema comes from the plugin's tables", async () => {
-    const plan = await planSchema(project({}, stub), false);
+  test("the schema comes from the tables the plugin read", async () => {
+    const id = { type: "string", null: false } as const;
+    const items = { name: "items", exportName: "items", primaryKey: "id", attributes: { id } };
+    const local = { ...migrated, tables: [items] };
+
+    const plan = planSchema(project({ local }, stub), false);
 
     expect(linesOf(plan)[0]).toBe("Wrote src/db/schema.ts (1 table) from migrations/");
-    expect(readSchemas.at(-1)).toEqual(["0001_users.sql"]);
+    expect(filesOf(plan)[0]!.source).toContain("export const items = {");
   });
 
-  test("a migration is the plugin's SQL in a file the command names, checked by reading the schema it makes", async () => {
+  test("a migration is the plugin's SQL in a file the command names", async () => {
     const product = { kind: "model", name: "Product", columns: ["name:string!"] } as const;
 
-    const plan = await planGenerate(project({}, stub), product);
+    const plan = planGenerate(project({}, stub), product);
 
     expect(filesOf(plan).find((file) => file.path.endsWith("_create_products.sql"))).toEqual({
       path: `${cwd}/migrations/20261108090503_create_products.sql`,
       source: "-- stub\n",
     });
-    expect(readSchemas.at(-1)).toEqual(["0001_users.sql", "20261108090503_create_products.sql"]);
   });
 
   // The adapter's factory has the adapter's name, exported from its package (#284).
   test("the schema imports the adapter's factory from its package, and calls it with the binding", async () => {
-    const plan = await planSchema(project({}, { ...stub, name: "postgresql" }), false);
+    const plan = planSchema(project({}, { ...stub, name: "postgresql" }), false);
     const source = filesOf(plan)[0]!.source;
 
     expect(source).toContain('import { postgresql } from "@forestfuture/arbor/postgresql";');
@@ -319,7 +332,7 @@ describe("planning with another adapter's plugin", () => {
 
   // An adapter without a pattern setting can't be told to read migrations in folders (#284).
   test("migrations in folders are noted as unread, when the plugin has no pattern setting", async () => {
-    const plan = await planSchema(project({ nestedMigrations: true }, stub), false);
+    const plan = planSchema(project({ nestedMigrations: true }, stub), false);
 
     expect(linesOf(plan).at(-1)).toBe(
       "Note: migrations/ has its migrations in folders, as Drizzle writes them, which aren't read",
@@ -333,7 +346,7 @@ describe("planning with another adapter's plugin", () => {
     const nested = { ...one, target: { ...one.target, database } };
     const product = { kind: "model", name: "Product", columns: [] } as const;
 
-    const plan = await planGenerate({ ...project({}, stub), databases: [nested] }, product);
+    const plan = planGenerate({ ...project({}, stub), databases: [nested] }, product);
 
     expect(linesOf(plan)).toEqual([
       "migrations/20261108090503_create_products.sql wouldn't match the pattern " +
@@ -343,10 +356,10 @@ describe("planning with another adapter's plugin", () => {
   });
 
   test("--check reports a schema written for another adapter as out of date", async () => {
-    const written = await planSchema(project({}, { ...stub, name: "d1" }), false);
+    const written = planSchema(project({}, { ...stub, name: "d1" }), false);
     const schema = filesOf(written)[0]!.source;
 
-    const plan = await planSchema(project({ schema }, { ...stub, name: "postgresql" }), true);
+    const plan = planSchema(project({ schema }, { ...stub, name: "postgresql" }), true);
 
     expect(shown(plan)).toEqual({
       files: [],

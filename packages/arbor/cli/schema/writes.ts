@@ -19,7 +19,7 @@ export interface SchemaTables {
 }
 
 /** The app's base class for the database (`ApplicationRecord`), when it's missing; never over it. */
-function baseWrites(cwd: string, db: DatabaseSnapshot): Step[] {
+export function baseWrites(cwd: string, db: DatabaseSnapshot): Step[] {
   const { target } = db;
   if (db.hasBase) return [];
   const { path, className } = target.base;

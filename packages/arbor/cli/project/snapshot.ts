@@ -1,7 +1,8 @@
-// A project read from disk once: each database's migrations and generated files.
+// A project read from disk once: each database's migrations and generated files, and its local database's schema.
 // One per database. Commands plan from a snapshot, so what they decide is testable without a
 // folder on disk (#95).
 import { existsSync, readFileSync, statSync } from "node:fs";
+import type { ChosenDatabase, SchemaResult } from "../adapter.ts";
 import type { LoadedProject } from "./databases.ts";
 import { hasNestedMigrations, migrationsOf, type Migration } from "./migrations.ts";
 import { targetsOf, type ProjectOptions, type Target } from "./targets.ts";
@@ -39,6 +40,8 @@ export interface DatabaseSnapshot {
   models: FoundModel[];
   /** Why the Model files couldn't be read: a file that won't load, or a Model with no table. */
   modelErrors: string[];
+  /** Its local database's tables and applied migrations, or why they couldn't be read, once read. */
+  local?: SchemaResult;
 }
 
 /** A project: its databases, each with its adapter, and any other files a command asked for, by path. */
@@ -100,4 +103,32 @@ export function readProject(
     databases: targets.map((target) => databaseSnapshot(target, toolsFor(target))),
     files: new Map(read),
   };
+}
+
+/** A database as its adapter's plugin takes it: its binding, entry, config file and migrations. */
+export function chosenOf({ target }: DatabaseSnapshot): ChosenDatabase {
+  const { binding, entry } = target.database;
+  return { binding, entry, configFile: target.configFile, migrationsDir: target.migrationsDir };
+}
+
+/**
+ * The project with each database's local copy read by its adapter (`local`), one after another,
+ * since two databases can share local state their tool locks while one is open: each database
+ * with a migrations folder, since one without has no schema to write.
+ */
+export async function withLocalSchemas(project: ProjectSnapshot): Promise<ProjectSnapshot> {
+  const databases: DatabaseSnapshot[] = [];
+  for (const db of project.databases) {
+    if (db.migrations === undefined) {
+      databases.push(db);
+      continue;
+    }
+    const { migrationsTable } = db.target.database;
+    const options = { migrationsTable };
+    databases.push({
+      ...db,
+      local: await db.target.adapter.readSchema(project.cwd, chosenOf(db), options),
+    });
+  }
+  return { ...project, databases };
 }

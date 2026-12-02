@@ -1,13 +1,13 @@
 import fc from "fast-check";
 import { runInThisContext } from "node:vm";
 import { describe, expect, test } from "vite-plus/test";
-import { renderSchema } from "../../packages/arbor/cli/schema/render.ts";
-import { schemaOf } from "../../packages/arbor/cli/adapters/d1/schema.ts";
+import { renderSchema } from "../../../packages/arbor/cli/schema/render.ts";
+import { d1SchemaReader } from "../../support/d1-schema.ts";
 
 /** D1, as the generated schema imports it. */
 const d1 = { factory: "d1", from: "@forestfuture/d1-record" };
-import { jsonValues } from "../support/json-values.ts";
-import { PURE_RUNS } from "../support/properties.ts";
+import { jsonValues } from "../../support/json-values.ts";
+import { SLOW_RUNS, SLOW_TIMEOUT } from "../../support/properties.ts";
 
 /** The generated schema.ts's tables as a value: its `export`s and `as const`s dropped, then run. */
 function generated(source: string): Record<string, { attributes: Record<string, unknown> }> {
@@ -22,14 +22,16 @@ function generated(source: string): Record<string, { attributes: Record<string, 
   ) as never;
 }
 
+const read = d1SchemaReader();
+
 /** The `default` of a JSON column that a migration declares with `value` as its default. */
-function defaultOf(value: unknown): unknown {
+async function defaultOf(value: unknown): Promise<unknown> {
   const text = JSON.stringify(value).replaceAll("'", "''");
   const sql = `CREATE TABLE things (
     id INTEGER PRIMARY KEY,
     settings TEXT CHECK (json_valid(settings)) DEFAULT '${text}'
   );`;
-  const result = schemaOf([{ name: "0001_create.sql", sql }]);
+  const result = await read([sql]);
   if (!result.ok) throw new Error(result.errors.join("\n"));
   const settings = generated(
     renderSchema({ adapter: d1, tables: result.tables, binding: "DB", models: [] }, "migrations/"),
@@ -40,19 +42,23 @@ function defaultOf(value: unknown): unknown {
 // A column's JSON default is data the generator copies into source: whatever it holds, the
 // generated default must be that value, key for key (#119, #122).
 describe("a JSON column's default, in the generated schema", () => {
-  test("is the value the migration declared, key for key", () => {
-    fc.assert(
-      fc.property(jsonValues, (value) => {
-        // JSON text compares key order and every own key; `toEqual` would forgive a prototype.
-        expect(JSON.stringify(defaultOf(value))).toBe(JSON.stringify(value));
-      }),
-      PURE_RUNS,
-    );
-  });
+  test(
+    "is the value the migration declared, key for key",
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(jsonValues, async (value) => {
+          // JSON text compares key order and every own key; `toEqual` would forgive a prototype.
+          expect(JSON.stringify(await defaultOf(value))).toBe(JSON.stringify(value));
+        }),
+        SLOW_RUNS,
+      );
+    },
+    SLOW_TIMEOUT,
+  );
 
-  test("keeps a __proto__ key as a key, not as the object's prototype (#119)", () => {
+  test("keeps a __proto__ key as a key, not as the object's prototype (#119)", async () => {
     const value = JSON.parse('{"__proto__":{"a":1},"b":2}') as object;
-    const result = defaultOf(value) as Record<string, unknown>;
+    const result = (await defaultOf(value)) as Record<string, unknown>;
 
     expect(Object.keys(result).sort()).toEqual(["__proto__", "b"]);
     expect(Object.getPrototypeOf(result)).toBe(Object.prototype);

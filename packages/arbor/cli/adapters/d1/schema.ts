@@ -1,47 +1,33 @@
-// Applies a database's migrations to in-memory SQLite and reads back its tables and columns.
-import type { DatabaseSync } from "node:sqlite";
-import { generatedSchema, type Migration, type SchemaResult } from "@forestfuture/arbor/cli";
+// Reads a migrated D1's tables and columns, and the migrations it has applied.
+import { generatedSchema, type SchemaResult } from "@forestfuture/arbor/cli";
 import { checkedNames } from "./checks.ts";
 import { convert, type Column } from "./conventions.ts";
 
-interface Options {
-  /** Wrangler's record of applied migrations (`migrations_table`), left out of the schema. */
-  migrationsTable?: string;
+/** A statement sent to the database with its bound values, and its rows. */
+export type Query = (sql: string, ...values: unknown[]) => Promise<Record<string, unknown>[]>;
+
+/** The part of a D1 binding the reader uses. */
+export interface D1Reading {
+  prepare(sql: string): {
+    bind(...values: unknown[]): { all(): Promise<{ results: Record<string, unknown>[] }> };
+  };
+}
+
+/** A D1 binding's statements, as the reader sends them. */
+export function queryOn(binding: D1Reading): Query {
+  return async (sql, ...values) =>
+    (
+      await binding
+        .prepare(sql)
+        .bind(...values)
+        .all()
+    ).results;
 }
 
 /** Each table's definition (`CREATE TABLE …`), by name. */
-function definitions(db: DatabaseSync): Map<string, string> {
-  const rows = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all();
+async function definitions(query: Query): Promise<Map<string, string>> {
+  const rows = await query("SELECT name, sql FROM sqlite_master WHERE type = 'table'");
   return new Map(rows.map((row) => [String(row.name), String(row.sql)]));
-}
-
-/**
- * Applies the migrations in order to an in-memory SQLite database, noting which one last
- * changed each table. A migration that fails is reported by its file name.
- */
-function applied(migrations: readonly Migration[]): {
-  db?: DatabaseSync;
-  changedBy: Map<string, string>;
-  error?: string;
-} {
-  const changedBy = new Map<string, string>();
-  // Loaded when used: the plugin refuses a Node without it before any command starts.
-  const { DatabaseSync: Database } = process.getBuiltinModule("node:sqlite");
-  const db = new Database(":memory:");
-  let before = definitions(db);
-  for (const { name, sql } of migrations) {
-    try {
-      db.exec(sql);
-    } catch (error) {
-      return { changedBy, error: `${name}: ${(error as Error).message}` };
-    }
-    const after = definitions(db);
-    for (const [table, definition] of after) {
-      if (before.get(table) !== definition) changedBy.set(table, name);
-    }
-    before = after;
-  }
-  return { db, changedBy };
 }
 
 /**
@@ -66,15 +52,11 @@ function jsonChecked(definition: string): Set<string> {
 }
 
 /** The declared type of each column a foreign key references, by the referencing column. */
-function referencedTypes(db: DatabaseSync, table: string): Map<string, string> {
-  const keys = db
-    .prepare('SELECT "from", "table", "to" FROM pragma_foreign_key_list(?)')
-    .all(table);
+async function referencedTypes(query: Query, table: string): Promise<Map<string, string>> {
+  const keys = await query('SELECT "from", "table", "to" FROM pragma_foreign_key_list(?)', table);
   const types = new Map<string, string>();
   for (const key of keys) {
-    const columns = db
-      .prepare("SELECT name, type, pk FROM pragma_table_info(?)")
-      .all(String(key.table));
+    const columns = await query("SELECT name, type, pk FROM pragma_table_info(?)", key.table);
     // A key that names no column points at the parent's primary key.
     const target = columns.find((column) =>
       key.to === null ? Number(column.pk) > 0 : column.name === key.to,
@@ -85,24 +67,37 @@ function referencedTypes(db: DatabaseSync, table: string): Map<string, string> {
 }
 
 /** A table's columns, as the conventions read them. */
-function columnsOf(db: DatabaseSync, table: string, definition: string): Column[] {
+async function columnsOf(query: Query, table: string, definition: string): Promise<Column[]> {
   const json = jsonChecked(definition);
   const lists = checkedNames(definition);
-  const referenced = referencedTypes(db, table);
-  return db
-    .prepare('SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info(?)')
-    .all(table)
-    .map((row) => ({
-      table,
-      name: String(row.name),
-      declaredType: String(row.type),
-      notNull: row.notnull === 1,
-      defaultValue: row.dflt_value === null ? null : String(row.dflt_value),
-      primaryKey: Number(row.pk) > 0,
-      jsonChecked: json.has(String(row.name)),
-      referencedType: referenced.get(String(row.name)),
-      restrictedTo: lists.get(String(row.name).toLowerCase()),
-    }));
+  const referenced = await referencedTypes(query, table);
+  const rows = await query(
+    'SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info(?)',
+    table,
+  );
+  return rows.map((row) => ({
+    table,
+    name: String(row.name),
+    declaredType: String(row.type),
+    notNull: Number(row.notnull) === 1,
+    defaultValue: row.dflt_value === null ? null : String(row.dflt_value as string),
+    primaryKey: Number(row.pk) > 0,
+    jsonChecked: json.has(String(row.name)),
+    referencedType: referenced.get(String(row.name)),
+    restrictedTo: lists.get(String(row.name).toLowerCase()),
+  }));
+}
+
+/** The migrations Wrangler's table records as applied, by file name, in the order applied. */
+async function appliedIn(query: Query, migrationsTable: string): Promise<string[]> {
+  const found = await query(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    migrationsTable,
+  );
+  if (found.length === 0) return [];
+  const quoted = `"${migrationsTable.replaceAll('"', '""')}"`;
+  const rows = await query(`SELECT name FROM ${quoted} ORDER BY id`);
+  return rows.map((row) => String(row.name));
 }
 
 /** The error for a table without a primary key, saying what D1 takes. */
@@ -110,20 +105,19 @@ const missingKey = (name: string) =>
   `${name}: no primary key; Arbor needs one (id INTEGER PRIMARY KEY, or id TEXT PRIMARY KEY)`;
 
 /**
- * The tables a project's migrations make, by Arbor's conventions (#66): applied in order to
- * an in-memory SQLite database (`node:sqlite`), then read column by column. Tables are in
- * alphabetical order and columns in the table's order, so the result only changes with the
- * schema. SQLite's, Cloudflare's and Wrangler's own tables, and views, are left out.
+ * A migrated D1's tables, by Arbor's conventions (#66), read column by column, and the
+ * migrations it has applied. Tables are in alphabetical order and columns in the table's order,
+ * so the result only changes with the schema. SQLite's, Cloudflare's and Wrangler's own
+ * tables, and views, are left out.
  */
-export function schemaOf(migrations: readonly Migration[], options: Options = {}): SchemaResult {
-  const { db, changedBy, error } = applied(migrations);
-  if (db === undefined) return { ok: false, errors: [error!] };
-  const migrationsTable = options.migrationsTable ?? "d1_migrations";
-  const tables = ownTables(definitions(db), migrationsTable).map(([name, definition]) => ({
-    name,
-    columns: columnsOf(db, name, definition),
-    lastChangedBy: changedBy.get(name)!,
-  }));
-  db.close();
-  return generatedSchema(tables, { convert, missingKey });
+export async function schemaOn(
+  query: Query,
+  migrationsTable = "d1_migrations",
+): Promise<SchemaResult> {
+  const tables = [];
+  for (const [name, definition] of ownTables(await definitions(query), migrationsTable)) {
+    tables.push({ name, columns: await columnsOf(query, name, definition) });
+  }
+  const result = generatedSchema(tables, { convert, missingKey });
+  return result.ok ? { ...result, applied: await appliedIn(query, migrationsTable) } : result;
 }

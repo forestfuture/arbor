@@ -2,13 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
-import { writePgProject } from "../../support/pg-project.ts";
+import { migratePgProject, pgSchemas, writePgProject } from "../../support/pg-project.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
-// PGlite starts for each schema read, which takes seconds with coverage on.
-const pgliteTimeout = { timeout: 60_000 };
-
 const scratch = scratchDirs();
+const schemas = pgSchemas();
 
 /** Runs `arbor schema` in the project, collecting what it prints. */
 async function run(cwd: string, options: Parameters<typeof runSchema>[0] = {}) {
@@ -18,16 +16,18 @@ async function run(cwd: string, options: Parameters<typeof runSchema>[0] = {}) {
 }
 
 // `arbor schema` on a Postgres project (#285).
-describe("arbor schema, on Postgres", pgliteTimeout, () => {
-  test("writes the schema from the migrations, naming the PostgreSQL adapter and the binding", async () => {
+describe("arbor schema, on Postgres", () => {
+  test("writes the schema from the migrated database, naming the PostgreSQL adapter and the binding", async () => {
+    const { url } = await schemas();
     const cwd = writePgProject(
       scratch("pg-schema-", true),
-      { HYPERDRIVE: {} },
+      { HYPERDRIVE: { url } },
       {
         "migrations/20261108090503_create_users.sql":
           "CREATE TABLE users (id UUID PRIMARY KEY, email TEXT NOT NULL, admin BOOLEAN NOT NULL DEFAULT false);",
       },
     );
+    await migratePgProject(cwd);
 
     const { code, output } = await run(cwd);
 
@@ -38,20 +38,22 @@ describe("arbor schema, on Postgres", pgliteTimeout, () => {
     const schema = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
     expect(schema).toContain('import { postgresql } from "@forestfuture/arbor/postgresql";');
     expect(schema).toContain('adapter: postgresql({ binding: "HYPERDRIVE" }),');
-    expect(schema).toContain("/** users — last changed by 20261108090503_create_users.sql */");
+    expect(schema).toContain("export const users = {");
     expect(schema).toContain('admin: { type: "boolean", null: false, default: () => false },');
     expect((await run(cwd, { check: true })).code).toBe(0);
   });
 
-  test("with several databases, writes one schema each, from each one's migrations folder", async () => {
+  test("with several databases, writes one schema each, from each one's database", async () => {
+    const [users, logs] = [await schemas(), await schemas()];
     const cwd = writePgProject(
       scratch("pg-schema-", true),
-      { HYPERDRIVE: {}, LOGS: { migrationsDir: "db/logs" } },
+      { HYPERDRIVE: { url: users.url }, LOGS: { url: logs.url, migrationsDir: "db/logs" } },
       {
         "migrations/1_users.sql": "CREATE TABLE users (id UUID PRIMARY KEY);",
         "db/logs/1_entries.sql": "CREATE TABLE entries (id BIGINT PRIMARY KEY);",
       },
     );
+    await migratePgProject(cwd);
 
     const { code } = await run(cwd);
 
@@ -60,5 +62,6 @@ describe("arbor schema, on Postgres", pgliteTimeout, () => {
       'adapter: postgresql({ binding: "LOGS" }),',
     );
     expect(readFileSync(join(cwd, "src/db/HYPERDRIVE.ts"), "utf8")).toContain("users");
+    expect(readFileSync(join(cwd, "src/db/HYPERDRIVE.ts"), "utf8")).not.toContain("entries");
   });
 });

@@ -3,6 +3,7 @@ import type { Miniflare } from "miniflare";
 import { startMiniflare } from "../../support/miniflare.ts";
 import { afterAll, beforeAll, describe, expect, expectTypeOf, test, vi } from "vite-plus/test";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
+import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { connect, type QueryEvent } from "../../../packages/arbor/src/adapters/d1/index.ts";
 import { Listing } from "../../fixtures/schema-project/src/models/listing.ts";
 import { Product } from "../../fixtures/schema-project/src/models/product.ts";
@@ -30,6 +31,7 @@ describe("a schema generated from migrations", () => {
   afterAll(() => mf.dispose());
 
   test("is current: the committed schema.ts is what its migrations and Models generate", async () => {
+    await migrateLocalD1(projectDir);
     const output: string[] = [];
 
     expect(

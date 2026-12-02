@@ -4,7 +4,12 @@ import { resolve } from "node:path";
 import { apply, combined, printing, type Plan, type Print } from "../plan.ts";
 import { shown } from "../project/paths.ts";
 import { loadDatabases, loadForCommand } from "../project/databases.ts";
-import { readProject, type DatabaseSnapshot, type ProjectSnapshot } from "../project/snapshot.ts";
+import {
+  readProject,
+  withLocalSchemas,
+  type DatabaseSnapshot,
+  type ProjectSnapshot,
+} from "../project/snapshot.ts";
 import { modelsFolders, type ProjectOptions } from "../project/targets.ts";
 import { fingerprintIn, fingerprintOf } from "./render.ts";
 import { withModels } from "./models.ts";
@@ -38,12 +43,8 @@ function checkPlan(
   return printing([line], current ? 0 : 1);
 }
 
-/** One database's schema, generated (or, with `check`, checked). */
-async function planDatabase(
-  project: ProjectSnapshot,
-  db: DatabaseSnapshot,
-  check: boolean,
-): Promise<Plan> {
+/** One database's schema, generated (or, with `check`, checked), from its local database as read. */
+function planDatabase(project: ProjectSnapshot, db: DatabaseSnapshot, check: boolean): Plan {
   const { cwd } = project;
   if (db.migrations === undefined) {
     return failed([`No migrations folder at ${shown(cwd, db.target.migrationsDir)}/`], cwd, db);
@@ -51,22 +52,19 @@ async function planDatabase(
   const refusal = check ? undefined : schemaRefusal(cwd, db);
   if (refusal !== undefined) return failed([refusal], cwd, db);
   if (db.modelErrors.length > 0) return failed(db.modelErrors, cwd, db);
-  const { migrationsTable, entry } = db.target.database;
-  const result = await db.target.adapter.readSchema(db.migrations, { migrationsTable, entry });
+  const result = db.local ?? { ok: false, errors: ["Its local database wasn't read"] };
   if (!result.ok) return failed(result.errors, cwd, db);
   return check ? checkPlan(project, db, result.tables) : schemaWrites(project, db, result);
 }
 
 /** What `arbor schema` writes and prints for a project (or, with `check`, only prints). */
-export async function planSchema(project: ProjectSnapshot, check: boolean): Promise<Plan> {
-  return combined(
-    await Promise.all(project.databases.map((db) => planDatabase(project, db, check))),
-  );
+export function planSchema(project: ProjectSnapshot, check: boolean): Plan {
+  return combined(project.databases.map((db) => planDatabase(project, db, check)));
 }
 
 /**
- * `arbor schema`: generates each database's `schema.ts` from its migrations and the Models
- * built on it (#66, #68, #232). Resolves to the exit code: 0, or 1 when anything failed or, with
+ * `arbor schema`: generates each database's `schema.ts` from its migrated local database and
+ * the Models built on it (#66, #68, #232). Resolves to the exit code: 0, or 1 when anything failed or, with
  * `check`, is out of date.
  */
 export async function runSchema(options: SchemaOptions, print: Print): Promise<number> {
@@ -78,8 +76,9 @@ export async function runSchema(options: SchemaOptions, print: Print): Promise<n
     print(read);
     return 1;
   }
-  const project = await withModels(read, { models: options.models, check: options.check });
-  return apply(await planSchema(project, options.check === true), project.cwd, print);
+  const local = await withLocalSchemas(read);
+  const project = await withModels(local, { models: options.models, check: options.check });
+  return apply(planSchema(project, options.check === true), project.cwd, print);
 }
 
 /**
@@ -101,16 +100,15 @@ export async function watchFromCommandLine(
 }
 
 /**
- * `arbor schema --watch`: generates, then again whenever a migration or a Model file changes,
- * keeping the last good file when one fails. Returns a function that stops watching.
+ * `arbor schema --watch`: generates, then again whenever a Model file changes, keeping the last
+ * good file when one fails. Migrations aren't watched: `arbor migrate` writes the schema once it
+ * has applied them. Returns a function that stops watching.
  */
 export async function watchSchema(options: SchemaOptions, print: Print): Promise<() => void> {
   let running = runSchema(options, print);
   const cwd = resolve(options.cwd ?? process.cwd());
   const loaded = await loadDatabases(cwd, options.config);
   if (typeof loaded === "string") return () => {};
-  const project = readProject(loaded, cwd, options);
-  if (typeof project === "string") return () => {};
   let pending: ReturnType<typeof setTimeout> | undefined;
   const regenerate = () => {
     clearTimeout(pending);
@@ -119,13 +117,9 @@ export async function watchSchema(options: SchemaOptions, print: Print): Promise
       running = running.then(() => runSchema(options, print));
     }, 50);
   };
-  const folders = [
-    ...project.databases
-      .filter((db) => db.migrations !== undefined)
-      .map((db) => db.target.migrationsDir),
-    ...modelsFolders(cwd, options.models),
-  ];
-  const watchers = folders.map((folder) => watch(folder, { recursive: true }, regenerate));
+  const watchers = modelsFolders(cwd, options.models).map((folder) =>
+    watch(folder, { recursive: true }, regenerate),
+  );
   return () => {
     clearTimeout(pending);
     for (const watcher of watchers) watcher.close();

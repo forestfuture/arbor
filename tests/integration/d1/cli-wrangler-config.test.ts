@@ -8,6 +8,7 @@ import { migrate } from "../../../packages/arbor/cli/adapters/d1/migrate.ts";
 import { cli } from "../../../packages/arbor/cli/adapters/d1/plugin.ts";
 import { runMigrate } from "../../../packages/arbor/cli/migrate/command.ts";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
+import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
 const scratch = scratchDirs();
@@ -174,6 +175,7 @@ describe("a D1 database's wranglerConfig", () => {
 
 /** Runs `arbor schema` in `cwd`: its code, and what it printed. */
 async function schema(cwd: string) {
+  await migrateLocalD1(cwd);
   const output: string[] = [];
   const code = await runSchema({ cwd }, (line) => output.push(line));
   return { code, output };
@@ -200,9 +202,7 @@ describe("arbor schema, with a database's wranglerConfig", () => {
       0,
       "Wrote src/db/schema.ts (1 table) from ../worker/migrations/",
     ]);
-    expect(readFileSync(join(app, "src/db/schema.ts"), "utf8")).toContain(
-      "/** users — last changed by 0001_users/migration.sql */",
-    );
+    expect(readFileSync(join(app, "src/db/schema.ts"), "utf8")).toContain("export const users = ");
   });
 
   // Drizzle is found from each database's own folder, not only from the first one's.

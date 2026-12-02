@@ -1,5 +1,5 @@
 // A database's tables as the generated schema declares them, from columns an adapter's reader has converted: keys, attribute names and export names checked.
-import type { GeneratedTable, SchemaResult, Spec } from "../adapter.ts";
+import type { GeneratedTable, Spec, TablesResult } from "../adapter.ts";
 import { byName } from "../project/migrations.ts";
 import { exportName } from "../project/names.ts";
 
@@ -15,11 +15,10 @@ export interface ReadColumn {
   primaryKey: boolean;
 }
 
-/** A table an adapter read: its columns in order, and the migration that last changed it. */
+/** A table an adapter read: its columns in order. */
 export interface ReadTable<C extends ReadColumn> {
   name: string;
   columns: readonly C[];
-  lastChangedBy: string;
   /** Its key column's type, as the database declares it, for the columns that reference it. */
   keyType?: string;
 }
@@ -84,7 +83,7 @@ function tableSchema<C extends ReadColumn>(
   table: ReadTable<C>,
   reading: Reading<C>,
 ): { table?: GeneratedTable } & Findings {
-  const { name, columns, lastChangedBy, keyType } = table;
+  const { name, columns, keyType } = table;
   const keys = columns.filter((column) => column.primaryKey).map((column) => column.name);
   if (keys.length !== 1) {
     const error =
@@ -94,7 +93,7 @@ function tableSchema<C extends ReadColumn>(
     return { ...noFindings(), errors: [error] };
   }
   const { attributes, ...found } = attributesOf(columns, reading.convert);
-  const generated = { name, exportName: exportName(name), primaryKey: keys[0]!, lastChangedBy };
+  const generated = { name, exportName: exportName(name), primaryKey: keys[0]! };
   const withKeyType = keyType === undefined ? {} : { keyType };
   return { table: { ...generated, attributes, ...withKeyType }, ...found };
 }
@@ -121,7 +120,7 @@ function exportCollisions(names: readonly string[]): string[] {
 export function generatedSchema<C extends ReadColumn>(
   read: readonly ReadTable<C>[],
   reading: Reading<C>,
-): SchemaResult {
+): TablesResult {
   const sorted = [...read].sort((a, b) => byName(a.name, b.name));
   const found = noFindings();
   found.errors.push(...exportCollisions(sorted.map((table) => table.name)));

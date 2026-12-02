@@ -1,6 +1,6 @@
 // Finds each database's Models for its generated schema: the Model files loaded with jiti, with
-// the schema as the migrations make it now standing in for each schema file (#232).
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// the schema as its local database has it now standing in for each schema file (#232).
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { ancestors, staticBelow } from "../../src/ancestors.ts";
 import { enumNameProblem, enumScopeNames, type TakenNames } from "../../src/enum-methods.ts";
@@ -56,8 +56,8 @@ function placeholder(out: string, source: string): string {
 }
 
 /**
- * Evaluates each database's schema as its migrations make it now, in place of its file, so the
- * Models load with every table and with no list of Models to be checked against. Returns each
+ * Evaluates each database's schema as its local database has it now, in place of its file, so
+ * the Models load with every table and with no list of Models to be checked against. Returns each
  * schema value, with its database.
  */
 async function freshSchemas(
@@ -68,12 +68,8 @@ async function freshSchemas(
   const schemas = new Map<unknown, DatabaseSnapshot>();
   for (const db of project.databases) {
     const { database, out } = db.target;
-    const { migrationsTable, entry } = database;
-    const result = await db.target.adapter.readSchema(db.migrations ?? [], {
-      migrationsTable,
-      entry,
-    });
-    if (db.migrations === undefined || !result.ok) continue;
+    const result = db.local;
+    if (result === undefined || !result.ok) continue;
     const source = renderSchema(
       {
         adapter: schemaAdapterOf(db.target.adapter),
@@ -84,7 +80,9 @@ async function freshSchemas(
       "",
     );
     if (!existsSync(out)) placeholders.push(placeholder(out, source));
-    const exported = (await jiti.evalModule(source, { filename: out, async: true })) as {
+    // Under its real path, as a Model's import finds it, where a folder on the way is a link.
+    const filename = realpathSync(out);
+    const exported = (await jiti.evalModule(source, { filename, async: true })) as {
       schema: { models?: unknown };
     };
     delete exported.schema.models;

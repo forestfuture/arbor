@@ -1,23 +1,21 @@
-import { spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
-import pg from "pg";
-import { afterAll, describe, expect, test, vi } from "vite-plus/test";
-import type { Migration, SchemaResult } from "../../../packages/arbor/cli/for-adapters.ts";
-import { cli } from "../../../packages/arbor/cli/adapters/postgresql/plugin.ts";
-import { scratchDirs } from "../../support/scratch.ts";
+import { describe, expect, test } from "vite-plus/test";
+import type { SchemaResult } from "../../../packages/arbor/cli/for-adapters.ts";
+import { schemaOn } from "../../../packages/arbor/cli/adapters/postgresql/schema.ts";
+import { openPgSchema } from "../../support/pg.ts";
 
-const scratch = scratchDirs();
-
-// PGlite starts for each schema read, which takes seconds with coverage on.
-const pgliteTimeout = { timeout: 60_000 };
-
-/** Migrations by file name, in the order given. */
-const migrations = (files: Record<string, string>): Migration[] =>
-  Object.entries(files).map(([name, sql]) => ({ name, sql }));
-
-const read = (files: Record<string, string>): Promise<SchemaResult> =>
-  cli.readSchema(migrations(files), { migrationsTable: "schema_migrations" });
+/**
+ * The tables a migrated database has, as `arbor schema` reads them: the migrations, by file name,
+ * applied in the order given to a schema of their own, then read from its catalog.
+ */
+async function read(files: Record<string, string>): Promise<SchemaResult> {
+  const schema = await openPgSchema([]);
+  try {
+    for (const sql of Object.values(files)) await schema.pool.query({ text: sql });
+    return await schemaOn(async (sql) => (await schema.pool.query({ text: sql })).rows);
+  } finally {
+    await schema.dispose();
+  }
+}
 
 /** The tables read, or the errors joined, for short assertions. */
 async function tablesOf(files: Record<string, string>) {
@@ -26,8 +24,8 @@ async function tablesOf(files: Record<string, string>) {
   return result;
 }
 
-// Postgres's schema is read from its migrations applied to PGlite, so it needs no server (#285).
-describe("Postgres's schema, from its migrations on PGlite", pgliteTimeout, () => {
+// Postgres's schema is read from the migrated database's catalog (#690).
+describe("a migrated Postgres database's tables", () => {
   test("each column's type, nullability and literal default, in column order", async () => {
     const { tables } = await tablesOf({
       "20261108090503_create_users.sql": `
@@ -62,7 +60,6 @@ describe("Postgres's schema, from its migrations on PGlite", pgliteTimeout, () =
         name: "users",
         exportName: "users",
         primaryKey: "id",
-        lastChangedBy: "20261108090503_create_users.sql",
         keyType: "bigint",
         attributes: {
           id: { type: "integer", null: false },
@@ -231,30 +228,29 @@ describe("Postgres's schema, from its migrations on PGlite", pgliteTimeout, () =
     ]);
   });
 
-  test("each table is last changed by the migration that changed its columns or constraints", async () => {
-    const { tables } = await tablesOf({
+  test("the versions the runner's table records, in the order they're applied", async () => {
+    const { applied } = await tablesOf({
       "1_create.sql": `
-        CREATE TABLE users (id BIGINT PRIMARY KEY);
-        CREATE TABLE posts (id BIGINT PRIMARY KEY);`,
-      "2_add_email.sql": "ALTER TABLE users ADD COLUMN email TEXT;",
-      "3_index.sql": "CREATE INDEX index_posts_on_id ON posts (id);",
-      "4_unique.sql": "ALTER TABLE posts ADD CONSTRAINT one_id UNIQUE (id);",
+        CREATE TABLE schema_migrations (version TEXT PRIMARY KEY);
+        INSERT INTO schema_migrations VALUES ('20261108090503'), ('9'), ('10');`,
     });
 
-    expect(tables.map((table) => [table.name, table.lastChangedBy])).toEqual([
-      ["posts", "4_unique.sql"],
-      ["users", "2_add_email.sql"],
-    ]);
+    expect(applied).toEqual(["9", "10", "20261108090503"]);
   });
 
-  test("leaves out the migrations table, views, and other schemas' tables", async () => {
+  test("none applied, with no runner's table yet", async () => {
+    const { applied } = await tablesOf({
+      "1_create.sql": "CREATE TABLE a (id BIGINT PRIMARY KEY);",
+    });
+
+    expect(applied).toEqual([]);
+  });
+  test("leaves out the migrations table and views", async () => {
     const { tables } = await tablesOf({
       "1_create.sql": `
         CREATE TABLE schema_migrations (version TEXT PRIMARY KEY);
         CREATE TABLE users (id BIGINT PRIMARY KEY);
-        CREATE VIEW active_users AS SELECT id FROM users;
-        CREATE SCHEMA audit;
-        CREATE TABLE audit.events (id BIGINT PRIMARY KEY);`,
+        CREATE VIEW active_users AS SELECT id FROM users;`,
     });
 
     expect(tables.map((table) => table.name)).toEqual(["users"]);
@@ -292,25 +288,6 @@ describe("Postgres's schema, from its migrations on PGlite", pgliteTimeout, () =
     });
   });
 
-  test("a migration may create an extension PGlite has its own build of", async () => {
-    const { tables } = await tablesOf({
-      "1_extensions.sql": `
-        CREATE EXTENSION IF NOT EXISTS citext;
-        CREATE EXTENSION "uuid-ossp";
-        create extension if not exists "pg_trgm" with schema public;`,
-      "2_create_users.sql": `
-        CREATE TABLE users (id UUID PRIMARY KEY DEFAULT uuid_generate_v4(), email CITEXT NOT NULL);
-        CREATE INDEX index_users_on_email ON users USING gin (email gin_trgm_ops);`,
-    });
-
-    expect(tables[0]!.attributes).toEqual({
-      id: { type: "uuid", null: false, generateId: true },
-      email: { type: "string", null: false },
-    });
-  });
-
-  // A uuid column holds only UUIDs, so text that isn't one matches nothing, where a string
-  // attribute would send it to Postgres, which refuses it (#507).
   test("a uuid column is a uuid attribute, its literal default in its one form", async () => {
     const { tables } = await tablesOf({
       "1_create.sql": `
@@ -328,192 +305,6 @@ describe("Postgres's schema, from its migrations on PGlite", pgliteTimeout, () =
       ownerId: { type: "uuid", null: false },
       spareKey: { type: "uuid" },
       fallbackId: { type: "uuid", default: { literal: "0b6f8a1e-3c2d-4e5f-9a7b-1c2d3e4f5a6b" } },
-    });
-  });
-
-  test("refuses migrations migrate would refuse: one without a version, or two sharing one", async () => {
-    const shared = await read({ "1_a.sql": "SELECT 1;", "01_b.sql": "SELECT 1;" });
-    const unnumbered = await read({ "notes.sql": "SELECT 1;" });
-
-    expect([shared, unnumbered]).toEqual([
-      {
-        ok: false,
-        errors: ["01_b.sql and 1_a.sql have the same version, 1; give one a version of its own"],
-      },
-      {
-        ok: false,
-        errors: [
-          "notes.sql has no version: start its name with one, as the generators do (20261108090503_create_products.sql)",
-        ],
-      },
-    ]);
-  });
-
-  test("refuses a migration with its own COMMIT, as migrate does", async () => {
-    expect(
-      await read({ "1_create.sql": "CREATE TABLE a (id BIGINT PRIMARY KEY); COMMIT;" }),
-    ).toEqual({
-      ok: false,
-      errors: [
-        "1_create.sql has its own COMMIT; leave out BEGIN, COMMIT and ROLLBACK, since migrate runs each migration in a transaction of its own",
-      ],
-    });
-  });
-
-  test("a migration Postgres refuses is named by its file", async () => {
-    const result = await read({
-      "1_create.sql": "CREATE TABLE users (id BIGINT PRIMARY KEY);",
-      "2_broken.sql": "ALTER TABLE nowhere ADD COLUMN email TEXT;",
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      errors: ['2_broken.sql: relation "nowhere" does not exist'],
-    });
-  });
-});
-
-// An extension PGlite can't load is read on the server schemaUrl names, if it names one (#285).
-describe("Postgres's schema, when PGlite can't load an extension", pgliteTimeout, () => {
-  const url = process.env["DATABASE_URL"]!;
-  const needsDblink = {
-    "1_extensions.sql": "CREATE EXTENSION IF NOT EXISTS dblink;",
-    "2_create_links.sql": "CREATE TABLE links (id BIGINT PRIMARY KEY, target TEXT NOT NULL);",
-  };
-
-  /** The temporary databases left on the server. */
-  async function leftOver(): Promise<unknown[]> {
-    const client = new pg.Client({ connectionString: url });
-    await client.connect();
-    try {
-      const { rows } = await client.query({
-        text: "SELECT datname FROM pg_database WHERE datname LIKE 'active_record_schema_%'",
-      });
-      return rows;
-    } finally {
-      await client.end();
-    }
-  }
-
-  test("is read in a database of its own on the schemaUrl's server, dropped afterwards", async () => {
-    const before = await leftOver();
-
-    const result = await cli.readSchema(migrations(needsDblink), {
-      migrationsTable: "schema_migrations",
-      entry: { schemaUrl: url },
-    });
-
-    expect(result).toMatchObject({
-      ok: true,
-      tables: [{ name: "links", lastChangedBy: "2_create_links.sql" }],
-      notes: [
-        expect.stringMatching(
-          /^PGlite can't load the extension dblink, so the schema was read on .+ in a database of its own$/,
-        ),
-      ],
-    });
-    expect(await leftOver()).toEqual(before);
-  });
-
-  test("Ctrl-C while it's read there drops every temporary database before the command exits", async () => {
-    const before = await leftOver();
-    const script = join(scratch("pg-signal-"), "read.mjs");
-    const plugin = new URL(
-      "../../../packages/arbor/cli/adapters/postgresql/plugin.ts",
-      import.meta.url,
-    ).pathname;
-    writeFileSync(
-      script,
-      // Two databases read at once, as `schema` reads a project's.
-      `import { cli } from ${JSON.stringify(plugin)};
-      const read = () => cli.readSchema(
-        [{ name: "1.sql", sql: "CREATE EXTENSION IF NOT EXISTS dblink;" }, { name: "2.sql", sql: "SELECT pg_sleep(60);" }],
-        { entry: { schemaUrl: process.env.SCHEMA_URL } },
-      );
-      await Promise.all([read(), read()]);`,
-    );
-    const child = spawn(process.execPath, [script], {
-      env: { ...process.env, SCHEMA_URL: url },
-      stdio: "ignore",
-    });
-    const exited = new Promise((resolve) => child.on("exit", (_, signal) => resolve(signal)));
-    await expect
-      .poll(async () => (await leftOver()).length, { timeout: 20_000 })
-      .toBe(before.length + 2);
-
-    child.kill("SIGINT");
-
-    expect(await exited).toBe("SIGINT");
-    expect(await leftOver()).toEqual(before);
-  });
-
-  test("a schemaUrl from the environment is read from it", async () => {
-    vi.stubEnv("SCHEMA_DATABASE_URL", url);
-    afterAll(() => void vi.unstubAllEnvs());
-
-    const result = await cli.readSchema(migrations(needsDblink), {
-      entry: { schemaUrl: "${SCHEMA_DATABASE_URL}" },
-    });
-
-    expect(result.ok).toBe(true);
-  });
-
-  test("a schemaUrl Node can't read as a URL is refused before any database is made, never printed", async () => {
-    const before = await leftOver();
-
-    const result = await cli.readSchema(migrations(needsDblink), {
-      entry: { schemaUrl: "postgres://app:s3cret@/active_record_test" },
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      errors: [
-        "Couldn't read the schema on localhost: the database's schemaUrl can't be read as a URL; write it as postgres://user:password@host/database",
-      ],
-    });
-    expect(JSON.stringify(result)).not.toContain("s3cret");
-    expect(await leftOver()).toEqual(before);
-  });
-
-  test("without a schemaUrl, says to set one, and never uses the database's url", async () => {
-    const before = await leftOver();
-
-    expect(await cli.readSchema(migrations(needsDblink), { entry: { url } })).toEqual({
-      ok: false,
-      errors: [
-        "1_extensions.sql: PGlite can't load the extension dblink; set the database's schemaUrl in arbor.jsonc to a Postgres server that has it, where the schema is read in a database of its own",
-      ],
-    });
-    expect(await leftOver()).toEqual(before);
-  });
-
-  test("what a migration does outside its database is rolled back, a role included", async () => {
-    const role = `schema_role_${process.pid}`;
-    const files = { ...needsDblink, "3_role.sql": `CREATE ROLE ${role};` };
-
-    expect((await cli.readSchema(migrations(files), { entry: { schemaUrl: url } })).ok).toBe(true);
-
-    const client = new pg.Client({ connectionString: url });
-    await client.connect();
-    try {
-      const { rows } = await client.query({
-        text: "SELECT 1 FROM pg_roles WHERE rolname = $1",
-        values: [role],
-      });
-      expect(rows).toEqual([]);
-    } finally {
-      await client.end();
-    }
-  });
-
-  test("a schemaUrl naming a variable that isn't set says so", async () => {
-    const result = await cli.readSchema(migrations(needsDblink), {
-      entry: { schemaUrl: "${NOT_SET_ANYWHERE}" },
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      errors: ["The database's schemaUrl names ${NOT_SET_ANYWHERE}, which isn't set"],
     });
   });
 });
