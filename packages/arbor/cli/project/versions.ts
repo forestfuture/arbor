@@ -1,4 +1,5 @@
-// Each migration's version, the number its name starts with, which the runner records: as a number, so `01_…` and `1_…` share one.
+// Each migration's version, the number its name starts with, which the runner records: as a number, so `01_…` and `1_…` share one; and the files applied versions are from.
+import { readdirSync } from "node:fs";
 import { byVersion } from "./migrations.ts";
 
 /**
@@ -22,4 +23,22 @@ export function versionsOf(files: readonly string[]): Map<string, string> | stri
     versions.set(file, version);
   }
   return versions;
+}
+
+/**
+ * Each applied version as the migration file it's from, so they compare with the folder's; a
+ * version no file has (one from another branch) stays as it is. Or why the folder's files have no
+ * versions to match, which `migrate` refuses too.
+ */
+export function appliedFiles(versions: readonly string[], dir: string): string[] | string {
+  let names: string[];
+  try {
+    names = readdirSync(dir).filter((name) => name.endsWith(".sql"));
+  } catch {
+    return [...versions];
+  }
+  const byFile = versionsOf(names);
+  if (typeof byFile === "string") return byFile;
+  const files = new Map([...byFile].map(([file, version]) => [version, file]));
+  return versions.map((version) => files.get(version) ?? version);
 }

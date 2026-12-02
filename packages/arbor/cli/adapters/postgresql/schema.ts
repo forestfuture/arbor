@@ -1,9 +1,8 @@
 // Reads a migrated Postgres database's tables and columns, from its `url`, and the migrations it has applied.
-import { readdirSync } from "node:fs";
 import {
+  appliedFiles,
   generatedSchema,
   recordRefusal,
-  versionsOf,
   type ChosenDatabase,
   type SchemaResult,
 } from "@forestfuture/arbor/cli";
@@ -54,24 +53,6 @@ export async function schemaOn(query: Query, table: string): Promise<SchemaResul
 }
 
 /**
- * Each applied version as the migration file it's from, so they compare with the folder's; a
- * version no file has (one from another branch) stays as it is. Or why the folder's files have no
- * versions to match, which `migrate` refuses too.
- */
-function asFiles(versions: readonly string[], dir: string): string[] | string {
-  let names: string[];
-  try {
-    names = readdirSync(dir).filter((name) => name.endsWith(".sql"));
-  } catch {
-    return [...versions];
-  }
-  const byFile = versionsOf(names);
-  if (typeof byFile === "string") return byFile;
-  const files = new Map([...byFile].map(([file, version]) => [version, file]));
-  return versions.map((version) => files.get(version) ?? version);
-}
-
-/**
  * The tables of the database the chosen entry's `url` names, which `migrate` migrates locally,
  * and the migrations it has applied; or why they can't be read. Never its `remoteUrl`.
  */
@@ -89,7 +70,7 @@ export async function readLocalSchema(_cwd: string, chosen: ChosenDatabase): Pro
   try {
     const query: Query = async (sql) => (await client.query({ text: sql })).rows;
     const result = await schemaOn(query, chosen.migrationsTable);
-    const applied = asFiles(result.applied ?? [], chosen.migrationsDir);
+    const applied = appliedFiles(result.applied ?? [], chosen.migrationsDir);
     return typeof applied === "string" ? { ok: false, errors: [applied] } : { ...result, applied };
   } catch (error) {
     return { ok: false, errors: [`Couldn't read ${chosen.binding}: ${(error as Error).message}`] };
