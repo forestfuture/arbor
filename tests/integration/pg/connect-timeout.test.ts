@@ -5,16 +5,26 @@ import {
   beforeEach,
   describe,
   expect,
+  onTestFinished,
   test,
   vi,
 } from "vite-plus/test";
 import { Model } from "../../../packages/arbor/src/index.ts";
-import { connect } from "../../../packages/arbor/src/adapters/postgresql/index.ts";
+import { connect, postgresql } from "../../../packages/arbor/src/adapters/postgresql/index.ts";
 import { openPgSchema, type PgSchema } from "../../support/pg.ts";
 import { openSilentHost, type SilentHost } from "../../support/silent-host.ts";
 
 class User extends Model.define({ id: { type: "integer", null: false } }) {
   static table = "users";
+}
+
+/** A Model whose binding, outside a Worker, is the process's variable of that name (#689). */
+class Member extends Model.define({ id: { type: "integer", null: false } }) {
+  static override schema = {
+    adapter: postgresql({ binding: "TIMEOUT_DATABASE_URL" }),
+    tables: {},
+  };
+  static override table = "users";
 }
 
 /** The error for an open that took too long: libpq's, as `pg` gives it on Node. */
@@ -66,6 +76,19 @@ describe("a query to a host that never answers (#292)", () => {
     const sent = await pendingAfter(query, ms - 1);
     expect(sent.settled).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
+    expect(await sent.outcome).toMatchObject(timedOut);
+  });
+
+  test("a binding's own pool on Node fails after its connect_timeout", async () => {
+    vi.stubEnv("TIMEOUT_DATABASE_URL", host.url("?connect_timeout=3"));
+    onTestFinished(() => void vi.unstubAllEnvs());
+    const sent = watch(Member.count());
+    await host.reached;
+
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(sent.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
     expect(await sent.outcome).toMatchObject(timedOut);
   });
 

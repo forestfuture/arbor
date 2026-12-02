@@ -72,23 +72,30 @@ function queryParameter(connectionString: string, name: string): string | undefi
 
 /**
  * A client of `connectionString`'s, connected: `pg` gives up on it after `timeoutMs` (0: never).
- * An open that took that long fails with libpq's `timeout expired`, `pg`'s own error as its
- * cause, on Workers too, where `pg` reports it as a dropped connection.
+ * An open that took that long fails with libpq's `timeout expired` (see `openedWithin`).
  */
-export async function openClient(
+export function openClient(
   connectionString: string,
   timeoutMs: number,
 ): Promise<InstanceType<typeof pg.Client>> {
   const client = new pg.Client({ connectionString, connectionTimeoutMillis: timeoutMs });
   // A connection lost while idle is reported here; unheard, it would crash a Node process.
   client.on("error", () => {});
-  if (timeoutMs === 0) return client.connect().then(() => client);
+  return openedWithin(() => client.connect().then(() => client), timeoutMs);
+}
+
+/**
+ * What `open` opens, where `pg` gives up after `timeoutMs` (0: never). An open that took that
+ * long fails with libpq's `timeout expired`, `pg`'s own error as its cause, on Workers too, where
+ * `pg` reports it as a dropped connection.
+ */
+export async function openedWithin<T>(open: () => Promise<T>, timeoutMs: number): Promise<T> {
+  if (timeoutMs === 0) return open();
   let expired = false;
   // Started before `pg`'s, with the same delay, so it has fired by the time `pg` gives up.
   const timer = setTimeout(() => (expired = true), timeoutMs);
   try {
-    await client.connect();
-    return client;
+    return await open();
   } catch (error) {
     throw expired ? new Error("timeout expired", { cause: error }) : error;
   } finally {

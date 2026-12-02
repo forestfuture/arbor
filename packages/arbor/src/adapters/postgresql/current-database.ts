@@ -8,6 +8,7 @@ import {
 import pg from "pg";
 import { pgAdapter } from "./adapter.ts";
 import { type Clients, connectionStringOf, PoolClients, UrlClients } from "./clients.ts";
+import { connectTimeoutOf, openedWithin } from "./connect-timeout.ts";
 import { PgDriver } from "./driver.ts";
 
 /** @internal The library's key for the connection string a Database opens its clients from. */
@@ -20,9 +21,15 @@ export const pgConnectionString = Symbol("pgConnectionString");
  */
 function bindingClients(connectionString: string, place: BindingPlace): Clients {
   if (place === "worker") return new UrlClients(connectionString);
-  const pool = new pg.Pool({ connectionString, allowExitOnIdle: true });
+  const timeoutMs = connectTimeoutOf(connectionString);
+  const pool = new pg.Pool({
+    connectionString,
+    allowExitOnIdle: true,
+    connectionTimeoutMillis: timeoutMs,
+  });
   pool.on("error", () => {});
-  return new PoolClients(pool);
+  // An open that took too long fails with libpq's error, as a client opened from a string does.
+  return new PoolClients({ connect: () => openedWithin(() => pool.connect(), timeoutMs) });
 }
 
 /** Postgres's lookup: a binding is keyed by its connection string, a Hyperdrive binding's included. */
