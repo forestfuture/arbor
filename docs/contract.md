@@ -28,14 +28,15 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
   - Each adapter's runtime is in `src/adapters/<name>/` and its plugin in `cli/adapters/<name>/`.
     An adapter reaches the core only through the core's public entries, by their names, and never another adapter; the core imports no adapter, but the command's registry loads each plugin with `import()` (`arbor/cli/project/adapters.ts`).
     Lint enforces both.
-  - The adapters' driver is an optional peer dependency, never bundled (`check:package` checks the build): `pg`, which only the `/postgresql` entry imports.
-    A D1 app doesn't install it.
-    `/sqlite` needs no package: it loads `node:sqlite` with `process.getBuiltinModule` when it first opens a file, and `check:package` checks its build imports none.
+  - The adapters' drivers are optional peer dependencies, never bundled (`check:package` checks the build): `pg`, which only the `/postgresql` entry imports, and `better-sqlite3` at `^13` (#693), which `/sqlite` loads with `createRequire` only when a driver names it, saying to install it when it's missing (`npm install better-sqlite3`).
+    A D1 app installs neither.
+    `/sqlite`'s default driver needs no package: it loads `node:sqlite` with `process.getBuiltinModule` when it first opens a file, and `check:package` checks its build imports none.
+    better-sqlite3 has an `allowBuilds` entry in `pnpm-workspace.yaml`, for its native build.
     The plugin loads it when a command first needs it, and says to install it when it's missing (`npm install pg`).
   - (Postgres) The PostgreSQL adapter runs on Workers through Hyperdrive and on Node.
     An app moves to it from D1 with its Models and code unchanged (#270): `tests/integration/pg/move-to-postgres.test.ts` takes the Getting started app across as the guide's [move-to-postgres](<../site/docs/(how-to)/move-to-postgres.mdx>) does, with only the library and `pg` installed, and after the move its Worker, on Hyperdrive, returns what it returned on D1.
     It types the part of `pg` it calls itself (`src/adapters/postgresql/pg-module.d.ts`), since `@types/pg` brings Node's types.
-  - (SQLite) The SQLite adapter runs on Node.js 22.13 and later and on Bun, through `node:sqlite`'s `DatabaseSync`, typed by the part it calls (`src/adapters/sqlite/handle.ts`).
+  - (SQLite) The SQLite adapter runs on Node.js 22.13 and later and on Bun, through `node:sqlite`'s `DatabaseSync` by default or better-sqlite3's `Database` (#693), each typed by the part it calls (`src/adapters/sqlite/handle.ts`, `src/adapters/sqlite/better-sqlite3.ts`); one driver runs both through the handle interface `DatabaseSync` fills.
   - `@forestfuture/d1-record`, the D1 adapter's package until 0.7, is deprecated on npm, with no alias.
     In the repo, the package's `exports` resolve to its source (tsdown's `devExports`), so the command runs untranspiled; `publishConfig` points the published package at `dist/`.
 - Each package's `src/` is type-checked with `@cloudflare/workers-types` and no Node types.
@@ -49,7 +50,7 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
   See ADR-0002.
   With `DATABASE_URL` set, two more run against that Postgres server, each file in a schema of its own: `conformance:pg`, the suite through `tests/support/harnesses/pg.ts` and the Postgres schemas in `tests/fixtures/postgres/`, and `integration:pg` (`tests/integration/pg/**`), the PostgreSQL adapter's own tests, on Node and in workerd.
   Without it they're left out; CI runs them against a Postgres 17 service, and a unit test fails in CI when `DATABASE_URL` is missing.
-  Two more need nothing set: `conformance:sqlite`, the suite through `tests/support/harnesses/sqlite.ts` on a temporary file per test file, with D1's SQLite fixtures, and `integration:sqlite` (`tests/integration/sqlite/**`), the SQLite adapter's own tests.
+  Three more need nothing set: `conformance:sqlite` and `conformance:better-sqlite3` (#693), the suite through `tests/support/harnesses/sqlite.ts` on a temporary file per test file with node:sqlite and better-sqlite3, with D1's SQLite fixtures, and `integration:sqlite` (`tests/integration/sqlite/**`), the SQLite adapter's own tests.
 - Pre-commit hooks lint and format staged files.
   GitHub Actions runs `vp install`, `vp check`, `vp test` and `vp run build` on push to `main`.
 
@@ -139,12 +140,13 @@ const models = db.models({ User, Post }); // convenience: models.User has the sa
   It uses the request's database opened from the same connection string, or from a Pool built from it (`new pg.Pool({ connectionString })`; a Pool built any other way never serves statics, and a matched Pool serves the binding with all its own settings, its `options` such as a `search_path` included, as a request's database wins on D1), or else the binding's own: in a Worker, one that holds no client between operations; outside one, a `pg` Pool kept for the life of the process, whose idle clients never hold it open (`allowExitOnIdle`), opening clients within the same `connect_timeout` limit; a query that waits that long for a free client (the pool holds `pg`'s default of 10) fails with `pg`'s own `timeout exceeded when trying to connect`.
   A variable that's unset or empty leaves the request's database rule below: one serves, several are an error, and none throws `NoDatabase` naming the variable.
   Each adapter imports `cloudflare:workers` itself, so a test mocks it with that adapter inlined; the core's `DatabaseLookup` (`/adapter`) holds the rule for every adapter, and each adapter supplies how a binding's value and a Database are keyed (D1's by the binding object, Postgres's by connection string, SQLite's by resolved path) and how its own Database opens.
-- (SQLite) `connect(source, { onQuery, cache })` takes a path, `":memory:"`, a `file:` URL, or the app's open `DatabaseSync`, told apart by shape, which the app closes (#692).
-  A path is resolved from the process's working directory, and every Database opened from one file in the process shares one connection, opened on first use; `:memory:` opens a new database each time.
+- (SQLite) `connect(source, { onQuery, cache, driver })` takes a path, `":memory:"`, a `file:` URL, or the app's open `DatabaseSync` or better-sqlite3 `Database`, told apart by shape, which the app closes (#692).
+  `driver` opens a path with `"node:sqlite"`, the default, or `"better-sqlite3"` (#693); better-sqlite3 refuses a `file:` URL with an `ArborError`, since it would open one as a file of that name.
+  A path is resolved from the process's working directory, and every Database opened from one file in the process with one driver shares one connection, opened on first use, so a file opened with both drivers has one connection for each; `:memory:` opens a new database each time.
   A file the library opens gets `PRAGMA busy_timeout = 5000`, `journal_mode = WAL` and `foreign_keys = ON`, so a write waits up to 5 seconds for another connection's lock before failing with `database is locked`; a passed handle keeps its own settings.
   Opening checks `sqlite_version()` and throws an `ArborError` below 3.41, naming the version (`SQLite 3.40.1 is older than 3.41, which the /sqlite entry needs; …`).
-- (SQLite) **The binding (level 1):** a Model whose schema names `sqlite({ binding })` reads the environment variable of that name in `process.env`, a path to its file.
-  It uses the request's database opened from the same file (a path or `file:` URL resolved from the working directory with its links followed, or a handle whose `location()`, or `PRAGMA database_list`, names it), or else the binding's own; a `:memory:` database never matches.
+- (SQLite) **The binding (level 1):** a Model whose schema names `sqlite({ binding, driver })` reads the environment variable of that name in `process.env`, a path to its file, and opens its own with `driver` (node:sqlite by default).
+  It uses the request's database opened from the same file with either driver (a path or `file:` URL resolved from the working directory with its links followed, a `DatabaseSync` whose `location()`, or `PRAGMA database_list`, names it, or a better-sqlite3 `Database` whose `name` does), or else the binding's own; a `:memory:` database never matches.
   A variable that's unset or empty leaves the request's database rule below, as for Postgres.
 - **The request's database (level 2):** `withDatabase(db | [db, …], fn)` runs `fn` with those databases as the request's own, through Workers' `AsyncLocalStorage`: every query started from a Model inside it, and everything it awaits, uses the one whose D1 binding is that Model's binding, with its Session and `onQuery`.
   Nested calls add to the outer ones, and a Database given twice (in one call, or again in a nested one) counts once.
@@ -359,7 +361,7 @@ class User extends ApplicationRecord.define({
     - A value JSON writes lossily (a `Map` as `{}`, `NaN` as `null`) is kept as JSON writes it.
     - A value changed in place into one JSON can't write throws the same `TypeError`, naming the attribute, at save, `isChanged()` and `changes()`.
     - (Postgres) A `bigint` cell reads as a number, and one past `Number.MAX_SAFE_INTEGER` throws the same `TypeError`, showing its digits.
-    - (SQLite) So does an integer cell past `Number.MAX_SAFE_INTEGER`: the adapter reads integers as BigInts (`setReadBigInts`) and a safe one as a number, and binds a safe integer as a BigInt, so `3` is stored as an integer, never as the real `3.0`, and a boolean as 1 or 0.
+    - (SQLite) So does an integer cell past `Number.MAX_SAFE_INTEGER`: the adapter reads integers as BigInts (node:sqlite's `setReadBigInts`, better-sqlite3's `safeIntegers`) and a safe one as a number, and binds a safe integer as a BigInt on both drivers, so `3` is stored as an integer, never as the real `3.0`, and a boolean as 1 or 0.
       Each adapter reads its database's values as the core keeps them (booleans as 1 and 0, times as ISO text, JSON as its text), the PostgreSQL adapter through type parsers given per query, so the app's own `pg` keeps its defaults.
     - A `json` cell that isn't JSON throws the same `TypeError` when the record loads (`find`, a list, `reload`, a preload) or `pluck` reads it, instead of the parser's `SyntaxError`, and fails the list it's in.
       The cell is shown as an assigned value is, hidden for a filtered attribute.
