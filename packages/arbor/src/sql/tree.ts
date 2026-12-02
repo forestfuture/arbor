@@ -427,3 +427,20 @@ export interface Join {
 
 /** A bound value's node. */
 export const param = (value: unknown): Param => ({ kind: "param", value });
+
+/**
+ * A select of one `value`, from `from` when it's given, of the rows every one of `where`'s
+ * conditions keeps: no join, order or limit.
+ */
+export const selectOne = (
+  value: Expr,
+  { from, where = [] }: { from?: string; where?: readonly Predicate[] } = {},
+): Select => ({
+  kind: "select",
+  distinct: false,
+  columns: [{ value }],
+  ...(from !== undefined && { from }),
+  joins: [],
+  where,
+  order: [],
+});
