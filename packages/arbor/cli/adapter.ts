@@ -143,6 +143,8 @@ export interface RemoteTarget {
 export interface OpenBinding {
   /** What the project's `connect` takes, as a Worker's `env` holds it. */
   binding: unknown;
+  /** What else the project's `connect` takes for it, such as the app's driver. */
+  connectOptions?: Record<string, unknown>;
   description: string;
   dispose: () => Promise<void>;
 }

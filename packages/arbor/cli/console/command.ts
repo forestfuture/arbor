@@ -173,7 +173,7 @@ async function converse(
     write: scripted ? say : (line) => io.output.write(`${line}\n`),
     dim: scripted ? isTerminal(errors) : io.terminal === true,
   });
-  const database = library.connect(opened.binding, { onQuery });
+  const database = library.connect(opened.binding, { ...opened.connectOptions, onQuery });
   say(opened.description);
   say(`Models: ${Object.keys(models).join(", ")}`);
   const inside: Opened = {
