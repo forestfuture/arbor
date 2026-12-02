@@ -52,7 +52,7 @@ function isIgnoredByLast(rules: readonly Rule[], path: string, isFolder: boolean
  * Whether `.gitignore`'s text ignores `file`, a path from its folder: the file itself, or a folder
  * it's in, which git never looks inside, so no later line takes the file back out.
  */
-export function isIgnored(text: string, file: string): boolean {
+function isIgnored(text: string, file: string): boolean {
   const rules = text.split(/\r?\n/).flatMap((line) => ruleOf(line) ?? []);
   const parts = file.split("/");
   const folders = parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join("/"));

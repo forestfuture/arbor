@@ -6,7 +6,7 @@ import type { ConfigResult, DatabaseConfig, ProjectDatabases } from "@forestfutu
 const stringSettings = ["migrationsDir", "path", "driver"] as const;
 
 /** The drivers an entry's `driver` names: node:sqlite, the default, or better-sqlite3. */
-export const drivers = ["node:sqlite", "better-sqlite3"] as const;
+const drivers = ["node:sqlite", "better-sqlite3"] as const;
 
 /** Why a database's entry won't do, if it won't. */
 function entryError(binding: string, entry: Record<string, unknown>): string | undefined {
