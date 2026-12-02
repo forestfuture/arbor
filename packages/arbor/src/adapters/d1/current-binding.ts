@@ -31,7 +31,7 @@ class D1Lookup extends DatabaseLookup<D1Database> {
     return new AnyDatabase(new DatabaseExecutor(d1Adapter, new D1Driver(binding)));
   }
 
-  protected notInWorker(binding: string): string {
+  protected notInWorkerMessage(binding: string): string {
     return `The binding ${binding} isn't in this Worker's env; check d1_databases in your Wrangler config`;
   }
 }

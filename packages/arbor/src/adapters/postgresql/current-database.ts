@@ -64,7 +64,7 @@ class PgLookup extends DatabaseLookup<string> {
     return new AnyDatabase(new DatabaseExecutor(pgAdapter, driver));
   }
 
-  protected notInWorker(binding: string): string {
+  protected notInWorkerMessage(binding: string): string {
     return (
       `The binding ${binding} isn't in this Worker's env as a Hyperdrive binding or a connection ` +
       "string; check hyperdrive in your Wrangler config"
