@@ -13,7 +13,7 @@ export interface MigrationDialect {
   key: (integerId: boolean) => string;
   /** The type of `created_at` and `updated_at`. */
   timestampType: string;
-  /** The key type a reference takes when its table isn't in the migrations yet. */
+  /** The key type a reference takes when its table isn't in the local database yet. */
   guessedKeyType: string;
   /** A check a column gets beside its type, such as one that its JSON is valid. */
   check?: (column: ColumnArg, name: string) => string | undefined;
@@ -133,7 +133,7 @@ function migrationFor(change: MigrationChange, writing: Writing): SqlResult {
   return { ok: true, sql: dropped.join("") };
 }
 
-/** Notes for references to tables the migrations don't make yet: their key type is a guess. */
+/** Notes for references to tables the local database doesn't have yet: their key type is a guess. */
 function referenceNotes(change: MigrationChange, dialect: MigrationDialect): string[] {
   // A removed reference's type isn't written, so nothing was guessed.
   if (migrationPlan(change.name).kind === "remove") return [];
@@ -141,7 +141,7 @@ function referenceNotes(change: MigrationChange, dialect: MigrationDialect): str
     .filter((column) => column.type === "references" && !change.keys.has(column.references!))
     .map(
       (column) =>
-        `${column.references} isn't in the migrations yet, so ${column.name} is ${dialect.guessedKeyType}`,
+        `${column.references} isn't in the local database yet, so ${column.name} is ${dialect.guessedKeyType}`,
     );
 }
 

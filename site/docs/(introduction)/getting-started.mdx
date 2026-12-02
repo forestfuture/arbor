@@ -59,12 +59,11 @@ Each column is `name:type`. A `!` makes it required, `=true` sets a default, `:u
 
 The generator writes these files:
 
-| File                                                                            | What it is                                                           |
-| ------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `migrations/20261108090503_create_users.sql`, `20261108090504_create_posts.sql` | The SQL that creates each table                                      |
-| `src/db/schema.ts`                                                              | Every table’s columns, generated from the migrations. Don’t edit it. |
-| `src/models/application-record.ts`                                              | Your app’s base class. It’s yours to edit.                           |
-| `src/models/user.ts`, `post.ts`                                                 | One Model per table                                                  |
+| File                                                                            | What it is                                 |
+| ------------------------------------------------------------------------------- | ------------------------------------------ |
+| `migrations/20261108090503_create_users.sql`, `20261108090504_create_posts.sql` | The SQL that creates each table            |
+| `src/models/application-record.ts`                                              | Your app’s base class. It’s yours to edit. |
+| `src/models/user.ts`, `post.ts`                                                 | One Model per table                        |
 
 Here’s the migration for posts:
 
@@ -85,6 +84,8 @@ Apply the migrations to your local database:
 ```sh
 npx arbor migrate
 ```
+
+Then it reads the tables from your local database and writes `src/db/schema.ts`: every table’s columns, for your Models’ types. Don’t edit it. Each `arbor migrate` keeps it up to date, and you commit it with your migrations.
 
 Use `npx arbor migrate --remote` when you deploy.
 

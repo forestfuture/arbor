@@ -20,11 +20,10 @@ npx arbor g model Product 'name:string!' 'priceCents:integer!=0' user:references
 ```
 Wrote migrations/20261108093000_create_products.sql
 Wrote src/models/product.ts
-Wrote src/db/schema.ts (3 tables) from migrations/
-Next: npx arbor migrate
+Next: npx arbor migrate, which applies it and writes src/db/schema.ts
 ```
 
-Then apply the migration to your local database:
+Then apply the migration to your local database, which also regenerates the schema:
 
 ```sh
 npx arbor migrate
@@ -110,21 +109,21 @@ Rails writes `belongs_to :parent, class_name: "Category", optional: true`. Here 
 By default, Models and `application-record.ts` go in `src/models/`. To keep them elsewhere, pass `--models` to every command:
 
 ```sh
-npx arbor schema --models src/app/models
 npx arbor g model Product 'name:string!' --models src/app/models
+npx arbor migrate --models src/app/models
 ```
 
 :::note
-`arbor schema` writes `application-record.ts` there and reads your Models from there, and the generators write Models that import it, so both need `--models`. A `package.json` script saves retyping it: `"db:schema": "arbor schema --models src/app/models"`.
+`arbor migrate` and `arbor schema` write `application-record.ts` there and read your Models from there, and the generators write Models that import it, so each needs `--models`. A `package.json` script saves retyping it: `"db:migrate": "arbor migrate --models src/app/models"`.
 :::
 
 ## Keeping the schema current
 
-The generators regenerate `src/db/schema.ts` themselves. After writing or editing a migration by hand, or adding or renaming a Model, regenerate it:
+`arbor migrate` regenerates `src/db/schema.ts` after it applies a migration. After adding or renaming a Model, or applying migrations another way, regenerate it from your local database:
 
 ```sh
 npx arbor schema
 ```
 
-- **`--watch`** regenerates it whenever a migration or a Model file changes.
-- **`--check`** fails when the committed schema is out of date. Run it in CI.
+- **`--watch`** regenerates it whenever a Model file changes.
+- **`--check`** fails when the committed schema is out of date. In CI, run `npx arbor migrate --check` instead, which migrates a fresh local database first.

@@ -2,8 +2,40 @@
 title: Upgrading
 description: "Move an app up one release at a time, starting from the release you’re on."
 seo:
-  description: "Upgrade an Arbor app one release at a time, from 0.10 to 0.14: the rename to Arbor, uuid attributes on Postgres, then spaces and plus signs around numbers."
+  description: "Upgrade an Arbor app one release at a time, from 0.10 to 0.16: the rename to Arbor, uuid attributes on Postgres, spaces and plus signs around numbers, then the schema read from your local database."
 ---
+
+## Upgrading from 0.15 to 0.16
+
+In 0.16, `arbor schema` reads your migrated local database instead of applying your migrations in memory, and `arbor migrate` writes the schema once it applies a migration. Upgrade in four steps.
+
+### Migrating your local database first
+
+Run `npx arbor migrate` before `npx arbor schema`. `arbor schema` refuses while your local database has migrations to apply, and names them. On D1, a fresh clone has no local tables until you migrate. If you apply D1 migrations with `wrangler d1 migrations apply --local`, run `npx arbor schema` afterwards.
+
+### Running Postgres locally
+
+On Postgres, `arbor schema` connects to the database your `url` names, so a local server needs to be running. It no longer uses PGlite, so you can remove it:
+
+```sh
+npm uninstall @electric-sql/pglite
+```
+
+Remove `schemaUrl` from `arbor.jsonc` too. A migration can create any extension your local server has, so nothing reads it, and each command notes it until it’s gone.
+
+### Checking the schema in CI
+
+`arbor schema --check` needs a migrated database too. In CI, run `npx arbor migrate --check` in its place. It migrates a fresh local database, then checks the committed schema against it. On D1 that’s the local database Wrangler keeps in `.wrangler/state`, and on Postgres a database service your `url` names.
+
+### Regenerating the schema
+
+The schema no longer names the migration that last changed each table. Its header names the latest migration applied instead. Regenerate it once:
+
+```sh
+npx arbor schema
+```
+
+Until you do, `arbor schema --check` reports it as out of date.
 
 ## Upgrading from 0.13 to 0.14
 

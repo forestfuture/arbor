@@ -81,7 +81,7 @@ The examples use these Models, whose attributes come from their tables through t
 Define each Model by extending `ApplicationRecord`, as `Account` does:
 
 - **The class name names the table,** so `Product` reads and writes `products`. The table’s attributes, primary key, and types come from `src/db/schema.ts`.
-- **[`arbor schema`](./command-line#arbor-schema) writes that file** from your migrations and your Models. Run it after you add a Model or a migration. [`arbor g model`](./generators) runs it for you.
+- **[`arbor schema`](./command-line#arbor-schema) writes that file** from your local database and your Models. [`arbor migrate`](./command-line#arbor-migrate) runs it for you after it applies a migration. Run it yourself after you add a Model.
 - **The first time it runs, it writes `src/models/application-record.ts`.** It’s an ordinary class, and yours to edit. The schema it holds gives each Model its attributes and the binding its queries use. Methods, callbacks, and scopes you write on it are every Model’s; see [Shared behavior](./shared-behavior). It has no table of its own, so you can’t query it.
 - **A subclass shares its parent’s table,** as `FeaturedProduct` does, and inherits a copy of its parent’s attributes, validations, callbacks, scopes, and associations. Declaring more on the child never changes the parent. Single-table inheritance isn’t supported.
 - **You can still set `static primaryKey`,** as long as it names an attribute.

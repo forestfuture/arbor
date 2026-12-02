@@ -114,7 +114,7 @@ It reads each table’s columns from your local database, once [`arbor migrate`]
 
 | Option               |                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------ |
-| `--check`            | Write nothing: fail (exit 1) if the schema file is out of date. For CI.              |
+| `--check`            | Write nothing: fail (exit 1) if the schema file is out of date.                      |
 | `--watch`            | Regenerate whenever a Model file changes.                                            |
 | `--out <file>`       | Write the schema here instead. With several databases, a folder for one file each.   |
 | `--migrations <dir>` | Look for pending migrations here instead of the config’s folder (one database only). |
@@ -180,6 +180,8 @@ npx arbor migrate
 ```
 
 Then it writes `src/db/schema.ts` from the migrated database, as [`arbor schema`](#arbor-schema) does, so your types follow your database. It writes the schema of each database it applied a migration to, and leaves the others as they are. It doesn’t write one after `--remote`.
+
+In CI, run `npx arbor migrate --check` on a fresh local database. It migrates it, then checks the committed schema against it instead of writing it, and exits 1 when it’s out of date. On Postgres, CI needs a database service for your `url`.
 
 With several databases, it migrates each one in turn. It goes in the order `arbor.jsonc` names them and stops at the first that fails. It skips a database set to `"migrate": false`. With `--remote`, it asks you to type each database’s name before it migrates any.
 

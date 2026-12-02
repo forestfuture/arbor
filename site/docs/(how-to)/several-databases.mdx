@@ -27,13 +27,13 @@ Wrangler applies a folder’s migrations to one database, so each needs its own 
 
 ## Generating a schema for each
 
-Generate the schemas as usual:
+Migrate them as usual:
 
 ```sh
-npx arbor schema
+npx arbor migrate
 ```
 
-With several databases, it writes one of each per binding:
+It migrates each local database, then writes its schema. With several databases, it writes one schema and one base class per binding:
 
 | Binding | Schema           | Base class                                   |
 | ------- | ---------------- | -------------------------------------------- |
@@ -176,7 +176,7 @@ npx arbor console --database LOGS
 
 ## Using databases on different adapters
 
-One project can keep some of its tables on D1 and others on Postgres. First install `pg` and PGlite, as [PostgreSQL](./postgresql) describes.
+One project can keep some of its tables on D1 and others on Postgres. First install `pg`, as [PostgreSQL](./postgresql) describes.
 
 Name each database’s adapter in `arbor.jsonc`, and give the Postgres one its own migrations folder:
 
@@ -201,7 +201,7 @@ To add your Hyperdrive bindings to a file that names only D1 databases, run `ini
 npx arbor init --adapter postgresql
 ```
 
-`npx arbor schema` reads each database with its own adapter. `src/db/DB.ts` imports `d1`, and `src/db/HYPERDRIVE.ts` imports `postgresql`. Build each Model on its database’s base class:
+`npx arbor migrate` and `npx arbor schema` read each database with its own adapter. `src/db/DB.ts` imports `d1`, and `src/db/HYPERDRIVE.ts` imports `postgresql`. Build each Model on its database’s base class:
 
 ```ts
 import { HyperdriveRecord } from "./hyperdrive-record";
@@ -232,7 +232,7 @@ When another app owns a database’s migrations, set `"migrate": false` on its e
 ```
 
 - `npx arbor migrate` leaves `LOGS` alone, and `npx arbor migrate --database LOGS` is refused.
-- `npx arbor schema`, the generators, and the console still use it.
+- `npx arbor schema`, the generators, and the console still use it. `arbor schema` reads it as your local copy has it, so migrate that with the app that owns it.
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 

@@ -20,7 +20,7 @@ Options for init:
                       with the file there, adds that adapter's databases
 
 Options for schema:
-  --check             Fail if the generated schema is out of date (for CI)
+  --check             Fail if the generated schema is out of date (CI runs migrate --check)
   --watch             Regenerate whenever a Model file changes
   --out <file>        Write here instead (a folder, with several databases)
   --migrations <dir>  Look for pending migrations here instead

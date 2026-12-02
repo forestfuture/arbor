@@ -107,7 +107,7 @@ A survey with no answer is invalid too, unless you declare `validate: { allowNul
 <include>/_excerpts/pages/enums/examples/generated-on.mdx</include>
 
 - The attribute’s type is `"open" | "done"`, assigning any other value throws `TypeError`, and `enumValues` works as for any enum.
-- `enum: true` keeps the database’s names, so a name a later migration adds gets its methods the next time you run `arbor schema`.
+- `enum: true` keeps the database’s names, so a name a later migration adds gets its methods the next time `arbor migrate` writes the schema.
 - A `scopes: false` or `instanceMethods: false` beside it still leaves those out, and `scopes: true` or `instanceMethods: true` alone turns on one kind. Names that clash only matter once their methods are on, and you fix them as in [Keeping names apart](#keeping-names-apart).
 - To keep the column a plain string, override it with `enum: false`. A list of your own, such as `enum: ["open", "done", "archived"]`, replaces the database’s, with its methods on.
 

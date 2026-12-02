@@ -24,15 +24,16 @@ Drizzle writes its migrations to `drizzle/`, its `out` setting. Tell Wrangler wh
 }
 ```
 
-Drizzle’s own schema often lives at `src/db/schema.ts` or in `src/db/schema/`, where Arbor writes its schema by default. Generate Arbor’s elsewhere:
+Drizzle’s own schema often lives at `src/db/schema.ts` or in `src/db/schema/`, where Arbor writes its schema by default. Apply your migrations to your local database, then generate Arbor’s schema elsewhere:
 
 ```sh
+npx arbor migrate --out src/db/arbor.ts
 npx arbor schema --out src/db/arbor.ts
 ```
 
 If `src/models/application-record.ts` already exists, point it at the new file with `import { tables } from "../db/arbor";`. A new one imports it already.
 
-Pass `--out` to every later `schema` and `g` command, or keep it in a `package.json` script.
+Pass `--out` to every later `migrate`, `schema`, and `g` command, or keep it in a `package.json` script.
 
 :::note
 Without `--out`, Arbor refuses to write over a file it didn’t write, or beside a folder of the same name, so Drizzle’s schema is safe.
@@ -40,7 +41,7 @@ Without `--out`, Arbor refuses to write over a file it didn’t write, or beside
 
 ## Using Prisma’s migrations
 
-With D1, Prisma’s migrations are usually Wrangler’s own: files in `migrations/`, written by `prisma migrate diff`. `npx arbor schema` reads them as they are.
+With D1, Prisma’s migrations are usually Wrangler’s own: files in `migrations/`, written by `prisma migrate diff`. `npx arbor migrate` applies them as they are.
 
 Prisma names tables after its models, such as `User`, and columns in camelCase, such as `createdAt`. Arbor keeps both names, so the Model sets its table, `static override table = "User"`, and has attributes such as `createdAt`.
 

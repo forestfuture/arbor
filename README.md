@@ -64,7 +64,7 @@ npx arbor migrate
 npx arbor console # try your Models against the local database
 ```
 
-Along with the migrations, it writes `src/db/schema.ts` (every table’s columns, generated from the migrations, like Rails’ `schema.rb`) and your app’s `ApplicationRecord`.
+Along with the migrations, it writes `src/db/schema.ts` (every table’s columns, read from the migrated local database, like Rails’ `schema.rb`) and your app’s `ApplicationRecord`.
 
 ### 3. Add behavior
 
