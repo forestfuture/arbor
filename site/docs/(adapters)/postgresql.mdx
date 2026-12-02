@@ -64,7 +64,7 @@ const db = connect(pool);
 
 Wrap each request in `withDatabase(db, …)`. A Pool built from the variable’s connection string then serves your Models in place of the library’s own.
 
-Opening a client from a binding or a connection string waits up to 10 seconds for Postgres to answer. After that, the query fails with `Error: timeout expired`. Each query waiting for that client tries again, and can wait as long. To change the limit, set `connect_timeout` to a number of seconds:
+Opening a client from a binding or a connection string waits up to 10 seconds for Postgres to answer. After that, the query fails with `Error: timeout expired`. Each query waiting for that client tries again, and can wait as long. On Node, the binding’s own pool holds 10 clients. A query that waits as long for one of them to be free fails with `Error: timeout exceeded when trying to connect`. To change the limit, set `connect_timeout` to a number of seconds:
 
 ```ts
 import { connect } from "@forestfuture/arbor/postgresql";
