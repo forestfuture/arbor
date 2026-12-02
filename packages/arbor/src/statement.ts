@@ -198,7 +198,7 @@ export function insertStatement<Row>(
   const updated = given.filter((name) => clashKeeps(model, name, matched) === undefined);
   const resolved =
     conflict?.kind === "update" ? resolvedUpdate(conflict, { updated, names, method }) : conflict;
-  const compiled = compileInsertRows(executor.dialect, model, {
+  const compiled = compileInsertRows(executor.adapter, model, {
     names,
     rows: values,
     conflict: resolved,

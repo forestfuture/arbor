@@ -9,6 +9,8 @@ export const d1Adapter: Adapter = {
   dialect: sqlite,
   writer: new SqliteWriter(),
   maxBoundValues: 100,
+  // D1 caps a string or BLOB at 2,000,000 bytes, a bound one too (#392).
+  maxValueBytes: 2_000_000,
   constraintFailure,
   missingTable,
   refusal: outsideRequest,
