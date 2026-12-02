@@ -23,7 +23,8 @@ overrides:
   "zod@>=4 <4.6.6": ^4.6.6
   "postcss-selector-parser@<7.1.6": ^7.1.6
 allowBuilds:
-  better-sqlite3: true
+  # better-sqlite3 ships a prebuilt binary for each platform, and builds nothing (#693).
+  better-sqlite3: false
   esbuild: true
   workerd: true
 # New releases wait a week (10080 minutes), as Dependabot's cooldown in .github/dependabot.yml does
