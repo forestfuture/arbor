@@ -5,7 +5,8 @@ import { existingFile } from "./file.ts";
 /**
  * The chosen database's file, as the project's `connect` takes it, with the entry's driver when it
  * names one, so values bind as they do in the app; or why it can't be opened. A missing file is
- * refused, not created empty. The library keeps the file open for the life of the process.
+ * refused, not created empty. The binding's variable holds its path while the console runs. The
+ * library keeps the file open for the life of the process.
  */
 export async function openDatabase(chosen: ChosenDatabase): Promise<OpenBinding | string> {
   const file = existingFile(chosen);
@@ -13,6 +14,7 @@ export async function openDatabase(chosen: ChosenDatabase): Promise<OpenBinding 
   const { driver } = chosen.entry;
   return {
     binding: file.path,
+    variable: file.path,
     ...(typeof driver === "string" && { connectOptions: { driver } }),
     description: `Local database ${chosen.binding} (${file.shown})`,
     dispose: async () => {},
