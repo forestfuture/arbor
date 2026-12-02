@@ -40,6 +40,16 @@ describe("connect", () => {
     ]);
   });
 
+  test("opens a file: URL with mode=memory in memory, never sharing the file's connection", async () => {
+    await connect(file.path).model(User).count();
+
+    await expect(
+      connect(`${pathToFileURL(file.path).href}?mode=memory`)
+        .model(User)
+        .count(),
+    ).rejects.toThrow(/no such table/);
+  });
+
   test("takes a handle the app opened, keeping its settings", async () => {
     const handle = new DatabaseSync(join(file.folder, "handle.sqlite3"));
     handle.exec(usersTable);

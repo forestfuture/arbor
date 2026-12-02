@@ -85,17 +85,33 @@ const isInMemory = (source: string) => source === ":memory:" || source === "";
 export function pathOf(source: string): string | undefined {
   if (isInMemory(source)) return undefined;
   const file = fileOf(source);
-  if (file === "" || file.endsWith(":memory:")) return undefined;
+  if (file === undefined || file.endsWith(":memory:")) return undefined;
   return realFile(file);
 }
 
-/** The file a path or `file:` URL names: a URL with no `//` holds a path, relative or not. */
-function fileOf(source: string): string {
+/** A `file:` URL's query that opens it in memory, whatever its path. */
+const inMemoryQuery = /(?:^|&)(?:mode=memory|vfs=memdb)(?:&|$)/;
+
+/**
+ * The file a path or `file:` URL names, or undefined when SQLite opens it in memory or as a
+ * temporary file. A URL with no `//` holds a path, relative or not.
+ */
+function fileOf(source: string): string | undefined {
   const path = builtin<PathModule>("node:path");
   if (!source.startsWith("file:")) return path.resolve(source);
-  const named = source.slice("file:".length).split(/[?#]/)[0]!;
+  const [named = "", query = ""] = source.slice("file:".length).split("#")[0]!.split("?");
+  if (named === "" || inMemoryQuery.test(query)) return undefined;
   if (named.startsWith("//")) return builtin<UrlModule>("node:url").fileURLToPath(`file:${named}`);
-  return path.resolve(decodeURIComponent(named));
+  return path.resolve(decoded(named));
+}
+
+/** `text` with its percent escapes decoded, or as it is when one is malformed, as SQLite reads it. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
 }
 
 /** `file` with its links followed, or its folder's when the file isn't there yet. */
