@@ -1,16 +1,5 @@
-// Finds a migration's own transaction control (BEGIN, COMMIT, ROLLBACK, …), which would end the transaction the command runs it in.
-
-/** Where a `--` comment starting at `index` ends: at the end of its line. */
-function lineEnd(sql: string, index: number): number {
-  const end = sql.indexOf("\n", index);
-  return end < 0 ? sql.length : end;
-}
-
-/** Where a `/* … *\/` comment starting at `index` ends. */
-function blockEnd(sql: string, index: number): number {
-  const end = sql.indexOf("*/", index + 2);
-  return end < 0 ? sql.length : end + 2;
-}
+// Finds a PostgreSQL migration's own transaction control (BEGIN, COMMIT, ROLLBACK, …), which would end the transaction the command runs it in.
+import { blanked } from "@forestfuture/arbor/cli";
 
 /** Just past a quoted string or name starting at `index`: `''` doubles a quote, and `E'…'` escapes. */
 function quoteEnd(sql: string, index: number, escapes: boolean): number {
@@ -37,26 +26,12 @@ function dollarEnd(sql: string, index: number): number {
 const isEscapeString = (sql: string, index: number) =>
   /[eE]/.test(sql[index - 1] ?? "") && !/\w/.test(sql[index - 2] ?? "");
 
-/** Where the quoted or commented text starting at `index` ends, or `index` when none starts there. */
-function skipped(sql: string, index: number): number {
-  if (sql.startsWith("--", index)) return lineEnd(sql, index);
-  if (sql.startsWith("/*", index)) return blockEnd(sql, index);
+/** Where the quoted text or body starting at `index` ends, or `index` when none starts there. */
+function quotedEnd(sql: string, index: number): number {
   const char = sql[index];
   if (char === "'") return quoteEnd(sql, index, isEscapeString(sql, index));
   if (char === '"') return quoteEnd(sql, index, false);
   return char === "$" ? dollarEnd(sql, index) : index;
-}
-
-/** The SQL with what can't start a statement blanked out: strings, quoted names, comments, bodies. */
-function blanked(sql: string): string {
-  let out = "";
-  let index = 0;
-  while (index < sql.length) {
-    const end = skipped(sql, index);
-    out += end > index ? " " : sql[index];
-    index = Math.max(end, index + 1);
-  }
-  return out;
 }
 
 /** A statement that starts, ends or aborts a transaction; a savepoint nests inside one, so it's left out. */
@@ -69,22 +44,9 @@ const control =
  * comments and function bodies (a plpgsql `BEGIN … END`) don't count.
  */
 export function transactionControl(sql: string): string | undefined {
-  for (const statement of blanked(sql).split(";")) {
+  for (const statement of blanked(sql, quotedEnd).split(";")) {
     const found = control.exec(statement.trim())?.[1];
     if (found !== undefined) return found.toUpperCase().replaceAll(/\s+/g, " ");
-  }
-  return undefined;
-}
-
-/** Why `migrate` (and the schema, which refuses what it does) won't take these migrations, if it won't. */
-export function ownTransactions(
-  migrations: readonly { name: string; sql: string }[],
-): string | undefined {
-  for (const { name, sql } of migrations) {
-    const found = transactionControl(sql);
-    if (found !== undefined) {
-      return `${name} has its own ${found}; leave out BEGIN, COMMIT and ROLLBACK, since migrate runs each migration in a transaction of its own`;
-    }
   }
   return undefined;
 }
