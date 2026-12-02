@@ -11,14 +11,17 @@ export type BindingPlace = "worker" | "process";
  * Finds a Model's database by its binding. Inside a Worker, the binding is read from
  * `cloudflare:workers`' `env`; outside one, from `process.env` when the adapter reads it. A request
  * database opened from the binding's value serves; otherwise the binding's own, opened on its
- * first query and kept per key for the life of the process. With no binding to read, the only
+ * first query and kept for the life of the process (or of its binding). With no binding to read, the only
  * request database on the adapter serves. An adapter subclasses it with what differs: how a value
  * and a Database are keyed, how a binding's own Database opens, and how its docs say to connect.
  */
 export abstract class DatabaseLookup<Key> {
   /** The Worker's env, read once: the Worker's, the same for every request (ADR-0003). */
   #env: Promise<WorkersEnv | undefined> | undefined;
-  /** Each binding's own Database, by key: a key that's an object by the object, so it goes with it. */
+  /**
+   * Each binding's own Database: one whose value is an object (a D1 or Hyperdrive binding) kept by
+   * that object, so it goes when the binding does; one whose value is a string, by its key.
+   */
   readonly #byObject = new WeakMap<object, AnyDatabase>();
   readonly #byValue = new Map<Key, AnyDatabase>();
 
@@ -86,13 +89,13 @@ export abstract class DatabaseLookup<Key> {
   }
 
   #own(value: unknown, key: Key, place: BindingPlace, binding: string): AnyDatabase {
-    const isObject = typeof key === "object" && key !== null;
-    let db = isObject ? this.#byObject.get(key as object) : this.#byValue.get(key);
+    const object = typeof value === "object" && value !== null ? value : undefined;
+    let db = object === undefined ? this.#byValue.get(key) : this.#byObject.get(object);
     if (db === undefined) {
       db = this.open(value, key, place);
       db[databaseExecutor].setOrigin({ binding });
-      if (isObject) this.#byObject.set(key as object, db);
-      else this.#byValue.set(key, db);
+      if (object === undefined) this.#byValue.set(key, db);
+      else this.#byObject.set(object, db);
     }
     return db;
   }
