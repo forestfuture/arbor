@@ -68,6 +68,16 @@ export default defineConfig({
         },
       },
       {
+        // The same suite through the /sqlite entry on its other driver, better-sqlite3 (#693).
+        extends: true,
+        test: {
+          name: "conformance:better-sqlite3",
+          include: ["tests/conformance/**/*.test.ts"],
+          setupFiles: ["tests/support/conformance-setup.ts"],
+          provide: { adapter: "better-sqlite3" },
+        },
+      },
+      {
         // The /sqlite entry's own tests: what only it does, on SQLite files.
         extends: true,
         test: { name: "integration:sqlite", include: ["tests/integration/sqlite/**/*.test.ts"] },
