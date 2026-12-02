@@ -59,9 +59,9 @@ export function schemaAdapterOf(
   adapter: Pick<CliAdapter, "name" | "factorySettings">,
   entry: Record<string, unknown> = {},
 ): SchemaSource["adapter"] {
-  const settings = adapter.factorySettings?.(entry) ?? {};
+  const factorySettings = adapter.factorySettings?.(entry) ?? {};
   const imported = { factory: adapter.name, from: adapterEntry(adapter) };
-  return Object.keys(settings).length === 0 ? imported : { ...imported, settings };
+  return Object.keys(factorySettings).length === 0 ? imported : { ...imported, factorySettings };
 }
 
 /** What a database's schema is rendered from: its adapter, tables and binding, and the Models found. */

@@ -96,12 +96,12 @@ export interface ListedModel {
 interface SchemaAdapter {
   factory: string;
   from: string;
-  settings?: Readonly<Record<string, string>>;
+  factorySettings?: Readonly<Record<string, string>>;
 }
 
 /** The factory's call: its binding, then what else its database's entry gives it. */
-function factorySource({ factory, settings = {} }: SchemaAdapter, binding: string): string {
-  const entries = Object.entries({ binding, ...settings }).map(
+function factorySource({ factory, factorySettings = {} }: SchemaAdapter, binding: string): string {
+  const entries = Object.entries({ binding, ...factorySettings }).map(
     ([key, value]) => `${keySource(key)}: ${stringLiteral(value)}`,
   );
   return `${factory}({ ${entries.join(", ")} })`;
