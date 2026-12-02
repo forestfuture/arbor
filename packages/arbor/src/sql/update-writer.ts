@@ -16,10 +16,10 @@ export function writeDelete(writer: SqlWriter, { table, target }: Delete, out: O
 }
 
 /**
- * A value only a write sets: a counter's new value, a NULL counting as 0, or how many rows a
- * counted removal removed.
+ * A counter's value, which only a write sets: its new value, a NULL counting as 0, or how many
+ * rows a counted removal removed, which its counters are taken down by.
  */
-export function writeWrittenValue(
+export function writeCounterValue(
   writer: SqlWriter,
   value: Counter | RemovedCount,
   out: Out,
