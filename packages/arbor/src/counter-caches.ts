@@ -1,8 +1,16 @@
 // Counter caches (#61): a belongsTo's `counterCache`, kept up to date by statements written in the same atomic batch as its record's insert, update or delete, and checking it and a hasMany's.
 import { associationsOf } from "./association-fields.ts";
 import type { AssociationDefinition } from "./associations.ts";
-import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
+import { attributeFor, noMatch } from "./attribute.ts";
 import { type Compiled, type CompiledSql, linkedKeyOf } from "./compiler.ts";
+import {
+  asText,
+  changeBy,
+  compileCountersChange,
+  keyed,
+  type SqlPart,
+  typeCondition,
+} from "./counter-sql.ts";
 import type { StatementResult } from "./driver.ts";
 import { valueMark } from "./dialect.ts";
 import { isDestroyedThrough } from "./destroyed-through.ts";
@@ -427,71 +435,7 @@ function linkedForeignKey(
   return writer.expr(linkedKeyOf(key, attributeFor(target, targetKey)), { params: [] });
 }
 
-/** A link's side as text, as SQL: a text attribute's quoted column as it is, any other's cast (#596). */
-const asText = ({ column, attribute }: { column: string; attribute: Attribute }) =>
-  attribute.storedType === "string" ? column : `CAST(${column} AS TEXT)`;
-
-/** A target's key, `= ?` with `key` bound as the counter's target key. */
-export function keyed({ target, targetKey }: CounterCache, key: unknown): SqlPart {
-  const params: unknown[] = [];
-  attributeFor(target, targetKey).bind(params, key);
-  return { sql: valueMark, params };
-}
-
-/** A part of a statement: its SQL text and the values it binds, in order. */
-export interface SqlPart {
-  sql: string;
-  params: unknown[];
-}
-
-/** `+ ?`, with `by` bound as the counter's value: hidden from `onQuery` if it's filtered. */
-function changeBy({ target, attribute }: CounterCache, by: number): SqlPart {
-  const params: unknown[] = [];
-  attributeFor(target, attribute).bindCells(params, by);
-  return { sql: `+ ${valueMark}`, params };
-}
-
-/**
- * `UPDATE … SET counter = COALESCE(counter, 0) <change> WHERE key = <key>`: `change` an operator
- * and its operand (`+ ?`), `key` the target's key or a subquery finding it.
- */
+/** `compileCountersChange` for one counter. */
 function compileCounterChange(counter: CounterCache, change: SqlPart, key: SqlPart): CompiledSql {
   return compileCountersChange([counter], change, key);
-}
-
-/**
- * `compileCounterChange` for several counters of one target, found by one key (compared as text
- * when `asTextKey`, for a mixed-type link, #596), each changed by `change`, in one UPDATE: Postgres changes a row once in one statement, so two UPDATEs of it in
- * one would keep only one change.
- */
-export function compileCountersChange(
-  counters: readonly CounterCache[],
-  change: SqlPart,
-  key: SqlPart,
-  asTextKey = false,
-): CompiledSql {
-  const { target, targetKey } = counters[0]!;
-  const sets = counters.map(({ attribute }) => {
-    const column = quoteIdentifier(attributeFor(target, attribute).column);
-    return `${column} = COALESCE(${column}, 0) ${change.sql}`;
-  });
-  const keyAttribute = attributeFor(target, targetKey);
-  const column = quoteIdentifier(keyAttribute.column);
-  const keyColumn = asTextKey ? asText({ column, attribute: keyAttribute }) : column;
-  return {
-    sql: `UPDATE ${quoteIdentifier(target.table)} SET ${sets.join(", ")} WHERE ${keyColumn} = ${key.sql}`,
-    params: [...counters.flatMap(() => change.params), ...key.params],
-    model: target,
-  };
-}
-
-/** `type = ?`: a polymorphic row's type naming the counter's target, its value bound. */
-function typeCondition(
-  owner: ModelClass,
-  { attribute, value }: NonNullable<CounterCache["type"]>,
-  params: unknown[],
-): string {
-  const type = attributeFor(owner, attribute);
-  type.bind(params, value);
-  return `${quoteIdentifier(type.column)} = ${valueMark}`;
 }

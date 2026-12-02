@@ -2,14 +2,8 @@
 import { attributeFor } from "./attribute.ts";
 import { compileCount, isCompiledSql } from "./compiler.ts";
 import { touchAssignments } from "./counters.ts";
-import {
-  addToCount,
-  compileCountersChange,
-  countersOf,
-  keyed,
-  type CounterCache,
-  type SqlPart,
-} from "./counter-caches.ts";
+import { addToCount, countersOf, type CounterCache } from "./counter-caches.ts";
+import { compileCountersChange, keyed, type SqlPart } from "./counter-sql.ts";
 import { valueMark } from "./dialect.ts";
 import { modelOf, type Model, type ModelClass, type QueryableClass } from "./model.ts";
 import { quoteIdentifier } from "./sql/quote.ts";
