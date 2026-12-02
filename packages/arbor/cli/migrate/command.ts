@@ -20,6 +20,8 @@ export interface MigrateOptions extends Omit<ProjectOptions, "migrations"> {
   database?: string;
   /** The real database, after its name is typed, instead of the local one. */
   remote?: boolean;
+  /** Check each schema instead of writing it, once migrated: 1 when one is out of date (for CI). */
+  check?: boolean;
   /** Don't ask first (with `remote`). */
   yes?: boolean;
 }
@@ -120,8 +122,8 @@ async function migrateEach(
 }
 
 /**
- * Migrates the local databases, then writes the schema of each one that applied a migration:
- * the first failing code, the schema's when it couldn't be written, or 0.
+ * Migrates the local databases, then writes the schema of each one that applied a migration (or,
+ * with `check`, checks each one's): the first failing code, the schema's, or 0.
  */
 async function migrateLocally(
   project: LoadedProject,
@@ -146,7 +148,8 @@ function refused(why: string, print: (line: string) => void): number {
 
 /**
  * `arbor migrate`: resolves to the exit code, the first failing adapter's when one fails. Locally,
- * it then writes the schema of each database it applied a migration to.
+ * it then writes the schema of each database it applied a migration to, or with `check`, checks
+ * every one it migrated.
  */
 export async function runMigrate(
   options: MigrateOptions,
@@ -154,6 +157,9 @@ export async function runMigrate(
   io: MigrateTerminal = standardIo(),
 ): Promise<number> {
   const cwd = options.cwd ?? process.cwd();
+  if (options.check === true && options.remote === true) {
+    return refused("--check only goes with a local migrate, not --remote", print);
+  }
   const project = await loadForCommand(cwd, options, print);
   if (project === undefined) return 1;
   const databases = databasesFor(project, options);

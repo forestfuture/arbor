@@ -1,4 +1,4 @@
-// After a local `arbor migrate`, writes the schema of each database it applied a migration to, as `arbor schema` does.
+// After a local `arbor migrate`, writes the schema of each database it applied a migration to, as `arbor schema` does, or with `--check` checks each one's.
 import { apply, type Print } from "../plan.ts";
 import type { LoadedProject } from "../project/databases.ts";
 import {
@@ -45,11 +45,12 @@ export async function appliedBefore(
 
 /**
  * Writes the schema of each of these databases that has applied a migration since `before`, as
- * `arbor schema` does, with the Models built on it. Resolves to the exit code.
+ * `arbor schema` does, with the Models built on it; or with `check`, checks every one's, as
+ * `arbor schema --check` does. Resolves to the exit code.
  */
 export async function writeMigratedSchemas(
   loaded: LoadedProject,
-  options: ProjectOptions & { cwd: string },
+  options: ProjectOptions & { cwd: string; check?: boolean },
   before: AppliedBefore,
   print: Print,
 ): Promise<number> {
@@ -58,13 +59,15 @@ export async function writeMigratedSchemas(
     print(project);
     return 1;
   }
-  const changed = project.databases.filter((db) =>
-    appliedOf(db).some((name) => !(before.get(bindingOf(db)) ?? []).includes(name)),
+  const check = options.check === true;
+  const changed = project.databases.filter(
+    (db) =>
+      check || appliedOf(db).some((name) => !(before.get(bindingOf(db)) ?? []).includes(name)),
   );
   if (changed.length === 0) return 0;
   const withChanged = await withModels(
     { ...project, databases: changed },
-    { models: options.models, check: false },
+    { models: options.models, check },
   );
-  return apply(planSchema(withChanged, false), options.cwd, print);
+  return apply(planSchema(withChanged, check), options.cwd, print);
 }
