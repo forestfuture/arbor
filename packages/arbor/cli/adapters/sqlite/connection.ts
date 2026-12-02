@@ -9,8 +9,8 @@ function nodeSqlite(): typeof import("node:sqlite") {
 
 /**
  * The file at `path`, open as the library opens one: waiting up to 5 seconds for another
- * process's lock, in WAL mode, with its foreign keys checked. SQLite creates it when it's missing.
- * Read-only, it's left as it is: its journal mode unchanged, and nothing written.
+ * process's lock, in WAL mode, with its foreign keys checked; SQLite creates it when it's missing.
+ * Read-only, it must be there already, and it's left as it is: its journal mode unchanged.
  */
 export function openFile(path: string, { readOnly = false } = {}): DatabaseSync {
   const database = new (nodeSqlite().DatabaseSync)(path, { readOnly });

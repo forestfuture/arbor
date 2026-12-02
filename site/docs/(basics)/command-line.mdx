@@ -40,10 +40,10 @@ Added LOGS to arbor.jsonc (on d1)
 
 It adds only databases on the adapters the file already uses. To add another adapter’s databases, name it with `--adapter`.
 
-| Option             |                                                                                                                                                                                                                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--adapter <name>` | The adapter, `d1`, `postgresql`, or `sqlite`. SQLite always needs it, and D1 or Postgres need it when your Wrangler config has both bindings, or neither. With the file there, it adds that adapter’s databases. |
-| `--config <file>`  | Write this file, in place of `arbor.jsonc`.                                                                                                                                                                      |
+| Option             |                                                                                                                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--adapter <name>` | The adapter, `d1`, `postgresql`, or `sqlite`. A SQLite entry is added only when it names `sqlite`, and D1 or Postgres need it when your Wrangler config has both bindings, or neither. With the file there, it adds that adapter’s databases. |
+| `--config <file>`  | Write this file, in place of `arbor.jsonc`.                                                                                                                                                                                                   |
 
 With `--adapter postgresql` and no Hyperdrive binding, it writes a `DATABASE_URL` entry, with a guess at your local database’s `url` for you to correct.
 
