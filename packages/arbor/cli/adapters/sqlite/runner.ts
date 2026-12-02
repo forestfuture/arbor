@@ -1,4 +1,4 @@
-// SQLite's part in the core's migration runner: node:sqlite on the file, each migration in `BEGIN IMMEDIATE` … `COMMIT` with its foreign keys checked at the end, and a `TEXT` version column.
+// SQLite's part in the core's migration runner: node:sqlite on the file, each migration in `BEGIN IMMEDIATE` … `COMMIT` with foreign keys off and checked before it commits, and a `TEXT` version column.
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -12,6 +12,20 @@ function rollBack(database: DatabaseSync): void {
   } catch {
     // No transaction was open: node:sqlite before 22.16 can't say so up front.
   }
+}
+
+/**
+ * Throws when a row's foreign key points at nothing, naming the first: with the checks off, a
+ * migration can rebuild a table others reference (create, copy, drop, rename), and this is how
+ * one that leaves a key broken still fails.
+ */
+function checkForeignKeys(database: DatabaseSync): void {
+  const [broken] = database.prepare("PRAGMA foreign_key_check").all();
+  if (broken === undefined) return;
+  const { table, rowid, parent } = broken;
+  throw new Error(
+    `FOREIGN KEY constraint failed: ${String(table)} row ${String(rowid)} references a missing ${String(parent)} row`,
+  );
 }
 
 /** The file as the runner migrates it, through `database`, recording versions in `table`. */
@@ -28,16 +42,19 @@ function migrationTarget(database: DatabaseSync, table: string): MigrationTarget
     columns: async (name) =>
       (await query("SELECT name FROM pragma_table_info(?)", name)).map((row) => String(row.name)),
     // IMMEDIATE takes the write lock first, so a second run waits for this one's migration to end.
-    // Foreign keys are checked at COMMIT, so a table can be rebuilt by create, copy, drop, rename.
     async transaction(body) {
-      database.exec("BEGIN IMMEDIATE");
+      // Off only outside a transaction: inside one, SQLite ignores the setting.
+      database.exec("PRAGMA foreign_keys = OFF");
       try {
-        database.exec("PRAGMA defer_foreign_keys = ON");
+        database.exec("BEGIN IMMEDIATE");
         await body();
+        checkForeignKeys(database);
         database.exec("COMMIT");
       } catch (error) {
         rollBack(database);
         throw error;
+      } finally {
+        database.exec("PRAGMA foreign_keys = ON");
       }
     },
   };

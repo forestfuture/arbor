@@ -256,6 +256,7 @@ Applied 20261108090504_add_sku_to_products.sql
 
 - **Each migration runs in a transaction** with its version, so one that fails is rolled back whole, and the ones after it don’t run. A statement Postgres can’t run in a transaction, such as `CREATE INDEX CONCURRENTLY`, fails.
 - **A second run at the same time is refused on Postgres**, through an advisory lock, so each migration runs once. Run it again once the first is done. On SQLite, each migration’s transaction starts with `BEGIN IMMEDIATE`, so a second run waits up to 5 seconds for the first one’s migration to finish. It then skips what the first one applied.
+- **On SQLite, foreign keys are checked when a migration ends**, so a migration can rebuild a table other tables reference. A migration that leaves a key pointing at nothing fails.
 - **A file whose name doesn’t start with a number** is refused before any migration runs, as are two files with the same number.
 - **A migration with its own `BEGIN`, `COMMIT`, or `ROLLBACK`** is refused too, since it would end the transaction the migration runs in. A function’s or a trigger’s `BEGIN … END` is fine.
 
