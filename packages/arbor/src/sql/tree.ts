@@ -4,6 +4,17 @@ import type { AttributeType } from "../metadata.ts";
 /** A statement's tree. Every node is a plain readonly object with a `kind`. */
 export type SqlTree = Insert | Select | Aggregation | Update | Delete;
 
+/**
+ * A bulk removal (a DELETE, or an UPDATE nullifying a key) and the counter caches it changes
+ * (#61), as one statement: `decrements` take each counter down by the rows it removed
+ * (`RemovedCount`), and the statement returns one row, whose `removed` is how many.
+ */
+export interface CountedRemoval {
+  readonly kind: "countedRemoval";
+  readonly removal: Update | Delete;
+  readonly decrements: readonly Update[];
+}
+
 /** A value in a statement. */
 export type Expr =
   | Param
@@ -17,7 +28,8 @@ export type Expr =
   | Aggregate
   | Literal
   | Subquery
-  | Counter;
+  | Counter
+  | RemovedCount;
 
 /** A value bound apart from the SQL, already stored as its column holds it (and maybe `Filtered`). */
 export interface Param {
@@ -119,6 +131,11 @@ export interface Counter {
   readonly column: string;
   readonly change: "+" | "-";
   readonly by: Expr;
+}
+
+/** How many rows a counted removal removed: what its decrements take away. */
+export interface RemovedCount {
+  readonly kind: "removedCount";
 }
 
 /** What a bulk row's cell is, as far as a writer reading it from JSON needs to know. */
@@ -364,15 +381,15 @@ export interface Ordered {
 export type OrderTerm = Ordered | Raw;
 
 /**
- * `SELECT`: its `columns` (`distinct` ones) from `from`, the rows every one of `where`'s
- * conditions keeps (every row, with none), in `order`, and the `limit` and `offset` that pick
- * them.
+ * `SELECT`: its `columns` (`distinct` ones) from `from` (or, with none, of one row of their own),
+ * the rows every one of `where`'s conditions keeps (every row, with none), in `order`, and the
+ * `limit` and `offset` that pick them.
  */
 export interface Select {
   readonly kind: "select";
   readonly distinct: boolean;
   readonly columns: readonly SelectItem[];
-  readonly from: string;
+  readonly from?: string;
   readonly joins: readonly Join[];
   readonly where: readonly Predicate[];
   readonly groupBy?: GroupBy;

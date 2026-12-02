@@ -2,6 +2,7 @@
 import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
 import type {
   CellType,
+  CountedRemoval,
   GuardedWrite,
   InList,
   JsonRows,
@@ -49,6 +50,24 @@ export class PostgresWriter extends SqlWriter {
     const check = `CASE WHEN NOT EXISTS (SELECT FROM locked) THEN CAST(${this.expr(marker, out)} AS TEXT) END`;
     const guarded = `WITH locked AS (${sql} RETURNING 1) SELECT CAST(${check} AS INTEGER) AS stale`;
     return [{ sql: guarded, params: out.params }];
+  }
+
+  /**
+   * The removal returns a row for each row it removed, which the counters' UPDATEs count, and the
+   * statement selects how many as `removed`: a COUNT sent before it could miss a row another
+   * request commits in between, on a snapshot of its own (#61).
+   */
+  override writeCountedRemoval({ removal, decrements }: CountedRemoval): Written {
+    const [removed, ...counted] = [removal, ...decrements].map((tree) => this.write(tree));
+    const ctes = counted.map(({ sql }, index) => `counted${index} AS (${sql})`);
+    return {
+      sql: `WITH removed AS (${removed!.sql} RETURNING 1), ${ctes.join(", ")} SELECT COUNT(*) AS removed FROM removed`,
+      params: [removed!, ...counted].flatMap(({ params }) => params),
+    };
+  }
+
+  override removedCount(): string {
+    return "(SELECT COUNT(*) FROM removed)";
   }
 
   override linkedKey({ key, keyColumn, linked }: LinkedKey, out: Out): string {

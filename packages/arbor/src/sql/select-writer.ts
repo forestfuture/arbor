@@ -20,7 +20,7 @@ import type {
 export function writeSelect(writer: SqlWriter, select: Select, out: Out): string {
   const columns = select.columns.map((item) => writeItem(writer, item, out)).join(", ");
   let sql = `SELECT ${select.distinct ? "DISTINCT " : ""}${columns}`;
-  sql += ` FROM ${writer.quote(select.from)}`;
+  if (select.from !== undefined) sql += ` FROM ${writer.quote(select.from)}`;
   sql += select.joins.map((join) => writeJoin(writer, join, out)).join("");
   if (select.where.length > 0) {
     sql += ` WHERE ${select.where.map((predicate) => writer.predicate(predicate, out)).join(" AND ")}`;

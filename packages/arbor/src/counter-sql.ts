@@ -1,48 +1,10 @@
 // The counter cache's statements that a belongsTo's side and a hasMany owner's side share (#61): the UPDATE that changes counters on a target found by its key, and the parts it's built from, as SQL trees.
 import { attributeFor } from "./attribute.ts";
-import { type CompiledSql, type CompiledTree, textOf } from "./compiler.ts";
+import { type CompiledTree, textOf } from "./compiler.ts";
 import { columnHolds } from "./condition-values.ts";
 import type { CounterCache } from "./counter-caches.ts";
-import { valueMark } from "./dialect.ts";
 import type { ModelClass } from "./model.ts";
-import { quoteIdentifier } from "./sql/quote.ts";
 import { type Compare, type Expr, param, type Predicate, type Update } from "./sql/tree.ts";
-
-/** A part of a statement: its SQL text and the values it binds, in order. */
-export interface SqlPart {
-  sql: string;
-  params: unknown[];
-}
-
-/** A target's key, `= ?` with `key` bound as the counter's target key. */
-export function keyedSql({ target, targetKey }: CounterCache, key: unknown): SqlPart {
-  const params: unknown[] = [];
-  attributeFor(target, targetKey).bind(params, key);
-  return { sql: valueMark, params };
-}
-
-/**
- * `UPDATE … SET counter = COALESCE(counter, 0) <change> WHERE key = <key>` for several counters
- * of one target, found by one key, each changed by `change` (an operator and its operand), in
- * one UPDATE, as SQL: what a bulk removal's counters are still written as.
- */
-export function compileCountersChangeSql(
-  counters: readonly CounterCache[],
-  change: SqlPart,
-  key: SqlPart,
-): CompiledSql {
-  const { target, targetKey } = counters[0]!;
-  const sets = counters.map(({ attribute }) => {
-    const column = quoteIdentifier(attributeFor(target, attribute).column);
-    return `${column} = COALESCE(${column}, 0) ${change.sql}`;
-  });
-  const column = quoteIdentifier(attributeFor(target, targetKey).column);
-  return {
-    sql: `UPDATE ${quoteIdentifier(target.table)} SET ${sets.join(", ")} WHERE ${column} = ${key.sql}`,
-    params: [...counters.flatMap(() => change.params), ...key.params],
-    model: target,
-  };
-}
 
 /** How a counter changes: up or down, by a value. */
 export interface CounterChange {

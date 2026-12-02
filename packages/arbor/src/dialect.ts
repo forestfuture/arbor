@@ -8,10 +8,7 @@ import type { CompiledSql } from "./compiler.ts";
  */
 export const valueMark = "\u0000";
 
-/**
- * What a database needs in its own form that its writer doesn't write yet: its placeholders, its
- * byte limit, and its counted removal.
- */
+/** What a database needs in its own form that its writer doesn't write yet: its placeholders and its byte limit. */
 export interface Dialect {
   /** The placeholder for the `index`th bound value, from 1: `?`, or `$1`. */
   placeholder(index: number): string;
@@ -20,17 +17,6 @@ export interface Dialect {
    * rows would pass it is sent as several statements, in one atomic batch (#392).
    */
   maxValueBytes?: number;
-  /**
-   * A bulk removal (a DELETE, or an UPDATE nullifying a key) and the counter caches it changes
-   * (#61), as one statement: `decrements` writes the counters' UPDATEs, given SQL counting the rows
-   * removed, and the statement returns one row, whose `removed` is how many. Without it, the
-   * counters are taken down by a COUNT sent just before the removal: exact where writes run one
-   * at a time.
-   */
-  countedRemoval?(
-    removal: CompiledSql,
-    decrements: (removed: string) => readonly CompiledSql[],
-  ): CompiledSql;
 }
 
 /** `compiled` with each `valueMark` written as `dialect`'s placeholder: the SQL as it's sent. */
