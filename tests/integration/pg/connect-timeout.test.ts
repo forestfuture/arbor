@@ -92,6 +92,22 @@ describe("a query to a host that never answers (#292)", () => {
     expect(await sent.outcome).toMatchObject(timedOut);
   });
 
+  test("a query waiting for a free client of a binding's own pool fails with the pool's own error", async () => {
+    vi.stubEnv("TIMEOUT_DATABASE_URL", host.url("?connect_timeout=3"));
+    onTestFinished(() => void vi.unstubAllEnvs());
+    // pg's pool opens 10 clients at most; the eleventh query waits for one of them.
+    const opening = Array.from({ length: 10 }, () => watch(Member.count()));
+    const waiting = watch(Member.count());
+    await host.reached;
+
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(await opening[0]!.outcome).toMatchObject(timedOut);
+    expect(await waiting.outcome).toMatchObject({
+      message: "timeout exceeded when trying to connect",
+    });
+  });
+
   test.each([
     ["with connect_timeout=0", "?connect_timeout=0"],
     ["with a negative connect_timeout", "?connect_timeout=-5"],

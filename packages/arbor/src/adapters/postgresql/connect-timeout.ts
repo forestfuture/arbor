@@ -87,9 +87,14 @@ export function openClient(
 /**
  * What `open` opens, where `pg` gives up after `timeoutMs` (0: never). An open that took that
  * long fails with libpq's `timeout expired`, `pg`'s own error as its cause, on Workers too, where
- * `pg` reports it as a dropped connection.
+ * `pg` reports it as a dropped connection. An error `isOpenFailure` says wasn't the open's, such
+ * as a pool's for a wait for a free client, keeps its own message.
  */
-export async function openedWithin<T>(open: () => Promise<T>, timeoutMs: number): Promise<T> {
+export async function openedWithin<T>(
+  open: () => Promise<T>,
+  timeoutMs: number,
+  isOpenFailure: (error: unknown) => boolean = () => true,
+): Promise<T> {
   if (timeoutMs === 0) return open();
   let expired = false;
   // Started before `pg`'s, with the same delay, so it has fired by the time `pg` gives up.
@@ -97,7 +102,7 @@ export async function openedWithin<T>(open: () => Promise<T>, timeoutMs: number)
   try {
     return await open();
   } catch (error) {
-    throw expired ? new Error("timeout expired", { cause: error }) : error;
+    throw expired && isOpenFailure(error) ? new Error("timeout expired", { cause: error }) : error;
   } finally {
     clearTimeout(timer);
   }
