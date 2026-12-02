@@ -67,7 +67,7 @@ const built = Object.fromEntries(
     .map((file) => [file, readFileSync(new URL(file, dist), "utf8")]),
 );
 for (const [file, text] of Object.entries(built)) {
-  if (/class PGlite\b|class Client extends/.test(text)) fail(`${file} bundles PGlite or pg`);
+  if (/class Client extends/.test(text)) fail(`${file} bundles pg`);
 }
 /** The packages a file imports by name, with those of every chunk it imports, and theirs. */
 function packagesOf(file, seen = new Set()) {
@@ -88,7 +88,7 @@ if (outside("postgresql.mjs").join() !== "pg") {
 const manifest = JSON.parse(
   readFileSync(new URL("../packages/arbor/package.json", import.meta.url), "utf8"),
 );
-for (const driver of ["pg", "@electric-sql/pglite"]) {
+for (const driver of ["pg"]) {
   if (
     manifest.peerDependenciesMeta?.[driver]?.optional !== true ||
     driver in (manifest.dependencies ?? {})
@@ -96,7 +96,7 @@ for (const driver of ["pg", "@electric-sql/pglite"]) {
     fail(`${driver} isn't an optional peer dependency`);
 }
 console.log(
-  "The adapters bundle no driver: pg and PGlite are optional peers, and only the PostgreSQL entry imports pg",
+  "The adapters bundle no driver: pg is an optional peer, and only the PostgreSQL entry imports it",
 );
 
 // An agent reads llms-full.txt as one file, away from the site, so a link to another page can't be
