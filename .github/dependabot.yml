@@ -33,8 +33,9 @@ updates:
       # release-age excludes in pnpm-workspace.yaml. A bump of vite-plus alone fails to type-check
       # (#157); docs/agents/dependencies.md has the steps.
       - dependency-name: "vite-plus"
-      # Pinned to the vitest that vite-plus bundles: vp refuses to run coverage on any other
-      # (#153). It moves with vite-plus, not on its own.
+      # The vitest that vite-plus bundles, in the catalog: vp refuses to run coverage on any other
+      # (#153). They move with vite-plus, not on their own.
+      - dependency-name: "vitest"
       - dependency-name: "@vitest/coverage-v8"
       # The types follow the Node the repo runs (.node-version), so only its minors and patches.
       - dependency-name: "@types/node"
