@@ -29,7 +29,7 @@ function checkForeignKeys(database: DatabaseSync): void {
 }
 
 /** The file as the runner migrates it, through `database`, recording versions in `table`. */
-function migrationTarget(database: DatabaseSync, table: string): MigrationTarget {
+export function migrationTarget(database: DatabaseSync, table: string): MigrationTarget {
   const query = queryOn(database);
   return {
     table,

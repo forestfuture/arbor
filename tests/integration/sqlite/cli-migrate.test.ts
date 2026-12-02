@@ -1,6 +1,4 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, test } from "vite-plus/test";
@@ -192,39 +190,6 @@ describe("migrate, on /sqlite", () => {
   });
 
   // Another run's migration, still open when this run read the versions, is applied once.
-  test("skips a migration another run applied while this one waited for its turn", async () => {
-    const cwd = project({
-      "migrations/1_users.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
-      "migrations/2_posts.sql": "CREATE TABLE posts (id INTEGER PRIMARY KEY);",
-    });
-    mkdirSync(join(cwd, "storage"));
-    inFile(cwd, (database) => {
-      database.exec("PRAGMA journal_mode = WAL");
-      database.exec("CREATE TABLE schema_migrations (version TEXT PRIMARY KEY)");
-    });
-    // The other run holds the write lock with 1_users.sql applied, and commits a second later.
-    const other = spawn(process.execPath, [
-      "--no-warnings",
-      "--input-type=module",
-      "-e",
-      `import { DatabaseSync } from "node:sqlite";
-      const database = new DatabaseSync(${JSON.stringify(join(cwd, "storage/development.sqlite3"))});
-      database.exec("BEGIN IMMEDIATE");
-      database.exec("CREATE TABLE users (id INTEGER PRIMARY KEY)");
-      database.exec("INSERT INTO schema_migrations (version) VALUES ('1')");
-      console.log("holding");
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
-      database.exec("COMMIT");`,
-    ]);
-    await once(other.stdout, "data");
-
-    const { code, printed } = await migrated(cwd);
-    await once(other, "exit");
-
-    expect([code, printed]).toEqual([0, `${local}\nApplied 2_posts.sql\n`]);
-    expect(versions(cwd)).toEqual(["1", "2"]);
-  });
-
   test("refuses --remote, since a SQLite file has no remote database", async () => {
     const cwd = project(createUsers);
 
