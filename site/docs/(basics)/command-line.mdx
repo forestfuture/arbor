@@ -183,6 +183,23 @@ Then it writes `src/db/schema.ts` from the migrated database, as [`arbor schema`
 
 In CI, run `npx arbor migrate --check` on a fresh local database. It migrates it, then checks the committed schema against it instead of writing it, and exits 1 when it’s out of date. On Postgres, CI needs a database service for your `url`.
 
+On D1, the step needs nothing else, since Wrangler keeps the local database in `.wrangler/state`. On Postgres, a GitHub Actions job adds a service for it, here for a `url` of `postgres://postgres:postgres@localhost:5432/app`:
+
+```yaml
+services:
+  postgres:
+    image: postgres:17
+    env:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: app
+    ports: ["5432:5432"]
+    options: --health-cmd pg_isready
+steps:
+  - uses: actions/checkout@v5
+  - run: npm ci
+  - run: npx arbor migrate --check
+```
+
 With several databases, it migrates each one in turn. It goes in the order `arbor.jsonc` names them and stops at the first that fails. It skips a database set to `"migrate": false`. With `--remote`, it asks you to type each database’s name before it migrates any.
 
 | Option              |                                                                                  |
