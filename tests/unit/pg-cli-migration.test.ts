@@ -92,7 +92,7 @@ CREATE INDEX index_products_on_released_at ON products (released_at);
 CREATE INDEX index_line_items_on_order_id ON line_items (order_id);
 CREATE INDEX index_line_items_on_user_id ON line_items (user_id);
 `,
-      notes: ["users isn't in the migrations yet, so user_id is UUID"],
+      notes: ["users isn't in the local database yet, so user_id is UUID"],
     });
   });
 

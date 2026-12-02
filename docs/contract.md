@@ -28,9 +28,9 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
   - Each adapter's runtime is in `src/adapters/<name>/` and its plugin in `cli/adapters/<name>/`.
     An adapter reaches the core only through the core's public entries, by their names, and never another adapter; the core imports no adapter, but the command's registry loads each plugin with `import()` (`arbor/cli/project/adapters.ts`).
     Lint enforces both.
-  - The adapters' drivers are optional peer dependencies, never bundled (`check:package` checks the build): `pg`, which only the `/postgresql` entry imports, and PGlite, which only its plugin loads, to read a schema.
-    A D1 app installs neither.
-    The plugin loads each when a command first needs it, and says what to install when it's missing (`npm install pg`, `npm install --save-dev @electric-sql/pglite`).
+  - The adapters' driver is an optional peer dependency, never bundled (`check:package` checks the build): `pg`, which only the `/postgresql` entry imports.
+    A D1 app doesn't install it.
+    The plugin loads it when a command first needs it, and says to install it when it's missing (`npm install pg`).
   - (Postgres) The PostgreSQL adapter runs on Workers through Hyperdrive and on Node.
     An app moves to it from D1 with its Models and code unchanged (#270): `tests/integration/pg/move-to-postgres.test.ts` takes the Getting started app across as the guide's [move-to-postgres](<../site/docs/(how-to)/move-to-postgres.mdx>) does, with only the library and `pg` installed, and after the move its Worker, on Hyperdrive, returns what it returned on D1.
     It types the part of `pg` it calls itself (`src/adapters/postgresql/pg-module.d.ts`), since `@types/pg` brings Node's types.
@@ -474,7 +474,7 @@ _Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters
   An `--adapter` that isn't one says which there are.
   The file opens with `"$schema"`, a relative link to the `config-schema.json` the package ships, in the nearest `node_modules` that has the package (or the project's, once installed), for an editor to complete and check it; the schema describes each adapter's entry, with `adapter` required.
   It prints `Wrote arbor.jsonc (DB and LOGS, on d1)`, any notes, then `Next: npx arbor schema`.
-- **The plugin:** an adapter's plugin exports `cli`, typed by the core's `/cli` (`CliAdapter`, unstable): its name (the registry's, which a database's `adapter` names), what `init` writes for it, why this Node can't run it (`unsupported`, checked as it loads, before any command starts), the config setting a migrations pattern comes from (`patternSetting`, if it reads one), the project's databases from the entries `arbor.jsonc` has for it (`ProjectDatabases`), with its own config, a database's tables read from its migrations (asynchronously, given its config entry, and with each key column's declared type when it reads one), a migration's SQL (the command names its file) with notes for what it guessed, the remote database a person confirms, the folder for the command's local files (`stateFolder`), opening a database for the console, and applying migrations.
+- **The plugin:** an adapter's plugin exports `cli`, typed by the core's `/cli` (`CliAdapter`, unstable): its name (the registry's, which a database's `adapter` names), what `init` writes for it, why this Node can't run it (`unsupported`, checked as it loads, before any command starts), the config setting a migrations pattern comes from (`patternSetting`, if it reads one), the project's databases from the entries `arbor.jsonc` has for it (`ProjectDatabases`), with its own config, a database's tables read from its migrated local database, with the migrations it has applied (asynchronously, given its config entry, and with each key column's declared type when it reads one), a migration's SQL (the command names its file) with notes for what it guessed, the remote database a person confirms, the folder for the command's local files (`stateFolder`), opening a database for the console, and applying migrations.
   The database it's handed (`ChosenDatabase`) carries its binding, its config entry, its config file and its migrations folder.
   Each plugin ships with the command, which imports it when a project's file names its adapter.
   The core keeps everything else, and names no database: its help and messages say the database, its binding and its config, and what is one database's to say (Wrangler, `.wrangler`, `migrations_pattern`) comes from the plugin (#284).
@@ -489,7 +489,8 @@ _Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters
   Its migrations folder, `migrations_pattern` and local state (`.wrangler/state`) are relative to its Wrangler config's folder, as Wrangler reads them.
   Wrangler's other D1 databases, in each config the file's D1 databases read, are left out, each noted by `schema`, `g`, `migrate` and the console ("wrangler.jsonc has the D1 database LOGS, which arbor.jsonc doesn't name", saying to run `npx arbor init` to add it; `init` reads only the config beside the file, so for a config elsewhere the note shows the `"wranglerConfig": "../worker/wrangler.jsonc"` line that adds it).
   (Postgres) A Postgres database's settings are its entry: `{ "databases": { "HYPERDRIVE": { "adapter": "postgresql", "migrationsDir": "migrations", "url": "postgres://localhost/shop_development", "remoteUrl": "${PRODUCTION_DATABASE_URL}" } } }`.
-  `migrationsDir`is`migrations`unless set;`url` is the local database (`migrate`and the console),`remoteUrl` the real one (`--remote`), and `schemaUrl`a server the schema may be read on when PGlite can't load an extension (never`url`, so a read reaches no server the app uses unless asked).
+  `migrationsDir` is `migrations` unless set; `url` is the local database (`migrate`, `schema` and the console), and `remoteUrl` the real one (`--remote`).
+  An entry that still sets `schemaUrl` (#690) is read, with a note that nothing reads it any more and to remove it.
   Each `${NAME}` in them is read from the environment when it's used, and one that isn't set is an error naming it.
   A connection string is never printed: messages name its database and host.
   A setting that isn't a string is refused, naming it.
@@ -507,7 +508,10 @@ _Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters
   It holds an advisory lock for the database and schema while it runs, and a run that finds it held exits 1 at once ("Another migrate is running on this database"), as Rails refuses one; creates `schema_migrations (version TEXT PRIMARY KEY)` if it's missing; and applies each pending migration in a transaction with its version's row, so one that fails is rolled back whole (`<file> failed: <Postgres's message>`, exit 1) and none after it runs.
   A migration that can't run in a transaction (`CREATE INDEX CONCURRENTLY`) fails.
   There's no status or rollback, on either adapter.
-- The generators' next step is `npx arbor migrate`, which migrates every database (#313).
+- Locally, `migrate` then writes the schema of each database it applied a migration to, as `schema` does, with its Models (#690); it takes `--out` and `--models` as `schema` does.
+  It compares the migrations each database had applied before it ran with those after, so a run with nothing to apply leaves the schema as it is, and a run that stops at a failing database writes the schemas of the ones before it.
+  `--check` (for CI, on a fresh local database) checks each migrated database's schema in place of writing it, as `schema --check` does, exiting 1 when one is out of date; it's refused with `--remote`, after which nothing is written.
+- The generators' next step is `npx arbor migrate`, which migrates every database (#313) and writes the schema, with the run's `--config`, `--out` and `--models`.
 
 ## The generated schema
 
@@ -516,13 +520,17 @@ _Portable: the schema, its Models and `--check` are the core's, and each adapter
 _Guide:_ [schema](<../site/docs/(background)/schema.md>), [adopt-a-database](<../site/docs/(how-to)/adopt-a-database.mdx>), [command-line](<../site/docs/(basics)/command-line.mdx>).
 _Code:_ `arbor/cli/schema/`, `arbor/cli/project/`, `arbor/cli/adapters/d1/schema.ts`, `arbor/cli/adapters/d1/local-schema.ts`, `arbor/cli/adapters/d1/conventions.ts`, `arbor/cli/adapters/d1/checks.ts`, `arbor/cli/adapters/d1/wrangler.ts`, `arbor/cli/adapters/postgresql/schema.ts`, `arbor/cli/adapters/postgresql/catalog.ts`, `arbor/cli/adapters/postgresql/conventions.ts`, `arbor/cli/adapters/postgresql/checks.ts`, `arbor/src/generated-model.ts`, `arbor/src/spec-keys.ts`, `arbor/cli/source.ts`, `arbor/src/attribute-aliases.ts`.
 
-`npx arbor schema` (Node 22.13+) writes `src/db/schema.ts` from the project's D1 migrations and its Models, the migrations found through its Wrangler config (`migrations_dir`, `migrations_pattern`, `migrations_table`; one file per binding when there are several).
-It applies them to an in-memory SQLite database and converts each table's columns to attributes by convention: the declared type first (`INTEGER`, `TEXT`, `REAL`, `BOOLEAN`, `DATETIME`/`TIMESTAMP`, `DATE` as `date`, `TIME` as `time`, `NUMERIC`/`DECIMAL` as `decimal` (#391), `JSON`, `BLOB` as `binary`, a `TEXT` with `CHECK (json_valid(…))` as `json`), then, only for a column declared exactly `TEXT` or `INTEGER`, its name (`…_at` `TEXT` → `datetime`, `is_…`/`has_…` `INTEGER` → `boolean`, printed as a note).
+`npx arbor schema` (Node 22.13+) writes `src/db/schema.ts` from each database's migrated local copy and the project's Models (#690, ADR-0027; one file per binding when there are several); it never reads the remote database.
+A local database that isn't there, or a server it can't reach, is refused, saying to start it or run `arbor migrate` (``DB has no local database in .wrangler/state: run `arbor migrate` first``).
+It compares the migrations the database has applied with its migrations folder (on D1, the one its Wrangler config names, with `migrations_dir`, `migrations_pattern` and `migrations_table`): migrations it hasn't applied are refused, named, saying to run `arbor migrate` first (`DB has pending migrations: 0002_add_name.sql`), with or without `--check`; migrations it has applied that the folder doesn't have, as after switching branches, are written as the database has them, with a note naming them.
+The header names the latest migration applied (`// Latest migration: 0002_add_name.sql`), outside the fingerprint.
+Local databases are read one after another, since two D1 databases in one Wrangler config share local state Wrangler locks.
+(D1) It opens the local D1 through the project's Wrangler, as the console does, and converts each table's columns to attributes by convention: the declared type first (`INTEGER`, `TEXT`, `REAL`, `BOOLEAN`, `DATETIME`/`TIMESTAMP`, `DATE` as `date`, `TIME` as `time`, `NUMERIC`/`DECIMAL` as `decimal` (#391), `JSON`, `BLOB` as `binary`, a `TEXT` with `CHECK (json_valid(…))` as `json`), then, only for a column declared exactly `TEXT` or `INTEGER`, its name (`…_at` `TEXT` → `datetime`, `is_…`/`has_…` `INTEGER` → `boolean`, printed as a note).
 A column with no declared type, or one that matches none of these (`UUID`, `ANY`), is read as a `string` and gets a note that a number in it fails when the record loads (#159), whatever tool wrote the migration.
 `NOT NULL` → `null: false`; a `DECIMAL(10, 2)` or `NUMERIC(6)` size gives a decimal's `precision` and `scale` (#398; a size that isn't whole numbers, a precision outside 1 to 1000, or a scale past the precision, gives neither), and its literal default is rounded to the scale, or left to D1 past the precision; literal defaults are copied (a decimal's, a date's and a time's cast to its one form, `1.50` → `"1.5"`, `'09:30'` → `"09:30:00"`; one the type can't hold, `CURRENT_DATE` and `CURRENT_TIME` stay with D1), and a `TEXT` primary key without a literal default gets `generateId: true`.
 A string column restricted to a list of text values is a generated enum (#64, ADR-0021): `enum: [...]`, each name once in the list's order, written with `scopes: false, instanceMethods: false`.
 It counts a column-level or table-level `CHECK (column IN ('a', …))`, with any quoting or case of the column's name, alone or as `column IS NULL OR …` (either side); `NOT IN`, `IN` with another condition, a list with a number in it, a string list on a non-string column, or a column two lists restrict leaves the attribute as it was.
-Composite or missing primary keys, and names that would collide are errors that say what to do; a broken migration is reported by file name and the last good file is kept.
+Composite or missing primary keys, and names that would collide are errors that say what to do, and the last good file is kept.
 A `DATETIME` or `TIMESTAMP` column whose default is a number or an epoch function (`DEFAULT 0`, `unixepoch()`, `strftime('%s', …)`) gets a note naming the `storage` override, whatever tool wrote the migration.
 Migrations written by Drizzle or Prisma (recognized by `drizzle.config.*`, `schema.prisma`, `prisma/schema.prisma` or `prisma.config.ts` in the database's config's folder (on D1, its Wrangler config's) or a folder above it up to the repository's root, or by the `--> statement-breakpoint` and `-- CreateTable` lines they write) add more notes, since those tools can store values differently.
 The first names the tool and links #73.
@@ -535,23 +543,19 @@ These per-column notes come only with a recognized tool's migrations: they're hi
 Notes come with a file that's written, so they don't repeat when it's up to date, while watching, or with `--check`.
 Migrations in folders (`migrations/0000_init/migration.sql`, as Drizzle writes them) with no `migrations_pattern` to find them get a note, every time, naming the pattern to set and the config file to set it in (the plugin's `patternSetting`; an adapter without one is told they aren't read).
 It never replaces a file it didn't write (one without its "Generated by" header, such as a Drizzle schema), and never writes a file next to a folder of the same name (`src/db/schema.ts` beside a Drizzle `src/db/schema/`), whose imports it would take over; either is an error suggesting `--out`, and the generators check it before writing anything.
-`--check` fails when the file is stale (it compares a fingerprint of the schema, its adapter and its Models, so formatting doesn't matter), and `--watch` regenerates as migrations or Model files change; when its adapter won't load (none installed, or a Node the plugin can't run on), it says why and exits 1 without watching.
-`--migrations <dir>` reads the migrations from another folder (one database only), and `--config <file>` names the project's config file in place of `arbor.jsonc`.
+`--check` fails when the file is stale (it compares a fingerprint of the schema, its adapter and its Models, so formatting doesn't matter), and `--watch` regenerates as Model files change (`arbor migrate` writes it after a migration); when its adapter won't load (none installed, or a Node the plugin can't run on), it says why and exits 1 without watching.
+`--migrations <dir>` looks for pending migrations in another folder (one database only), and `--config <file>` names the project's config file in place of `arbor.jsonc`.
 
-(Postgres) On Postgres, `npx arbor schema` reads each database in `arbor.jsonc` from its `migrationsDir`.
-It applies the migrations in order to an in-memory PGlite, so it needs no server, and reads each table's columns from the catalog, in the current schema (`public` on PGlite), leaving out views, other schemas, partitions and `schema_migrations`.
-A table is last changed by the migration that changed its columns or constraints (an index alone doesn't count).
+(Postgres) On Postgres, `npx arbor schema` connects to each database's `url` and reads each table's columns from the catalog, in the current schema, leaving out views, other schemas, partitions and `schema_migrations`.
+The versions `schema_migrations` records are named by the files in `migrationsDir` they're from; a version no file has keeps its number.
 Types map by the catalog's base type (a domain's underlying one): `smallint`, `integer` and `bigint` → `integer`; `real` and `double precision` → `real`; `boolean`; `timestamptz` and `timestamp` → `datetime`; `date` → `date`; `time` → `time`; `numeric` → `decimal` (#391), with the precision and scale of its type modifier, or its domain's (#398); `json` and `jsonb` → `json`; `bytea` → `binary`; `uuid` → `uuid` (#507), so a value that isn't a UUID matches nothing rather than failing at the column; `text`, `varchar`, `char`, `citext`, `name` and enums → `string`.
 An enum type's column (a domain's over one too) is a generated enum of its labels, in their order, and so is a column one `CHECK (column IN (…))` restricts to text values, read as Postgres writes it back (`= ANY (ARRAY[…])`), with `IS NULL OR` either side, on the constraint's own column; as on D1, a second list leaves it as it was (a one-name `IN ('a')`, which Postgres stores as `= 'a'`, counts as one but isn't read as an enum), and another kind of `CHECK` beside the list doesn't.
 Arrays are an error that says what to do; any other type (`inet`, `interval`, `timetz`) is read as a `string`, with a note to override it in its Model if it holds another type.
 Names don't change a type, as Postgres's types are real.
 `NOT NULL` → `null: false`; literal defaults are copied with their casts taken off (`'it''s'::text`, `'{}'::jsonb`, `-1`, `true`), a uuid's in its one form, and a function's (`now()`, `gen_random_uuid()`) is left to Postgres.
 A string or `uuid` key without a literal default gets `generateId: true`, even with a database default, so autosaves can link it (ADR-0013).
-A migration that creates a contrib extension PGlite has its own build of (`citext`, `uuid-ossp`, `pg_trgm`, `pgcrypto`, `hstore`, `ltree`, …, matched by `CREATE EXTENSION`) gets it.
-A migration that needs any other extension (PostGIS, `dblink`) is read on the server the database's `schemaUrl` names instead: in a new database (`active_record_schema_<random>`, which needs `CREATEDB`), with every migration in one transaction that's rolled back (so a `CREATE ROLE` leaves nothing; a statement that can't run in a transaction fails, as under the runner), dropped afterwards (and on SIGINT, SIGTERM or SIGHUP while it's there, before the signal stops the command; a `SIGKILL` can leave one), with a note naming the extension and the host.
-A `schemaUrl` Node can't read as a URL (a socket's `postgres://app@/shop`) is refused before any database is made.
-Without a `schemaUrl`, that's an error saying to set one; `url` is never used for it.
-A broken migration is reported by file name, with Postgres's message, and migrations `migrate` would refuse (one without a version, or two sharing one) are refused before any is read.
+A migration can create any extension the server has.
+Migrations `migrate` would refuse (one without a version, or two sharing one) are refused.
 Keys, collisions and the rest are as on D1.
 
 ```ts
@@ -670,19 +674,20 @@ _Guide:_ [generators](<../site/docs/(how-to)/generators.mdx>), [change-a-table](
 _Code:_ `arbor/cli/generate/`, `arbor/cli/adapters/d1/migration.ts`, `arbor/cli/adapters/postgresql/migration.ts`, `arbor/cli/source.ts`.
 
 `npx arbor g model <Name> [columns]` writes a `CREATE TABLE` migration and a Model; `npx arbor g migration <Name> [columns]` writes a migration whose name says what it does.
-Both then regenerate the schema and print the next step (`npx arbor migrate`); neither applies migrations.
+Both then print the next step (`npx arbor migrate`, which applies the migration and writes the schema); neither applies migrations or writes the schema.
+`g model` also writes the database's base class when it's missing, since the Model imports it.
 
 - **Columns** are `name:type`: `string` (the default, so `title` and `slug:index` are strings), `integer`, `real`, `decimal`, `boolean`, `datetime`, `date`, `time`, `json`, `binary` or `references`; then `!` for `NOT NULL`, `=value` for a literal default (`string`, `integer`, `real`, `decimal`, `boolean`, `date` and `time` only, a decimal's, a date's and a time's cast to its one form and written as quoted text, and it may hold a `:`; Rails' generators have no such syntax), `{precision,scale}` after `decimal` for its size (`decimal{10,2}`, `decimal{6}`, as Rails writes it; #398), writing `DECIMAL(10, 2)` on D1 and `NUMERIC(10, 2)` on Postgres, its `=value` rounded and checked as an assigned value is (braces on another type or on `references`, a precision outside 1 to 1000, a scale past the precision, and a default past the precision are refused, each saying why), and `:unique` or `:index` for an index named as Rails names it (`index_products_on_sku`).
   Names are written in snake_case whichever way they're given.
   (D1) Types write `TEXT`, `INTEGER`, `REAL`, `DECIMAL`, `BOOLEAN`, `DATETIME`, `DATE`, `TIME`, `TEXT CHECK (json_valid(…))` and `BLOB`.
   (Postgres) Types write `TEXT`, `BIGINT` (an integer attribute holds any safe integer, which `INTEGER` can't), `DOUBLE PRECISION`, `NUMERIC`, `BOOLEAN`, `TIMESTAMPTZ`, `DATE`, `TIME`, `JSONB` and `BYTEA`.
-  `user:references` writes `user_id`, typed like the `users` key as its adapter declares it (`TEXT` on D1, `UUID` on Postgres, if `users` isn't in the migrations yet, with a note), `NOT NULL` with `REFERENCES users (id)`, and an index.
+  `user:references` writes `user_id`, typed like the `users` key as its adapter declares it (read from the local database; `TEXT` on D1, `UUID` on Postgres, if `users` isn't in the local database yet, with a note), `NOT NULL` with `REFERENCES users (id)`, and an index.
   Names the database reserves are quoted.
 - **Names** are letters, digits and `_`, starting with a letter; anything else is refused, so a file can only land in the migrations or Models folder.
   A Model's name is made singular, as Rails makes it (`g model line_items` writes `LineItem`, with a note), and a migration's table plural (`CreateWidget` creates `widgets`).
 - **`g model LineItem`** creates `line_items` with a key generated in code (D1: `id TEXT PRIMARY KEY NOT NULL`; Postgres: `id UUID PRIMARY KEY`, since `generateId` makes UUIDs) or, with `--id integer`, one the database generates (D1: `INTEGER PRIMARY KEY`; Postgres: `BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY`), the columns, and `created_at`/`updated_at NOT NULL` (`DATETIME` on D1, `TIMESTAMPTZ` on Postgres; `--no-timestamps` leaves them out).
   It writes `src/models/line-item.ts` with `export class LineItem extends ApplicationRecord {}` (the database's base class; its table, `line_items`, comes from its class name), a `belongsTo` field for each reference, and extensionless imports of the base class and of each target's file.
-  `--models <dir>` writes it (and expects the base class) in another folder, as `arbor schema --models` does; `--out` names the schema file to regenerate, as for `arbor schema`.
+  `--models <dir>` writes it (and expects the base class) in another folder, as `arbor schema --models` does; `--out` names the schema file `arbor migrate` writes, as for `arbor schema`, and goes into the next step's command with `--models` and `--config`.
   `--models src/models.ts` appends the class to one file instead, with the base class beside that file, adding the `belongsTo` and base-class imports if they're missing; a file that imports a base class of that name from somewhere else is refused.
 - **`g migration`** reads its name as Rails does (`AddSkuToProducts` or `add_sku_to_products`): `Create<Table>` creates the table as `g model` does, `Add…To<Table>` adds the columns (a reference added this way can be `NULL`, as Rails' `add_reference`), `Remove…From<Table>` drops them (D1: after `DROP INDEX IF EXISTS` for the index a generator would have named; Postgres drops a column's indexes with it), and any other name is an empty migration.
   (D1) Adding a `NOT NULL` column without a default is refused, since SQLite can't.
@@ -691,7 +696,7 @@ Both then regenerate the schema and print the next step (`npx arbor migrate`); n
   Files numbered `0001_…` sort before them, and Wrangler orders D1's migrations by that number too.
   The command names the file, and the plugin writes the SQL.
   (D1) A file the config's `migrations_pattern` wouldn't match is refused, as `wrangler d1 migrations create` refuses it.
-- **Nothing is written** unless the new migration applies after the existing ones (in memory, as `arbor schema` applies them) and the Model file is new (or, for `--models` with one file, doesn't have the class yet).
+- **Nothing is written** unless the Model file is new (or, for `--models` with one file, doesn't have the class yet).
   Otherwise the command prints why, then "Wrote nothing".
   With several databases, they write for the file's first, or the one `--database <binding>` chooses (#313), and the Model imports that database's schema file.
   `--config <file>` names the config file, as for `arbor schema`.

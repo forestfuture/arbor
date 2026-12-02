@@ -71,7 +71,6 @@ describe("Getting started", () => {
       },
       quiet,
     );
-    await migrateLocalD1(fresh);
     await runGenerate(
       {
         cwd: fresh,

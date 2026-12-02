@@ -242,7 +242,7 @@ ALTER TABLE products DROP COLUMN code;
 
 // The plugin notes a key type it guessed (#285); a removed column's type isn't written.
 describe("D1's notes on a migration's references", () => {
-  test("a reference to a table not in the migrations yet is noted, but not when it's removed", async () => {
+  test("a reference to a table not in the local database yet is noted, but not when it's removed", async () => {
     const { cli } = await import("../../packages/arbor/cli/adapters/d1/plugin.ts");
     const change = (name: string) => ({
       name,
@@ -252,7 +252,7 @@ describe("D1's notes on a migration's references", () => {
     });
 
     expect(cli.migration(change("AddUserToOrders"))).toMatchObject({
-      notes: ["users isn't in the migrations yet, so user_id is TEXT"],
+      notes: ["users isn't in the local database yet, so user_id is TEXT"],
     });
     expect(cli.migration(change("RemoveUserFromOrders"))).not.toHaveProperty("notes");
   });

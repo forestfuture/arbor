@@ -7,11 +7,10 @@ seo:
 
 ## Installing
 
-The PostgreSQL adapter comes with `@forestfuture/arbor`, as its `/postgresql` entry. Install the library with `pg`, and PGlite for reading your schema:
+The PostgreSQL adapter comes with `@forestfuture/arbor`, as its `/postgresql` entry. Install the library with `pg`:
 
 ```sh
 npm install @forestfuture/arbor pg
-npm install --save-dev @electric-sql/pglite
 ```
 
 Then name your database in [`arbor.jsonc`](./command-line#declaring-your-databases), with `npx arbor init --adapter postgresql`.
@@ -148,7 +147,7 @@ Each migration runs in a transaction. One that fails leaves nothing behind, sinc
 
 ## Reading the schema
 
-`arbor schema` reads your schema by applying your migrations to [PGlite](https://pglite.dev), Postgres in memory, so it needs no server. A migration that creates an extension PGlite doesn’t have, such as PostGIS, is read on the server your [`schemaUrl`](./command-line#mapping-postgress-columns) names instead.
+`arbor schema` reads your schema from the database your `url` names, once [`arbor migrate`](./command-line#arbor-migrate) has migrated it, so a local Postgres server needs to be running. A migration can create any extension your server has, such as PostGIS. `schema_migrations` records each migration’s version, and the schema’s header names the file of the latest one.
 
 Postgres’s column types decide the attributes. Unlike on D1, a column’s name never does, so an `is_active BIGINT` is an integer.
 

@@ -11,7 +11,7 @@ The examples move the app from [Getting started](./getting-started).
 
 | What changes         | How                                                      |
 | -------------------- | -------------------------------------------------------- |
-| Packages             | Add `pg`, and PGlite for reading your schema.            |
+| Packages             | Add `pg`.                                                |
 | `arbor.jsonc`        | It names your Postgres database in place of the D1 one.  |
 | `migrations/`        | Rewritten in Postgres’s types, with the same file names. |
 | `src/db/schema.ts`   | Regenerated, so it names the PostgreSQL adapter.         |
@@ -22,11 +22,10 @@ You’ll need `sqlite3` and `psql` on your machine to copy the data.
 
 ## Installing pg
 
-The PostgreSQL adapter comes with `@forestfuture/arbor`. Install `pg`, which it connects with, and PGlite, which `arbor schema` reads your schema with:
+The PostgreSQL adapter comes with `@forestfuture/arbor`. Install `pg`, which it connects with:
 
 ```sh
 npm install pg
-npm install --save-dev @electric-sql/pglite
 ```
 
 ## Declaring the database
@@ -85,13 +84,7 @@ npx arbor migrate
 
 ## Regenerating the schema
 
-Regenerate your schema from the new migrations:
-
-```sh
-npx arbor schema
-```
-
-Its attributes come out the same as on D1, except that each `UUID` column is a [`uuid` attribute](./attribute-types#storing-uuids). Its adapter changes too:
+`arbor migrate` regenerated your schema from the migrated database. Its attributes come out the same as on D1, except that each `UUID` column is a [`uuid` attribute](./attribute-types#storing-uuids). Its adapter changes too:
 
 ```ts src/db/schema.ts
 import { defineSchema } from "@forestfuture/arbor";
