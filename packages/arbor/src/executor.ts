@@ -3,7 +3,6 @@ import { shownValue } from "./filtering.ts";
 import { type Compiled, type CompiledSql, isCompiledSql } from "./compiler.ts";
 import type { Adapter } from "./adapter.ts";
 import { translateConstraintError } from "./constraints.ts";
-import type { Dialect } from "./dialect.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import type { Driver, StatementResult } from "./driver.ts";
 import { IncompatibleRelation, TooManyBoundValues } from "./errors.ts";
@@ -67,8 +66,6 @@ const resolve = Symbol("resolve");
 export interface Executor {
   /** The kind of database it sends to, known before that database is found. */
   readonly adapter: Adapter;
-  /** How its database writes the SQL the compiler can't share. */
-  readonly dialect: Dialect;
   /** Writes the statements the compiler builds as trees in its database's SQL (ADR-0026). */
   readonly writer: SqlWriter;
   /** Runs one statement and resolves to its rows. */
@@ -118,10 +115,6 @@ export class DatabaseExecutor implements Executor {
     this.#driver = driver;
     this.#onQuery = onQuery;
     this.#cachesRequests = cache.request !== false;
-  }
-
-  get dialect(): Dialect {
-    return this.adapter.dialect;
   }
 
   get writer(): SqlWriter {
@@ -345,10 +338,6 @@ export class DatabaseExecutor implements Executor {
 /** An Executor that finds its DatabaseExecutor when a statement runs, and sends the statement there. */
 abstract class ForwardingExecutor implements Executor {
   abstract get adapter(): Adapter;
-
-  get dialect(): Dialect {
-    return this.adapter.dialect;
-  }
 
   get writer(): SqlWriter {
     return this.adapter.writer;

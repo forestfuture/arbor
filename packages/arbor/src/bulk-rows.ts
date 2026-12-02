@@ -5,7 +5,7 @@ import { FILTERED, Filtered, isFiltered } from "./filtering.ts";
 import type { ModelClass } from "./model.ts";
 
 /**
- * Some of a bulk write's rows, in order: several bound as one JSON `value` the dialect reads them
+ * Some of a bulk write's rows, in order: several bound as one JSON `value` the writer reads them
  * from, or one `row` whose JSON alone would pass the cap, its values bound apart.
  */
 export type RowGroup =
