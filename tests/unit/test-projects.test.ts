@@ -11,6 +11,7 @@ const projectFolders = [
   "tests/conformance/",
   "tests/integration/d1/",
   "tests/integration/pg/",
+  "tests/integration/sqlite/",
   "tests/remote/",
   "tests/workerd/",
 ];
