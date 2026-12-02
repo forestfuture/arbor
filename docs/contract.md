@@ -1827,7 +1827,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   By default it also adds the condition `where({ [attribute]: values })`, so only the listed values are found; `filter: false` keeps every record, those not listed after the listed ones (`NULLS LAST` on the place).
   Values are converted as a list condition's are, so an enum's names work and a value that can't be cast is left out, and `null` places NULL.
   The list is bound as one value, whatever its length: (D1) `(SELECT MIN(key) FROM json_each(?) WHERE value IS <column>)`, and (Postgres) `array_position($1, <column>)`, where Rails writes a `CASE` with a bound value per item.
-  An adapter's `Dialect` writes it with `placeInList`.
+  Each family of databases' writer writes it with `placeInList`.
   `last()` reverses it, the unlisted records first.
   `or()` compares its list; `group()` keeps it as it keeps a grouped attribute's order; `distinct()` with it throws `IncompatibleRelation` when the query is written, on every database, since Postgres can't sort distinct rows by an expression it doesn't select.
   A `json` attribute, a value that isn't an array, or an `undefined` in it throws `TypeError`.

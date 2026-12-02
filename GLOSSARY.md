@@ -318,7 +318,7 @@ _Avoid_: Query cache, identity map (records aren't shared, only rows)
 
 **Adapter**:
 What the Arbor core needs for one database (#260, ADR-0016): its driver, its family's **Writer**, type mapping, constraint errors and schema reader, with its plugin for the command. Each ships inside `@forestfuture/arbor` as an entry named for its database, `/d1` and `/postgresql` (ADR-0019), and its driver is the app's to install. The **Project config** names a database's adapter, and the **Generated schema** imports it.
-_Avoid_: Dialect (one part of an adapter), driver, connector
+_Avoid_: Dialect (its **Writer** writes its SQL), driver, connector
 
 **Allowed difference**:
 A contract behavior an **Adapter** keeps its database's own semantics for, such as how NULLs sort (ADR-0017). The conformance suite lists each, with the reason and the tests it skips on that adapter, and the adapter's own tests and docs show what it does instead. D1 sets the baseline, so it has none.
