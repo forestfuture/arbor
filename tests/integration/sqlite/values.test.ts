@@ -43,6 +43,8 @@ describe("the /sqlite entry's values", () => {
  * a write from another process between two queries would.
  */
 function handleWritingAfterFirstRead(): SqliteHandle {
+  // In WAL mode, as the library opens a file, so a write can commit while a read is open.
+  file.own.exec("PRAGMA journal_mode = WAL");
   const handle = new DatabaseSync(file.path);
   let written = false;
   const writeOnce = () => {
