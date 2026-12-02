@@ -1,7 +1,7 @@
 // The counter cache's statements that a belongsTo's side and a hasMany owner's side share (#61): the UPDATE that changes counters on a target found by its key, and the parts it's built from, as SQL trees.
 import { attributeFor } from "./attribute.ts";
 import { type CompiledTree, textOf } from "./compiler.ts";
-import { columnHolds } from "./condition-values.ts";
+import { columnHolds, storedParam } from "./condition-values.ts";
 import type { CounterCache } from "./counter-caches.ts";
 import type { ModelClass } from "./model.ts";
 import { type Compare, type Expr, param, type Predicate, type Update } from "./sql/tree.ts";
@@ -15,7 +15,7 @@ export interface CounterChange {
 /** A target's key, bound as the counter's target key. */
 export function keyed({ target, targetKey }: CounterCache, key: unknown): Expr {
   const attribute = attributeFor(target, targetKey);
-  return param(attribute.boundCell(attribute.store(key)));
+  return storedParam(attribute, key);
 }
 
 /** Up by `by`, bound as the counter's value: hidden from `onQuery` if it's filtered. */

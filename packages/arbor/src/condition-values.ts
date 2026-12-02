@@ -1,7 +1,14 @@
-// An attribute's condition as a SQL tree: equality with a value, NULL or a list, and comparisons, their values converted as the attribute's and bound.
+// An attribute's condition as a SQL tree: equality with a value, NULL or a list, and comparisons, their values converted as the attribute's and bound; and a value stored and bound as an attribute's.
 import { type Attribute, noMatch } from "./attribute.ts";
 import { type Comparison, comparisonParts, type Operator } from "./comparisons.ts";
-import { type Compare, type Expr, param, type Predicate, type ValueList } from "./sql/tree.ts";
+import {
+  type Compare,
+  type Expr,
+  type Param,
+  param,
+  type Predicate,
+  type ValueList,
+} from "./sql/tree.ts";
 
 /** A condition's column, and its attribute. */
 export interface Compared {
@@ -44,6 +51,11 @@ const COMPARISONS: Record<Operator, (column: Expr, first: Expr, second?: Expr) =
     terms: [compare(">=", column, low), compare("<", column, high!)],
   }),
 };
+
+/** `value`, assigned to `attribute`, as its table stores it, bound: hidden from `onQuery` if it's filtered. */
+export function storedParam(attribute: Attribute, value: unknown): Param {
+  return param(attribute.boundCell(attribute.store(value)));
+}
 
 /**
  * `attribute`'s column, unqualified, holding `cell`, a cell as its table stores it, bound: a
