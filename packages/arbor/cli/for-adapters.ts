@@ -17,5 +17,7 @@ export {
   type ReadColumn,
   type ReadTable,
 } from "./schema/tables.ts";
+export { sqliteMigration } from "./sqlite/migration.ts";
+export { sqliteSchema, type SqliteQuery, type SqliteSchemaOptions } from "./sqlite/schema.ts";
 export { pluralize } from "../src/inflections.ts";
 export { underscore } from "../src/naming.ts";

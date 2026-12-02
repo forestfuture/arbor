@@ -1,13 +1,8 @@
-// A generated migration's SQL, for SQLite as D1 runs it: the dialect the core's generator writes it in.
-import {
-  indexName,
-  migrationSql,
-  quotedName,
-  type ColumnArg,
-  type MigrationChange,
-  type MigrationDialect,
-  type MigrationResult,
-} from "@forestfuture/arbor/cli";
+// A generated migration's SQL, for SQLite: the dialect the core's generator writes it in, which its adapters share.
+import type { MigrationChange, MigrationResult } from "../adapter.ts";
+import type { ColumnArg } from "../generate/columns.ts";
+import { indexName } from "../generate/migration-plan.ts";
+import { migrationSql, quotedName, type MigrationDialect } from "../generate/migration-sql.ts";
 
 // SQLite's keywords (https://sqlite.org/lang_keywords.html): a column or table named one is quoted.
 const keywords = new Set(
@@ -40,7 +35,7 @@ const sqlite: MigrationDialect = {
     json: "TEXT",
     binary: "BLOB",
   },
-  // A TEXT key is made in code (ADR-0013); an INTEGER PRIMARY KEY is D1's rowid.
+  // A TEXT key is made in code (ADR-0013); an INTEGER PRIMARY KEY is SQLite's rowid.
   key: (integerId) => (integerId ? "id INTEGER PRIMARY KEY" : "id TEXT PRIMARY KEY NOT NULL"),
   timestampType: "DATETIME",
   guessedKeyType: "TEXT",
@@ -69,7 +64,7 @@ export function migrationFor(
   return result.ok ? { ok: true, sql: result.sql } : result;
 }
 
-/** A migration's SQL, for SQLite as D1 runs it, with a note for each key type it guessed. */
-export function migration(change: MigrationChange): MigrationResult {
+/** A migration's SQL, for SQLite, with a note for each key type it guessed. */
+export function sqliteMigration(change: MigrationChange): MigrationResult {
   return migrationSql(change, sqlite);
 }

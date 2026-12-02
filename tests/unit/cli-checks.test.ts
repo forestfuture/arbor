@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { checkedNames } from "../../packages/arbor/cli/adapters/d1/checks.ts";
+import { checkedNames } from "../../packages/arbor/cli/sqlite/checks.ts";
 
 describe("the names a CHECK restricts a SQLite column to", () => {
   test("an unclosed name in a comment or a string doesn't slow reading CHECKs (#64)", () => {

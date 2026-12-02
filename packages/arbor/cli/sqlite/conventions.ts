@@ -1,15 +1,12 @@
 // Reads a column as an attribute by the conventions (#66): name, type, nullability, default.
-import {
-  attributeName,
-  castDefault,
-  storageOverride,
-  underscore,
-  withGeneratedEnum,
-  type Converted,
-  type Default,
-  type Spec,
-  withDigits,
-} from "@forestfuture/arbor/cli";
+import type { Default, Spec } from "../adapter.ts";
+import { attributeName } from "../project/names.ts";
+import { castDefault } from "../schema/cast-default.ts";
+import { withDigits } from "../schema/decimal-digits.ts";
+import { withGeneratedEnum } from "../schema/generated-enum.ts";
+import { storageOverride } from "../schema/storage-override.ts";
+import type { Converted } from "../schema/tables.ts";
+import { underscore } from "../../src/naming.ts";
 
 type AttributeType = Spec["type"];
 
@@ -123,7 +120,7 @@ function booleanDefault(value: string): Default | undefined {
   return /^(FALSE|0)$/i.test(value) ? { literal: false } : undefined;
 }
 
-/** A number, when JavaScript holds it exactly; larger integers are left to D1. */
+/** A number, when JavaScript holds it exactly; larger integers are left to the database. */
 function numberDefault(value: string, type: AttributeType): Default | undefined {
   if (type === "integer" && /^(TRUE|FALSE)$/i.test(value))
     return { literal: /^TRUE$/i.test(value) ? 1 : 0 };
@@ -149,12 +146,12 @@ function textDefault(text: string, type: AttributeType): Default | undefined {
 
 /** A SQL literal default as a value of the attribute's type; undefined for anything else. */
 function literalDefault(sql: string | null, { type, precision, scale }: Spec): Default | undefined {
-  // A spec has no literal for bytes, so a binary column's default stays with D1 (#20).
+  // A spec has no literal for bytes, so a binary column's default stays with the database (#20).
   if (sql === null || type === "binary") return undefined;
   const value = sql.trim();
   if (type === "boolean") return booleanDefault(value);
   if (type === "integer" || type === "real") return numberDefault(value, type);
-  // Rounded to the column's scale, and left to D1 past its precision, as an assigned value (#398).
+  // Rounded to the column's scale, and left to the database past its precision, as an assigned value (#398).
   if (type === "decimal") return castDefault(type, quoted(value) ?? value, { precision, scale });
   const text = quoted(value);
   return text === undefined ? undefined : textDefault(text, type);

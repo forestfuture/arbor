@@ -530,7 +530,7 @@ _Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters
 _Portable: the schema, its Models and `--check` are the core's, and each adapter reads its own database's columns._
 
 _Guide:_ [schema](<../site/docs/(background)/schema.md>), [adopt-a-database](<../site/docs/(how-to)/adopt-a-database.mdx>), [command-line](<../site/docs/(basics)/command-line.mdx>).
-_Code:_ `arbor/cli/schema/`, `arbor/cli/project/`, `arbor/cli/adapters/d1/schema.ts`, `arbor/cli/adapters/d1/local-schema.ts`, `arbor/cli/adapters/d1/conventions.ts`, `arbor/cli/adapters/d1/checks.ts`, `arbor/cli/adapters/d1/wrangler.ts`, `arbor/cli/adapters/postgresql/schema.ts`, `arbor/cli/adapters/postgresql/catalog.ts`, `arbor/cli/adapters/postgresql/conventions.ts`, `arbor/cli/adapters/postgresql/checks.ts`, `arbor/src/generated-model.ts`, `arbor/src/spec-keys.ts`, `arbor/cli/source.ts`, `arbor/src/attribute-aliases.ts`.
+_Code:_ `arbor/cli/schema/`, `arbor/cli/project/`, `arbor/cli/adapters/d1/schema.ts`, `arbor/cli/adapters/d1/local-schema.ts`, `arbor/cli/sqlite/`, `arbor/cli/adapters/d1/wrangler.ts`, `arbor/cli/adapters/postgresql/schema.ts`, `arbor/cli/adapters/postgresql/catalog.ts`, `arbor/cli/adapters/postgresql/conventions.ts`, `arbor/cli/adapters/postgresql/checks.ts`, `arbor/src/generated-model.ts`, `arbor/src/spec-keys.ts`, `arbor/cli/source.ts`, `arbor/src/attribute-aliases.ts`.
 
 `npx arbor schema` (Node 22.13+) writes `src/db/schema.ts` from each database's migrated local copy and the project's Models (#690, ADR-0027; one file per binding when there are several); it never reads the remote database.
 A local database that isn't there, or a server it can't reach, is refused, saying to run `arbor migrate` (or on Postgres to start the server or create the database) (``DB has no local database in .wrangler/state: run `arbor migrate` first``).
@@ -683,7 +683,7 @@ export class Visit extends ApplicationRecord.define({ id: "integer", path: "stri
 _D1._
 
 _Guide:_ [generators](<../site/docs/(how-to)/generators.mdx>), [change-a-table](<../site/docs/(how-to)/change-a-table.mdx>), [command-line](<../site/docs/(basics)/command-line.mdx>).
-_Code:_ `arbor/cli/generate/`, `arbor/cli/adapters/d1/migration.ts`, `arbor/cli/adapters/postgresql/migration.ts`, `arbor/cli/source.ts`.
+_Code:_ `arbor/cli/generate/`, `arbor/cli/sqlite/migration.ts`, `arbor/cli/adapters/postgresql/migration.ts`, `arbor/cli/source.ts`.
 
 `npx arbor g model <Name> [columns]` writes a `CREATE TABLE` migration and a Model; `npx arbor g migration <Name> [columns]` writes a migration whose name says what it does.
 Both then print the next step (`npx arbor migrate`, which applies the migration and writes the schema); neither applies migrations or writes the schema.

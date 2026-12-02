@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { fingerprintOf } from "../../../packages/arbor/cli/schema/render.ts";
-import { migrationFor } from "../../../packages/arbor/cli/adapters/d1/migration.ts";
+import { migrationFor } from "../../../packages/arbor/cli/sqlite/migration.ts";
 import { parseColumns } from "../../../packages/arbor/cli/generate/columns.ts";
 import { d1SchemaReader } from "../../support/d1-schema.ts";
 

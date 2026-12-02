@@ -1,5 +1,5 @@
 // The names a `CHECK (… IN …)` restricts a column to, from a table's definition (#64).
-import { namesInList } from "@forestfuture/arbor/cli";
+import { namesInList } from "../schema/generated-enum.ts";
 
 /**
  * A column name as SQLite takes it: bare, or quoted with "", ``, or [], on one line and at most
