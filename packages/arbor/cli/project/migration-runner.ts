@@ -60,19 +60,21 @@ export interface MigratedDatabase {
   lock?(): Promise<string | undefined>;
 }
 
+/** A table's name as SQL quotes it: `schema_migrations` → `"schema_migrations"`. */
+const quoted = (table: string) => `"${table.replaceAll('"', '""')}"`;
+
 /**
  * The versions already applied, once the table that records them is there; or why they can't be
  * read, such as a table of that name that isn't a record of versions.
  */
 async function appliedVersions(database: MigratedDatabase): Promise<Set<string> | string> {
   const { table, versionType } = database;
+  const name = quoted(table);
   try {
-    await database.query(
-      `CREATE TABLE IF NOT EXISTS ${table} (version ${versionType} PRIMARY KEY)`,
-    );
+    await database.query(`CREATE TABLE IF NOT EXISTS ${name} (version ${versionType} PRIMARY KEY)`);
     const refused = recordRefusal(table, await database.columns(table));
     if (refused !== undefined) return refused;
-    const rows = await database.query(`SELECT version FROM ${table}`);
+    const rows = await database.query(`SELECT version FROM ${name}`);
     return new Set(rows.map((row) => String(row["version"])));
   } catch (error) {
     return `Couldn't read ${table}: ${(error as Error).message}`;
@@ -88,7 +90,8 @@ async function applyOne(
   try {
     await database.transaction(async () => {
       await database.query(sql);
-      await database.query(`INSERT INTO ${table} (version) VALUES (${placeholder})`, [version]);
+      const insert = `INSERT INTO ${quoted(table)} (version) VALUES (${placeholder})`;
+      await database.query(insert, [version]);
     });
     return undefined;
   } catch (error) {
