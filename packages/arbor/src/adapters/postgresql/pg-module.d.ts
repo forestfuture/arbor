@@ -42,6 +42,7 @@ declare module "pg" {
       options?: string;
       max?: number;
       allowExitOnIdle?: boolean;
+      connectionTimeoutMillis?: number;
     });
     connect(): Promise<PoolClient>;
     query(config: QueryConfig): Promise<QueryResult>;
