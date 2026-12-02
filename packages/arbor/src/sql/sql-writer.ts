@@ -3,7 +3,7 @@ import { valueMark } from "../dialect.ts";
 import { Filtered } from "../filtering.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { quoteIdentifier } from "./quote.ts";
-import { writeDelete, writeUpdate } from "./update-writer.ts";
+import { writeDelete, writeUpdate, writeWrittenValue } from "./update-writer.ts";
 import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
 import type {
   AsText,
@@ -102,6 +102,8 @@ export abstract class SqlWriter {
         return expr.parts.map((part) => this.#rawPart(part, out)).join("");
       case "allColumns":
         return this.#of(expr.table, "*");
+      case "counter":
+        return writeWrittenValue(this, expr, out);
       default:
         return writeReadValue(this, expr, out);
     }

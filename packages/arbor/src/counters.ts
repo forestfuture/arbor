@@ -1,9 +1,10 @@
-// Counters (#351): adding to number attributes in the row, `SET x = COALESCE(x, 0) + n`, for `updateCounters` and a record's `incrementColumn`; the amounts they add; the timestamps their `touch` option sets (#61), which a record's `touch()` and a Relation's `touchAll` set too (#50); and refusing an attribute of the wrong type, for them and for `toggle`.
+// Counters (#351): adding to number attributes in the row, `SET x = COALESCE(x, 0) + n`, built as counter nodes of the SQL tree, for `updateCounters` and a record's `incrementColumn`; the amounts they add; the timestamps their `touch` option sets (#61), which a record's `touch()` and a Relation's `touchAll` set too (#50); and refusing an attribute of the wrong type, for them and for `toggle`.
 import type { DatetimeAttributeKey, NumberAttributeKey } from "./attribute-writes.ts";
 import type { Assignment } from "./compiler.ts";
 import { attributeOf, columnOf } from "./metadata.ts";
 import type { ModelClass } from "./model.ts";
-import { column, SafeSql } from "./sql.ts";
+import { attributeFor } from "./attribute.ts";
+import { type ColumnSet, type Expr, param } from "./sql/tree.ts";
 
 /** What `updateCounters` adds to each number attribute: `{ viewCount: 1 }`. */
 export type Counters<R> = { [K in NumberAttributeKey<R>]?: number };
@@ -50,6 +51,18 @@ export function touchAssignments(
 }
 
 /**
+ * What a counter write sets: each counter's column to its value plus an amount, then timestamps.
+ * Checked when it's built, so a write takes it as it is.
+ */
+export class CounterSets {
+  readonly sets: readonly ColumnSet[];
+
+  constructor(sets: readonly ColumnSet[]) {
+    this.sets = sets;
+  }
+}
+
+/**
  * `x = COALESCE(x, 0) + ?, …` for each counter, so a NULL counts as zero and concurrent writes
  * all count, then the timestamps `touch` sets (or those already `touched`). `{}`, an attribute
  * that isn't a number, or an amount that isn't one, is a `TypeError`.
@@ -59,24 +72,26 @@ export function counterSets(
   counters: Readonly<Record<string, unknown>>,
   method: string,
   { touch, touched }: CounterTouch = {},
-): SafeSql {
+): CounterSets {
   const entries = Object.entries(counters);
   if (entries.length === 0) throw new TypeError(`${method} needs at least one counter`);
-  const strings = [""];
-  const values: unknown[] = [];
-  for (const [index, [name, by]] of entries.entries()) {
+  const sets = entries.map(([name, by]): ColumnSet => {
     columnOf(model, name); // a counter is written in SQL, so it needs a column (#356)
     requireAttributeType(model, name, method, "integer", "real");
-    if (index > 0) strings[strings.length - 1] = ", ";
-    values.push(column(name), column(name), column(name).value(amount(by, method)));
-    strings.push(" = COALESCE(", ", 0) + ", "");
-  }
+    const { column } = attributeFor(model, name);
+    const added = boundAs(model, name, amount(by, method));
+    return { column, value: { kind: "counter", column, change: "+", by: added } };
+  });
   for (const [name, now] of touched ?? touchAssignments(model, touch, method)) {
-    strings[strings.length - 1] = ", ";
-    values.push(column(name), column(name).value(now));
-    strings.push(" = ", "");
+    sets.push({ column: attributeFor(model, name).column, value: boundAs(model, name, now) });
   }
-  return new SafeSql(strings, values);
+  return new CounterSets(sets);
+}
+
+/** `value` bound as `name`'s, normalized as an assigned value is (#354). */
+function boundAs(model: ModelClass, name: string, value: unknown): Expr {
+  const attribute = attributeFor(model, name);
+  return param(attribute.boundCell(attribute.storeNormalized(value)));
 }
 
 /**

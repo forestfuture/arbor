@@ -23,6 +23,7 @@ import {
   SafeSql,
 } from "./sql.ts";
 import { writeUntypedValue } from "./conversion.ts";
+import { CounterSets } from "./counters.ts";
 import { isMixedType } from "./linked-keys.ts";
 import { boundValue } from "./filtering.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
@@ -296,6 +297,9 @@ function fragmentValueOf(value: unknown, source: Source): Expr {
 /** An attribute and the value to write to it. */
 export type Assignment = readonly [attribute: string, value: unknown];
 
+/** What an update sets: attributes' values, an `sql` fragment's sets, or a counter write's. */
+export type Changes = readonly Assignment[] | SafeSql | CounterSets;
+
 /**
  * `UPDATE … SET … WHERE <primary key> = ?` for the given attribute values, or an `sql`
  * fragment's sets, `RETURNING` the `returning` attributes. `storedKey` is the key as stored in
@@ -303,7 +307,7 @@ export type Assignment = readonly [attribute: string, value: unknown];
  */
 export function compileUpdate(
   model: ModelClass<Model>,
-  changes: readonly Assignment[] | SafeSql,
+  changes: Changes,
   storedKey: unknown,
   returning: readonly string[] = [],
 ): KeyedWrite {
@@ -318,12 +322,13 @@ export function compileUpdate(
   return { tree, model };
 }
 
-/** Each attribute's column set to its value, stored and bound, or an `sql` fragment's sets. */
-function setsOf(
-  model: ModelClass<Model>,
-  changes: readonly Assignment[] | SafeSql,
-): Tree.Update["sets"] {
+/**
+ * Each attribute's column set to its value, stored and bound, or an `sql` fragment's sets, or a
+ * counter write's, built already.
+ */
+function setsOf(model: ModelClass<Model>, changes: Changes): Tree.Update["sets"] {
   if (changes instanceof SafeSql) return fragmentOf(changes, unqualifiedSource(model));
+  if (changes instanceof CounterSets) return changes.sets;
   return changes.map(([name, value]) => {
     const attribute = attributeFor(model, name);
     return { column: attribute.column, value: param(attribute.boundCell(attribute.store(value))) };
@@ -363,7 +368,7 @@ function targetOf(query: QueryDescription): Tree.Target {
 export function compileUpdateAll(
   writer: SqlWriter,
   query: QueryDescription,
-  changes: readonly Assignment[] | SafeSql,
+  changes: Changes,
 ): CompiledSql {
   const { model } = query;
   const tree: Tree.Update = {

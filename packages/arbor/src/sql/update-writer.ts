@@ -1,6 +1,6 @@
-// An update's and a delete's SQL, written from their trees: what an update sets, the rows they write (those their conditions keep, or those a select picks) and what an update returns.
+// An update's and a delete's SQL, written from their trees: what an update sets (a counter's new value among them), the rows they write (those their conditions keep, or those a select picks) and what an update returns.
 import type { Out, SqlWriter } from "./sql-writer.ts";
-import type { Delete, Target, Update } from "./tree.ts";
+import type { Counter, Delete, Target, Update } from "./tree.ts";
 
 /** `update` as SQL, the values it binds added to `out` in their placeholders' order. */
 export function writeUpdate(writer: SqlWriter, update: Update, out: Out): string {
@@ -13,6 +13,12 @@ export function writeUpdate(writer: SqlWriter, update: Update, out: Out): string
 /** `delete` as SQL, the values it binds added to `out` in their placeholders' order. */
 export function writeDelete(writer: SqlWriter, { table, target }: Delete, out: Out): string {
   return `DELETE FROM ${writer.quote(table)}${writeTarget(writer, target, out)}`;
+}
+
+/** A value only a write sets: a counter's new value, a NULL counting as 0. */
+export function writeWrittenValue(writer: SqlWriter, value: Counter, out: Out): string {
+  const { column, change, by } = value;
+  return `COALESCE(${writer.quote(column)}, 0) ${change} ${writer.expr(by, out)}`;
 }
 
 /** `"c" = …, …` for each column set, or an `sql` fragment's own text. */

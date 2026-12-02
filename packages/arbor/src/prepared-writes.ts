@@ -21,6 +21,7 @@ import {
   type UpsertOptions,
 } from "./relation-checks.ts";
 import { SafeSql } from "./sql.ts";
+import { CounterSets } from "./counters.ts";
 import { withAttributeNames } from "./attribute-aliases.ts";
 import { insertStatement, Statement, type ReturnedRow } from "./statement.ts";
 
@@ -48,7 +49,7 @@ export interface PreparedWrites<M> {
     rows: readonly Partial<AttributesOf<M>>[],
     options?: UpsertOptions<M> & { returning?: R },
   ): Statement<ReturnedRow<M, R>>;
-  updateAll(changes: Partial<AttributesOf<M>> | SafeSql): Statement;
+  updateAll(changes: Partial<AttributesOf<M>> | SafeSql | CounterSets): Statement;
   deleteAll(): Statement;
 }
 
@@ -124,10 +125,11 @@ function assignedChanges(
 
 function updateAllStatement<M extends Model>(
   relation: RelationState<M>,
-  changes: Partial<AttributesOf<M>> | SafeSql,
+  changes: Partial<AttributesOf<M>> | SafeSql | CounterSets,
 ): Statement {
   const { executor, model, query } = relation;
-  const checked = assignedChanges(model, checkChanges(model, changes));
+  const checked =
+    changes instanceof CounterSets ? changes : assignedChanges(model, checkChanges(model, changes));
   const compiled = compileUpdateAll(executor.writer, writableQuery(query, "updateAll"), checked);
   return new Statement(executor, [compiled], clearCollectionUntilWritten(relation));
 }

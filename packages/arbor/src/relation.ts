@@ -416,7 +416,9 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
    * concurrent writes all count. Resolves to the number of rows; skips what `updateAll` skips.
    */
   async updateCounters(counters: Counters<M>, { touch }: CounterOptions<M> = {}): Promise<number> {
-    return this.updateAll(counterSets(this.#model, counters, "updateCounters", { touch }));
+    const sets = counterSets(this.#model, counters, "updateCounters", { touch });
+    writableQuery(this.#query, "updateAll");
+    return this.#countOf(() => this[preparedWrites].updateAll(sets));
   }
 
   /**
