@@ -1,4 +1,5 @@
 // The /sqlite adapter: what the core needs from SQLite outside Workers besides sending statements.
+import { ArborError } from "@forestfuture/arbor";
 import { type Adapter, type SchemaAdapter, SqliteWriter } from "@forestfuture/arbor/adapter";
 import { sqliteLookup } from "./current-database.ts";
 import type { SqliteDriverName } from "./handle.ts";
@@ -16,8 +17,19 @@ export const sqliteAdapter: Adapter = {
     sqliteLookup(driverOf(binding)).databaseFor(binding, requested),
 };
 
-/** The driver each binding's schema names, when it names one. */
+/** The driver each binding's schema names, when it names one: one per binding, since it's one file. */
 const drivers = new Map<string, SqliteDriverName>();
+
+/** Records `driver` for `binding`, refusing a second driver for the same binding. */
+function nameDriver(binding: string, driver: SqliteDriverName): void {
+  const named = drivers.get(binding);
+  if (named !== undefined && named !== driver) {
+    throw new ArborError(
+      `The binding ${binding} names two SQLite drivers, ${named} and ${driver}; name one in every schema`,
+    );
+  }
+  drivers.set(binding, driver);
+}
 
 const driverOf = (binding: string | undefined) =>
   (binding === undefined ? undefined : drivers.get(binding)) ?? "node:sqlite";
@@ -25,15 +37,15 @@ const driverOf = (binding: string | undefined) =>
 /**
  * The SQLite database a generated schema's Models query:
  * `adapter: sqlite({ binding: "DATABASE_URL", driver: "better-sqlite3" })`. Its file opens with
- * `driver`, node:sqlite by default.
+ * `driver`, node:sqlite unless a schema on the same binding names better-sqlite3.
  */
 export function sqlite({
   binding,
-  driver = "node:sqlite",
+  driver,
 }: {
   binding: string;
   driver?: SqliteDriverName;
 }): SchemaAdapter {
-  drivers.set(binding, driver);
+  if (driver !== undefined) nameDriver(binding, driver);
   return { adapter: sqliteAdapter, binding };
 }
