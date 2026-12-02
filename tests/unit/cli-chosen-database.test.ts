@@ -43,6 +43,7 @@ describe("the database the console opens", () => {
       entry: { binding: "DB", database_name: "DB-name" },
       configFile: join(cwd, "wrangler.jsonc"),
       migrationsDir: join(cwd, "migrations"),
+      migrationsTable: "d1_migrations",
     });
   });
 
@@ -54,6 +55,7 @@ describe("the database the console opens", () => {
       entry: { binding: "LOGS", database_name: "LOGS-name" },
       configFile: join(cwd, "wrangler.jsonc"),
       migrationsDir: join(cwd, "migrations"),
+      migrationsTable: "d1_migrations",
     });
   });
 
@@ -83,11 +85,14 @@ describe("the database the console opens", () => {
 describe("the remote database a binding points at", () => {
   const configFile = "/project/wrangler.jsonc";
   const migrationsDir = "/project/migrations";
+  const migrationsTable = "d1_migrations";
 
   test("is its database_id, named by its database_name", () => {
     const entry = { binding: "DB", database_name: "shop", database_id: "1a2b" };
 
-    expect(remoteTarget({ binding: "DB", entry, configFile, migrationsDir })).toEqual({
+    expect(
+      remoteTarget({ binding: "DB", entry, configFile, migrationsDir, migrationsTable }),
+    ).toEqual({
       name: "shop",
       description: "Remote database DB (shop, id 1a2b)",
     });
@@ -101,7 +106,9 @@ describe("the remote database a binding points at", () => {
       preview_database_id: "9z",
     };
 
-    expect(remoteTarget({ binding: "DB", entry, configFile, migrationsDir })).toEqual({
+    expect(
+      remoteTarget({ binding: "DB", entry, configFile, migrationsDir, migrationsTable }),
+    ).toEqual({
       name: "shop",
       description: "Remote preview database DB (shop, id 9z)",
       note: "That is the config's preview_database_id, which Wrangler opens in place of database_id.",
@@ -111,7 +118,9 @@ describe("the remote database a binding points at", () => {
   test("is named by the binding when the config gives no database_name", () => {
     const entry = { binding: "DB", database_id: "1a2b" };
 
-    expect(remoteTarget({ binding: "DB", entry, configFile, migrationsDir })).toMatchObject({
+    expect(
+      remoteTarget({ binding: "DB", entry, configFile, migrationsDir, migrationsTable }),
+    ).toMatchObject({
       name: "DB",
     });
   });
@@ -119,7 +128,9 @@ describe("the remote database a binding points at", () => {
   test("is named by the binding when the database_name is empty", () => {
     const entry = { binding: "DB", database_name: "", database_id: "1a2b" };
 
-    expect(remoteTarget({ binding: "DB", entry, configFile, migrationsDir })).toMatchObject({
+    expect(
+      remoteTarget({ binding: "DB", entry, configFile, migrationsDir, migrationsTable }),
+    ).toMatchObject({
       name: "DB",
     });
   });
@@ -127,7 +138,7 @@ describe("the remote database a binding points at", () => {
   test("is none when the config gives no id, which --remote needs", () => {
     const entry = { binding: "DB", database_name: "shop" };
 
-    expect(remoteTarget({ binding: "DB", entry, configFile, migrationsDir })).toBe(
+    expect(remoteTarget({ binding: "DB", entry, configFile, migrationsDir, migrationsTable })).toBe(
       "DB has no database_id in wrangler.jsonc, which --remote needs",
     );
   });

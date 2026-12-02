@@ -53,6 +53,7 @@ describe("migrate", () => {
         entry: { binding: "DB", database_name: "shop", database_id: "local-shop" },
         configFile: join(cwd, "wrangler.jsonc"),
         migrationsDir: join(cwd, "migrations"),
+        migrationsTable: "d1_migrations",
       },
       { remote: false },
     );
@@ -232,7 +233,14 @@ function twoDatabases(logsEntry: Record<string, unknown> = {}): string {
 /** The tables `twoDatabases` migrations make that the local database `entry` has. */
 async function tablesIn(cwd: string, entry: { binding: string }, folder: string) {
   const configFile = join(cwd, "wrangler.jsonc");
-  const chosen = { binding: entry.binding, entry, configFile, migrationsDir: join(cwd, folder) };
+  const migrationsDir = join(cwd, folder);
+  const chosen = {
+    binding: entry.binding,
+    entry,
+    configFile,
+    migrationsDir,
+    migrationsTable: "d1_migrations",
+  };
   const opened = await cli.open(cwd, chosen, { remote: false });
   if (typeof opened === "string") throw new Error(opened);
   try {

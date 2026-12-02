@@ -1,7 +1,6 @@
 // Postgres's part in the core's migration runner: a `pg` client on the database, its advisory lock, its transaction, and a `TEXT` version column.
 import { runMigrations, type MigratedDatabase, type MigrationFile } from "@forestfuture/arbor/cli";
 import { connected, type Client } from "./client.ts";
-import { migrationsTable } from "./config.ts";
 import { hostOf } from "./urls.ts";
 
 /** One lock per database and schema: a run while another holds it is refused. */
@@ -19,12 +18,12 @@ async function takeLock(client: Client): Promise<string | undefined> {
   }
 }
 
-/** The database as the runner migrates it, through `client`. */
-function migrated(client: Client): MigratedDatabase {
+/** The database as the runner migrates it, through `client`, recording versions in `table`. */
+function migrated(client: Client, table: string): MigratedDatabase {
   const query = async (text: string, values?: readonly unknown[]) =>
     (await client.query({ text, ...(values !== undefined && { values: [...values] }) })).rows;
   return {
-    table: migrationsTable,
+    table,
     versionType: "TEXT",
     placeholder: "$1",
     query,
@@ -43,11 +42,12 @@ function migrated(client: Client): MigratedDatabase {
 }
 
 /**
- * Applies the folder's pending migrations to the database `url` names, holding an advisory lock
- * while it does. What it does goes to `say`; it resolves to the exit code.
+ * Applies the folder's pending migrations to the database `url` names, recording them in `table`
+ * and holding an advisory lock while it does. What it does goes to `say`; it resolves to the exit
+ * code.
  */
 export async function migrateOn(
-  url: string,
+  { url, table }: { url: string; table: string },
   files: readonly MigrationFile[],
   say: (line: string) => void,
 ): Promise<number> {
@@ -57,7 +57,7 @@ export async function migrateOn(
     return 1;
   }
   try {
-    return await runMigrations(migrated(client), files, say);
+    return await runMigrations(migrated(client, table), files, say);
   } finally {
     await client.end();
   }

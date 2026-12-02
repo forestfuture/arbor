@@ -57,6 +57,8 @@ export function databaseOf(entry: Record<string, unknown>): DatabaseConfig {
   const database: DatabaseConfig = {
     binding: String(entry.binding),
     migrationsDir: typeof entry.migrations_dir === "string" ? entry.migrations_dir : "migrations",
+    // Wrangler applies D1's migrations, so its record is Wrangler's, by file name.
+    migrationsTable: "d1_migrations",
     entry,
   };
   if (typeof entry.migrations_pattern === "string")

@@ -11,7 +11,8 @@ async function read(files: Record<string, string>): Promise<SchemaResult> {
   const schema = await openPgSchema([]);
   try {
     for (const sql of Object.values(files)) await schema.pool.query({ text: sql });
-    return await schemaOn(async (sql) => (await schema.pool.query({ text: sql })).rows);
+    const query = async (sql: string) => (await schema.pool.query({ text: sql })).rows;
+    return await schemaOn(query, "schema_migrations");
   } finally {
     await schema.dispose();
   }

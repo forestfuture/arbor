@@ -3,6 +3,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { ChosenDatabase, CliAdapter, DatabaseConfig, ProjectDatabases } from "../adapter.ts";
 import { isSkippedByMigrate, loadAdapters, type NamedAdapters } from "./adapters.ts";
+import { defaultMigrationsTable } from "./migration-runner.ts";
 import { listed } from "./names.ts";
 import { shown } from "./paths.ts";
 
@@ -15,7 +16,8 @@ function entriesFor(project: ProjectDatabases, name: string): ProjectDatabases {
 /** One of the project's databases: its adapter's plugin, and the config that declares it. */
 export interface LoadedDatabase {
   adapter: CliAdapter;
-  database: DatabaseConfig;
+  /** As its plugin reads it, with its record of applied migrations: the plugin's, or the default. */
+  database: DatabaseConfig & { migrationsTable: string };
   /** The file that declares it (its adapter's own config, if it reads one), and its folder. */
   configFile: string;
   configDir: string;
@@ -41,7 +43,8 @@ function databasesOf({ project, plugins }: NamedAdapters): LoadedProject | strin
   for (const adapter of plugins) {
     const config = adapter.databases(entriesFor(project, adapter.name));
     if (!config.ok) return config.error;
-    for (const database of config.databases) {
+    for (const read of config.databases) {
+      const database = { ...read, migrationsTable: read.migrationsTable ?? defaultMigrationsTable };
       const configFile = database.configFile ?? config.file;
       const configDir = database.configFile === undefined ? config.dir : dirname(configFile);
       const migrates = !isSkippedByMigrate(project.databases[database.binding]);
@@ -145,7 +148,13 @@ function chosenFrom(loaded: LoadedDatabase): Chosen {
   const migrationsDir = migrationsFolderOf(loaded);
   return {
     adapter,
-    chosen: { binding: database.binding, entry: database.entry, configFile, migrationsDir },
+    chosen: {
+      binding: database.binding,
+      entry: database.entry,
+      configFile,
+      migrationsDir,
+      migrationsTable: database.migrationsTable,
+    },
     migrates,
   };
 }
