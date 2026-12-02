@@ -9,6 +9,15 @@ import { versionsOf } from "./versions.ts";
  */
 export const defaultMigrationsTable = "schema_migrations";
 
+/**
+ * Why `table` isn't a record of applied migrations, given its columns, if it isn't: it has no
+ * `version` column, as another tool's record given its name may not.
+ */
+export function recordRefusal(table: string, columns: readonly string[]): string | undefined {
+  if (columns.some((column) => column.toLowerCase() === "version")) return undefined;
+  return `${table} has no version column, so it isn't the record \`arbor migrate\` keeps of the migrations it applied; rename it, then run \`arbor migrate\` again`;
+}
+
 /** A migration file, and the version its name starts with. */
 export interface MigrationFile {
   file: string;
@@ -43,18 +52,31 @@ export interface MigratedDatabase {
   placeholder: string;
   /** Runs SQL (a migration's may be several statements) with its bound values; its rows. */
   query(sql: string, values?: readonly unknown[]): Promise<Record<string, unknown>[]>;
+  /** The names of a table's columns. */
+  columns(table: string): Promise<string[]>;
   /** Runs `body` in one transaction: committed once it resolves, rolled back if it throws. */
   transaction(body: () => Promise<void>): Promise<void>;
   /** Takes the family's lock for the run, if it has one: why it couldn't, if it couldn't. */
   lock?(): Promise<string | undefined>;
 }
 
-/** The versions already applied, once the table that records them is there. */
-async function appliedVersions(database: MigratedDatabase): Promise<Set<string>> {
+/**
+ * The versions already applied, once the table that records them is there; or why they can't be
+ * read, such as a table of that name that isn't a record of versions.
+ */
+async function appliedVersions(database: MigratedDatabase): Promise<Set<string> | string> {
   const { table, versionType } = database;
-  await database.query(`CREATE TABLE IF NOT EXISTS ${table} (version ${versionType} PRIMARY KEY)`);
-  const rows = await database.query(`SELECT version FROM ${table}`);
-  return new Set(rows.map((row) => String(row["version"])));
+  try {
+    await database.query(
+      `CREATE TABLE IF NOT EXISTS ${table} (version ${versionType} PRIMARY KEY)`,
+    );
+    const refused = recordRefusal(table, await database.columns(table));
+    if (refused !== undefined) return refused;
+    const rows = await database.query(`SELECT version FROM ${table}`);
+    return new Set(rows.map((row) => String(row["version"])));
+  } catch (error) {
+    return `Couldn't read ${table}: ${(error as Error).message}`;
+  }
 }
 
 /** Applies one migration and records its version, in one transaction; why it failed, if it did. */
@@ -80,9 +102,9 @@ async function applyPending(
   files: readonly MigrationFile[],
   say: (line: string) => void,
 ): Promise<boolean> {
-  const applied = await appliedVersions(database).catch((error: unknown) => error as Error);
-  if (applied instanceof Error) {
-    say(`Couldn't read ${database.table}: ${applied.message}`);
+  const applied = await appliedVersions(database);
+  if (typeof applied === "string") {
+    say(applied);
     return false;
   }
   const pending = files.filter((file) => !applied.has(file.version));

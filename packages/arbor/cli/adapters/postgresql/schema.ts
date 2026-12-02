@@ -1,12 +1,17 @@
 // Reads a migrated Postgres database's tables and columns, from its `url`, and the migrations it has applied.
 import { readdirSync } from "node:fs";
-import { generatedSchema, type ChosenDatabase, type SchemaResult } from "@forestfuture/arbor/cli";
+import {
+  generatedSchema,
+  recordRefusal,
+  versionsOf,
+  type ChosenDatabase,
+  type SchemaResult,
+} from "@forestfuture/arbor/cli";
 import { columnsByTable, type Query } from "./catalog.ts";
 import { connected } from "./client.ts";
 import { convert } from "./conventions.ts";
 import { target } from "./targets.ts";
 import { hostOf } from "./urls.ts";
-import { versionsOf } from "@forestfuture/arbor/cli";
 
 /** The error for a table without a primary key, saying what Postgres's keys look like. */
 const missingKey = (name: string) =>
@@ -17,11 +22,22 @@ function byNumber(a: string, b: string): number {
   return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 }
 
-/** The versions the runner's table records, in order; none when there's no table yet. */
-async function appliedVersions(query: Query, table: string): Promise<string[]> {
+/**
+ * The versions the runner's table records, in order; none when there's no table yet. Or why it
+ * isn't a record of versions.
+ */
+async function appliedVersions(query: Query, table: string): Promise<string[] | string> {
   const literal = `'${table.replaceAll("'", "''")}'`;
   const [found] = await query(`SELECT to_regclass(quote_ident(${literal})) AS "table"`);
   if ((found?.table ?? null) === null) return [];
+  const columns = await query(
+    `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ${literal}`,
+  );
+  const refused = recordRefusal(
+    table,
+    columns.map((row) => String(row.column_name)),
+  );
+  if (refused !== undefined) return refused;
   const rows = await query(`SELECT version FROM "${table.replaceAll('"', '""')}"`);
   return rows.map((row) => String(row.version)).sort(byNumber);
 }
@@ -39,8 +55,9 @@ export async function schemaOn(query: Query, table: string): Promise<SchemaResul
       columns,
       keyType: columns.find((column) => column.primaryKey)?.declared,
     }));
-  const result = generatedSchema(tables, { convert, missingKey });
-  return { ...result, applied: await appliedVersions(query, table) };
+  const applied = await appliedVersions(query, table);
+  if (typeof applied === "string") return { ok: false, errors: [applied] };
+  return { ...generatedSchema(tables, { convert, missingKey }), applied };
 }
 
 /**

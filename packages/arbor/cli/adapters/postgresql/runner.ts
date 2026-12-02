@@ -6,6 +6,10 @@ import { hostOf } from "./urls.ts";
 /** One lock per database and schema: a run while another holds it is refused. */
 const lock = `hashtext('arbor migrate ' || current_database() || '.' || current_schema())`;
 
+/** The columns of a table in the current schema, by its name. */
+const columnsQuery =
+  "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1";
+
 /** Takes the advisory lock: why it couldn't, if it couldn't. */
 async function takeLock(client: Client): Promise<string | undefined> {
   try {
@@ -27,6 +31,8 @@ function migrated(client: Client, table: string): MigratedDatabase {
     versionType: "TEXT",
     placeholder: "$1",
     query,
+    columns: async (name) =>
+      (await query(columnsQuery, [name])).map((row) => String(row["column_name"])),
     async transaction(body) {
       try {
         await query("BEGIN");
