@@ -23,6 +23,7 @@ overrides:
   "zod@>=4 <4.6.6": ^4.6.6
   "postcss-selector-parser@<7.1.6": ^7.1.6
 allowBuilds:
+  better-sqlite3: true
   esbuild: true
   workerd: true
 # New releases wait a week (10080 minutes), as Dependabot's cooldown in .github/dependabot.yml does

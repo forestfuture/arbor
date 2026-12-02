@@ -15,28 +15,49 @@ class User extends Model.define({
 const file = openSqliteFile();
 afterAll(() => file.dispose());
 afterEach(() => file.own.exec("DELETE FROM users"));
-const users = () => connect(file.path).model(User);
+const users = (driver?: SqliteDriver) => connect(file.path, { driver }).model(User);
 
-// What /sqlite does with SQLite's own values and transactions (#692).
-describe("the /sqlite entry's values", () => {
-  test("an integer reads as a number while it's a safe integer", async () => {
-    file.own
-      .prepare("INSERT INTO users (id, email, age) VALUES (1, 'jane@example.com', ?)")
-      .run(BigInt(Number.MAX_SAFE_INTEGER));
+/** The /sqlite entry's drivers, by the name `connect` takes. */
+type SqliteDriver = NonNullable<Parameters<typeof connect>[1]>["driver"];
 
-    expect((await users().find(1)).age).toBe(Number.MAX_SAFE_INTEGER);
-  });
+/** A Model whose integer is stored in a TEXT column. */
+class Code extends Model.define({ id: { type: "integer", null: false }, value: "integer" }) {
+  static table = "codes";
+}
+file.own.exec("CREATE TABLE codes (id INTEGER PRIMARY KEY, value TEXT)");
 
-  test("an integer past a safe integer fails when it's read, naming the attribute", async () => {
-    file.own.exec(
-      "INSERT INTO users (id, email, age) VALUES (1, 'jane@example.com', 9007199254740993)",
-    );
+// What /sqlite does with SQLite's own values and transactions, on each driver (#692, #693).
+describe.each<SqliteDriver>(["node:sqlite", "better-sqlite3"])(
+  "the /sqlite entry's values on %s",
+  (driver) => {
+    test("an integer written to a TEXT column is stored as an integer's text", async () => {
+      file.own.exec("INSERT INTO codes (id) VALUES (1)");
 
-    await expect(users().find(1)).rejects.toThrow(
-      new TypeError('User: 9007199254740993 isn\'t an integer for "age"'),
-    );
-  });
-});
+      await connect(file.path, { driver }).model(Code).where({ id: 1 }).updateAll({ value: 3 });
+
+      expect(file.own.prepare("SELECT value FROM codes").get()).toEqual({ value: "3" });
+      file.own.exec("DELETE FROM codes");
+    });
+
+    test("an integer reads as a number while it's a safe integer", async () => {
+      file.own
+        .prepare("INSERT INTO users (id, email, age) VALUES (1, 'jane@example.com', ?)")
+        .run(BigInt(Number.MAX_SAFE_INTEGER));
+
+      expect((await users(driver).find(1)).age).toBe(Number.MAX_SAFE_INTEGER);
+    });
+
+    test("an integer past a safe integer fails when it's read, naming the attribute", async () => {
+      file.own.exec(
+        "INSERT INTO users (id, email, age) VALUES (1, 'jane@example.com', 9007199254740993)",
+      );
+
+      await expect(users(driver).find(1)).rejects.toThrow(
+        new TypeError('User: 9007199254740993 isn\'t an integer for "age"'),
+      );
+    });
+  },
+);
 
 /**
  * A handle on the file that lets another connection add a user once its first query of users has read, as

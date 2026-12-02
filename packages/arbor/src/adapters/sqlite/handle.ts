@@ -1,4 +1,4 @@
-// An open SQLite database, as the /sqlite entry uses one: the small interface node:sqlite's `DatabaseSync` fills, how the library opens a file, and the path a database is matched by.
+// An open SQLite database, as the /sqlite entry uses one: the small interface both drivers fill, how the library opens a file with node:sqlite, and the path a database is matched by.
 import { ArborError } from "@forestfuture/arbor";
 
 /** A prepared statement: its rows, read with integers in full, or its run. */
@@ -9,7 +9,7 @@ export interface SqliteStatement {
   setReadBigInts(enabled: boolean): unknown;
 }
 
-/** An open SQLite database: node:sqlite's `DatabaseSync`, or one shaped like it. */
+/** An open SQLite database: node:sqlite's `DatabaseSync`, or one shaped like it, as better-sqlite3's is made. */
 export interface SqliteHandle {
   prepare(sql: string): SqliteStatement;
   exec(sql: string): void;
@@ -23,7 +23,7 @@ export interface SqliteHandle {
 const oldestVersion = [3, 41];
 
 /** A Node.js built-in module, loaded when it's first needed, so a Worker never loads it. */
-function builtin<T>(id: string): T {
+export function builtin<T>(id: string): T {
   const process = (globalThis as { process?: { getBuiltinModule?(id: string): unknown } }).process;
   const loaded = process?.getBuiltinModule?.(id) as T | undefined;
   if (loaded === undefined) {
@@ -45,15 +45,22 @@ export function checkVersion(handle: SqliteHandle): void {
   );
 }
 
-/**
- * Opens `source` (a path, `:memory:` or a `file:` URL, as the driver takes it) with node:sqlite,
- * waiting up to 5 seconds for another process's lock, in WAL mode so readers don't block the writer.
- */
+/** The driver a SQLite file opens with: node:sqlite, built in, or the better-sqlite3 package. */
+export type SqliteDriverName = "node:sqlite" | "better-sqlite3";
+
+/** Opens `source` (a path, `:memory:` or a `file:` URL, as the driver takes it) with node:sqlite. */
 export function openFile(source: string): SqliteHandle {
   const { DatabaseSync } = builtin<{ DatabaseSync: new (path: string) => SqliteHandle }>(
     "node:sqlite",
   );
-  const handle = new DatabaseSync(source);
+  return withFileSettings(new DatabaseSync(source));
+}
+
+/**
+ * `handle`, on a file the library opened, once checked: waiting up to 5 seconds for another
+ * process's lock, in WAL mode so readers don't block the writer, its foreign keys enforced.
+ */
+export function withFileSettings(handle: SqliteHandle): SqliteHandle {
   checkVersion(handle);
   handle.exec("PRAGMA busy_timeout = 5000");
   handle.exec("PRAGMA journal_mode = WAL");
@@ -79,14 +86,32 @@ interface UrlModule {
 const isInMemory = (source: string) => source === ":memory:" || source === "";
 
 /**
- * The file `source` names, as SQLite reports a database's: absolute, from the process's working
- * directory, its links followed. Undefined in memory, which never matches another database.
+ * The file `source` names to `driver`, as SQLite reports a database's: absolute, from the
+ * process's working directory, its links followed. Undefined in memory, which never matches another
+ * database. better-sqlite3 reads no `file:` URL, so one is refused rather than opened as a file of that name.
  */
-export function pathOf(source: string): string | undefined {
+export function pathOf(
+  source: string,
+  driver: SqliteDriverName = "node:sqlite",
+): string | undefined {
   if (isInMemory(source)) return undefined;
+  if (driver === "better-sqlite3") return realPath(refusingUrl(source));
   const file = fileOf(source);
   if (file === undefined || file.endsWith(":memory:")) return undefined;
   return realFile(file);
+}
+
+/** `source`, unless it's a `file:` URL, which better-sqlite3 would open as a file named so. */
+function refusingUrl(source: string): string {
+  if (!source.startsWith("file:")) return source;
+  throw new ArborError(
+    `better-sqlite3 opens a path or :memory:, not a file: URL (${source}); give the file's path`,
+  );
+}
+
+/** The file a path names, absolute from the process's working directory, its links followed. */
+export function realPath(name: string): string {
+  return realFile(builtin<PathModule>("node:path").resolve(name));
 }
 
 /** A `file:` URL's query that opens it in memory, whatever its path. */

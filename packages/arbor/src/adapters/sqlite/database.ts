@@ -8,7 +8,20 @@ import {
 } from "@forestfuture/arbor/adapter";
 import { sqliteAdapter } from "./adapter.ts";
 import { SqliteDriver, type SqliteMeta } from "./driver.ts";
-import { checkVersion, openFile, pathOf, pathOfHandle, type SqliteHandle } from "./handle.ts";
+import {
+  type BetterSqlite3Database,
+  handleOf,
+  isBetterSqlite3,
+  openBetterSqlite3,
+} from "./better-sqlite3.ts";
+import {
+  checkVersion,
+  openFile,
+  pathOf,
+  pathOfHandle,
+  type SqliteDriverName,
+  type SqliteHandle,
+} from "./handle.ts";
 
 /** What `onQuery` hears about a statement: its Model, SQL, bound values, timing, and SQLite's `meta`. */
 export type QueryEvent = AnyQueryEvent<SqliteMeta>;
@@ -24,31 +37,55 @@ export interface ConnectOptions {
    * memory, until a write; `cache: { request: false }` turns that off.
    */
   cache?: CacheOptions;
+  /** The driver that opens a path: node:sqlite, built in (the default), or better-sqlite3. */
+  driver?: SqliteDriverName;
 }
 
 /** @internal The library's key for a SQLite Database's open handle and the file it's on. */
 export const sqliteParts = Symbol("sqliteParts");
 
 /**
- * The files the library has opened, one handle each for the life of the process: every Database
- * on a file, and the binding's own, share it. A database in memory is never shared.
+ * The files the library has opened, one handle each per driver for the life of the process: every
+ * Database on a file with that driver, and the binding's own, share it. A database in memory is
+ * never shared.
  */
-const opened = new Map<string, SqliteHandle>();
+const opened: Record<SqliteDriverName, Map<string, SqliteHandle>> = {
+  "node:sqlite": new Map(),
+  "better-sqlite3": new Map(),
+};
 
-/** The handle on `source`: the one already open on its file, or a new one. */
-export function handleOn(source: string): SqliteHandle {
-  const path = pathOf(source);
-  if (path === undefined) return openFile(source);
-  let handle = opened.get(path);
+/** The handle on `source` with `driver`: the one already open on its file, or a new one. */
+export function handleOn(source: string, driver: SqliteDriverName = "node:sqlite"): SqliteHandle {
+  const path = pathOf(source, driver);
+  const open = () =>
+    driver === "better-sqlite3" ? openBetterSqlite3(source, path) : openFile(source);
+  if (path === undefined) return open();
+  let handle = opened[driver].get(path);
   if (handle === undefined) {
-    handle = openFile(source);
-    opened.set(path, handle);
+    handle = open();
+    opened[driver].set(path, handle);
   }
   return handle;
 }
 
-/** Where a Database's SQLite is: a path, `:memory:`, a `file:` URL, or a handle the app opened. */
-export type SqliteSource = string | SqliteHandle;
+/**
+ * Where a Database's SQLite is: a path, `:memory:`, a `file:` URL (node:sqlite only), or a
+ * database the app opened, node:sqlite's or better-sqlite3's.
+ */
+export type SqliteSource = string | SqliteHandle | BetterSqlite3Database;
+
+/** The handle on `source` and the file it's on: a path opened with `driver`, or the app's own. */
+function partsOf(
+  source: SqliteSource,
+  driver: SqliteDriverName | undefined,
+): { handle: SqliteHandle; path: string | undefined } {
+  if (typeof source === "string") {
+    return { handle: handleOn(source, driver), path: pathOf(source, driver) };
+  }
+  const handle = isBetterSqlite3(source) ? handleOf(source) : source;
+  checkVersion(handle);
+  return { handle, path: pathOfHandle(handle) };
+}
 
 /**
  * A handle on a SQLite database; every query goes through it. `db.batch` writes in one
@@ -59,12 +96,11 @@ export class Database extends AnyDatabase {
   readonly #path: string | undefined;
 
   constructor(source: SqliteSource, options: ConnectOptions = {}) {
-    const handle = typeof source === "string" ? handleOn(source) : source;
-    if (typeof source !== "string") checkVersion(handle);
-    const { onQuery, cache } = options;
+    const { onQuery, cache, driver } = options;
+    const { handle, path } = partsOf(source, driver);
     super(new DatabaseExecutor(sqliteAdapter, new SqliteDriver(handle), onQuery, cache));
     this.#handle = handle;
-    this.#path = typeof source === "string" ? pathOf(source) : pathOfHandle(handle);
+    this.#path = path;
   }
 
   /** @internal Its handle, and the file it's on to match a Model's binding (none in memory). */
