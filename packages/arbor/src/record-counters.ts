@@ -1,4 +1,4 @@
-// A record's own counter changes (#61): the statements that keep each counter cache its belongsTos declare up to date, written around its insert, update or delete in the same atomic batch, and the change its loaded targets take once written.
+// A record's own counter changes (#61): the statements that keep each counter cache its belongsTos declare up to date, written around its insert, update or delete in the same atomic batch, and which of its loaded targets take the change once it's written.
 import { attributeFor, noMatch } from "./attribute.ts";
 import { type Compiled, type CompiledSql, linkedKeyOf } from "./compiler.ts";
 import { addToCount, countersOf, type CounterCache } from "./counter-caches.ts";
