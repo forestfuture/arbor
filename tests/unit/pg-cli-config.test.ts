@@ -67,8 +67,19 @@ describe("the PostgreSQL adapter's databases, from arbor.jsonc", () => {
       "arbor.jsonc: databases.DB.migrationsDir isn't a string",
     );
     expect(errorOf('{ "url": false }')).toBe("arbor.jsonc: databases.DB.url isn't a string");
-    expect(errorOf('{ "schemaUrl": 1 }')).toBe(
-      "arbor.jsonc: databases.DB.schemaUrl isn't a string",
+  });
+
+  // The schema is read from the database `url` names, migrated, so a schemaUrl is left over (#690).
+  test("notes an entry that still sets schemaUrl, which nothing reads", () => {
+    const { result } = databasesIn(
+      '{ "databases": { "DB": { "url": "postgres://localhost/shop", "schemaUrl": "postgres://localhost/postgres" } } }',
     );
+
+    expect(result).toMatchObject({
+      ok: true,
+      notes: [
+        "arbor.jsonc: DB's schemaUrl isn't read any more, since the schema is read from its url once arbor migrate has migrated it; remove it",
+      ],
+    });
   });
 });

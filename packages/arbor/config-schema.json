@@ -57,11 +57,7 @@
           "description": "The local database: what migrate and the console use.",
           "type": "string"
         },
-        "remoteUrl": { "description": "The real database, for --remote.", "type": "string" },
-        "schemaUrl": {
-          "description": "A server the schema may be read on, for an extension PGlite doesn't have.",
-          "type": "string"
-        }
+        "remoteUrl": { "description": "The real database, for --remote.", "type": "string" }
       },
       "required": ["adapter"],
       "additionalProperties": false

@@ -18,7 +18,7 @@ export default defineConfig({
     tsconfig: "tsconfig.build.json",
     // Provided by the Workers runtime, and loaded only when a Model queries its binding (#77); and
     // the PostgreSQL adapter's drivers, the app's own, as optional peer dependencies.
-    external: ["cloudflare:workers", "pg", /^@electric-sql\/pglite/],
+    external: ["cloudflare:workers", "pg"],
     dts: { generator: "tsgo" },
     // In the repo, the package resolves to its source, so the command runs untranspiled with no
     // build; publishConfig points the published package at dist/.
