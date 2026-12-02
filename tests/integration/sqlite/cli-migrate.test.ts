@@ -112,6 +112,29 @@ describe("migrate, on /sqlite", () => {
     expect(tables(cwd)).toEqual(["users"]);
   });
 
+  // SQLite rebuilds a table to change it: create, copy, drop, rename. Its foreign keys are checked once it's done.
+  test("passes a migration that rebuilds a table other tables reference", async () => {
+    const cwd = project({
+      "migrations/1_users.sql":
+        "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT);\n" +
+        "CREATE TABLE posts (id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users (id));\n" +
+        "INSERT INTO users VALUES (1, 'jane@example.com');\n" +
+        "INSERT INTO posts VALUES (1, 1);",
+      "migrations/2_rebuild_users.sql":
+        "CREATE TABLE new_users (id INTEGER PRIMARY KEY, email TEXT NOT NULL);\n" +
+        "INSERT INTO new_users SELECT id, email FROM users;\n" +
+        "DROP TABLE users;\n" +
+        "ALTER TABLE new_users RENAME TO users;",
+    });
+
+    const { code, printed } = await migrated(cwd);
+
+    expect([code, printed]).toEqual([
+      0,
+      `${local}\nApplied 1_users.sql\nApplied 2_rebuild_users.sql\n`,
+    ]);
+  });
+
   test("refuses a migration that leaves a foreign key broken", async () => {
     const cwd = project({
       "migrations/1_users.sql":
@@ -123,7 +146,9 @@ describe("migrate, on /sqlite", () => {
     const { code, printed } = await migrated(cwd);
 
     expect(code).toBe(1);
-    expect(printed).toContain("2_orphan.sql failed: FOREIGN KEY constraint failed");
+    expect(printed).toContain(
+      "2_orphan.sql failed: FOREIGN KEY constraint failed: posts row 1 references a missing users row",
+    );
     expect(versions(cwd)).toEqual(["1"]);
   });
 
