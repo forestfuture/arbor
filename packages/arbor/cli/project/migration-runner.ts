@@ -91,27 +91,30 @@ async function isRecorded(database: MigrationTarget, version: string): Promise<b
   return (await database.query(select, [version])).length > 0;
 }
 
+/** What became of one migration: applied, skipped since another run applied it, or why it failed. */
+type Outcome = "applied" | "skipped" | { failed: string };
+
 /**
  * Applies one migration and records its version, in one transaction, unless another run applied
- * it after this one read the versions: whether it applied it, or why it failed.
+ * it after this one read the versions.
  */
 async function applyOne(
   database: MigrationTarget,
   { sql, version }: MigrationFile,
-): Promise<boolean | string> {
+): Promise<Outcome> {
   const { table, placeholder } = database;
-  let applied = false;
+  let outcome: Outcome = "skipped";
   try {
     await database.transaction(async () => {
       if (await isRecorded(database, version)) return;
       await (database.exec === undefined ? database.query(sql) : database.exec(sql));
       const insert = `INSERT INTO ${quoteIdentifier(table)} (version) VALUES (${placeholder})`;
       await database.query(insert, [version]);
-      applied = true;
+      outcome = "applied";
     });
-    return applied;
+    return outcome;
   } catch (error) {
-    return (error as Error).message;
+    return { failed: (error as Error).message };
   }
 }
 
@@ -129,17 +132,17 @@ async function applyPending(
     say(applied);
     return false;
   }
-  let count = 0;
+  let anyApplied = false;
   for (const file of files.filter((each) => !applied.has(each.version))) {
     const outcome = await applyOne(database, file);
-    if (typeof outcome === "string") {
-      say(`${file.file} failed: ${outcome}`);
+    if (typeof outcome === "object") {
+      say(`${file.file} failed: ${outcome.failed}`);
       return false;
     }
-    if (outcome) say(`Applied ${file.file}`);
-    count += outcome ? 1 : 0;
+    if (outcome === "applied") say(`Applied ${file.file}`);
+    anyApplied ||= outcome === "applied";
   }
-  if (count === 0) say("No migrations to apply");
+  if (!anyApplied) say("No migrations to apply");
   return true;
 }
 
