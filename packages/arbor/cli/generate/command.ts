@@ -225,6 +225,12 @@ function checkedFor(project: ProjectSnapshot, options: GenerateOptions): Checked
   return { db, migration: planned.migration, model, notes: [...request.notes, ...planned.notes] };
 }
 
+/** `arbor migrate`, with the flags of this run that say where the schema and its Models are. */
+function migrateCommand({ config, out, models }: GenerateOptions): string {
+  const flags = Object.entries({ config, out, models }).filter(([, value]) => value !== undefined);
+  return ["npx arbor migrate", ...flags.map(([flag, value]) => `--${flag} ${value}`)].join(" ");
+}
+
 /**
  * What `g model` or `g migration` writes and prints for a project: a migration (and a Model, with
  * the base class it imports when that's missing), then that `arbor migrate` applies it and writes
@@ -242,7 +248,7 @@ export function planGenerate(project: ProjectSnapshot, options: GenerateOptions)
       ...own.map((file) => written(file, `Wrote ${shown(cwd, file.path)}`)),
       ...(model === undefined ? [] : baseWrites(cwd, db)),
       ...notes.map((note) => printed(`Note: ${note}`)),
-      printed(`Next: npx arbor migrate, which applies it and writes ${out}`),
+      printed(`Next: ${migrateCommand(options)}, which applies it and writes ${out}`),
     ],
     code: 0,
   };

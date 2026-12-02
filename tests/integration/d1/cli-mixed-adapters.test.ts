@@ -105,14 +105,14 @@ describe("a project whose databases use different adapters", () => {
     expect(migration(cwd, "migrations", "_create_products.sql")).toMatch(/id TEXT PRIMARY KEY/);
   });
 
-  test("migrate --database DB applies D1's migrations through Wrangler", async () => {
+  test("migrate --database DB applies D1's migrations through Wrangler, then writes its schema", async () => {
     const cwd = mixedProject();
 
     const migrated = await migrating(cwd, "DB");
 
     expect(migrated).toEqual({
       code: 0,
-      said: [],
+      said: ["Wrote src/db/DB.ts (1 table) from migrations/", "Wrote src/models/db-record.ts"],
       applied: expect.stringContaining("0001_posts.sql"),
     });
   }, 120_000);
@@ -122,7 +122,10 @@ describe("a project whose databases use different adapters", () => {
 
     const { code, said, applied } = await migrating(cwd);
 
-    expect([code, said]).toEqual([1, []]);
+    expect([code, said]).toEqual([
+      1,
+      ["Wrote src/db/DB.ts (1 table) from migrations/", "Wrote src/models/db-record.ts"],
+    ]);
     expect(applied).toContain("0001_posts.sql");
     expect(applied).toContain("HYPERDRIVE has no url");
   }, 120_000);

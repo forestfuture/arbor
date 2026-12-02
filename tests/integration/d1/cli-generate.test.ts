@@ -153,7 +153,7 @@ export class LineItem extends ApplicationRecord {
     expect(model.output).toBe(`Wrote migrations/20261108090503_create_products.sql
 Wrote src/app/models/product.ts
 Wrote src/app/models/application-record.ts
-Next: npx arbor migrate, which applies it and writes src/db/schema.ts`);
+Next: npx arbor migrate --models src/app/models, which applies it and writes src/db/schema.ts`);
     expect(read(cwd, "src/app/models/product.ts")).toContain(
       'import { ApplicationRecord } from "./application-record";',
     );
@@ -185,7 +185,7 @@ Next: npx arbor migrate, which applies it and writes src/db/schema.ts`);
 
     expect(code).toBe(0);
     expect(output).toContain(
-      "Next: npx arbor migrate, which applies it and writes src/db/arbor.ts",
+      "Next: npx arbor migrate --out src/db/arbor.ts, which applies it and writes src/db/arbor.ts",
     );
     expect(read(cwd, "src/models/application-record.ts")).toContain('from "../db/arbor";');
   });

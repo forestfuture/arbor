@@ -1,4 +1,4 @@
-// `arbor migrate`: applies each database's pending migrations through its adapter, or the one `--database` names, locally or remotely (#278, #313).
+// `arbor migrate`: applies each database's pending migrations through its adapter, or the one `--database` names, locally or remotely (#278, #313), then locally writes the schema of each that applied one.
 import type { Readable, Writable } from "node:stream";
 import { WriteStream } from "node:tty";
 import type { RemoteTarget } from "../adapter.ts";
@@ -10,12 +10,12 @@ import {
   type Chosen,
   type LoadedProject,
 } from "../project/databases.ts";
+import type { ProjectOptions } from "../project/targets.ts";
+import { appliedBefore, writeMigratedSchemas } from "./schema.ts";
 
-export interface MigrateOptions {
+export interface MigrateOptions extends Omit<ProjectOptions, "migrations"> {
   /** The project's folder; the current one by default. */
   cwd?: string;
-  /** The project's config file, in place of its `arbor.jsonc`. */
-  config?: string;
   /** The one database to migrate; every one by default. */
   database?: string;
   /** The real database, after its name is typed, instead of the local one. */
@@ -99,19 +99,43 @@ async function remoteRefusal(
   return undefined;
 }
 
-/** Migrates each database in turn, stopping at the first that fails: its code, or 0. */
+/**
+ * Migrates each database in turn, stopping at the first that fails: its code, or 0, and the
+ * databases migrated.
+ */
 async function migrateEach(
   cwd: string,
   databases: readonly Chosen[],
   remote: boolean,
   io: MigrateTerminal,
-): Promise<number> {
+): Promise<{ code: number; migrated: string[] }> {
   const output = { output: (text: string) => io.output.write(text) };
+  const migrated: string[] = [];
   for (const { adapter, chosen } of databases) {
     const code = await adapter.migrate(cwd, chosen, { remote }, output);
-    if (code !== 0) return code;
+    if (code !== 0) return { code, migrated };
+    migrated.push(chosen.binding);
   }
-  return 0;
+  return { code: 0, migrated };
+}
+
+/**
+ * Migrates the local databases, then writes the schema of each one that applied a migration:
+ * the first failing code, the schema's when it couldn't be written, or 0.
+ */
+async function migrateLocally(
+  project: LoadedProject,
+  options: MigrateOptions & { cwd: string },
+  databases: readonly Chosen[],
+  { io, print }: { io: MigrateTerminal; print: (line: string) => void },
+): Promise<number> {
+  const bindings = databases.map(({ chosen }) => chosen.binding);
+  const before = await appliedBefore(project, options, bindings);
+  if (typeof before === "string") return refused(before, print);
+  const { code, migrated } = await migrateEach(options.cwd, databases, false, io);
+  const ran = new Map([...before].filter(([binding]) => migrated.includes(binding)));
+  const written = await writeMigratedSchemas(project, options, ran, print);
+  return code === 0 ? written : code;
 }
 
 /** Prints why `migrate` won't go on: exit code 1. */
@@ -120,7 +144,10 @@ function refused(why: string, print: (line: string) => void): number {
   return 1;
 }
 
-/** `arbor migrate`: resolves to the exit code, the first failing adapter's when one fails. */
+/**
+ * `arbor migrate`: resolves to the exit code, the first failing adapter's when one fails. Locally,
+ * it then writes the schema of each database it applied a migration to.
+ */
 export async function runMigrate(
   options: MigrateOptions,
   print: (line: string) => void,
@@ -135,8 +162,10 @@ export async function runMigrate(
     print('No database to migrate: each is set not to ("migrate": false)');
     return 0;
   }
-  const remote = options.remote === true;
-  const refusal = remote ? await remoteRefusal(databases, options, io) : undefined;
+  if (options.remote !== true) {
+    return migrateLocally(project, { ...options, cwd }, databases, { io, print });
+  }
+  const refusal = await remoteRefusal(databases, options, io);
   if (refusal !== undefined) return refused(refusal, print);
-  return migrateEach(cwd, databases, remote, io);
+  return (await migrateEach(cwd, databases, true, io)).code;
 }

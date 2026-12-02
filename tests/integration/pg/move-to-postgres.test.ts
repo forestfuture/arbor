@@ -136,7 +136,7 @@ describe("moving the Getting started app from D1 to Postgres", { timeout: 60_000
     ]);
   });
 
-  test("with arbor.jsonc on PostgreSQL, migrate creates the tables, and the schema regenerates with only its adapter and its UUID columns' type changed", async () => {
+  test("with arbor.jsonc on PostgreSQL, migrate creates the tables and regenerates the schema, with only its adapter and its UUID columns' type changed", async () => {
     const onD1Schema = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
     packageJson(cwd, ["pg"]);
     writeFileSync(
@@ -147,9 +147,8 @@ describe("moving the Getting started app from D1 to Postgres", { timeout: 60_000
     cpSync(join(move, "migrations"), join(cwd, "migrations"), { recursive: true });
 
     const migrated = await command(cwd, ["migrate"]);
-    const schema = await command(cwd, ["schema"]);
 
-    expect([migrated, schema]).toMatchObject([{ code: 0 }, { code: 0 }]);
+    expect(migrated).toMatchObject({ code: 0 });
     const { rows } = await database.pool.query({
       text: "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
     });
