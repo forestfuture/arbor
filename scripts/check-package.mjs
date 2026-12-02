@@ -61,7 +61,8 @@ for (const [name, files] of Object.entries(expected)) {
 }
 
 // The adapters' drivers are the app's: optional peer dependencies, imported by name, never bundled
-// (#301). A Worker on D1 bundles none of them, since only the PostgreSQL entry imports pg.
+// (#301). A Worker on D1 bundles none of them, since only the PostgreSQL entry imports pg, and
+// the SQLite entry loads better-sqlite3 by name at runtime, only when a driver names it (#693).
 const dist = new URL("../packages/arbor/dist/", import.meta.url);
 const built = Object.fromEntries(
   readdirSync(dist)
@@ -70,6 +71,7 @@ const built = Object.fromEntries(
 );
 for (const [file, text] of Object.entries(built)) {
   if (/class Client extends/.test(text)) fail(`${file} bundles pg`);
+  if (/better_sqlite3\.node/.test(text)) fail(`${file} bundles better-sqlite3`);
 }
 /** The packages a file imports by name, with those of every chunk it imports, and theirs. */
 function packagesOf(file, seen = new Set()) {
@@ -84,7 +86,8 @@ function packagesOf(file, seen = new Set()) {
 }
 const outside = (file) => [...packagesOf(file)].filter((name) => name !== "cloudflare:workers");
 if (outside("d1.mjs").length > 0) fail(`dist/d1.mjs reaches ${outside("d1.mjs").join(", ")}`);
-// node:sqlite is loaded at runtime with process.getBuiltinModule, never imported.
+// node:sqlite is loaded at runtime with process.getBuiltinModule, and better-sqlite3 with
+// createRequire, never imported.
 if (outside("sqlite.mjs").length > 0) {
   fail(`dist/sqlite.mjs reaches ${outside("sqlite.mjs").join(", ")}`);
 }
@@ -94,7 +97,7 @@ if (outside("postgresql.mjs").join() !== "pg") {
 const manifest = JSON.parse(
   readFileSync(new URL("../packages/arbor/package.json", import.meta.url), "utf8"),
 );
-for (const driver of ["pg"]) {
+for (const driver of ["pg", "better-sqlite3"]) {
   if (
     manifest.peerDependenciesMeta?.[driver]?.optional !== true ||
     driver in (manifest.dependencies ?? {})
@@ -102,7 +105,7 @@ for (const driver of ["pg"]) {
     fail(`${driver} isn't an optional peer dependency`);
 }
 console.log(
-  "The adapters bundle no driver: pg is an optional peer, and only the PostgreSQL entry imports it",
+  "The adapters bundle no driver: pg and better-sqlite3 are optional peers, and only the PostgreSQL entry imports pg",
 );
 
 // An agent reads llms-full.txt as one file, away from the site, so a link to another page can't be
