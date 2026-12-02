@@ -64,6 +64,17 @@ describe("console, on Postgres", () => {
     ]);
   });
 
+  // A Model's statics read the binding's variable first; the console points it at its own database.
+  test("uses its database when the binding's variable names another, then puts the variable back", async () => {
+    vi.stubEnv("DB", "postgres://localhost:1/elsewhere");
+
+    const run = await evaluating("await Product.count()");
+
+    expect([run.exitCode, run.stdout]).toEqual([0, "1\n"]);
+    expect(process.env["DB"]).toBe("postgres://localhost:1/elsewhere");
+    vi.unstubAllEnvs();
+  });
+
   test("keeps local files, such as its history, where node_modules is ignored", async () => {
     const { cli } = await import("../../../packages/arbor/cli/adapters/postgresql/plugin.ts");
     const chosen = {

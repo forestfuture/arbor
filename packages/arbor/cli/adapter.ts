@@ -145,6 +145,12 @@ export interface OpenBinding {
   binding: unknown;
   /** What else the project's `connect` takes for it, such as the app's driver. */
   connectOptions?: Record<string, unknown>;
+  /**
+   * What the binding's environment variable holds while the console runs (a path, a connection
+   * string), when Models read it from `process.env`: so their statics use this database, not
+   * another the variable names.
+   */
+  variable?: string;
   description: string;
   dispose: () => Promise<void>;
 }

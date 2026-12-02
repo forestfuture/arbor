@@ -127,6 +127,8 @@ function runOnce(code: string, opened: Opened, io: ConsoleIo, errors: Writable):
 
 /** What opening the console found: where its history goes, the project's Models, the open binding. */
 interface Prepared {
+  /** The chosen database's binding: the name its Models read. */
+  binding: string;
   /** The adapter's folder for the command's local files: the history's. */
   stateFolder: string;
   project: ConsoleProject;
@@ -149,7 +151,7 @@ async function prepare(
     ? openRemote(adapter, { cwd, chosen }, options, io)
     : adapter.open(cwd, chosen, { remote: false }));
   if (typeof opened === "string") return opened;
-  return { stateFolder: adapter.stateFolder(chosen), project, opened };
+  return { binding: chosen.binding, stateFolder: adapter.stateFolder(chosen), project, opened };
 }
 
 /** Where a console talks: its own ends, what it says besides results, and its error stream. */
@@ -193,6 +195,25 @@ async function converse(
   return { exitCode: 0, stdout: "", stderr: "" };
 }
 
+/**
+ * Runs `body` with the binding's environment variable set as the plugin says, when it says, so a
+ * Model's statics, which read the variable first, use the console's database; then puts it back.
+ */
+async function withBindingVariable<T>(
+  { binding, opened }: Prepared,
+  body: () => Promise<T>,
+): Promise<T> {
+  if (opened.variable === undefined) return body();
+  const before = process.env[binding];
+  process.env[binding] = opened.variable;
+  try {
+    return await body();
+  } finally {
+    if (before === undefined) delete process.env[binding];
+    else process.env[binding] = before;
+  }
+}
+
 /** Runs the console until its input ends; the exit code. */
 export async function runConsole(
   options: ConsoleOptions,
@@ -210,7 +231,9 @@ export async function runConsole(
   let finished: Finished;
   let closing: unknown;
   try {
-    finished = await converse(options, prepared, { io, say, errors });
+    finished = await withBindingVariable(prepared, () =>
+      converse(options, prepared, { io, say, errors }),
+    );
   } finally {
     // Closed before a script's result is written: a database that won't close is no success.
     closing = await prepared.opened.dispose().then(

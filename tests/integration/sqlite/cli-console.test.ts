@@ -1,6 +1,6 @@
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test, vi } from "vite-plus/test";
 import { cli } from "../../../packages/arbor/cli/adapters/sqlite/plugin.ts";
 import { runConsole } from "../../../packages/arbor/cli/console/command.ts";
 import { runGenerate } from "../../../packages/arbor/cli/generate/command.ts";
@@ -55,6 +55,19 @@ describe("console, on /sqlite", () => {
       "Local database DATABASE_URL (storage/development.sqlite3)\nModels: Product\n",
     ]);
     expect(found.stdout).toBe("Lamp\n");
+  });
+
+  // A Model's statics read the binding's variable first; the console points it at its own file.
+  test("uses its file when the binding's variable names another, then puts the variable back", async () => {
+    const elsewhere = join(cwd, "elsewhere.sqlite3");
+    vi.stubEnv("DATABASE_URL", elsewhere);
+
+    const run = await evaluating(cwd, "await Product.count()");
+
+    expect([run.exitCode, run.stdout]).toEqual([0, "1\n"]);
+    expect(process.env["DATABASE_URL"]).toBe(elsewhere);
+    expect(existsSync(elsewhere)).toBe(false);
+    vi.unstubAllEnvs();
   });
 
   test("refuses a missing file, saying to migrate, rather than creating an empty one", async () => {
