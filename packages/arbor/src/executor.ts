@@ -3,7 +3,7 @@ import { shownValue } from "./filtering.ts";
 import { type Compiled, type CompiledSql, isCompiledSql } from "./compiler.ts";
 import type { Adapter } from "./adapter.ts";
 import { translateConstraintError } from "./constraints.ts";
-import { type Dialect, withPlaceholders } from "./dialect.ts";
+import type { Dialect } from "./dialect.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import type { Driver, StatementResult } from "./driver.ts";
 import { IncompatibleRelation, TooManyBoundValues } from "./errors.ts";
@@ -225,7 +225,7 @@ export class DatabaseExecutor implements Executor {
   }
 
   /**
-   * `query` as it's sent and reported: with its database's placeholders. Throws
+   * `query` as it's sent and reported: written as SQL, if it's a tree. Throws
    * `TooManyBoundValues` when it binds more values than the database takes (#540).
    */
   #sendable(compiled: Compiled): CompiledSql {
@@ -237,7 +237,7 @@ export class DatabaseExecutor implements Executor {
         `${name} binds at most ${maxBoundValues} values a statement; this one binds ${count}`,
       );
     }
-    return withPlaceholders(this.dialect, query);
+    return query;
   }
 
   /** `compiled` as SQL: a tree written by its database's writer (ADR-0026). */

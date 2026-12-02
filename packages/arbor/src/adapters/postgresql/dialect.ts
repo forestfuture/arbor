@@ -1,6 +1,4 @@
-// Postgres's numbered placeholders; its SQL PostgresWriter writes.
+// Postgres has no byte limit of its own; its SQL PostgresWriter writes.
 import type { Dialect } from "@forestfuture/arbor/adapter";
 
-export const postgres: Dialect = {
-  placeholder: (index) => `$${index}`,
-};
+export const postgres: Dialect = {};

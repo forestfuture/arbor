@@ -1,5 +1,4 @@
 // Writing a statement's tree as SQL text and its bound values: what every database writes alike, which a family of databases extends with what it writes its own way (ADR-0026).
-import { valueMark } from "../dialect.ts";
 import { Filtered } from "../filtering.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { quoteIdentifier } from "./quote.ts";
@@ -93,19 +92,33 @@ export abstract class SqlWriter {
     throw new TypeError(`${this.constructor.name} doesn't write a counted removal`);
   }
 
+  /** The placeholder for the `index`th value a statement binds, from 1: `?`, or `$1`. */
+  abstract placeholder(index: number): string;
+
   /** `tree` as SQL, with the values it binds. */
   write(tree: SqlTree): Written {
     const out: Out = { params: [] };
-    const sql = this.#statement(tree, out);
+    const sql = this.statement(tree, out);
     return { sql, params: out.params };
   }
 
   /**
-   * A bound value's placeholder: a mark the executor writes as its database's own when it sends
-   * the statement, as it does the compiler's.
+   * `tree` as SQL, the values it binds added to `out`, numbered after those already there: a
+   * statement inside another.
    */
-  placeholder(): string {
-    return valueMark;
+  statement(tree: SqlTree, out: Out): string {
+    switch (tree.kind) {
+      case "insert":
+        return writeInsert(this, tree, out);
+      case "select":
+        return writeSelect(this, tree, out);
+      case "aggregation":
+        return writeAggregation(this, tree, out);
+      case "update":
+        return writeUpdate(this, tree, out);
+      case "delete":
+        return writeDelete(this, tree, out);
+    }
   }
 
   /** A table's or column's name, quoted. */
@@ -117,8 +130,7 @@ export abstract class SqlWriter {
   expr(expr: Expr, out: Out): string {
     switch (expr.kind) {
       case "param":
-        out.params.push(expr.value);
-        return this.placeholder();
+        return this.#bind(expr.value, out);
       case "column":
         return this.#of(expr.table, this.quote(expr.column));
       case "incoming":
@@ -132,22 +144,6 @@ export abstract class SqlWriter {
         return writeCounterValue(this, expr, out);
       default:
         return writeReadValue(this, expr, out);
-    }
-  }
-
-  /** A statement's SQL, written by the module for its kind. */
-  #statement(tree: SqlTree, out: Out): string {
-    switch (tree.kind) {
-      case "insert":
-        return writeInsert(this, tree, out);
-      case "select":
-        return writeSelect(this, tree, out);
-      case "aggregation":
-        return writeAggregation(this, tree, out);
-      case "update":
-        return writeUpdate(this, tree, out);
-      case "delete":
-        return writeDelete(this, tree, out);
     }
   }
 
@@ -217,8 +213,13 @@ export abstract class SqlWriter {
 
   /** A list's placeholder, its `value` (the cells as its database reads them) bound. */
   bindList(list: ValueList, value: unknown, out: Out): string {
-    out.params.push(list.isFiltered ? new Filtered(value) : value);
-    return this.placeholder();
+    return this.#bind(list.isFiltered ? new Filtered(value) : value, out);
+  }
+
+  /** `value` bound, after those `out` already binds: its placeholder. */
+  #bind(value: unknown, out: Out): string {
+    out.params.push(value);
+    return this.placeholder(out.params.length);
   }
 
   /** The new row's `column`, in an upsert's update. */

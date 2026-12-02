@@ -23,6 +23,11 @@ function hexCells(cells: readonly unknown[]): (string | null)[] {
 
 /** Writes SQLite's SQL. */
 export class SqliteWriter extends SqlWriter {
+  /** Every placeholder is `?`, bound in order. */
+  placeholder(): string {
+    return "?";
+  }
+
   /** Each row is a JSON array, its cells read by index; bytes are hex text in the JSON (#20). */
   jsonRows(_table: string, _columns: readonly string[], rows: JsonRows, out: Out): RowsSource {
     const select = rows.cells
