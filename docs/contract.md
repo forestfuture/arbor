@@ -510,8 +510,8 @@ _Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters
   A connection string is never printed: messages name its database and host.
   A setting that isn't a string is refused, naming it.
   (SQLite) A /sqlite database's settings are its entry (#694): `{ "databases": { "DATABASE_URL": { "adapter": "sqlite", "path": "storage/development.sqlite3", "driver": "better-sqlite3" } } }`.
-  Its `path` is a path or a `file:` URL, read as the library reads one, relative to the config file's folder, with `${NAME}` read from the environment; one that opens a database in memory is refused (`DATABASE_URL's path opens a database in memory, not a file`).
-  `path` is its file, `storage/development.sqlite3` unless set, relative to the config file's folder, with each `${NAME}` read from the environment when it's used (one that isn't set is an error naming it, `DATABASE_URL's path names ${SHOP_FILE}, which isn't set`); messages name the path as written, its variables read.
+  `path` is its file, `storage/development.sqlite3` unless set, relative to the config file's folder, with each `${NAME}` read from the environment when it's used (one that isn't set is an error naming it, `DATABASE_URL's path names ${SHOP_FILE}, which isn't set`); messages name the file, its variables read.
+  It may be a `file:` URL, whose file is found as the library finds one, except that a relative one is relative to the config file's folder, and whose query is left out; one that opens a database in memory is refused (`DATABASE_URL's path opens a database in memory, not a file`), as is one naming no file on this machine.
   `driver` is `node:sqlite` or `better-sqlite3` (anything else is refused, naming both), and `migrationsDir` is `migrations` unless set; a setting that isn't a string is refused, naming it.
   The plugin's `unsupported` asks for Node 22.13 or later (23.4 on Node 23), for node:sqlite, which the command uses whatever the driver.
   There's no remote database, Wrangler, `migrations_pattern` or test database.

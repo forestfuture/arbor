@@ -48,7 +48,12 @@ export function databaseFile(chosen: ChosenDatabase): DatabaseFile | string {
   const value = typeof chosen.entry["path"] === "string" ? chosen.entry["path"] : defaultPath;
   const unset = [...value.matchAll(variable)].find(([, name]) => process.env[name!] === undefined);
   if (unset !== undefined) return `${binding}'s path names ${unset[0]}, which isn't set`;
-  const shown = namedFile(value.replaceAll(variable, (_, name: string) => process.env[name]!));
+  let shown: string | undefined;
+  try {
+    shown = namedFile(value.replaceAll(variable, (_, name: string) => process.env[name]!));
+  } catch (error) {
+    return `${binding}'s path is a file: URL that names no file here: ${(error as Error).message}`;
+  }
   if (shown === undefined) return `${binding}'s path opens a database in memory, not a file`;
   return { shown, path: resolve(dirname(chosen.configFile), shown) };
 }
