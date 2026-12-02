@@ -27,6 +27,14 @@ Then run `npx arbor init`, which names it in your [`arbor.jsonc`](./command-line
 
 If your Wrangler config is in another folder, name it in the database’s entry with [`wranglerConfig`](./command-line#declaring-your-databases).
 
+## Migrations are recorded by Wrangler
+
+Wrangler records each migration it applies in a `d1_migrations` table, by its file name. The other adapters record each migration’s version in `schema_migrations`. Wrangler’s `migrations_table` setting renames its table but keeps its columns. To set it on a database that already has migrations applied, rename the table to match first, or Wrangler applies every migration again:
+
+```sql
+ALTER TABLE d1_migrations RENAME TO schema_migrations;
+```
+
 ## Reading your own writes
 
 With read replication, wrap each request in [`withSession`](./read-your-own-writes), from `@forestfuture/arbor/d1`. It opens a D1 Session, so the request reads its own writes, and carries its bookmark to the user’s next request.
