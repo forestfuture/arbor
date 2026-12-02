@@ -7,7 +7,7 @@ import {
   type ChosenDatabase,
   type SchemaResult,
 } from "@forestfuture/arbor/cli";
-import { columnNames, columnsByTable, type Query } from "./catalog.ts";
+import { columnNames, columnsByTable, literal, type Query } from "./catalog.ts";
 import { connected } from "./client.ts";
 import { convert } from "./conventions.ts";
 import { target } from "./targets.ts";
@@ -27,8 +27,7 @@ function byNumber(a: string, b: string): number {
  * isn't a record of versions.
  */
 async function appliedVersions(query: Query, table: string): Promise<string[] | string> {
-  const literal = `'${table.replaceAll("'", "''")}'`;
-  const [found] = await query(`SELECT to_regclass(quote_ident(${literal})) AS "table"`);
+  const [found] = await query(`SELECT to_regclass(quote_ident(${literal(table)})) AS "table"`);
   if ((found?.table ?? null) === null) return [];
   const refused = recordRefusal(table, await columnNames(query, table));
   if (refused !== undefined) return refused;

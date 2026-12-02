@@ -5,7 +5,7 @@ import { checkedNames, type CheckConstraint } from "./checks.ts";
 export type Query = (sql: string) => Promise<Record<string, unknown>[]>;
 
 /** A name as a SQL string literal: `it's` → `'it''s'`. */
-const literal = (name: string) => `'${name.replaceAll("'", "''")}'`;
+export const literal = (name: string) => `'${name.replaceAll("'", "''")}'`;
 
 /**
  * The names of a table's columns, in order, with the table found as a statement naming it finds
