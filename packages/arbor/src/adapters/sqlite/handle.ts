@@ -41,8 +41,7 @@ export function checkVersion(handle: SqliteHandle): void {
     return;
   }
   throw new ArborError(
-    `SQLite ${version} is older than 3.41, which the /sqlite entry needs; ` +
-      "use a newer Node.js or Bun, or open the file with better-sqlite3",
+    `SQLite ${version} is older than 3.41, which the /sqlite entry needs; use a newer Node.js or Bun`,
   );
 }
 
@@ -81,21 +80,39 @@ const isInMemory = (source: string) => source === ":memory:" || source === "";
 
 /**
  * The file `source` names, as SQLite reports a database's: absolute, from the process's working
- * directory, its folder's links followed. Undefined in memory, which never matches another database.
+ * directory, its links followed. Undefined in memory, which never matches another database.
  */
 export function pathOf(source: string): string | undefined {
   if (isInMemory(source)) return undefined;
+  const file = fileOf(source);
+  if (file === "" || file.endsWith(":memory:")) return undefined;
+  return realFile(file);
+}
+
+/** The file a path or `file:` URL names: a URL with no `//` holds a path, relative or not. */
+function fileOf(source: string): string {
+  const path = builtin<PathModule>("node:path");
+  if (!source.startsWith("file:")) return path.resolve(source);
+  const named = source.slice("file:".length).split(/[?#]/)[0]!;
+  if (named.startsWith("//")) return builtin<UrlModule>("node:url").fileURLToPath(`file:${named}`);
+  return path.resolve(decodeURIComponent(named));
+}
+
+/** `file` with its links followed, or its folder's when the file isn't there yet. */
+function realFile(file: string): string {
   const path = builtin<PathModule>("node:path");
   const fs = builtin<FsModule>("node:fs");
-  const file = source.startsWith("file:")
-    ? builtin<UrlModule>("node:url").fileURLToPath(source.split("?")[0]!)
-    : path.resolve(source);
-  if (file === "" || file.endsWith(":memory:")) return undefined;
-  try {
-    return path.join(fs.realpathSync(path.dirname(file)), path.basename(file));
-  } catch {
-    return file;
+  for (const real of [
+    () => fs.realpathSync(file),
+    () => path.join(fs.realpathSync(path.dirname(file)), path.basename(file)),
+  ]) {
+    try {
+      return real();
+    } catch {
+      // Not there yet: try its folder, or take the path as given.
+    }
   }
+  return file;
 }
 
 /** The file an open handle is on, or undefined in memory: `location()`, or SQLite's own list. */

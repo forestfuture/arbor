@@ -144,7 +144,7 @@ const models = db.models({ User, Post }); // convenience: models.User has the sa
   A file the library opens gets `PRAGMA busy_timeout = 5000`, `journal_mode = WAL` and `foreign_keys = ON`, so a write waits up to 5 seconds for another connection's lock before failing with `database is locked`; a passed handle keeps its own settings.
   Opening checks `sqlite_version()` and throws an `ArborError` below 3.41, naming the version (`SQLite 3.40.1 is older than 3.41, which the /sqlite entry needs; …`).
 - (SQLite) **The binding (level 1):** a Model whose schema names `sqlite({ binding })` reads the environment variable of that name in `process.env`, a path to its file.
-  It uses the request's database opened from the same file (a path resolved through its folder's real path, or a handle whose `location()`, or `PRAGMA database_list`, names it), or else the binding's own; a `:memory:` database never matches.
+  It uses the request's database opened from the same file (a path or `file:` URL resolved from the working directory with its links followed, or a handle whose `location()`, or `PRAGMA database_list`, names it), or else the binding's own; a `:memory:` database never matches.
   A variable that's unset or empty leaves the request's database rule below, as for Postgres.
 - **The request's database (level 2):** `withDatabase(db | [db, …], fn)` runs `fn` with those databases as the request's own, through Workers' `AsyncLocalStorage`: every query started from a Model inside it, and everything it awaits, uses the one whose D1 binding is that Model's binding, with its Session and `onQuery`.
   Nested calls add to the outer ones, and a Database given twice (in one call, or again in a nested one) counts once.

@@ -91,8 +91,7 @@ describe("connect", () => {
 
     expect(() => connect(old)).toThrow(
       new ArborError(
-        "SQLite 3.40.1 is older than 3.41, which the /sqlite entry needs; use a newer Node.js " +
-          "or Bun, or open the file with better-sqlite3",
+        "SQLite 3.40.1 is older than 3.41, which the /sqlite entry needs; use a newer Node.js or Bun",
       ),
     );
   });
