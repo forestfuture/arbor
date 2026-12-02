@@ -29,7 +29,10 @@ export interface Written {
   params: unknown[];
 }
 
-/** What one write is collecting: the values bound so far. */
+/**
+ * What one statement is collecting: the values bound so far, each numbered by its place. A
+ * statement written inside another shares its `Out`, through `statement`.
+ */
 export interface Out {
   readonly params: unknown[];
 }
@@ -95,7 +98,10 @@ export abstract class SqlWriter {
   /** The placeholder for the `index`th value a statement binds, from 1: `?`, or `$1`. */
   abstract placeholder(index: number): string;
 
-  /** `tree` as SQL, with the values it binds. */
+  /**
+   * `tree` as SQL, with the values it binds, numbered from 1. A statement inside another is
+   * written with `statement` instead, so its placeholders continue the other's.
+   */
   write(tree: SqlTree): Written {
     const out: Out = { params: [] };
     const sql = this.statement(tree, out);
