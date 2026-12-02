@@ -18,7 +18,8 @@ function chosen(cwd: string): ChosenDatabase {
     d1_databases?: Record<string, unknown>[];
   };
   const entry = config.d1_databases?.[0] ?? { binding: "DB" };
-  return { binding: "DB", entry, configFile, migrationsDir: join(cwd, "migrations") };
+  const migrationsDir = join(cwd, "migrations");
+  return { binding: "DB", entry, configFile, migrationsDir, migrationsTable: "d1_migrations" };
 }
 
 /** A project in the repo (so it finds this repo's wrangler) with one D1 binding configured. */
@@ -199,6 +200,7 @@ describe("the console's remote database binding", () => {
     entry,
     configFile: join(cwd, "wrangler.jsonc"),
     migrationsDir: join(cwd, "migrations"),
+    migrationsTable: "d1_migrations",
     ...more,
   });
   beforeEach(() => {

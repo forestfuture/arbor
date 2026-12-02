@@ -2,9 +2,6 @@
 import { basename } from "node:path";
 import type { ConfigResult, DatabaseConfig, ProjectDatabases } from "@forestfuture/arbor/cli";
 
-/** The table the runner records applied migrations in, left out of the schema. */
-export const migrationsTable = "schema_migrations";
-
 /** The settings a database's entry may have, each a string. */
 export const stringSettings = ["migrationsDir", "url", "remoteUrl"] as const;
 
@@ -14,11 +11,11 @@ function entryError(binding: string, entry: Record<string, unknown>): string | u
   return wrong === undefined ? undefined : `databases.${binding}.${wrong} isn't a string`;
 }
 
-/** An entry as a database: its binding, and its migrations' folder and table. */
+/** An entry as a database: its binding and its migrations' folder. */
 function databaseOf(binding: string, entry: Record<string, unknown>): DatabaseConfig {
   const migrationsDir =
     typeof entry.migrationsDir === "string" ? entry.migrationsDir : "migrations";
-  return { binding, migrationsDir, migrationsTable, entry };
+  return { binding, migrationsDir, entry };
 }
 
 /** A note for each entry that still sets `schemaUrl`, which the schema was once read on. */

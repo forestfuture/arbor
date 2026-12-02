@@ -71,6 +71,7 @@ describe("console, on Postgres", () => {
       entry: {},
       configFile: join(cwd, "arbor.jsonc"),
       migrationsDir: join(cwd, "migrations"),
+      migrationsTable: "schema_migrations",
     };
 
     expect(cli.stateFolder(chosen)).toBe(join(cwd, "node_modules/.cache/arbor"));

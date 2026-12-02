@@ -10,7 +10,10 @@ export interface DatabaseConfig {
   migrationsDir: string;
   /** A glob for migrations in nested folders, from the config's `patternSetting`. */
   migrationsPattern?: string;
-  /** The adapter's record of applied migrations, left out of the schema. */
+  /**
+   * The adapter's record of applied migrations, left out of the schema: the one its own tool keeps,
+   * when one applies its migrations, or else `schema_migrations`, which the command sets.
+   */
   migrationsTable?: string;
   /** The database's entry as the config has it. */
   entry: Record<string, unknown>;
@@ -95,12 +98,6 @@ export type SchemaResult =
   | { ok: true; tables: GeneratedTable[]; notes: string[]; textDates: string[]; applied: string[] }
   | { ok: false; errors: string[]; applied?: string[] };
 
-/** What an adapter reads a database's schema with, besides the database. */
-export interface SchemaOptions {
-  /** The adapter's record of applied migrations, left out of the schema. */
-  migrationsTable?: string;
-}
-
 /** What `g model` and `g migration` ask an adapter for: a migration's SQL. */
 export interface MigrationChange {
   /** The migration's name, which says what it does (`CreateProducts`, `AddSkuToProducts`, …). */
@@ -128,6 +125,8 @@ export interface ChosenDatabase {
   configFile: string;
   /** Its migrations folder, as an absolute path. */
   migrationsDir: string;
+  /** Its record of applied migrations: the adapter's own, or `schema_migrations`. */
+  migrationsTable: string;
 }
 
 /** A remote database, named for a person to confirm before anything reaches it. */
@@ -194,7 +193,7 @@ export interface CliAdapter {
    * The tables of the database's local copy, which `migrate` migrates, and the migrations it has
    * applied; never the remote database. Or why it can't be read: it's missing or unreachable.
    */
-  readSchema(cwd: string, chosen: ChosenDatabase, options: SchemaOptions): Promise<SchemaResult>;
+  readSchema(cwd: string, chosen: ChosenDatabase): Promise<SchemaResult>;
   /** A migration's SQL; the command names its file. */
   migration(change: MigrationChange): MigrationResult;
   /**

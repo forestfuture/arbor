@@ -23,5 +23,5 @@ export async function migrate(
   const own = ownTransactions(files.map(({ file, sql }) => ({ name: file, sql })));
   if (own !== undefined) return refused(own);
   say(reached.description);
-  return migrateOn(reached.url, files, say);
+  return migrateOn({ url: reached.url, table: chosen.migrationsTable }, files, say);
 }

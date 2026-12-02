@@ -57,6 +57,7 @@ describe("a D1 database's wranglerConfig", () => {
       entry: { binding: "DB", database_id: "x", migrations_dir: "db-migrations" },
       configFile: join(root, "worker/wrangler.jsonc"),
       migrationsDir: join(root, "worker/db-migrations"),
+      migrationsTable: "d1_migrations",
     });
   });
 
@@ -297,6 +298,7 @@ describe("the wrangler a database's wranglerConfig uses", () => {
       entry: { binding: "DB" },
       configFile: join(root, "worker/wrangler.jsonc"),
       migrationsDir: join(root, "worker/migrations"),
+      migrationsTable: "d1_migrations",
     };
     return { app: join(root, "app"), worker: join(root, "worker"), chosen };
   }

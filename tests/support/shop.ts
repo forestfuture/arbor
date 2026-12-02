@@ -13,7 +13,8 @@ import { libraryPaths } from "./library-paths.ts";
 export function chosen(cwd: string): ChosenDatabase {
   const entry = { binding: "DB", database_name: "shop", database_id: "local-shop" };
   const configFile = join(cwd, "wrangler.jsonc");
-  return { binding: "DB", entry, configFile, migrationsDir: join(cwd, "migrations") };
+  const migrationsDir = join(cwd, "migrations");
+  return { binding: "DB", entry, configFile, migrationsDir, migrationsTable: "d1_migrations" };
 }
 
 /** A project, in the folder `scratch` makes, with its local database seeded: Alice, id 1. */

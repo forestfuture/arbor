@@ -3,6 +3,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { versionsOf } from "./versions.ts";
 
+/**
+ * The table that records each applied migration's version, unless an adapter's plugin names its
+ * own: one name on every adapter whose migrations the command applies itself.
+ */
+export const defaultMigrationsTable = "schema_migrations";
+
 /** A migration file, and the version its name starts with. */
 export interface MigrationFile {
   file: string;

@@ -61,6 +61,7 @@ function project(
           database: {
             binding: "DB",
             migrationsDir: "migrations",
+            migrationsTable: "d1_migrations",
             entry: { binding: "DB" },
           },
           configFile: `${cwd}/wrangler.jsonc`,

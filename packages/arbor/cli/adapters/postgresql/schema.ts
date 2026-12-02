@@ -1,15 +1,9 @@
 // Reads a migrated Postgres database's tables and columns, from its `url`, and the migrations it has applied.
 import { readdirSync } from "node:fs";
-import {
-  generatedSchema,
-  type ChosenDatabase,
-  type SchemaOptions,
-  type SchemaResult,
-} from "@forestfuture/arbor/cli";
+import { generatedSchema, type ChosenDatabase, type SchemaResult } from "@forestfuture/arbor/cli";
 import { columnsByTable, type Query } from "./catalog.ts";
 import { connected } from "./client.ts";
 import { convert } from "./conventions.ts";
-import { migrationsTable as defaultTable } from "./config.ts";
 import { target } from "./targets.ts";
 import { hostOf } from "./urls.ts";
 import { versionsOf } from "@forestfuture/arbor/cli";
@@ -36,7 +30,7 @@ async function appliedVersions(query: Query, table: string): Promise<string[]> {
  * A migrated database's tables, read from its catalog in the current schema, and the versions it
  * has applied. Views, other schemas and the migrations table are left out.
  */
-export async function schemaOn(query: Query, table = defaultTable): Promise<SchemaResult> {
+export async function schemaOn(query: Query, table: string): Promise<SchemaResult> {
   const byTable = await columnsByTable(query);
   const tables = [...byTable]
     .filter(([name]) => name !== table)
@@ -71,11 +65,7 @@ function asFiles(versions: readonly string[], dir: string): string[] | string {
  * The tables of the database the chosen entry's `url` names, which `migrate` migrates locally,
  * and the migrations it has applied; or why they can't be read. Never its `remoteUrl`.
  */
-export async function readLocalSchema(
-  _cwd: string,
-  chosen: ChosenDatabase,
-  { migrationsTable }: SchemaOptions,
-): Promise<SchemaResult> {
+export async function readLocalSchema(_cwd: string, chosen: ChosenDatabase): Promise<SchemaResult> {
   const reached = target(chosen, false, "arbor schema needs");
   if (typeof reached === "string") return { ok: false, errors: [reached] };
   const client = await connected(reached.url);
@@ -88,7 +78,7 @@ export async function readLocalSchema(
   }
   try {
     const query: Query = async (sql) => (await client.query({ text: sql })).rows;
-    const result = await schemaOn(query, migrationsTable);
+    const result = await schemaOn(query, chosen.migrationsTable);
     const applied = asFiles(result.applied ?? [], chosen.migrationsDir);
     return typeof applied === "string" ? { ok: false, errors: [applied] } : { ...result, applied };
   } catch (error) {

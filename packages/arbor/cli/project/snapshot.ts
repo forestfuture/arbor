@@ -107,8 +107,9 @@ export function readProject(
 
 /** A database as its adapter's plugin takes it: its binding, entry, config file and migrations. */
 export function chosenOf({ target }: DatabaseSnapshot): ChosenDatabase {
-  const { binding, entry } = target.database;
-  return { binding, entry, configFile: target.configFile, migrationsDir: target.migrationsDir };
+  const { binding, entry, migrationsTable } = target.database;
+  const { configFile, migrationsDir } = target;
+  return { binding, entry, configFile, migrationsDir, migrationsTable };
 }
 
 /**
@@ -123,12 +124,7 @@ export async function withLocalSchemas(project: ProjectSnapshot): Promise<Projec
       databases.push(db);
       continue;
     }
-    const { migrationsTable } = db.target.database;
-    const options = { migrationsTable };
-    databases.push({
-      ...db,
-      local: await db.target.adapter.readSchema(project.cwd, chosenOf(db), options),
-    });
+    databases.push({ ...db, local: await db.target.adapter.readSchema(project.cwd, chosenOf(db)) });
   }
   return { ...project, databases };
 }

@@ -44,13 +44,11 @@ describe("the PostgreSQL adapter's databases, from arbor.jsonc", () => {
         {
           binding: "HYPERDRIVE",
           migrationsDir: "migrations",
-          migrationsTable: "schema_migrations",
           entry: { adapter: "postgresql", url: "postgres://localhost/shop" },
         },
         {
           binding: "LOGS",
           migrationsDir: "db/logs",
-          migrationsTable: "schema_migrations",
           entry: { adapter: "postgresql", migrationsDir: "db/logs", remoteUrl: "${LOGS_URL}" },
         },
       ],
