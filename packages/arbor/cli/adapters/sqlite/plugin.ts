@@ -2,6 +2,7 @@
 import { dirname, join } from "node:path";
 import { sqliteMigration, type CliAdapter } from "@forestfuture/arbor/cli";
 import { readDatabases } from "./config.ts";
+import { init } from "./init.ts";
 import { readLocalSchema } from "./schema.ts";
 
 /**
@@ -18,7 +19,7 @@ function unsupported(): string | undefined {
 export const cli: CliAdapter = {
   name: "sqlite",
   unsupported,
-  init: () => undefined,
+  init,
   databases: readDatabases,
   readSchema: readLocalSchema,
   migration: sqliteMigration,
