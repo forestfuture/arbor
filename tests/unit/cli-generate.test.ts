@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { parseColumns } from "../../packages/arbor/cli/generate/columns.ts";
-import { migrationFor } from "../../packages/arbor/cli/adapters/d1/migration.ts";
+import { migrationFor } from "../../packages/arbor/cli/sqlite/migration.ts";
 import { migrationFileName } from "../../packages/arbor/cli/generate/migration-file.ts";
 import { migrationNameError, modelName } from "../../packages/arbor/cli/generate/names.ts";
 import {
