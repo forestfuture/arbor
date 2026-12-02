@@ -16,5 +16,4 @@ export {
   type QueryListener,
 } from "./executor.ts";
 export { boundValue } from "./filtering.ts";
-export { onlyRequested } from "./request-database.ts";
-export { workersEnv, type WorkersEnv } from "./workers-env.ts";
+export { type BindingPlace, DatabaseLookup } from "./database-lookup.ts";
