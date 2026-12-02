@@ -5,6 +5,7 @@ export { indexName, migrationPlan, type MigrationPlan } from "./generate/migrati
 export { migrationSql, quotedName, type MigrationDialect } from "./generate/migration-sql.ts";
 export {
   migrationFiles,
+  recordRefusal,
   runMigrations,
   type MigratedDatabase,
   type MigrationFile,

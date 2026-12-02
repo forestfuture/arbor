@@ -132,6 +132,26 @@ describe("arbor schema, on Postgres", () => {
     expect(output).toMatch(/^Couldn't connect to .*; start the server, or create the database/);
   });
 
+  // A record of another shape, such as Wrangler's renamed with migrations_table, isn't one (#691).
+  test("refuses a schema_migrations without a version column", async () => {
+    const { url, pool } = await schemas();
+    await pool.query({
+      text: "CREATE TABLE schema_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TIMESTAMP)",
+    });
+    const cwd = writePgProject(
+      scratch("pg-schema-", true),
+      { HYPERDRIVE: { url } },
+      { "migrations/1_users.sql": "CREATE TABLE users (id UUID PRIMARY KEY);" },
+    );
+
+    const { code, output } = await run(cwd);
+
+    expect([code, output]).toEqual([
+      1,
+      "schema_migrations has no version column, so it isn't the record `arbor migrate` keeps of the migrations it applied; rename it, then run `arbor migrate` again\nWrote nothing to src/db/schema.ts",
+    ]);
+  });
+
   test("never reads the remote database: an entry with only remoteUrl is refused", async () => {
     const { url } = await schemas();
     const cwd = writePgProject(

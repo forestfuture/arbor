@@ -222,17 +222,36 @@ describe("migrate, on Postgres", () => {
   });
 
   test("a schema_migrations it can't read is a message, not a crash", async () => {
-    await schema.pool.query({ text: "CREATE VIEW schema_migrations AS SELECT 1 AS other" });
+    await schema.pool.query({
+      text: "CREATE VIEW schema_migrations AS SELECT (1 / 0)::text AS version",
+    });
     try {
       const { code, printed } = await migrated(project(createUsers));
 
       expect([code, printed]).toEqual([
         1,
-        'Local database DB (active_record_test on localhost)\nCouldn\'t read schema_migrations: column "version" does not exist\n',
+        "Local database DB (active_record_test on localhost)\nCouldn't read schema_migrations: division by zero\n",
       ]);
     } finally {
       await schema.pool.query({ text: "DROP VIEW schema_migrations" });
     }
+  });
+
+  // A record of another shape, such as Wrangler's renamed with migrations_table, isn't one (#691).
+  test("refuses a schema_migrations without a version column, applying nothing", async () => {
+    await schema.pool.query({
+      text: "CREATE TABLE schema_migrations (id INTEGER PRIMARY KEY, name TEXT, applied_at TIMESTAMP)",
+    });
+
+    const { code, printed } = await migrated(project(createUsers));
+
+    expect([code, printed]).toEqual([
+      1,
+      "Local database DB (active_record_test on localhost)\nschema_migrations has no version column, so it isn't the record `arbor migrate` keeps of the migrations it applied; rename it, then run `arbor migrate` again\n",
+    ]);
+    expect(await schema.pool.query({ text: "SELECT to_regclass('users') AS users" })).toMatchObject(
+      { rows: [{ users: null }] },
+    );
   });
 
   test("a url pg can't read is a message, without the url", async () => {
