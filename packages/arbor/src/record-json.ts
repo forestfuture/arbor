@@ -26,14 +26,13 @@ export type ToJSONOptions<R> = {
  * the options its records are serialized with (`{ posts: { only: ["title"] } }`).
  */
 type Include<R> = R extends unknown
-  ?
-      | AssociationName<R>
-      | {
-          readonly [K in AssociationName<R>]?:
-            | Include<TargetRecord<R[K]>>
-            | readonly Include<TargetRecord<R[K]>>[]
-            | ToJSONOptions<TargetRecord<R[K]>>;
-        }
+  ? | AssociationName<R>
+    | {
+        readonly [K in AssociationName<R>]?:
+          | Include<TargetRecord<R[K]>>
+          | readonly Include<TargetRecord<R[K]>>[]
+          | ToJSONOptions<TargetRecord<R[K]>>;
+      }
   : never;
 
 /**

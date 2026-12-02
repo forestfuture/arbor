@@ -135,13 +135,12 @@ export type TargetRecord<F> =
  * under a polymorphic belongsTo (#60), `M` is a union, and any of its Models' names is accepted.
  */
 export type IncludeSpec<M> = M extends unknown
-  ?
-      | AssociationName<M>
-      | {
-          readonly [K in AssociationName<M>]?:
-            | IncludeSpec<TargetRecord<M[K]>>
-            | readonly IncludeSpec<TargetRecord<M[K]>>[];
-        }
+  ? | AssociationName<M>
+    | {
+        readonly [K in AssociationName<M>]?:
+          | IncludeSpec<TargetRecord<M[K]>>
+          | readonly IncludeSpec<TargetRecord<M[K]>>[];
+      }
   : never;
 
 /** What `joins()` and `leftJoins()` accept for records `M`: what `includes()` does. */
