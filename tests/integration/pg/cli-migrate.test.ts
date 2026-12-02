@@ -105,6 +105,22 @@ describe("migrate, on Postgres", () => {
     );
   });
 
+  // For CI: a fresh database is migrated, and the committed schema checked against it.
+  test("--check applies the migrations, then checks the schema instead of writing it", async () => {
+    const cwd = project(createUsers);
+    const missing = await migrated(cwd, { check: true });
+    await schema.pool.query({ text: "DROP TABLE users, schema_migrations" });
+    await migrated(cwd);
+    await schema.pool.query({ text: "DROP TABLE users, schema_migrations" });
+
+    const current = await migrated(cwd, { check: true });
+
+    expect([missing.code, current.code]).toEqual([1, 0]);
+    expect(missing.lines).toContain("src/db/schema.ts is out of date: run `arbor schema`");
+    expect(existsSync(join(cwd, "src/models/application-record.ts"))).toBe(true);
+    expect(await versions()).toHaveLength(2);
+  });
+
   test("has nothing to do the second time, and applies only what's new after", async () => {
     const cwd = project(createUsers);
     await migrated(cwd);
