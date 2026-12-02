@@ -225,10 +225,15 @@ function checkedFor(project: ProjectSnapshot, options: GenerateOptions): Checked
   return { db, migration: planned.migration, model, notes: [...request.notes, ...planned.notes] };
 }
 
+/** A path as a shell reads it: quoted when it holds anything but plain path characters. */
+const shellWord = (path: string) =>
+  /^[\w./@:+-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`;
+
 /** `arbor migrate`, with the flags of this run that say where the schema and its Models are. */
 function migrateCommand({ config, out, models }: GenerateOptions): string {
   const flags = Object.entries({ config, out, models }).filter(([, value]) => value !== undefined);
-  return ["npx arbor migrate", ...flags.map(([flag, value]) => `--${flag} ${value}`)].join(" ");
+  const words = flags.map(([flag, value]) => `--${flag} ${shellWord(value!)}`);
+  return ["npx arbor migrate", ...words].join(" ");
 }
 
 /**

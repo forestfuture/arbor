@@ -190,6 +190,14 @@ Next: npx arbor migrate --models src/app/models, which applies it and writes src
     expect(read(cwd, "src/models/application-record.ts")).toContain('from "../db/arbor";');
   });
 
+  test("quotes a path with a space in the next step, so it can be pasted", async () => {
+    const cwd = project();
+
+    const { output } = await generate(cwd, ["model", "Product"], { out: "src/my db/schema.ts" });
+
+    expect(output).toContain(`Next: npx arbor migrate --out 'src/my db/schema.ts', which`);
+  });
+
   test("--models appends to one file", async () => {
     const cwd = project();
     await generate(cwd, ["model", "User", "email:string!:unique"], { models: "src/models.ts" });
