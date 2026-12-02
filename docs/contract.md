@@ -5,10 +5,10 @@ The guide at arbor.forestfuture.dev is written from it.
 Terms follow `GLOSSARY.md`; the reasons for decisions are in `docs/adr/`.
 Each section names the modules that implement it on its _Code_ line, and its guide pages where it has them.
 Each is marked _Portable_, proven on every adapter by the conformance suite (`tests/conformance/`), or _D1_, proven by the D1 adapter's own tests (`tests/integration/d1/`).
-A bullet or sentence marked (D1) in a portable section is the D1 adapter's alone, and one marked (Postgres) is the PostgreSQL adapter's.
+A bullet or sentence marked (D1) in a portable section is the D1 adapter's alone, one marked (Postgres) is the PostgreSQL adapter's, and one marked (SQLite) is the SQLite adapter's.
 The file holds one sentence per line, so changes to one bullet in parallel merge without a conflict (`tests/unit/contract-sentences.test.ts`).
 
-A path on a _Code_ line that starts with `arbor/` is within `packages/`: `arbor/src/` is the core and `arbor/cli/` its command, `arbor/src/adapters/d1/` and `arbor/cli/adapters/d1/` are the D1 adapter and its plugin for the command, and `arbor/src/adapters/postgresql/` and `arbor/cli/adapters/postgresql/` are the PostgreSQL adapter and its plugin.
+A path on a _Code_ line that starts with `arbor/` is within `packages/`: `arbor/src/` is the core and `arbor/cli/` its command, `arbor/src/adapters/d1/` and `arbor/cli/adapters/d1/` are the D1 adapter and its plugin for the command, `arbor/src/adapters/postgresql/` and `arbor/cli/adapters/postgresql/` are the PostgreSQL adapter and its plugin, and `arbor/src/adapters/sqlite/` is the SQLite adapter.
 Every module there is named on some section's _Code_ line, or listed with a reason in `tests/unit/contract-code-lines.test.ts`, which checks it.
 
 ## Toolchain
@@ -23,17 +23,19 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
 - One package, `@forestfuture/arbor` (`packages/arbor`, ADR-0019), in a pnpm workspace with the site; scoped, published with `access: public`, ESM-only, target ES2022, `.d.ts` emitted, attw `esm-only` profile and publint on every `vp pack`.
   MIT license.
   One build, so every entry shares the core's modules (one copy of each class).
-  - Its entries: `.`, the core; `/d1` and `/postgresql`, the adapters (#301); and two unstable entries for an adapter outside the package: `/adapter`, and `/cli` for its plugin for the command.
+  - Its entries: `.`, the core; `/d1`, `/postgresql` and `/sqlite` (#692), the adapters (#301); and two unstable entries for an adapter outside the package: `/adapter`, and `/cli` for its plugin for the command.
     It ships the `arbor` command, the agent skill, `llms-full.txt`, and `config-schema.json`, and depends on `jiti` alone, which only the command loads.
   - Each adapter's runtime is in `src/adapters/<name>/` and its plugin in `cli/adapters/<name>/`.
     An adapter reaches the core only through the core's public entries, by their names, and never another adapter; the core imports no adapter, but the command's registry loads each plugin with `import()` (`arbor/cli/project/adapters.ts`).
     Lint enforces both.
   - The adapters' driver is an optional peer dependency, never bundled (`check:package` checks the build): `pg`, which only the `/postgresql` entry imports.
     A D1 app doesn't install it.
+    `/sqlite` needs no package: it loads `node:sqlite` with `process.getBuiltinModule` when it first opens a file, and `check:package` checks its build imports none.
     The plugin loads it when a command first needs it, and says to install it when it's missing (`npm install pg`).
   - (Postgres) The PostgreSQL adapter runs on Workers through Hyperdrive and on Node.
     An app moves to it from D1 with its Models and code unchanged (#270): `tests/integration/pg/move-to-postgres.test.ts` takes the Getting started app across as the guide's [move-to-postgres](<../site/docs/(how-to)/move-to-postgres.mdx>) does, with only the library and `pg` installed, and after the move its Worker, on Hyperdrive, returns what it returned on D1.
     It types the part of `pg` it calls itself (`src/adapters/postgresql/pg-module.d.ts`), since `@types/pg` brings Node's types.
+  - (SQLite) The SQLite adapter runs on Node.js 22.13 and later and on Bun, through `node:sqlite`'s `DatabaseSync`, typed by the part it calls (`src/adapters/sqlite/handle.ts`).
   - `@forestfuture/d1-record`, the D1 adapter's package until 0.7, is deprecated on npm, with no alias.
     In the repo, the package's `exports` resolve to its source (tsdown's `devExports`), so the command runs untranspiled; `publishConfig` points the published package at `dist/`.
 - Each package's `src/` is type-checked with `@cloudflare/workers-types` and no Node types.
@@ -47,6 +49,7 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
   See ADR-0002.
   With `DATABASE_URL` set, two more run against that Postgres server, each file in a schema of its own: `conformance:pg`, the suite through `tests/support/harnesses/pg.ts` and the Postgres schemas in `tests/fixtures/postgres/`, and `integration:pg` (`tests/integration/pg/**`), the PostgreSQL adapter's own tests, on Node and in workerd.
   Without it they're left out; CI runs them against a Postgres 17 service, and a unit test fails in CI when `DATABASE_URL` is missing.
+  Two more need nothing set: `conformance:sqlite`, the suite through `tests/support/harnesses/sqlite.ts` on a temporary file per test file, with D1's SQLite fixtures, and `integration:sqlite` (`tests/integration/sqlite/**`), the SQLite adapter's own tests.
 - Pre-commit hooks lint and format staged files.
   GitHub Actions runs `vp install`, `vp check`, `vp test` and `vp run build` on push to `main`.
 
@@ -55,7 +58,7 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
 _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
-_Guide:_ [connecting](<../site/docs/(basics)/connecting.mdx>), [query-databases](<../site/docs/(background)/query-databases.md>), [several-databases](<../site/docs/(how-to)/several-databases.mdx>), [read-your-own-writes](<../site/docs/(how-to)/read-your-own-writes.mdx>), [d1](<../site/docs/(adapters)/d1.mdx>), [postgres](<../site/docs/(adapters)/postgres.mdx>).
+_Guide:_ [connecting](<../site/docs/(basics)/connecting.mdx>), [query-databases](<../site/docs/(background)/query-databases.md>), [several-databases](<../site/docs/(how-to)/several-databases.mdx>), [read-your-own-writes](<../site/docs/(how-to)/read-your-own-writes.mdx>), [d1](<../site/docs/(adapters)/d1.mdx>), [postgresql](<../site/docs/(adapters)/postgresql.mdx>), [sqlite](<../site/docs/(adapters)/sqlite.mdx>).
 _Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapters/sqlite/`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/database-lookup.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`.
 
 A query finds its database one of three ways (#77):
@@ -135,7 +138,14 @@ const models = db.models({ User, Post }); // convenience: models.User has the sa
   Outside a Worker (Node, Bun), the binding is the environment variable of that name in `process.env` (#689): `postgresql({ binding: "DATABASE_URL" })` reads `process.env.DATABASE_URL`, so statics need no `withDatabase`.
   It uses the request's database opened from the same connection string, or from a Pool built from it (`new pg.Pool({ connectionString })`; a Pool built any other way never serves statics, and a matched Pool serves the binding with all its own settings, its `options` such as a `search_path` included, as a request's database wins on D1), or else the binding's own: in a Worker, one that holds no client between operations; outside one, a `pg` Pool kept for the life of the process, whose idle clients never hold it open (`allowExitOnIdle`), opening clients within the same `connect_timeout` limit; a query that waits that long for a free client (the pool holds `pg`'s default of 10) fails with `pg`'s own `timeout exceeded when trying to connect`.
   A variable that's unset or empty leaves the request's database rule below: one serves, several are an error, and none throws `NoDatabase` naming the variable.
-  Each adapter imports `cloudflare:workers` itself, so a test mocks it with that adapter inlined; the core's `DatabaseLookup` (`/adapter`) holds the rule for both, and each adapter supplies how a binding's value and a Database are keyed (D1's by the binding object, Postgres's by connection string) and how its own Database opens.
+  Each adapter imports `cloudflare:workers` itself, so a test mocks it with that adapter inlined; the core's `DatabaseLookup` (`/adapter`) holds the rule for every adapter, and each adapter supplies how a binding's value and a Database are keyed (D1's by the binding object, Postgres's by connection string, SQLite's by resolved path) and how its own Database opens.
+- (SQLite) `connect(source, { onQuery, cache })` takes a path, `":memory:"`, a `file:` URL, or the app's open `DatabaseSync`, told apart by shape, which the app closes (#692).
+  A path is resolved from the process's working directory, and every Database opened from one file in the process shares one connection, opened on first use; `:memory:` opens a new database each time.
+  A file the library opens gets `PRAGMA busy_timeout = 5000`, `journal_mode = WAL` and `foreign_keys = ON`, so a write waits up to 5 seconds for another connection's lock before failing with `database is locked`; a passed handle keeps its own settings.
+  Opening checks `sqlite_version()` and throws an `ArborError` below 3.41, naming the version (`SQLite 3.40.1 is older than 3.41, which the /sqlite entry needs; …`).
+- (SQLite) **The binding (level 1):** a Model whose schema names `sqlite({ binding })` reads the environment variable of that name in `process.env`, a path to its file.
+  It uses the request's database opened from the same file (a path resolved through its folder's real path, or a handle whose `location()`, or `PRAGMA database_list`, names it), or else the binding's own; a `:memory:` database never matches.
+  A variable that's unset or empty leaves the request's database rule below, as for Postgres.
 - **The request's database (level 2):** `withDatabase(db | [db, …], fn)` runs `fn` with those databases as the request's own, through Workers' `AsyncLocalStorage`: every query started from a Model inside it, and everything it awaits, uses the one whose D1 binding is that Model's binding, with its Session and `onQuery`.
   Nested calls add to the outer ones, and a Database given twice (in one call, or again in a nested one) counts once.
   Outside a Worker (Node, scripts), where there's no binding to match (D1's always; Postgres's when its variable is unset), the request's database on a Model's adapter serves it if there's one, and several on that adapter are an error; one D1 database and one Postgres database each serve their own Models (#305).
@@ -349,6 +359,7 @@ class User extends ApplicationRecord.define({
     - A value JSON writes lossily (a `Map` as `{}`, `NaN` as `null`) is kept as JSON writes it.
     - A value changed in place into one JSON can't write throws the same `TypeError`, naming the attribute, at save, `isChanged()` and `changes()`.
     - (Postgres) A `bigint` cell reads as a number, and one past `Number.MAX_SAFE_INTEGER` throws the same `TypeError`, showing its digits.
+    - (SQLite) So does an integer cell past `Number.MAX_SAFE_INTEGER`: the adapter reads integers as BigInts (`setReadBigInts`) and a safe one as a number, and binds a safe integer as a BigInt, so `3` is stored as an integer, never as the real `3.0`, and a boolean as 1 or 0.
       Each adapter reads its database's values as the core keeps them (booleans as 1 and 0, times as ISO text, JSON as its text), the PostgreSQL adapter through type parsers given per query, so the app's own `pg` keeps its defaults.
     - A `json` cell that isn't JSON throws the same `TypeError` when the record loads (`find`, a list, `reload`, a preload) or `pluck` reads it, instead of the parser's `SyntaxError`, and fails the list it's in.
       The cell is shown as an assigned value is, hidden for a filtered attribute.
@@ -2121,6 +2132,7 @@ await db.model(Post).updateAll(sql`${column("views")} = ${column("views")} + ${1
     A save or destroy is a **record statement**, compiled only when the batch runs.
 - `db.batch` runs statements atomically with D1's `batch()`: all of them are written, or none.
   (Postgres) On Postgres it's a transaction, on a client of its own, so a write sent beside it on the request's client never joins it, nor is lost when it rolls back (ADR-0017).
+  (SQLite) On SQLite it's one synchronous `BEGIN IMMEDIATE` … `COMMIT`, rolled back when a statement fails, so nothing else in the process runs inside it; a group of reads (a preload's tree, a page's `COUNT` and records) runs in one synchronous `BEGIN` … `COMMIT`, so it reads one snapshot.
   It resolves to each entry's result, in order: a statement's `WriteResult` (its `rows` empty for `updateAll` and `deleteAll`), or a record statement's record.
   A callback returning `[]` resolves to `[]` without a query.
   A statement or record from another Database rejects with `IncompatibleRelation`, before any callback runs.
@@ -2138,7 +2150,7 @@ await db.model(Post).updateAll(sql`${column("views")} = ${column("views")} + ${1
 - Records in one batch can't point at each other's database-generated keys, which don't exist until the batch is written.
   Keys generated in code (`generateId`, or a `default`) exist from `build()`, so records can be linked by them, or through autosave (#29).
 - There's no interactive `transaction(async tx => …)` on any adapter (ADR-0017).
-  D1 can't hold a transaction open across awaits, and the API is the same on every adapter, so a callback that reads and then decides what to write can't be made atomic; a batch of statements and record statements, prepared in its callback without awaiting, can.
+  D1 can't hold a transaction open across awaits, `/sqlite` runs a batch synchronously so its one connection is never held across one, and the API is the same on every adapter, so a callback that reads and then decides what to write can't be made atomic; a batch of statements and record statements, prepared in its callback without awaiting, can.
 - `insert(attrs)` writes one row.
   Declared attribute defaults fill attributes that aren't given (unlike Rails' `insert_all`, because in D1 app-side defaults are where keys are generated), and `createdAt`/`updatedAt` are set unless given, as Rails does.
   A Relation's equality conditions are inserted too, over the given attributes, unlike `build()` (#470).

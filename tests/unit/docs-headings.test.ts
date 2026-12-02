@@ -12,6 +12,7 @@ const exemptPages: { page: string; reason: string }[] = [
   { page: "index.mdx", reason: "the landing page, introducing the library" },
   { page: "(adapters)/d1.mdx", reason: "a list of how D1 differs, each heading a fact" },
   { page: "(adapters)/postgresql.mdx", reason: "a list of how Postgres differs" },
+  { page: "(adapters)/sqlite.mdx", reason: "a list of how SQLite differs" },
   { page: "(basics)/command-line.mdx", reason: "a command reference, headed by each command" },
   { page: "(introduction)/getting-started.mdx", reason: "a tutorial, with its next steps" },
   { page: "(introduction)/coming-from-rails.mdx", reason: "a comparison of each difference" },

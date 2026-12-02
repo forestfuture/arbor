@@ -14,6 +14,7 @@ Adapters promise the same API and contract behavior, not identical results. Each
 - **Raw `sql` fragments aren't portable** (ADR-0006). A fragment using one database's functions stays there.
 - **Atomicity differs in one place.** With keys the database assigns, a save with autosaves writes in stages on D1, and a failed stage leaves the earlier ones written. Postgres can run the stages in one transaction. Keys made in code (ADR-0013) stay the way to get an atomic save everywhere.
 - **A Postgres batch gets its own client.** On a shared client, a concurrent write joins the batch's transaction, reports success, and is lost in a rollback.
+- **A `/sqlite` batch is synchronous** (#692): its writes run in one `BEGIN IMMEDIATE` … `COMMIT`, and a group of reads in one `BEGIN` … `COMMIT`, so nothing else on the process's one connection runs inside either, and no transaction is held across an await.
 - **Read batches are plain queries on Postgres**, since Hyperdrive holds a connection for a transaction's length. "One round trip" is a D1 promise, and a `paginate` count can briefly disagree with its rows on Postgres.
 
 ## Amended (#359, 2026-11-28)
