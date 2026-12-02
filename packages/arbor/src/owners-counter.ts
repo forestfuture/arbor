@@ -4,11 +4,11 @@ import {
   type Compiled,
   type CompiledSql,
   type CompiledTree,
-  compileUpdate,
+  updateByKey,
   countOf,
   isCompiledSql,
 } from "./compiler.ts";
-import { CounterSets, touchAssignments } from "./counters.ts";
+import { touchAssignments } from "./counters.ts";
 import { addToCount, countersOf, type CounterCache } from "./counter-caches.ts";
 import { compileCountersChange, keyed } from "./counter-sql.ts";
 import type { Executor } from "./executor.ts";
@@ -185,7 +185,7 @@ export async function resetCounters(
       value: param(attribute.boundCell(attribute.store(now))),
     });
   }
-  const update = compileUpdate(model, new CounterSets(sets), record[state].storedKey);
+  const update = updateByKey(model, sets, record[state].storedKey);
   await runAlone(new Statement(executor, [update]));
 }
 
