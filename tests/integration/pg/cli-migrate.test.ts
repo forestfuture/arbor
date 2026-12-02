@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite-plus/test";
@@ -6,9 +6,6 @@ import { runMigrate } from "../../../packages/arbor/cli/migrate/command.ts";
 import { openPgSchema, type PgSchema } from "../../support/pg.ts";
 import { writePgProject, type PgDatabases } from "../../support/pg-project.ts";
 import { scratchDirs } from "../../support/scratch.ts";
-
-// PGlite starts for each schema read, which takes seconds with coverage on.
-const pgliteTimeout = { timeout: 60_000 };
 
 const scratch = scratchDirs();
 
@@ -58,7 +55,7 @@ async function answering(cwd: string, typed: readonly string[]) {
 }
 
 // `arbor migrate` applies a Postgres database's pending migrations itself (#285).
-describe("migrate, on Postgres", pgliteTimeout, () => {
+describe("migrate, on Postgres", () => {
   let schema: PgSchema;
   beforeAll(async () => {
     schema = await openPgSchema([]);
@@ -80,8 +77,10 @@ describe("migrate, on Postgres", pgliteTimeout, () => {
     return rows.map((row) => row["version"]);
   }
 
-  test("applies the pending migrations in order, and records each one's version", async () => {
-    const { code, printed } = await migrated(project(createUsers));
+  test("applies the pending migrations in order, records each one's version, then writes the schema", async () => {
+    const cwd = project(createUsers);
+
+    const { code, printed, lines } = await migrated(cwd);
 
     expect([code, printed]).toEqual([
       0,
@@ -97,6 +96,13 @@ describe("migrate, on Postgres", pgliteTimeout, () => {
       text: "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'users' ORDER BY ordinal_position",
     });
     expect(rows.map((row) => row["column_name"])).toEqual(["id", "email", "name"]);
+    expect(lines).toEqual([
+      "Wrote src/db/schema.ts (1 table) from migrations/",
+      "Wrote src/models/application-record.ts",
+    ]);
+    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toContain(
+      "// Latest migration: 20261108090504_add_name_to_users.sql\n",
+    );
   });
 
   test("has nothing to do the second time, and applies only what's new after", async () => {
@@ -274,12 +280,13 @@ describe("migrate, on Postgres", pgliteTimeout, () => {
       ]);
     });
 
-    test("--yes migrates without asking, and the password is never printed", async () => {
+    test("--yes migrates without asking, writes no schema, and never prints the password", async () => {
       const cwd = remoteProject();
 
-      const { code, printed } = await migrated(cwd, { remote: true, yes: true });
+      const { code, printed, lines } = await migrated(cwd, { remote: true, yes: true });
 
-      expect(code).toBe(0);
+      expect([code, lines]).toEqual([0, []]);
+      expect(existsSync(join(cwd, "src/db/schema.ts"))).toBe(false);
       expect(printed).not.toContain(new URL(schema.url).password || "no password here");
     });
 

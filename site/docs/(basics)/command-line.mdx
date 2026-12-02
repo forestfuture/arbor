@@ -178,6 +178,8 @@ Apply your pending migrations to the local database:
 npx arbor migrate
 ```
 
+Then it writes `src/db/schema.ts` from the migrated database, as [`arbor schema`](#arbor-schema) does, so your types follow your database. It writes the schema of each database it applied a migration to, and leaves the others as they are. It doesn’t write one after `--remote`.
+
 With several databases, it migrates each one in turn. It goes in the order `arbor.jsonc` names them and stops at the first that fails. It skips a database set to `"migrate": false`. With `--remote`, it asks you to type each database’s name before it migrates any.
 
 | Option              |                                                                               |
@@ -185,6 +187,8 @@ With several databases, it migrates each one in turn. It goes in the order `arbo
 | `--database <name>` | Migrate only this database. Every one by default.                             |
 | `--remote`          | Migrate your remote databases instead, after you type each one’s name.        |
 | `--yes`             | With `--remote`, don’t ask first (also how to migrate it without a terminal). |
+| `--out <file>`      | Write the schema here, as `arbor schema --out` does.                          |
+| `--models <dir>`    | Write `ApplicationRecord` here, as `arbor schema --models` does.              |
 | `--config <file>`   | Use this config file.                                                         |
 
 On D1, it runs your project’s `wrangler d1 migrations apply` for the database, `--local` or `--remote`, and prints what Wrangler prints. It exits with Wrangler’s code.

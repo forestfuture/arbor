@@ -9,7 +9,7 @@ const help = `Usage:
   arbor g model <Name> [columns]      Write a CREATE TABLE migration and a Model
   arbor g migration <Name> [columns]  Write a migration: Create…, Add…To…, Remove…From…, or empty
   arbor console (or c)                Open a console on your database, with your Models
-  arbor migrate                       Apply your pending migrations to the local database
+  arbor migrate                       Apply pending migrations locally, then write src/db/schema.ts
 
 Columns are name:type, where the type is string (the default), integer, real, boolean,
 datetime, json or references; then ! for NOT NULL, =value for a default, and :unique or
@@ -48,6 +48,8 @@ Options for migrate:
   --database <name>   Migrate only this database; every one by default
   --remote            Migrate your remote databases instead, after asking you to type each one's name
   --yes               Don't ask first (with --remote); also how to migrate it without a terminal
+  --out <file>        Write the schema here, as arbor schema does
+  --models <dir>      Write ApplicationRecord here (src/models by default)
 
 Options for every command:
   --config <file>     Use this config file, in place of arbor.jsonc

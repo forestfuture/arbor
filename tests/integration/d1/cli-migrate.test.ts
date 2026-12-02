@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, test } from "vite-plus/test";
@@ -69,14 +69,43 @@ describe("migrate", () => {
     }
   }, 120_000);
 
-  test("has nothing to do the second time", async () => {
+  test("then writes the schema, as arbor schema does", async () => {
+    const cwd = project();
+
+    const { code, lines } = await migrated(cwd);
+
+    expect([code, lines]).toEqual([
+      0,
+      [
+        "Wrote src/db/schema.ts (1 table) from migrations/",
+        "Wrote src/models/application-record.ts",
+      ],
+    ]);
+    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toContain(
+      "// Latest migration: 0001_create_users.sql\n",
+    );
+  }, 120_000);
+
+  test("has nothing to do the second time, and leaves the schema as it is", async () => {
     const cwd = project();
     await migrated(cwd);
+    writeFileSync(join(cwd, "src/db/schema.ts"), "// Edited\n");
 
-    const { code, printed } = await migrated(cwd);
+    const { code, printed, lines } = await migrated(cwd);
+
+    expect([code, lines]).toEqual([0, []]);
+    expect(printed).not.toContain("0001_create_users.sql │");
+    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toBe("// Edited\n");
+  }, 120_000);
+
+  test("writes the schema where --out and --models say, as arbor schema does", async () => {
+    const cwd = project();
+
+    const { code } = await migrated(cwd, { out: "db/schema.ts", models: "app/models" });
 
     expect(code).toBe(0);
-    expect(printed).not.toContain("0001_create_users.sql │");
+    expect(existsSync(join(cwd, "db/schema.ts"))).toBe(true);
+    expect(existsSync(join(cwd, "app/models/application-record.ts"))).toBe(true);
   }, 120_000);
 
   test("first notes a D1 database arbor.jsonc doesn't name", async () => {
@@ -179,9 +208,13 @@ describe("migrate, with several databases", () => {
   test("applies each database's pending migrations, in the config's order", async () => {
     const cwd = twoDatabases();
 
-    const { code, printed } = await migrated(cwd);
+    const { code, printed, lines } = await migrated(cwd);
 
     expect(code).toBe(0);
+    expect(lines.filter((line) => line.startsWith("Wrote src/db/"))).toEqual([
+      "Wrote src/db/DB.ts (1 table) from migrations/",
+      "Wrote src/db/LOGS.ts (1 table) from logs/",
+    ]);
     expect(printed.indexOf("0001_create_users.sql")).toBeGreaterThan(-1);
     expect(printed.indexOf("0001_create_entries.sql")).toBeGreaterThan(
       printed.indexOf("0001_create_users.sql"),
@@ -214,6 +247,18 @@ describe("migrate, with several databases", () => {
       ["LOGS has no database_id in wrangler.jsonc, which --remote needs"],
     ]);
   });
+
+  test("writes the schema of each database migrated before one that fails", async () => {
+    const cwd = twoDatabases();
+    writeFileSync(join(cwd, "logs/0002_broken.sql"), "CREATE TABLE entries (id INTEGER);\n");
+
+    const { code, lines } = await migrated(cwd);
+
+    expect(code).not.toBe(0);
+    expect(lines.filter((line) => line.startsWith("Wrote src/db/"))).toEqual([
+      "Wrote src/db/DB.ts (1 table) from migrations/",
+    ]);
+  }, 120_000);
 
   test('skips a database set to "migrate": false', async () => {
     const cwd = twoDatabases({ migrate: false });

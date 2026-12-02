@@ -31,10 +31,8 @@ describe("arbor schema, on Postgres", () => {
 
     const { code, output } = await run(cwd);
 
-    expect([code, output]).toEqual([
-      0,
-      "Wrote src/db/schema.ts (1 table) from migrations/\nWrote src/models/application-record.ts",
-    ]);
+    // migrate wrote it already, and this run reads it back the same.
+    expect([code, output]).toEqual([0, "src/db/schema.ts is up to date (1 table)"]);
     const schema = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
     expect(schema).toContain('import { postgresql } from "@forestfuture/arbor/postgresql";');
     expect(schema).toContain('adapter: postgresql({ binding: "HYPERDRIVE" }),');
@@ -86,7 +84,7 @@ describe("arbor schema, on Postgres", () => {
     expect(pending).toEqual({
       code: 1,
       output:
-        "HYPERDRIVE has pending migrations: 3_tags.sql. Run `arbor migrate` first\nWrote nothing to src/db/schema.ts",
+        "HYPERDRIVE has pending migrations: 3_tags.sql. Run `arbor migrate` first\nKept src/db/schema.ts as it was",
     });
     expect(written.code).toBe(0);
     expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toContain(

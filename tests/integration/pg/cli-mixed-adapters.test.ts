@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { describe, expect, test } from "vite-plus/test";
@@ -32,6 +32,8 @@ async function migratedProject(): Promise<string> {
   const io = { input: new PassThrough(), output: new PassThrough(), terminal: false };
   const code = await runMigrate({ cwd, database: "HYPERDRIVE" }, () => {}, io);
   if (code !== 0) throw new Error(`migrate --database HYPERDRIVE exited ${code}`);
+  // Migrating wrote HYPERDRIVE's schema; each test starts with none.
+  rmSync(join(cwd, "src"), { recursive: true });
   return cwd;
 }
 
