@@ -31,7 +31,7 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
   - The adapters' drivers are optional peer dependencies, never bundled (`check:package` checks the build): `pg`, which only the `/postgresql` entry imports, and `better-sqlite3` at `^13` (#693), which `/sqlite` loads with `createRequire` only when a driver names it, saying to install it when it's missing (`npm install better-sqlite3`).
     A D1 app installs neither.
     `/sqlite`'s default driver needs no package: it loads `node:sqlite` with `process.getBuiltinModule` when it first opens a file, and `check:package` checks its build imports none.
-    better-sqlite3 has an `allowBuilds` entry in `pnpm-workspace.yaml`, for its native build.
+    better-sqlite3's `allowBuilds` entry in `pnpm-workspace.yaml` is `false`: it ships a prebuilt binary for each platform, so the repo builds nothing.
     The plugin loads it when a command first needs it, and says to install it when it's missing (`npm install pg`).
   - (Postgres) The PostgreSQL adapter runs on Workers through Hyperdrive and on Node.
     An app moves to it from D1 with its Models and code unchanged (#270): `tests/integration/pg/move-to-postgres.test.ts` takes the Getting started app across as the guide's [move-to-postgres](<../site/docs/(how-to)/move-to-postgres.mdx>) does, with only the library and `pg` installed, and after the move its Worker, on Hyperdrive, returns what it returned on D1.
