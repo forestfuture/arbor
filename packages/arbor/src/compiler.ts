@@ -3,7 +3,13 @@ import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { Comparison } from "./comparisons.ts";
-import { columnHolds, comparisonOf, equalityOf, valueListOf } from "./condition-values.ts";
+import {
+  columnHolds,
+  comparisonOf,
+  equalityOf,
+  storedParam,
+  valueListOf,
+} from "./condition-values.ts";
 import {
   Either,
   LinkedTo,
@@ -341,7 +347,7 @@ function setsOf(model: ModelClass<Model>, changes: Changes): Tree.Update["sets"]
   if (changes instanceof CounterSets) return changes.sets;
   return changes.map(([name, value]) => {
     const attribute = attributeFor(model, name);
-    return { column: attribute.column, value: param(attribute.boundCell(attribute.store(value))) };
+    return { column: attribute.column, value: storedParam(attribute, value) };
   });
 }
 

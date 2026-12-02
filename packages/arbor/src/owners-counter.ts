@@ -8,12 +8,13 @@ import {
   countOf,
   isCompiledSql,
 } from "./compiler.ts";
+import { storedParam } from "./condition-values.ts";
 import { touchAssignments } from "./counters.ts";
 import { addToCount, countersOf, type CounterCache } from "./counter-caches.ts";
 import { compileCountersChange, keyed } from "./counter-sql.ts";
 import type { Executor } from "./executor.ts";
 import { modelOf, type Model, type ModelClass, type QueryableClass } from "./model.ts";
-import { type ColumnSet, type Expr, param, type Update } from "./sql/tree.ts";
+import type { ColumnSet, Expr, Update } from "./sql/tree.ts";
 import type { QueryDescription } from "./query.ts";
 import { state } from "./record-state.ts";
 import { queryOf } from "./query.ts";
@@ -182,7 +183,7 @@ export async function resetCounters(
     const attribute = attributeFor(model, name);
     sets.push({
       column: attribute.column,
-      value: param(attribute.boundCell(attribute.store(now))),
+      value: storedParam(attribute, now),
     });
   }
   const update = updateByKey(model, sets, record[state].storedKey);
