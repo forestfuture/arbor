@@ -1,4 +1,4 @@
-// Postgres's SQL: bulk rows read from JSON into the table's own column types, json values compared as text, lists bound as arrays, and keys of other number types linked.
+// Postgres's SQL: bulk rows read from JSON into the table's own column types, json values compared as text, lists bound as arrays, keys of other number types linked, and the stale guard and counted removal as one statement around the write.
 import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
 import type {
   CellType,

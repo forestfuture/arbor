@@ -1,4 +1,4 @@
-// What the compiler can't write the same way on every database (ADR-0018), and its placeholders.
+// What a database needs that its writer doesn't write yet: its placeholders, written once the SQL is complete, and its byte limit.
 import type { CompiledSql } from "./compiler.ts";
 
 /**
