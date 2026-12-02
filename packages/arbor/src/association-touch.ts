@@ -3,7 +3,7 @@ import { asStored } from "./normalized-values.ts";
 import { requireWritable, requireWritableColumns } from "./readonly-records.ts";
 import { associationsOf, readAssociation } from "./association-fields.ts";
 import type { AssociationDefinition } from "./associations.ts";
-import { isDestroyedThrough } from "./counter-caches.ts";
+import { isDestroyedThrough } from "./destroyed-through.ts";
 import { touchAssignments } from "./counters.ts";
 import { InvalidModel } from "./errors.ts";
 import { isCoveredByNoTouching } from "./no-touching.ts";

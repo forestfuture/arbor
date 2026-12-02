@@ -4,7 +4,7 @@ import { associationsOf } from "./association-fields.ts";
 import { DeleteRestriction } from "./errors.ts";
 import { addFailure } from "./errors-collection.ts";
 import { humanAttributeName } from "./error-messages.ts";
-import { destroyingThrough } from "./counter-caches.ts";
+import { destroyingThrough } from "./destroyed-through.ts";
 import { prepareDestroy, refusalError, stagesOf, type Claimed } from "./lifecycle.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
