@@ -5,6 +5,7 @@ import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { type Compiled, type CompiledSql, linkedKeyOf } from "./compiler.ts";
 import type { StatementResult } from "./driver.ts";
 import { valueMark } from "./dialect.ts";
+import { isDestroyedThrough } from "./destroyed-through.ts";
 import { pluralize } from "./inflections.ts";
 import { InvalidModel } from "./errors.ts";
 import { Model, modelOf, type ModelClass } from "./model.ts";
@@ -292,10 +293,9 @@ export function countersOnInsert(record: Model): CounterChanges {
  */
 export function countersOnDestroy(record: Model): CounterChanges {
   const recordState = record[state];
-  const skipped = destroyedThrough.get(record);
   const counted = countersOf(modelOf(record)).filter(
     (counter) =>
-      counter.foreignKey !== skipped &&
+      !isDestroyedThrough(record, counter.foreignKey) &&
       isTypeOfTarget(counter, (name) => recordState.valueInDatabase(name)),
   );
   const before = counted.map((counter) => changeThroughRow(record, counter, -1, "before"));
@@ -430,35 +430,6 @@ function linkedForeignKey(
 /** A link's side as text, as SQL: a text attribute's quoted column as it is, any other's cast (#596). */
 const asText = ({ column, attribute }: { column: string; attribute: Attribute }) =>
   attribute.storedType === "string" ? column : `CAST(${column} AS TEXT)`;
-
-/**
- * The foreign key of the association each record is being destroyed through, by its owner's
- * `dependent: "destroy"`: that owner is deleted with it, so its counter isn't changed.
- * Not request state: set only while a destroy is prepared.
- */
-const destroyedThrough = new WeakMap<Model, string>();
-
-/**
- * Whether `record` is being destroyed through its owner's association by `foreignKey`, whose
- * owner is deleted with it, so it doesn't touch that owner either (#353).
- */
-export function isDestroyedThrough(record: Model, foreignKey: string): boolean {
-  return destroyedThrough.get(record) === foreignKey;
-}
-
-/** Prepares `record`'s destroy through its owner's association, whose `foreignKey` is given. */
-export async function destroyingThrough<T>(
-  record: Model,
-  foreignKey: string,
-  prepare: () => Promise<T>,
-): Promise<T> {
-  destroyedThrough.set(record, foreignKey);
-  try {
-    return await prepare();
-  } finally {
-    destroyedThrough.delete(record);
-  }
-}
 
 /** A target's key, `= ?` with `key` bound as the counter's target key. */
 export function keyed({ target, targetKey }: CounterCache, key: unknown): SqlPart {
