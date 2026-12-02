@@ -21,18 +21,17 @@ Node.js before version 26 prints an `ExperimentalWarning` the first time it load
 
 ## Using better-sqlite3
 
-The adapter can open your file with [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) in place of `node:sqlite`. better-sqlite3 is a stable package with no `ExperimentalWarning` but builds native code when you install it. Install version 13 or later:
+The adapter can open your file with [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) in place of `node:sqlite`. better-sqlite3 is a stable package with no `ExperimentalWarning`. It builds native code when you install it. Install version 13:
 
 ```sh
 npm install better-sqlite3
 ```
 
-Then name it as the driver, in your schema’s binding and wherever you call `connect` with a path:
+Then name it as the driver. Your schema’s binding names it with `sqlite({ binding: "DATABASE_URL", driver: "better-sqlite3" })`. Name it wherever you call `connect` with a path too:
 
 ```ts
-import { connect, sqlite } from "@forestfuture/arbor/sqlite";
+import { connect } from "@forestfuture/arbor/sqlite";
 
-const adapter = sqlite({ binding: "DATABASE_URL", driver: "better-sqlite3" });
 const db = connect("storage/test.sqlite3", { driver: "better-sqlite3" });
 ```
 
@@ -42,7 +41,7 @@ The adapter loads better-sqlite3 only when a driver names it, and throws an erro
 
 Your schema names a binding with `adapter: sqlite({ binding: "DATABASE_URL" })`. The binding is the environment variable of that name, holding the path to your database file. A relative path is read from the process’s working directory. With `DATABASE_URL=storage/development.sqlite3` set, `User.find(id)` works with nothing to set up. The first query opens the file, and every later query in the process uses that connection. If the variable isn’t set, a query throws `NoDatabase` naming it.
 
-`connect` opens a database yourself. It takes a path, `":memory:"`, a `file:` URL, or a database you opened, either a `DatabaseSync` or a better-sqlite3 `Database`:
+`connect` opens a database yourself. It takes a path, `":memory:"`, a `file:` URL, or a `DatabaseSync` or better-sqlite3 `Database` you opened:
 
 ```ts
 import { withDatabase } from "@forestfuture/arbor";

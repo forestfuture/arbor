@@ -41,8 +41,11 @@ function databaseClass(): new (path: string) => BetterSqlite3Database {
   const nodeModule = builtin<{ createRequire(from: string): (id: string) => unknown }>(
     "node:module",
   );
-  // Resolved from the library's own folder, where a package manager links an app's peer.
-  const from = (import.meta as { url?: string }).url ?? "";
+  // Resolved from the library's own folder, where a package manager links an app's peer, or else
+  // from the working directory, the app's.
+  const from =
+    (import.meta as { url?: string }).url ??
+    builtin<{ resolve(path: string): string }>("node:path").resolve("package.json");
   try {
     return nodeModule.createRequire(from)("better-sqlite3") as new (
       path: string,
@@ -58,7 +61,7 @@ function databaseClass(): new (path: string) => BetterSqlite3Database {
 /** Opens `source`, a path or `:memory:` whose file is `file`, with better-sqlite3. */
 export function openBetterSqlite3(source: string, file: string | undefined): SqliteHandle {
   const Database = databaseClass();
-  return withFileSettings(handleOf(new Database(source), file));
+  return withFileSettings(asHandle(new Database(source), file));
 }
 
 /** A statement shaped as the driver calls one: `all` runs a statement that returns no rows. */
@@ -74,7 +77,7 @@ function statementOf(statement: BetterSqlite3Statement): SqliteStatement {
 }
 
 /** `db` shaped as the /sqlite entry's handle, on `file` (by default the one its `name` names). */
-export function handleOf(
+export function asHandle(
   db: BetterSqlite3Database,
   file = db.memory ? undefined : realPath(db.name),
 ): SqliteHandle {

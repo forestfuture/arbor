@@ -49,7 +49,7 @@ export function checkVersion(handle: SqliteHandle): void {
 export type SqliteDriverName = "node:sqlite" | "better-sqlite3";
 
 /** Opens `source` (a path, `:memory:` or a `file:` URL, as the driver takes it) with node:sqlite. */
-export function openFile(source: string): SqliteHandle {
+export function openNodeSqlite(source: string): SqliteHandle {
   const { DatabaseSync } = builtin<{ DatabaseSync: new (path: string) => SqliteHandle }>(
     "node:sqlite",
   );

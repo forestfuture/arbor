@@ -1,7 +1,7 @@
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import BetterSqlite3 from "better-sqlite3";
-import { afterAll, afterEach, describe, expect, test, vi } from "vite-plus/test";
+import { afterAll, afterEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { ArborError, Model, withDatabase } from "../../../packages/arbor/src/index.ts";
 import { connect, sqlite } from "../../../packages/arbor/src/adapters/sqlite/index.ts";
 import { openSqliteFile, usersTable } from "../../support/sqlite.ts";
@@ -76,13 +76,13 @@ describe("the better-sqlite3 driver", () => {
 
   test("takes a better-sqlite3 Database the app opened, keeping its settings", async () => {
     const handle = new BetterSqlite3(join(file.folder, "handle.sqlite3"));
+    onTestFinished(() => void handle.close());
     handle.exec(usersTable);
 
     await connect(handle).model(User).create({ email: "lee@example.com" });
 
     expect(handle.pragma("journal_mode", { simple: true })).toBe("delete");
     expect(handle.prepare("SELECT email FROM users").all()).toEqual([{ email: "lee@example.com" }]);
-    handle.close();
   });
 
   test("refuses a file: URL, which better-sqlite3 would open as a file of that name", () => {
@@ -113,7 +113,9 @@ describe("the better-sqlite3 driver", () => {
   test("is loaded only when named: node:sqlite opens a file without it", async () => {
     withoutBetterSqlite3();
 
-    expect(await connect(file.path).model(User).count()).toBeGreaterThanOrEqual(0);
+    const { n } = file.own.prepare("SELECT count(*) AS n FROM users").get() as { n: number };
+
+    expect(await connect(file.path).model(User).count()).toBe(n);
   });
 });
 
@@ -141,6 +143,7 @@ describe("a binding on better-sqlite3", () => {
   test("a better-sqlite3 Database on the file serves, matched by its name", async () => {
     vi.stubEnv(BINDING, file.path);
     const handle = new BetterSqlite3(relative(process.cwd(), file.path));
+    onTestFinished(() => void handle.close());
     const sent: string[] = [];
 
     await withDatabase(connect(handle, { onQuery: (event) => sent.push(event.sql) }), () =>
@@ -148,7 +151,6 @@ describe("a binding on better-sqlite3", () => {
     );
 
     expect(sent).toHaveLength(1);
-    handle.close();
   });
 
   test("a node:sqlite Database on the file serves, whatever the binding's driver", async () => {
@@ -160,5 +162,11 @@ describe("a binding on better-sqlite3", () => {
     );
 
     expect(sent).toHaveLength(1);
+  });
+
+  test("a binding named with two drivers is refused", () => {
+    expect(() => sqlite({ binding: BINDING, driver: "node:sqlite" })).toThrow(
+      `The binding ${BINDING} names two SQLite drivers, better-sqlite3 and node:sqlite`,
+    );
   });
 });

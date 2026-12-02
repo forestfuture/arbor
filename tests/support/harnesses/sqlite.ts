@@ -30,17 +30,17 @@ const seedValue = (value: unknown) => (typeof value === "boolean" ? Number(value
 
 export async function openSqliteHarness(
   schema: SchemaName,
-  sqliteDriver: SqliteDriverName,
+  driverName: SqliteDriverName,
 ): Promise<Harness> {
   const file = openSqliteFile(schemas[schema].map((sql) => readFileSync(sql, "utf8")).join("\n"));
   const { path, own } = file;
   return {
-    adapter: sqliteDriver === "node:sqlite" ? "sqlite" : sqliteDriver,
+    adapter: driverName === "node:sqlite" ? "sqlite" : driverName,
     // Typed here: tsrs drops the context of a destructured parameter with a default
     // (oxc-project/tsrs#1019). Drop the annotation once tsrs has microsoft/TypeScript#65556.
     connect({ onQuery, cache, driver }: ConnectOptions = {}) {
-      if (driver === undefined) return connect(path, { onQuery, cache, driver: sqliteDriver });
-      const { handle } = connect(path, { driver: sqliteDriver })[sqliteParts];
+      if (driver === undefined) return connect(path, { onQuery, cache, driver: driverName });
+      const { handle } = connect(path, { driver: driverName })[sqliteParts];
       const wrapped = driver(new SqliteDriver(handle));
       return new AnyDatabase(new DatabaseExecutor(sqliteAdapter, wrapped, onQuery, cache));
     },

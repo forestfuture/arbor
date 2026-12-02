@@ -1,7 +1,11 @@
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, describe, expect, test } from "vite-plus/test";
 import { Model, RecordNotUnique } from "../../../packages/arbor/src/index.ts";
-import { connect, type SqliteHandle } from "../../../packages/arbor/src/adapters/sqlite/index.ts";
+import {
+  connect,
+  type SqliteDriverName,
+  type SqliteHandle,
+} from "../../../packages/arbor/src/adapters/sqlite/index.ts";
 import { openSqliteFile } from "../../support/sqlite.ts";
 
 class User extends Model.define({
@@ -14,11 +18,8 @@ class User extends Model.define({
 
 const file = openSqliteFile();
 afterAll(() => file.dispose());
-afterEach(() => file.own.exec("DELETE FROM users"));
-const users = (driver?: SqliteDriver) => connect(file.path, { driver }).model(User);
-
-/** The /sqlite entry's drivers, by the name `connect` takes. */
-type SqliteDriver = NonNullable<Parameters<typeof connect>[1]>["driver"];
+afterEach(() => file.own.exec("DELETE FROM users; DELETE FROM codes"));
+const users = (driver?: SqliteDriverName) => connect(file.path, { driver }).model(User);
 
 /** A Model whose integer is stored in a TEXT column. */
 class Code extends Model.define({ id: { type: "integer", null: false }, value: "integer" }) {
@@ -27,7 +28,7 @@ class Code extends Model.define({ id: { type: "integer", null: false }, value: "
 file.own.exec("CREATE TABLE codes (id INTEGER PRIMARY KEY, value TEXT)");
 
 // What /sqlite does with SQLite's own values and transactions, on each driver (#692, #693).
-describe.each<SqliteDriver>(["node:sqlite", "better-sqlite3"])(
+describe.each<SqliteDriverName>(["node:sqlite", "better-sqlite3"])(
   "the /sqlite entry's values on %s",
   (driver) => {
     test("an integer written to a TEXT column is stored as an integer's text", async () => {
