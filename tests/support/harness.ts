@@ -17,7 +17,7 @@ export type AdapterName = keyof typeof harnesses;
 export type SchemaName = "fixture" | "generated-ids" | "paginated" | "uuids";
 
 /** How a test opens a Database on a harness. */
-interface ConnectOptions {
+export interface ConnectOptions {
   onQuery?: QueryListener;
   cache?: CacheOptions;
   driver?: (driver: Driver) => Driver;
