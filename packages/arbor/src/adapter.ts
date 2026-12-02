@@ -31,6 +31,11 @@ export interface Adapter {
   readonly writer: SqlWriter;
   /** The most values one statement can bind. */
   readonly maxBoundValues: number;
+  /**
+   * The most UTF-8 bytes one bound value may hold, when the database caps it: a bulk write whose
+   * rows would pass it is sent as several statements, in one atomic batch (#392).
+   */
+  readonly maxValueBytes?: number;
   /** What `error` says failed, or undefined when it isn't a constraint failure. */
   constraintFailure(error: unknown): ConstraintFailure | undefined;
   /** The table `error` says doesn't exist, or undefined when it says something else. */

@@ -3,7 +3,7 @@ import { type Attribute, attributeFor } from "./attribute.ts";
 import { rowGroups } from "./bulk-rows.ts";
 import type { Assignment, CompiledTree } from "./compiler.ts";
 import { writeUntypedValue } from "./conversion.ts";
-import type { Dialect } from "./dialect.ts";
+import type { Adapter } from "./adapter.ts";
 import type { Model, ModelClass } from "./model.ts";
 import type * as Tree from "./sql/tree.ts";
 import { param } from "./sql/tree.ts";
@@ -78,11 +78,11 @@ export function compileInsert(
  * `INSERT` of several rows, all with the attributes `names`, bound as one JSON value, which the
  * database's writer reads them from: one statement and one bound value for the rows, whatever
  * their number, besides the values a conflict's `onDuplicate` binds (#531). Rows whose JSON would
- * pass the dialect's `maxValueBytes` take several statements, and a row whose JSON alone would
+ * pass the adapter's `maxValueBytes` take several statements, and a row whose JSON alone would
  * pass it binds each of its values apart, as `compileInsert` does (#392).
  */
 export function compileInsertRows(
-  dialect: Dialect,
+  { maxValueBytes }: Adapter,
   model: ModelClass<Model>,
   { names, rows, conflict, returning }: BulkInsert,
 ): CompiledTree[] {
@@ -94,7 +94,7 @@ export function compileInsertRows(
     ...(conflict === undefined ? {} : { conflict: conflictOf(model, conflict) }),
     ...returningOf(model, returning),
   };
-  return rowGroups(model, names, rows, dialect.maxValueBytes).map((group) => {
+  return rowGroups(model, names, rows, maxValueBytes).map((group) => {
     const groupRows: Tree.Rows =
       group.kind === "json"
         ? { kind: "jsonRows", json: param(group.value), cells: attributes.map(cellType) }
