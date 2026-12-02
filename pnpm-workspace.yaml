@@ -10,18 +10,18 @@ hoistPattern:
 catalog:
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
+  # The Vitest vite-plus bundles, and its coverage provider at the same version (vp refuses any
+  # other). The root names vitest itself for the provider's peer; the override keeps one copy.
+  vitest: 5.1.1
+  "@vitest/coverage-v8": 5.1.1
 overrides:
   vite@*: "catalog:"
+  vitest@*: "catalog:"
   # Dev-only advisories in the docs site's tree (#241), each pinned exactly by the package that
   # brings it in: @vercel/routing-utils, @vercel/cli-config and @tailwindcss/typography.
   "path-to-regexp@>=4 <6.3.0": ^6.3.0
   "zod@>=4 <4.6.6": ^4.6.6
   "postcss-selector-parser@<7.1.6": ^7.1.6
-peerDependencyRules:
-  allowAny:
-    - vite
-  allowedVersions:
-    vite: "*"
 allowBuilds:
   esbuild: true
   workerd: true
