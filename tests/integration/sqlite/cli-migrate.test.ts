@@ -189,7 +189,6 @@ describe("migrate, on /sqlite", () => {
     expect(tables(cwd)).toEqual(["logs", "tags", "users"]);
   });
 
-  // Another run's migration, still open when this run read the versions, is applied once.
   test("refuses --remote, since a SQLite file has no remote database", async () => {
     const cwd = project(createUsers);
 
@@ -249,6 +248,19 @@ describe("migrate, on /sqlite, finding the file", () => {
       1,
       "DATABASE_URL's path opens a database in memory, not a file\n",
     ]);
+  });
+
+  test("refuses a file: URL on another host, naming the binding", async () => {
+    const cwd = writeSqliteProject(
+      scratch("sqlite-migrate-", true),
+      { DATABASE_URL: { path: "file://elsewhere/shop.sqlite3" } },
+      createUsers,
+    );
+
+    const { code, printed } = await migrated(cwd);
+
+    expect(code).toBe(1);
+    expect(printed).toMatch(/^DATABASE_URL's path is a file: URL that names no file here: /);
   });
 
   // better-sqlite3 isn't installed here, so the run shows the command never loads it.
