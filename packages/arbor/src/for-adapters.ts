@@ -8,7 +8,7 @@ export { type Out, type RowsSource, SqlWriter, type Written } from "./sql/sql-wr
 export { SqliteWriter } from "./sql/sqlite/sqlite-writer.ts";
 export type * as Tree from "./sql/tree.ts";
 export { AnyDatabase, databaseExecutor } from "./database.ts";
-export { type Dialect, valueMark } from "./dialect.ts";
+export type { Dialect } from "./dialect.ts";
 export type { Driver, StatementResult } from "./driver.ts";
 export {
   type CacheOptions,

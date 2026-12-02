@@ -1,7 +1,6 @@
 // How a Relation's query runs (on D1, or not at all for `none()`), its records pointing back at a hasMany's owner (#62).
 import { compileCount, compileSelect, type CompiledSql } from "./compiler.ts";
 import type { Adapter } from "./adapter.ts";
-import { withPlaceholders } from "./dialect.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import { databaseNow, type Executor } from "./executor.ts";
 import { stableOrder, thenPrimaryKey } from "./finder-order.ts";
@@ -217,7 +216,7 @@ export function selectForToSql(
 ): CompiledSql {
   const never = sql`1 = 0`;
   const shown = query.none ? { ...query, conditions: [...query.conditions, never] } : query;
-  return withPlaceholders(adapter.dialect, selectFor(adapter.writer, model, shown));
+  return selectFor(adapter.writer, model, shown);
 }
 
 /**

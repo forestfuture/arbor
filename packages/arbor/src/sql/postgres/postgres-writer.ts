@@ -29,6 +29,11 @@ function jsonObject(pairs: readonly string[]): string {
 
 /** Writes Postgres's SQL. */
 export class PostgresWriter extends SqlWriter {
+  /** Placeholders are numbered: `$1`, `$2`. */
+  placeholder(index: number): string {
+    return `$${index}`;
+  }
+
   inList({ value, list }: InList, out: Out): string {
     return `${this.expr(value, out)} = ANY(${this.bindList(list, [...list.cells], out)})`;
   }
@@ -45,8 +50,8 @@ export class PostgresWriter extends SqlWriter {
    * The cast is of the CASE, which reads the write's rows, so it can't be made before it runs.
    */
   writeGuarded({ write, marker }: GuardedWrite): Written[] {
-    const { sql, params } = this.write(write);
-    const out: Out = { params };
+    const out: Out = { params: [] };
+    const sql = this.statement(write, out);
     const check = `CASE WHEN NOT EXISTS (SELECT FROM locked) THEN CAST(${this.expr(marker, out)} AS TEXT) END`;
     const guarded = `WITH locked AS (${sql} RETURNING 1) SELECT CAST(${check} AS INTEGER) AS stale`;
     return [{ sql: guarded, params: out.params }];
@@ -58,11 +63,14 @@ export class PostgresWriter extends SqlWriter {
    * request commits in between, on a snapshot of its own (#61).
    */
   override writeCountedRemoval({ removal, decrements }: CountedRemoval): Written {
-    const [removed, ...counted] = [removal, ...decrements].map((tree) => this.write(tree));
-    const ctes = counted.map(({ sql }, index) => `counted${index} AS (${sql})`);
+    const out: Out = { params: [] };
+    const removed = this.statement(removal, out);
+    const ctes = decrements.map(
+      (tree, index) => `counted${index} AS (${this.statement(tree, out)})`,
+    );
     return {
-      sql: `WITH removed AS (${removed!.sql} RETURNING 1), ${ctes.join(", ")} SELECT COUNT(*) AS removed FROM removed`,
-      params: [removed!, ...counted].flatMap(({ params }) => params),
+      sql: `WITH removed AS (${removed} RETURNING 1), ${ctes.join(", ")} SELECT COUNT(*) AS removed FROM removed`,
+      params: out.params,
     };
   }
 
