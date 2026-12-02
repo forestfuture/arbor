@@ -948,7 +948,7 @@ _Code:_ `arbor/src/record-state.ts`, `arbor/src/attribute.ts`.
 _Portable._
 
 _Guide:_ [associations](<../site/docs/(basics)/associations.mdx>).
-_Code:_ `arbor/src/association-fields.ts`, `arbor/src/associations.ts`, `arbor/src/association-writers.ts`, `arbor/src/foreign-keys.ts`, `arbor/src/resolved-association.ts`, `arbor/src/linked-keys.ts`, `arbor/src/owned-collection.ts`, `arbor/src/point-back-at-owner.ts`, `arbor/src/inverse-associations.ts`, `arbor/src/relation-state.ts`, `arbor/src/collection-methods.ts`, `arbor/src/autosave.ts`, `arbor/src/autosave-plan.ts`, `arbor/src/dependents.ts`, `arbor/src/destroyed-through.ts`, `arbor/src/preload.ts`, `arbor/src/through-associations.ts`, `arbor/src/through-preload.ts`, `arbor/src/polymorphic-checks.ts`, `arbor/src/polymorphic-preload.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/owners-counter.ts`, `arbor/src/association-touch.ts`, `arbor/src/no-touching.ts`, `arbor/src/loaded-associations.ts`, `arbor/src/pending-autosaves.ts`, `arbor/src/through-writes.ts`, `arbor/src/required-associations.ts`.
+_Code:_ `arbor/src/association-fields.ts`, `arbor/src/associations.ts`, `arbor/src/association-writers.ts`, `arbor/src/foreign-keys.ts`, `arbor/src/resolved-association.ts`, `arbor/src/linked-keys.ts`, `arbor/src/owned-collection.ts`, `arbor/src/point-back-at-owner.ts`, `arbor/src/inverse-associations.ts`, `arbor/src/relation-state.ts`, `arbor/src/collection-methods.ts`, `arbor/src/autosave.ts`, `arbor/src/autosave-plan.ts`, `arbor/src/dependents.ts`, `arbor/src/destroyed-through.ts`, `arbor/src/preload.ts`, `arbor/src/through-associations.ts`, `arbor/src/through-preload.ts`, `arbor/src/polymorphic-checks.ts`, `arbor/src/polymorphic-preload.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/owners-counter.ts`, `arbor/src/sql/`, `arbor/src/association-touch.ts`, `arbor/src/no-touching.ts`, `arbor/src/loaded-associations.ts`, `arbor/src/pending-autosaves.ts`, `arbor/src/through-writes.ts`, `arbor/src/required-associations.ts`.
 
 ```ts
 class User extends Model.define({ id: { type: "integer", null: false } }) {
@@ -1368,7 +1368,7 @@ Operational D1 errors always propagate.
 _Portable._
 
 _Guide:_ [persistence](<../site/docs/(basics)/persistence.mdx#changing-one-attribute>).
-_Code:_ `arbor/src/attribute-writes.ts`, `arbor/src/counters.ts`, `arbor/src/model-statics.ts`.
+_Code:_ `arbor/src/attribute-writes.ts`, `arbor/src/counters.ts`, `arbor/src/sql/`, `arbor/src/model-statics.ts`.
 
 - `increment(name, by = 1)`, `decrement(name, by = 1)` and `toggle(name)` change the record in memory and return it, as Rails' do: a `null` number counts as zero, and `toggle` makes `null` `true`.
   Nothing is saved.
@@ -1403,7 +1403,7 @@ _Code:_ `arbor/src/attribute-writes.ts`, `arbor/src/counters.ts`, `arbor/src/mod
 _Portable._
 
 _Guide:_ [optimistic-locking](<../site/docs/(basics)/optimistic-locking.mdx>).
-_Code:_ `arbor/src/optimistic-locking.ts`, `arbor/src/lock-version.ts`, `arbor/src/lifecycle.ts`, `arbor/src/touch.ts`, `arbor/src/association-touch.ts`, `arbor/src/sql/`, `arbor/src/adapters/d1/dialect.ts`, `arbor/src/adapters/postgresql/dialect.ts`.
+_Code:_ `arbor/src/optimistic-locking.ts`, `arbor/src/lock-version.ts`, `arbor/src/lifecycle.ts`, `arbor/src/touch.ts`, `arbor/src/association-touch.ts`, `arbor/src/sql/`.
 
 - **Turning it on (#357):** a Model with an integer `lockVersion` attribute (column `lock_version`) locks, as Rails' `lock_version` does, as `updatedAt` turns timestamps on.
   There's no setting to name another attribute or to turn it off (Rails' `locking_column` and `lock_optimistically`; #523).
@@ -1415,7 +1415,7 @@ _Code:_ `arbor/src/optimistic-locking.ts`, `arbor/src/lock-version.ts`, `arbor/s
   Its `afterRollback` callbacks run.
   A destroy's dependents on another database (#228) are written before its batch, as separate writes, so a stale destroy leaves them destroyed, as any refused destroy does (#524).
   The record keeps its changes and the version it had; `reload()` reads the row's, then the changes can be made again.
-- How a stale write refuses its batch (ADR-0024): each adapter's dialect sends a guard with the write that fails when it changed no row.
+- How a stale write refuses its batch (ADR-0024): each family of databases' writer sends a guard with the write that fails when it changed no row.
   (D1) A `SELECT` after it, reading `changes()`, fails with a JSON path that isn't one.
   (Postgres) The write is a CTE `RETURNING 1`, and the statement casts a marker to an integer when it returned nothing.
   Either error names the write by a marker of the library's, which Postgres's error keeps, and is thrown as `StaleRecord`.
@@ -1585,7 +1585,7 @@ Each record runs its own validations and callbacks, so a large association costs
 _Portable._
 
 _Guide:_ [read-only](<../site/docs/(basics)/read-only.mdx>).
-_Code:_ `arbor/src/readonly-records.ts`, `arbor/src/readonly-marks.ts`, `arbor/src/association-touch.ts`, `arbor/src/touch.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/has-one-replacement.ts`, `arbor/src/preload.ts`, `arbor/src/lifecycle.ts`, `arbor/src/attribute-writes.ts`, `arbor/src/batch.ts`, `arbor/src/collection-methods.ts`, `arbor/src/load.ts`, `arbor/src/find.ts`, `arbor/src/query.ts`, `arbor/src/record-state.ts`, `arbor/src/statement.ts`.
+_Code:_ `arbor/src/readonly-records.ts`, `arbor/src/readonly-marks.ts`, `arbor/src/association-touch.ts`, `arbor/src/touch.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/sql/`, `arbor/src/has-one-replacement.ts`, `arbor/src/preload.ts`, `arbor/src/lifecycle.ts`, `arbor/src/attribute-writes.ts`, `arbor/src/batch.ts`, `arbor/src/collection-methods.ts`, `arbor/src/load.ts`, `arbor/src/find.ts`, `arbor/src/query.ts`, `arbor/src/record-state.ts`, `arbor/src/statement.ts`.
 
 - **Marking a record (#358):** `record.markReadonly()` (Rails' `readonly!`) marks it, and returns it; `isReadonly()` reads the mark.
   Nothing clears it on a record: `reload()` keeps it.

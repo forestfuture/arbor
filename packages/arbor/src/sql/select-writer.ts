@@ -13,15 +13,18 @@ import type {
   Predicate,
   Select,
   SelectItem,
+  Subquery,
 } from "./tree.ts";
 
 /** `select` as SQL, the values it binds added to `out` in their placeholders' order. */
 export function writeSelect(writer: SqlWriter, select: Select, out: Out): string {
   const columns = select.columns.map((item) => writeItem(writer, item, out)).join(", ");
   let sql = `SELECT ${select.distinct ? "DISTINCT " : ""}${columns}`;
-  sql += ` FROM ${writer.quote(select.from)}`;
+  if (select.from !== undefined) sql += ` FROM ${writer.quote(select.from)}`;
   sql += select.joins.map((join) => writeJoin(writer, join, out)).join("");
-  if (select.where !== undefined) sql += ` WHERE ${writer.predicate(select.where, out)}`;
+  if (select.where.length > 0) {
+    sql += ` WHERE ${select.where.map((predicate) => writer.predicate(predicate, out)).join(" AND ")}`;
+  }
   sql += writeGroupBy(writer, select.groupBy, out);
   if (select.order.length > 0) {
     sql += ` ORDER BY ${select.order.map((term) => writeOrderTerm(writer, term, out)).join(", ")}`;
@@ -53,10 +56,13 @@ function writeGroupBy(writer: SqlWriter, groupBy: GroupBy | undefined, out: Out)
 /** Each aggregate's SQL function. */
 const AGGREGATES = { count: "COUNT", sum: "SUM", average: "AVG", minimum: "MIN", maximum: "MAX" };
 
-/** A value only a read has: a cast, a link's key, a place in a list, an aggregate or a number. */
+/**
+ * A value a read has: a cast, a link's key, a place in a list, an aggregate, a number or NULL, or
+ * a subquery's value.
+ */
 export function writeReadValue(
   writer: SqlWriter,
-  value: AsText | LinkedKey | PlaceInList | Aggregate | Literal,
+  value: AsText | LinkedKey | PlaceInList | Aggregate | Literal | Subquery,
   out: Out,
 ): string {
   switch (value.kind) {
@@ -69,8 +75,17 @@ export function writeReadValue(
     case "aggregate":
       return writeAggregate(writer, value, out);
     case "literal":
-      return String(value.value);
+      return value.value === null ? "NULL" : String(value.value);
+    case "subquery":
+      return `(${writeSubquery(writer, value.select, out)})`;
   }
+}
+
+/** A subquery's select, or its aggregation. */
+function writeSubquery(writer: SqlWriter, select: Select | Aggregation, out: Out): string {
+  return select.kind === "select"
+    ? writeSelect(writer, select, out)
+    : writeAggregation(writer, select, out);
 }
 
 /** An aggregate: a sum of no values is 0, not NULL. */
@@ -128,6 +143,7 @@ const predicateWriters: PredicateWriters = {
   inList: (writer, inList, out) => writer.inList(inList, out),
   in: (writer, { value, subquery }, out) =>
     `(${writer.expr(value, out)} IN (${writer.subquery(subquery, out)}))`,
+  exists: (writer, { select }, out) => `EXISTS (${writeSelect(writer, select, out)})`,
   raw: (writer, fragment, out) => `(${writer.expr(fragment, out)})`,
 };
 

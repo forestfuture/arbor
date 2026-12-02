@@ -1,7 +1,8 @@
-// SQLite's SQL, which is D1's and any other SQLite's: bulk rows and lists read from JSON with json_each, and an offset only after a limit.
+// SQLite's SQL, which is D1's and any other SQLite's: bulk rows and lists read from JSON with json_each, an offset only after a limit, and the stale guard as a check of changes() sent after the write.
 import { hexOf } from "../../binary-values.ts";
-import { type Out, type RowsSource, SqlWriter } from "../sql-writer.ts";
+import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
 import {
+  type GuardedWrite,
   type InList,
   type JsonRows,
   param,
@@ -42,6 +43,17 @@ export class SqliteWriter extends SqlWriter {
   placeInList({ value, list }: PlaceInList, out: Out): string {
     const bound = this.#bindJson(list, out);
     return `(SELECT MIN(key) FROM json_each(${bound}) WHERE ${listCell(list)} IS ${this.expr(value, out)})`;
+  }
+
+  /**
+   * The write, then a check of `changes()`, which is the write's, sent just before it in the
+   * batch. A JSON path that isn't one fails the batch, and SQLite's message repeats it (#357).
+   */
+  writeGuarded({ write, marker }: GuardedWrite): Written[] {
+    const out: Out = { params: [] };
+    const path = `CASE WHEN changes() = 0 THEN ${this.expr(marker, out)} ELSE '$' END`;
+    const check = `SELECT json_extract('{}', ${path}) AS stale`;
+    return [this.write(write), { sql: check, params: out.params }];
   }
 
   /** SQLite only accepts an offset after a limit, and a limit of -1 is none. */

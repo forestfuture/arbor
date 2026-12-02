@@ -1,4 +1,4 @@
-// What the compiler can't write the same way on every database (ADR-0018), and its placeholders.
+// What a database needs that its writer doesn't write yet: its placeholders, written once the SQL is complete, and its byte limit.
 import type { CompiledSql } from "./compiler.ts";
 
 /**
@@ -8,10 +8,7 @@ import type { CompiledSql } from "./compiler.ts";
  */
 export const valueMark = "\u0000";
 
-/**
- * What a database needs in its own form that its writer doesn't write yet: its placeholders, its
- * byte limit, and the SQL that wraps a write.
- */
+/** What a database needs in its own form that its writer doesn't write yet: its placeholders and its byte limit. */
 export interface Dialect {
   /** The placeholder for the `index`th bound value, from 1: `?`, or `$1`. */
   placeholder(index: number): string;
@@ -20,24 +17,6 @@ export interface Dialect {
    * rows would pass it is sent as several statements, in one atomic batch (#392).
    */
   maxValueBytes?: number;
-  /**
-   * A record's write that must change its row (an update or delete by its key and `lockVersion`,
-   * #357), followed by a check that fails the whole atomic batch when it changed none, with an
-   * error whose message holds `marker`, bound as a value: one statement or several, the write's
-   * result first.
-   */
-  staleGuard(write: CompiledSql, marker: string): CompiledSql[];
-  /**
-   * A bulk removal (a DELETE, or an UPDATE nullifying a key) and the counter caches it changes
-   * (#61), as one statement: `decrements` writes the counters' UPDATEs, given SQL counting the rows
-   * removed, and the statement returns one row, whose `removed` is how many. Without it, the
-   * counters are taken down by a COUNT sent just before the removal: exact where writes run one
-   * at a time.
-   */
-  countedRemoval?(
-    removal: CompiledSql,
-    decrements: (removed: string) => readonly CompiledSql[],
-  ): CompiledSql;
 }
 
 /** `compiled` with each `valueMark` written as `dialect`'s placeholder: the SQL as it's sent. */

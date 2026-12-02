@@ -1,12 +1,20 @@
 // A hasMany's counter caches on its owner (#61): the counters its records' belongsTos keep there, the one it reads, what removing records through it counts out, and resetCounters.
 import { attributeFor } from "./attribute.ts";
-import { compileCount, isCompiledSql } from "./compiler.ts";
+import {
+  type Compiled,
+  type CompiledSql,
+  type CompiledTree,
+  updateByKey,
+  countOf,
+  isCompiledSql,
+} from "./compiler.ts";
+import { storedParam } from "./condition-values.ts";
 import { touchAssignments } from "./counters.ts";
 import { addToCount, countersOf, type CounterCache } from "./counter-caches.ts";
-import { compileCountersChange, keyed, type SqlPart } from "./counter-sql.ts";
-import { valueMark } from "./dialect.ts";
+import { compileCountersChange, keyed } from "./counter-sql.ts";
+import type { Executor } from "./executor.ts";
 import { modelOf, type Model, type ModelClass, type QueryableClass } from "./model.ts";
-import { quoteIdentifier } from "./sql/quote.ts";
+import { type ColumnSet, type Expr, selectValue, type Update } from "./sql/tree.ts";
 import type { QueryDescription } from "./query.ts";
 import { state } from "./record-state.ts";
 import { queryOf } from "./query.ts";
@@ -76,10 +84,10 @@ export function ownersCount(owner: Model, association: ResolvedAssociation): num
 /**
  * `statement`, which removes the rows `query` matches from `owner`'s hasMany (deleting them, or
  * nullifying their key), with each of the owner's counters taken down by how many it removes, in
- * the same batch: in one statement where the dialect can
- * count the removed rows (Postgres) and the removal can't change the owner's row, or by a COUNT of
- * the rows `query` matches sent just before it. Once written, a loaded owner's counters change by
- * how many it removed. Without a counter cache, `statement` itself.
+ * the same batch: in one statement where the database's writer can count the removed rows
+ * (Postgres) and the removal can't change the owner's row, or by a COUNT of the rows `query`
+ * matches sent just before it. Once written, a loaded owner's counters change by how many it
+ * removed. Without a counter cache, `statement` itself.
  */
 export function countedOut(
   statement: Statement,
@@ -92,17 +100,13 @@ export function countedOut(
   const { executor, queries, landed } = statement[statementParts];
   // Every counter is on the owner's row, found by the hasMany's key: one UPDATE changes them all.
   const key = keyed(counters[0]!, owner[state].read(association.ownerAttribute));
-  const decrements = (by: SqlPart) => [compileCountersChange(counters, by, key)];
+  const decrement = (by: Expr) => compileCountersChange(counters, { change: "-", by }, key);
   const countOut = (removed: number) => {
     for (const { attribute } of counters) addToCount(owner, attribute, -removed);
   };
-  const [removal] = queries;
-  const { dialect } = executor;
   const isOneStatement = queries.length === 1 && !isOwnRecord(owner, association);
-  if (dialect.countedRemoval !== undefined && isOneStatement && removal && isCompiledSql(removal)) {
-    const counted = dialect.countedRemoval(removal, (removedCount) =>
-      decrements({ sql: `- ${removedCount}`, params: [] }),
-    );
+  const counted = isOneStatement ? countedRemoval(executor, queries[0]!, decrement) : undefined;
+  if (counted !== undefined) {
     const removedBy = (results: readonly StatementResult[]) =>
       Number(results[0]?.rows[0]?.["removed"] ?? 0);
     const counting = new Statement(executor, [counted], (results) => {
@@ -111,11 +115,29 @@ export function countedOut(
     });
     return counting.affecting(removedBy);
   }
-  const count = compileCount(executor.writer, query);
-  return statement.precededBy(
-    decrements({ sql: `- (${count.sql})`, params: count.params }),
-    (results) => countOut(rowsAffectedOf(results)),
-  );
+  const count = decrement({ kind: "subquery", select: countOf(query) });
+  return statement.precededBy([count], (results) => countOut(rowsAffectedOf(results)));
+}
+
+/**
+ * `removal` and the counters `decrement` takes down by the rows it removed, as one statement,
+ * where its database's writer writes one; undefined otherwise.
+ */
+function countedRemoval(
+  executor: Executor,
+  removal: Compiled,
+  decrement: (by: Expr) => CompiledTree<Update>,
+): CompiledSql | undefined {
+  if (isCompiledSql(removal)) return undefined;
+  const { tree, model } = removal;
+  if (tree.kind !== "update" && tree.kind !== "delete") return undefined;
+  const decrements = [decrement({ kind: "removedCount" }).tree];
+  const written = executor.writer.writeCountedRemoval({
+    kind: "countedRemoval",
+    removal: tree,
+    decrements,
+  });
+  return written === undefined ? undefined : { ...written, model };
 }
 
 /**
@@ -147,25 +169,29 @@ export async function resetCounters(
   const touched = touchAssignments(model, touch, "resetCounters");
   const record: Model = await model.all().find(id as never);
   const { executor } = record[state];
-  const sets: string[] = [];
-  const params: unknown[] = [];
+  const sets: ColumnSet[] = [];
   for (const [attribute, association] of counted) {
     const rows = association.linkedTo(executor, association.keyOf(record))[queryOf];
     // A key that links no records counts none (#588): its query is `none()`.
-    const count = rows.none ? { sql: "SELECT 0", params: [] } : compileCount(executor.writer, rows);
-    sets.push(`${quoteIdentifier(attributeFor(model, attribute).column)} = (${count.sql})`);
-    params.push(...count.params);
+    const select = rows.none ? noRecords : countOf(rows);
+    sets.push({
+      column: attributeFor(model, attribute).column,
+      value: { kind: "subquery", select },
+    });
   }
   for (const [name, now] of touched) {
     const attribute = attributeFor(model, name);
-    attribute.bind(params, now);
-    sets.push(`${quoteIdentifier(attribute.column)} = ${valueMark}`);
+    sets.push({
+      column: attribute.column,
+      value: storedParam(attribute, now),
+    });
   }
-  const key = attributeFor(model, model.primaryKey);
-  key.bindCells(params, record[state].storedKey);
-  const sql = `UPDATE ${quoteIdentifier(model.table)} SET ${sets.join(", ")} WHERE ${quoteIdentifier(key.column)} = ${valueMark}`;
-  await runAlone(new Statement(executor, [{ sql, params, model }]));
+  const update = updateByKey(model, sets, record[state].storedKey);
+  await runAlone(new Statement(executor, [update]));
 }
+
+/** A count of no records: 0. */
+const noRecords = selectValue({ kind: "literal", value: 0 });
 
 /**
  * The counters `names` reset, each by the hasMany whose records it counts, checked before anything

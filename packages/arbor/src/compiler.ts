@@ -3,7 +3,13 @@ import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { Comparison } from "./comparisons.ts";
-import { columnHolds, comparisonOf, equalityOf, valueListOf } from "./condition-values.ts";
+import {
+  columnHolds,
+  comparisonOf,
+  equalityOf,
+  storedParam,
+  valueListOf,
+} from "./condition-values.ts";
 import {
   Either,
   LinkedTo,
@@ -23,6 +29,7 @@ import {
   SafeSql,
 } from "./sql.ts";
 import { writeUntypedValue } from "./conversion.ts";
+import { CounterSets } from "./counters.ts";
 import { isMixedType } from "./linked-keys.ts";
 import { boundValue } from "./filtering.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
@@ -82,7 +89,7 @@ interface KeyedTarget extends Tree.Matching {
 /** A compiled statement: its SQL, or its tree for the database's writer to write. */
 export type Compiled = CompiledSql | CompiledTree;
 
-/** Whether `compiled` is SQL already, which a dialect can wrap in more SQL. */
+/** Whether `compiled` is SQL already, rather than a tree for its database's writer. */
 export function isCompiledSql(compiled: Compiled): compiled is CompiledSql {
   return !("tree" in compiled);
 }
@@ -139,7 +146,7 @@ function selectOf(
     columns: "attributes" in projection ? columnsOf(tables.own, projection.attributes) : projection,
     from: tables.own.name,
     joins: joinsOf(context),
-    ...(query.conditions.length > 0 && { where: allOf(context, query.conditions) }),
+    where: query.conditions.length > 0 ? [allOf(context, query.conditions)] : [],
     ...(grouping !== undefined && { groupBy: groupByOf(context, grouping) }),
     order: query.order.map((term) => orderTermOf(context, term)),
     ...(query.limit !== undefined && { limit: param(query.limit) }),
@@ -210,7 +217,7 @@ const storedColumn = ({ table, column, storedType }: Attribute): StoredColumn =>
 });
 
 /** A link's side as text: a text attribute's column as it is, any other's cast. */
-const textOf = ({ column, attribute }: LinkSide): Expr =>
+export const textOf = ({ column, attribute }: LinkSide): Expr =>
   attribute.storedType === "string" ? column : { kind: "asText", value: column };
 
 /** Conditions ANDed together as one predicate; no conditions matches everything. */
@@ -296,6 +303,9 @@ function fragmentValueOf(value: unknown, source: Source): Expr {
 /** An attribute and the value to write to it. */
 export type Assignment = readonly [attribute: string, value: unknown];
 
+/** What an update sets: attributes' values, an `sql` fragment's sets, or a counter write's. */
+export type Changes = readonly Assignment[] | SafeSql | CounterSets;
+
 /**
  * `UPDATE … SET … WHERE <primary key> = ?` for the given attribute values, or an `sql`
  * fragment's sets, `RETURNING` the `returning` attributes. `storedKey` is the key as stored in
@@ -303,7 +313,17 @@ export type Assignment = readonly [attribute: string, value: unknown];
  */
 export function compileUpdate(
   model: ModelClass<Model>,
-  changes: readonly Assignment[] | SafeSql,
+  changes: Changes,
+  storedKey: unknown,
+  returning: readonly string[] = [],
+): KeyedWrite {
+  return updateByKey(model, setsOf(model, changes), storedKey, returning);
+}
+
+/** `compileUpdate` of sets built already: what each column is set to, as the tree's nodes. */
+export function updateByKey(
+  model: ModelClass<Model>,
+  sets: Tree.Update["sets"],
   storedKey: unknown,
   returning: readonly string[] = [],
 ): KeyedWrite {
@@ -311,22 +331,23 @@ export function compileUpdate(
   const tree: KeyedWrite["tree"] = {
     kind: "update",
     table: model.table,
-    sets: setsOf(model, changes),
+    sets,
     target: byKey(model, storedKey),
     ...(columns.length > 0 && { returning: { kind: "columns", columns } }),
   };
   return { tree, model };
 }
 
-/** Each attribute's column set to its value, stored and bound, or an `sql` fragment's sets. */
-function setsOf(
-  model: ModelClass<Model>,
-  changes: readonly Assignment[] | SafeSql,
-): Tree.Update["sets"] {
+/**
+ * Each attribute's column set to its value, stored and bound, or an `sql` fragment's sets, or a
+ * counter write's, built already.
+ */
+function setsOf(model: ModelClass<Model>, changes: Changes): Tree.Update["sets"] {
   if (changes instanceof SafeSql) return fragmentOf(changes, unqualifiedSource(model));
+  if (changes instanceof CounterSets) return changes.sets;
   return changes.map(([name, value]) => {
     const attribute = attributeFor(model, name);
-    return { column: attribute.column, value: param(attribute.boundCell(attribute.store(value))) };
+    return { column: attribute.column, value: storedParam(attribute, value) };
   });
 }
 
@@ -361,10 +382,9 @@ function targetOf(query: QueryDescription): Tree.Target {
 
 /** `UPDATE … SET … WHERE …` for every row `query` describes. */
 export function compileUpdateAll(
-  writer: SqlWriter,
   query: QueryDescription,
-  changes: readonly Assignment[] | SafeSql,
-): CompiledSql {
+  changes: Changes,
+): CompiledTree<Tree.Update> {
   const { model } = query;
   const tree: Tree.Update = {
     kind: "update",
@@ -372,16 +392,13 @@ export function compileUpdateAll(
     sets: setsOf(model, changes),
     target: targetOf(query),
   };
-  return { ...writer.write(tree), model };
+  return { tree, model };
 }
 
 /** `DELETE … WHERE …` for every row `query` describes. */
-export function compileDeleteAll(writer: SqlWriter, query: QueryDescription): CompiledSql {
+export function compileDeleteAll(query: QueryDescription): CompiledTree<Tree.Delete> {
   const { model } = query;
-  return {
-    ...writer.write({ kind: "delete", table: model.table, target: targetOf(query) }),
-    model,
-  };
+  return { tree: { kind: "delete", table: model.table, target: targetOf(query) }, model };
 }
 
 /** `DELETE … WHERE <primary key> = ?`, with the key as stored in D1. */
@@ -420,19 +437,27 @@ export function compileCount(
   query: QueryDescription,
   attribute?: string,
 ): CompiledSql {
+  return compileAggregation(writer, query.model, countOf(query, attribute));
+}
+
+/** `compileCount`'s tree: the count of `query`'s rows, or of `attribute`'s values in them. */
+export function countOf(query: QueryDescription, attribute?: string): Aggregation {
   const toCount = queryToCount(query);
-  const write = (of: Select, aggregate: Aggregate) =>
-    compileAggregation(writer, query.model, { kind: "aggregation", aggregate, of });
-  if (attribute === undefined) return write(selectOf(toCount), aggregateOf("count"));
+  const counted = (of: Select, aggregate: Aggregate): Aggregation => ({
+    kind: "aggregation",
+    aggregate,
+    of,
+  });
+  if (attribute === undefined) return counted(selectOf(toCount), aggregateOf("count"));
   const column = columnOf(unqualifiedSource(query.model), attribute);
   if (query.distinct && hasLimitOrOffset(query)) {
     // The limit and offset pick from the distinct values, the ones
     // `pluck(attr)` returns, and the non-null ones are counted (#250). A `DISTINCT` on the
     // outer `COUNT` would count what's left of every row.
-    return write(selectOf(toCount, { attributes: [attribute] }), aggregateOf("count", column));
+    return counted(selectOf(toCount, { attributes: [attribute] }), aggregateOf("count", column));
   }
   const inner = selectOf({ ...toCount, select: undefined, distinct: false });
-  return write(inner, aggregateOf("count", column, query.distinct === true));
+  return counted(inner, aggregateOf("count", column, query.distinct === true));
 }
 
 /**

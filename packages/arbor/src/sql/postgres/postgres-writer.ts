@@ -1,6 +1,15 @@
-// Postgres's SQL: bulk rows read from JSON into the table's own column types, json values compared as text, lists bound as arrays, and keys of other number types linked.
-import { type Out, type RowsSource, SqlWriter } from "../sql-writer.ts";
-import type { CellType, InList, JsonRows, LinkedKey, PlaceInList, UpsertSet } from "../tree.ts";
+// Postgres's SQL: bulk rows read from JSON into the table's own column types, json values compared as text, lists bound as arrays, keys of other number types linked, and the stale guard and counted removal as one statement around the write.
+import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
+import type {
+  CellType,
+  CountedRemoval,
+  GuardedWrite,
+  InList,
+  JsonRows,
+  LinkedKey,
+  PlaceInList,
+  UpsertSet,
+} from "../tree.ts";
 import { linkedKey, noRowOf } from "./number-links.ts";
 
 /** A text literal, as an escape string, so it reads the same whatever `standard_conforming_strings` is. */
@@ -28,6 +37,37 @@ export class PostgresWriter extends SqlWriter {
   placeInList({ value, list }: PlaceInList, out: Out): string {
     const bound = this.bindList(list, [...list.cells], out);
     return `array_position(${bound}, ${this.expr(value, out)})`;
+  }
+
+  /**
+   * The write returns a row if it changed one, and the statement casts the marker to an integer
+   * when it returned none, which fails the transaction with the marker in its message (#357).
+   * The cast is of the CASE, which reads the write's rows, so it can't be made before it runs.
+   */
+  writeGuarded({ write, marker }: GuardedWrite): Written[] {
+    const { sql, params } = this.write(write);
+    const out: Out = { params };
+    const check = `CASE WHEN NOT EXISTS (SELECT FROM locked) THEN CAST(${this.expr(marker, out)} AS TEXT) END`;
+    const guarded = `WITH locked AS (${sql} RETURNING 1) SELECT CAST(${check} AS INTEGER) AS stale`;
+    return [{ sql: guarded, params: out.params }];
+  }
+
+  /**
+   * The removal returns a row for each row it removed, which the counters' UPDATEs count, and the
+   * statement selects how many as `removed`: a COUNT sent before it could miss a row another
+   * request commits in between, on a snapshot of its own (#61).
+   */
+  override writeCountedRemoval({ removal, decrements }: CountedRemoval): Written {
+    const [removed, ...counted] = [removal, ...decrements].map((tree) => this.write(tree));
+    const ctes = counted.map(({ sql }, index) => `counted${index} AS (${sql})`);
+    return {
+      sql: `WITH removed AS (${removed!.sql} RETURNING 1), ${ctes.join(", ")} SELECT COUNT(*) AS removed FROM removed`,
+      params: [removed!, ...counted].flatMap(({ params }) => params),
+    };
+  }
+
+  override removedCount(): string {
+    return "(SELECT COUNT(*) FROM removed)";
   }
 
   override linkedKey({ key, keyColumn, linked }: LinkedKey, out: Out): string {

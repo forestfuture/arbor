@@ -4,6 +4,17 @@ import type { AttributeType } from "../metadata.ts";
 /** A statement's tree. Every node is a plain readonly object with a `kind`. */
 export type SqlTree = Insert | Select | Aggregation | Update | Delete;
 
+/**
+ * A bulk removal (a DELETE, or an UPDATE nullifying a key) and the counter caches it changes
+ * (#61), as one statement: `decrements` take each counter down by the rows it removed
+ * (`RemovedCount`), and the statement returns one row, whose `removed` is how many.
+ */
+export interface CountedRemoval {
+  readonly kind: "countedRemoval";
+  readonly removal: Update | Delete;
+  readonly decrements: readonly Update[];
+}
+
 /** A value in a statement. */
 export type Expr =
   | Param
@@ -15,7 +26,10 @@ export type Expr =
   | LinkedKey
   | PlaceInList
   | Aggregate
-  | Literal;
+  | Literal
+  | Subquery
+  | Counter
+  | RemovedCount;
 
 /** A value bound apart from the SQL, already stored as its column holds it (and maybe `Filtered`). */
 export interface Param {
@@ -96,10 +110,32 @@ export interface Aggregate {
   readonly operand?: Expr;
 }
 
-/** A number, written as itself. */
+/** A number, or NULL, written as itself. */
 export interface Literal {
   readonly kind: "literal";
-  readonly value: number;
+  readonly value: number | null;
+}
+
+/** The one value a select's one row has, in parentheses. */
+export interface Subquery {
+  readonly kind: "subquery";
+  readonly select: Select | Aggregation;
+}
+
+/**
+ * A counter's new value: `column`'s value, a NULL counting as 0, changed by `by`, so writes made
+ * at the same time all count (#351).
+ */
+export interface Counter {
+  readonly kind: "counter";
+  readonly column: string;
+  readonly change: "+" | "-";
+  readonly by: Expr;
+}
+
+/** How many rows a counted removal removed: what its decrements take away. */
+export interface RemovedCount {
+  readonly kind: "removedCount";
 }
 
 /** What a bulk row's cell is, as far as a writer reading it from JSON needs to know. */
@@ -193,6 +229,18 @@ export interface Delete {
   readonly target: Target;
 }
 
+/**
+ * A record's write that must change its row (an update or a delete by its key and `lockVersion`,
+ * #357), checked so the whole atomic batch fails when it changed none, with an error whose
+ * message holds `marker`. A database writes it as one statement or several, the write's result
+ * first.
+ */
+export interface GuardedWrite {
+  readonly kind: "guardedWrite";
+  readonly write: Update | Delete;
+  readonly marker: Param;
+}
+
 /** The rows an update or a delete writes. */
 export type Target = Matching | Picked;
 
@@ -223,7 +271,18 @@ export interface SelectItem {
  * A condition on a row. An `sql` fragment is one in parentheses, so its precedence is its own, as
  * is every `and`, `or`, `not` and subquery.
  */
-export type Predicate = And | Or | Not | Compare | Between | IsNull | Nothing | InList | In | Raw;
+export type Predicate =
+  | And
+  | Or
+  | Not
+  | Compare
+  | Between
+  | IsNull
+  | Nothing
+  | InList
+  | In
+  | Exists
+  | Raw;
 
 /** Every term holds; with none, every row does. */
 export interface And {
@@ -284,6 +343,12 @@ export interface In {
   readonly subquery: Select | Limited;
 }
 
+/** A select finds a row. */
+export interface Exists {
+  readonly kind: "exists";
+  readonly select: Select;
+}
+
 /**
  * A subquery whose limit or offset picks its rows, which a database that refuses a limit in an
  * `IN` subquery writes as a derived table.
@@ -316,16 +381,17 @@ export interface Ordered {
 export type OrderTerm = Ordered | Raw;
 
 /**
- * `SELECT`: its `columns` (`distinct` ones) from `from`, the rows `where` keeps, in `order`, and
- * the `limit` and `offset` that pick them.
+ * `SELECT`: its `columns` (`distinct` ones) from `from` (or, with none, of one row of their own),
+ * the rows every one of `where`'s conditions keeps (every row, with none), in `order`, and the
+ * `limit` and `offset` that pick them.
  */
 export interface Select {
   readonly kind: "select";
   readonly distinct: boolean;
   readonly columns: readonly SelectItem[];
-  readonly from: string;
+  readonly from?: string;
   readonly joins: readonly Join[];
-  readonly where?: Predicate;
+  readonly where: readonly Predicate[];
   readonly groupBy?: GroupBy;
   readonly order: readonly OrderTerm[];
   readonly limit?: Param;
@@ -361,3 +427,20 @@ export interface Join {
 
 /** A bound value's node. */
 export const param = (value: unknown): Param => ({ kind: "param", value });
+
+/**
+ * A select of one `value`, from `from` when it's given, of the rows every one of `where`'s
+ * conditions keeps: no join, order or limit.
+ */
+export const selectValue = (
+  value: Expr,
+  { from, where = [] }: { from?: string; where?: readonly Predicate[] } = {},
+): Select => ({
+  kind: "select",
+  distinct: false,
+  columns: [{ value }],
+  ...(from !== undefined && { from }),
+  joins: [],
+  where,
+  order: [],
+});
