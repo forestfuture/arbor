@@ -433,6 +433,22 @@ Wrote src/models/application-record.ts
 Note: migrations/ has its migrations in folders, as Drizzle writes them; set migrations_pattern to "migrations/*/migration.sql" in wrangler.jsonc, so they're read`);
   });
 
+  test("refuses a project whose local database isn't there yet, saying to migrate it", async () => {
+    const cwd = project({
+      "wrangler.jsonc": wranglerJsonc,
+      "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
+    });
+    const output: string[] = [];
+
+    const code = await runSchema({ cwd }, (line) => output.push(line));
+
+    expect(code).toBe(1);
+    expect(output[0]).toBe(
+      "DB has no local database in .wrangler/state: run `arbor migrate` first",
+    );
+    expect(existsSync(join(cwd, "src/db/schema.ts"))).toBe(false);
+  });
+
   test("refuses migrations the local database hasn't applied, naming them", async () => {
     const cwd = project({
       "wrangler.jsonc": wranglerJsonc,

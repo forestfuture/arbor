@@ -110,7 +110,7 @@ Generate the schema file from your local database:
 npx arbor schema
 ```
 
-It reads each table’s columns from your local database, once [`arbor migrate`](#arbor-migrate) has migrated it, and writes them to `src/db/schema.ts`. On D1 it opens the local database through your project’s Wrangler, as the console does. On Postgres it connects to the database’s `url`. It never reads your remote database. `arbor migrate` runs it for you after it applies a migration, so you run it yourself after adding or renaming a Model, or after applying migrations some other way, such as `wrangler d1 migrations apply --local`.
+It reads each table’s columns from your local database after [`arbor migrate`](#arbor-migrate) has migrated it. Then it writes them to `src/db/schema.ts`. On D1 it opens the local database through your project’s Wrangler, as the console does. On Postgres it connects to the database’s `url`. It never reads your remote database. `arbor migrate` runs it for you after it applies a migration, so you run it yourself after adding or renaming a Model, or after applying migrations some other way, such as `wrangler d1 migrations apply --local`.
 
 | Option               |                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------ |

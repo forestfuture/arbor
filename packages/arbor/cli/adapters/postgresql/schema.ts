@@ -80,7 +80,7 @@ export async function readLocalSchema(
   if (typeof reached === "string") return { ok: false, errors: [reached] };
   const client = await connected(reached.url);
   if (typeof client === "string") {
-    const hint = "start it, or run `arbor migrate`";
+    const hint = "start the server, or create the database, then run `arbor migrate`";
     return {
       ok: false,
       errors: [`Couldn't connect to ${hostOf(reached.url)}: ${client}; ${hint}`],
