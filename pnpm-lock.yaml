@@ -245,13 +245,13 @@ importers:
       '@cloudflare/workers-types':
         specifier: '>=4'
         version: 5.20261112.1
+      better-sqlite3:
+        specifier: ^13
+        version: 13.2.0
       jiti:
         specifier: ^2.7.0
         version: 2.7.0
     devDependencies:
-      better-sqlite3:
-        specifier: ^13.2.0
-        version: 13.2.0
       pg:
         specifier: ^8.23.1
         version: 8.23.1
