@@ -20,7 +20,7 @@ Without `@forestfuture/arbor` installed, `npx arbor` runs a different npm packag
 
 Every command reads your databases, and the adapter each one uses, from `arbor.jsonc`. `arbor init` writes it.
 
-It needs Node.js 22.5 or later. On D1, it needs 22.13 or later, for Node’s built-in SQLite. [Generators](./generators) shows it step by step.
+It needs Node.js 22.5 or later. On D1 and SQLite, it needs 22.13 or later, for Node’s built-in SQLite. [Generators](./generators) shows it step by step.
 
 ## `arbor init`
 
@@ -40,12 +40,20 @@ Added LOGS to arbor.jsonc (on d1)
 
 It adds only databases on the adapters the file already uses. To add another adapter’s databases, name it with `--adapter`.
 
-| Option             |                                                                                                                                           |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `--adapter <name>` | The adapter, `d1` or `postgresql`, when your Wrangler config has both, or neither. With the file there, it adds that adapter’s databases. |
-| `--config <file>`  | Write this file, in place of `arbor.jsonc`.                                                                                               |
+| Option             |                                                                                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--adapter <name>` | The adapter, `d1`, `postgresql`, or `sqlite`, when your Wrangler config has both, or neither. With the file there, it adds that adapter’s databases. |
+| `--config <file>`  | Write this file, in place of `arbor.jsonc`.                                                                                                          |
 
 With `--adapter postgresql` and no Hyperdrive binding, it writes a `DATABASE_URL` entry, with a guess at your local database’s `url` for you to correct.
+
+It writes a SQLite entry only when `--adapter sqlite` names it. The entry is `DATABASE_URL`, on the file `storage/development.sqlite3`. When your `package.json` depends on better-sqlite3, the entry names it as its `driver`. Then `init` adds `/storage/*.sqlite3*` to `.gitignore`, unless a line there already ignores the file:
+
+```text
+Wrote arbor.jsonc (DATABASE_URL, on sqlite)
+Added /storage/*.sqlite3* to .gitignore
+Note: DATABASE_URL's path is the default, storage/development.sqlite3; change it to keep the file elsewhere
+```
 
 ## Declaring your databases
 
@@ -102,6 +110,28 @@ On Postgres, the file holds a database’s settings:
 
 On Postgres, the command needs `pg` installed. It says to install it when it’s missing.
 
+On SQLite, the file holds a database’s settings too:
+
+```jsonc
+{
+  "databases": {
+    "DATABASE_URL": {
+      "adapter": "sqlite",
+      "path": "storage/development.sqlite3",
+      "driver": "better-sqlite3",
+    },
+  },
+}
+```
+
+| Setting         |                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------ |
+| `path`          | Its file, relative to `arbor.jsonc` (`storage/development.sqlite3` by default).                        |
+| `driver`        | `better-sqlite3` to have your Models use it, which `arbor schema` writes into the schema’s `sqlite()`. |
+| `migrationsDir` | Its migrations folder, relative to the file (`migrations` by default).                                 |
+
+`${NAME}` in `path` reads a variable from the environment, so `"path": "${DATABASE_URL}"` finds the file your app uses. Your app reads a relative `DATABASE_URL` from the folder it runs in, so run it from the folder `arbor.jsonc` is in.
+
 ## `arbor schema`
 
 Generate the schema file from your local database:
@@ -110,7 +140,7 @@ Generate the schema file from your local database:
 npx arbor schema
 ```
 
-It reads each table’s columns from your local database after [`arbor migrate`](#arbor-migrate) has migrated it. Then it writes them to `src/db/schema.ts`. On D1 it opens the local database through your project’s Wrangler, as the console does. On Postgres it connects to the database’s `url`. It never reads your remote database. `arbor migrate` runs it for you after it applies a migration, so you run it yourself after adding or renaming a Model, or after applying migrations some other way, such as `wrangler d1 migrations apply --local`.
+It reads each table’s columns from your local database after [`arbor migrate`](#arbor-migrate) has migrated it. Then it writes them to `src/db/schema.ts`. On D1 it opens the local database through your project’s Wrangler, as the console does. On Postgres it connects to the database’s `url`, and on SQLite it opens the file its `path` names. It never reads your remote database. `arbor migrate` runs it for you after it applies a migration, so you run it yourself after adding or renaming a Model, or after applying migrations some other way, such as `wrangler d1 migrations apply --local`.
 
 | Option               |                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------ |
@@ -121,7 +151,7 @@ It reads each table’s columns from your local database after [`arbor migrate`]
 | `--models <dir>`     | Where your Models and `application-record.ts` are (`src/models/` by default).        |
 | `--config <file>`    | Use this config file, in place of `arbor.jsonc`.                                     |
 
-**What it reads:** each database in `arbor.jsonc`, as your local database has it: its tables, and the migrations it has applied, which it compares with the migrations folder. On Postgres, the folder is its `migrationsDir`. On D1, it’s from its entry in the Wrangler config’s `d1_databases`, with its `binding`, `migrations_dir` (default `migrations/`), `migrations_pattern` (for migrations in folders), and `migrations_table` (left out of the schema). It also loads the Model files in `--models`, using your project’s own `@forestfuture/arbor`, to find each Model and its table, so code at a Model file’s top level runs.
+**What it reads:** each database in `arbor.jsonc`, as your local database has it: its tables, and the migrations it has applied, which it compares with the migrations folder. On Postgres and SQLite, the folder is its `migrationsDir`. On D1, it’s from its entry in the Wrangler config’s `d1_databases`, with its `binding`, `migrations_dir` (default `migrations/`), `migrations_pattern` (for migrations in folders), and `migrations_table` (left out of the schema). It also loads the Model files in `--models`, using your project’s own `@forestfuture/arbor`, to find each Model and its table, so code at a Model file’s top level runs.
 
 **What it writes:**
 
@@ -157,19 +187,19 @@ Open your database with your Models in a console, or `arbor c` for short ([Conso
 npx arbor console
 ```
 
-| Option              |                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------- |
-| `--database <name>` | The database to open, by its binding. The config’s first by default.                  |
-| `--models <path>`   | Where the Models are: a folder (`src/models`) or one file (`src/models.ts`).          |
-| `--config <file>`   | Use this config file, in place of `arbor.jsonc`.                                      |
-| `--no-history`      | Don’t keep what you type (in `.wrangler/` on D1, `node_modules/.cache/` on Postgres). |
-| `--verbose`         | Print each statement a line runs. `.verbose` turns it on and off in the console.      |
-| `-e, --eval <code>` | Run this code, print its result (alone, on stdout), and exit; a failure exits 1.      |
-| `--remote`          | Open your remote database instead, after you type its name.                           |
-| `--yes`             | With `--remote`, don’t ask first (also how to open it without a terminal).            |
-| `--history`         | Keep what you type in a remote session, which isn’t kept unless you ask.              |
+| Option              |                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `--database <name>` | The database to open, by its binding. The config’s first by default.                |
+| `--models <path>`   | Where the Models are: a folder (`src/models`) or one file (`src/models.ts`).        |
+| `--config <file>`   | Use this config file, in place of `arbor.jsonc`.                                    |
+| `--no-history`      | Don’t keep what you type (in `.wrangler/` on D1, `node_modules/.cache/` on others). |
+| `--verbose`         | Print each statement a line runs. `.verbose` turns it on and off in the console.    |
+| `-e, --eval <code>` | Run this code, print its result (alone, on stdout), and exit; a failure exits 1.    |
+| `--remote`          | Open your remote database instead, after you type its name.                         |
+| `--yes`             | With `--remote`, don’t ask first (also how to open it without a terminal).          |
+| `--history`         | Keep what you type in a remote session, which isn’t kept unless you ask.            |
 
-It reads TypeScript Models and uses your project’s own `@forestfuture/arbor` and its adapter. On D1, it opens the database through your project’s `wrangler`. On Postgres, it opens a connection to the database’s `url`, or with `--remote` its `remoteUrl`, and closes it when you leave. It refuses, printing why, when there’s no config, with a `--database` the config doesn’t name, with no Models, or with the library not installed. On D1, it also refuses without `wrangler` installed, or with `--remote` when the binding has no `database_id`. On Postgres, it refuses when the database has no `url` (or, with `--remote`, no `remoteUrl`), or names a variable that isn’t set. With `--remote`, it refuses when you don’t confirm it, or aren’t on a terminal and didn’t pass `--yes`. `--yes` only goes with `--remote`, `--history` can’t be combined with `--no-history`, and `-e` takes one piece of code, once.
+It reads TypeScript Models and uses your project’s own `@forestfuture/arbor` and its adapter. On D1, it opens the database through your project’s `wrangler`. On Postgres, it opens a connection to the database’s `url`, or with `--remote` its `remoteUrl`, and closes it when you leave. It refuses, printing why, when there’s no config, with a `--database` the config doesn’t name, with no Models, or with the library not installed. On D1, it also refuses without `wrangler` installed, or with `--remote` when the binding has no `database_id`. On Postgres, it refuses when the database has no `url` (or, with `--remote`, no `remoteUrl`), or names a variable that isn’t set. On SQLite, it opens the file its `path` names with your project’s `connect` and the entry’s `driver`, so values bind as they do in your app. It refuses a file that isn’t there yet, rather than making an empty one, and `--remote`, since a SQLite file has no remote database. With `--remote`, it refuses when you don’t confirm it, or aren’t on a terminal and didn’t pass `--yes`. `--yes` only goes with `--remote`, `--history` can’t be combined with `--no-history`, and `-e` takes one piece of code, once.
 
 ## `arbor migrate`
 
@@ -183,7 +213,7 @@ Then it writes `src/db/schema.ts` from the migrated database, as [`arbor schema`
 
 In CI, run `npx arbor migrate --check` on a fresh local database. It migrates it, then checks the committed schema against it instead of writing it, and exits 1 when it’s out of date. On Postgres, CI needs a database service for your `url`.
 
-On D1, the step needs nothing else, since Wrangler keeps the local database in `.wrangler/state`. On Postgres, a GitHub Actions job adds a service for it, here for a `url` of `postgres://postgres:postgres@localhost:5432/app`:
+On D1, the step needs nothing else, since Wrangler keeps the local database in `.wrangler/state`. On SQLite, it needs nothing else either, since `migrate` creates the file. On Postgres, a GitHub Actions job adds a service for it, here for a `url` of `postgres://postgres:postgres@localhost:5432/app`:
 
 ```yaml
 services:
@@ -214,7 +244,9 @@ With several databases, it migrates each one in turn. It goes in the order `arbo
 
 On D1, it runs your project’s `wrangler d1 migrations apply` for the database, `--local` or `--remote`, and prints what Wrangler prints. It exits with Wrangler’s code.
 
-On Postgres, it applies them itself, to the database’s `url`, or with `--remote` its `remoteUrl`. It runs the migrations folder’s `.sql` files in the order of their versions and records each one’s version in `schema_migrations`. A version is the number a file’s name starts with:
+On SQLite, `--remote` is refused, since a SQLite file has no remote database. Run `arbor migrate` on the machine that has the file.
+
+On Postgres and SQLite, it applies them itself. On Postgres, that’s to the database’s `url`, or with `--remote` its `remoteUrl`. On SQLite, it’s to the file its `path` names, through Node’s built-in SQLite whatever your `driver`. A missing file is made, with its folder. It runs the migrations folder’s `.sql` files in the order of their versions and records each one’s version in `schema_migrations`. A version is the number a file’s name starts with:
 
 ```text
 Local database HYPERDRIVE (shop_development on localhost)
@@ -223,9 +255,9 @@ Applied 20261108090504_add_sku_to_products.sql
 ```
 
 - **Each migration runs in a transaction** with its version, so one that fails is rolled back whole, and the ones after it don’t run. A statement Postgres can’t run in a transaction, such as `CREATE INDEX CONCURRENTLY`, fails.
-- **A second run at the same time is refused**, through an advisory lock, so each migration runs once. Run it again once the first is done.
+- **A second run at the same time is refused on Postgres**, through an advisory lock, so each migration runs once. Run it again once the first is done. On SQLite, each migration’s transaction starts with `BEGIN IMMEDIATE`, so a second run waits up to 5 seconds for the first one’s migration to finish. It then skips what the first one applied.
 - **A file whose name doesn’t start with a number** is refused before any migration runs, as are two files with the same number.
-- **A migration with its own `BEGIN`, `COMMIT`, or `ROLLBACK`** is refused too, since it would end the transaction the migration runs in. A function’s `BEGIN … END` is fine.
+- **A migration with its own `BEGIN`, `COMMIT`, or `ROLLBACK`** is refused too, since it would end the transaction the migration runs in. A function’s or a trigger’s `BEGIN … END` is fine.
 
 :::note[Migrating the real database on Postgres]
 On D1, `--remote` reaches your database through Cloudflare, signed in with Wrangler. On Postgres, it connects to the database itself, so the machine that runs it needs the `remoteUrl`’s variable, password included, and a network route to the server. That’s usually your CI, with the URL as a secret. If the database is only reachable through a Cloudflare Tunnel, open a local port to it with `cloudflared access tcp --hostname db.example.com --url localhost:5433`, and point `remoteUrl` at `localhost:5433`.
@@ -233,7 +265,7 @@ On D1, `--remote` reaches your database through Cloudflare, signed in with Wrang
 
 ## Mapping columns to attributes
 
-On D1, each column becomes an attribute by the first of these that applies:
+On D1 and SQLite, each column becomes an attribute by the first of these that applies:
 
 1. **An override in the Model:** `static override attributes = { available: "boolean" } as const`.
 2. **The column’s declared type:**
@@ -259,11 +291,11 @@ Also:
 
 - **Names:** `price_cents` becomes `priceCents`. A column whose name doesn’t come back the same from camelCase gets `column: "…"`.
 - **`NOT NULL`** becomes `null: false`. A primary key is never null.
-- **Primary keys:** the key column is the Model’s `primaryKey`. A `TEXT` key gets `generateId: true`, so the Model’s [`generateId`](./models#generating-ids) makes it; an `INTEGER PRIMARY KEY` is left to D1. A table with no key, or a key of several columns, is an error.
-- **Defaults:** literal defaults (numbers, strings, `TRUE`/`FALSE`, JSON) are copied, so a new record shows them before it’s saved. A decimal’s, a date’s, or a time’s is copied in its type’s form (`1.50` as `"1.5"`). Expressions such as `CURRENT_TIMESTAMP` are left to D1.
+- **Primary keys:** the key column is the Model’s `primaryKey`. A `TEXT` key gets `generateId: true`, so the Model’s [`generateId`](./models#generating-ids) makes it; an `INTEGER PRIMARY KEY` is left to SQLite. A table with no key, or a key of several columns, is an error.
+- **Defaults:** literal defaults (numbers, strings, `TRUE`/`FALSE`, JSON) are copied, so a new record shows them before it’s saved. A decimal’s, a date’s, or a time’s is copied in its type’s form (`1.50` as `"1.5"`). Expressions such as `CURRENT_TIMESTAMP` are left to the database.
 - **Foreign keys** take the referenced column’s type. They don’t create associations, which are behavior you declare.
 - **Enums:** a `TEXT` column with `CHECK (column IN ('open', 'done'))` gets `enum: ["open", "done"]`, with its methods off until the Model turns them on. See [Reading enums from the database](./enums#reading-enums-from-the-database).
-- **Left out:** SQLite’s own tables, Cloudflare’s (`_cf_…`), the migrations table, and virtual tables.
+- **Left out:** SQLite’s own tables, Cloudflare’s (`_cf_…`) on D1, the migrations table, and virtual tables.
 
 **Notes it prints** when the schema is written:
 
@@ -320,7 +352,7 @@ npx arbor g migration <Name> [columns] [options]
 
 `name[:type][!][=value][:unique|:index]`
 
-| Type                   | D1                                | Postgres           |
+| Type                   | D1 and SQLite                     | Postgres           |
 | ---------------------- | --------------------------------- | ------------------ |
 | `string` (the default) | `TEXT`                            | `TEXT`             |
 | `integer`              | `INTEGER`                         | `BIGINT`           |
@@ -337,16 +369,16 @@ A `references` column is `<name>_id`, typed like the referenced table’s key, w
 
 The key `g model` writes:
 
-| Key                 | D1                             | Postgres                                                 |
+| Key                 | D1 and SQLite                  | Postgres                                                 |
 | ------------------- | ------------------------------ | -------------------------------------------------------- |
 | generated in code   | `id TEXT PRIMARY KEY NOT NULL` | `id UUID PRIMARY KEY`                                    |
 | with `--id integer` | `id INTEGER PRIMARY KEY`       | `id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY` |
 
-Timestamps are `created_at` and `updated_at`, `NOT NULL`, as `DATETIME` on D1 and `TIMESTAMPTZ` on Postgres.
+Timestamps are `created_at` and `updated_at`, `NOT NULL`, as `DATETIME` on D1 and SQLite and `TIMESTAMPTZ` on Postgres.
 
 - **`!`** makes the column `NOT NULL`. A `references` column is `NOT NULL` in a new table, and can be `NULL` when added to an existing one.
 - **`=value`** is a literal default, for `string`, `integer`, `real`, `decimal`, `boolean`, `date`, and `time` columns (`=draft`, `=0`, `=1.5`, `=true`, `=2026-01-02`, `=09:00`).
-- **`{precision,scale}`** after `decimal` gives a decimal’s size: `'price:decimal{10,2}'` writes `DECIMAL(10, 2)` on D1 and `NUMERIC(10, 2)` on Postgres, and `decimal{6}` a precision alone. Quote it, so the shell doesn’t expand the braces.
+- **`{precision,scale}`** after `decimal` gives a decimal’s size: `'price:decimal{10,2}'` writes `DECIMAL(10, 2)` on D1 and SQLite and `NUMERIC(10, 2)` on Postgres, and `decimal{6}` a precision alone. Quote it, so the shell doesn’t expand the braces.
 - **`:unique`** adds a unique index, and **`:index`** an index, named like `index_products_on_sku`.
 - **Names** can be written `priceCents` or `price_cents`; columns are always snake_case. Names the database reserves (`order`, `group`, and on Postgres `user`) are quoted.
 
@@ -358,12 +390,12 @@ Timestamps are `created_at` and `updated_at`, `NOT NULL`, as `DATETIME` on D1 an
 
 ### Migration names
 
-| Name                          | Writes                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------- |
-| `Create<Table>`               | `CREATE TABLE`, as `g model` does                                         |
-| `Add<Anything>To<Table>`      | `ADD COLUMN` for each column, then their indexes                          |
-| `Remove<Anything>From<Table>` | `DROP COLUMN`, after `DROP INDEX IF EXISTS` for its generated index on D1 |
-| anything else                 | An empty migration, to write yourself                                     |
+| Name                          | Writes                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| `Create<Table>`               | `CREATE TABLE`, as `g model` does                                             |
+| `Add<Anything>To<Table>`      | `ADD COLUMN` for each column, then their indexes                              |
+| `Remove<Anything>From<Table>` | `DROP COLUMN`, after `DROP INDEX IF EXISTS` for its generated index on SQLite |
+| anything else                 | An empty migration, to write yourself                                         |
 
 A name can be written `AddSkuToProducts` or `add_sku_to_products`, and the table in it is made plural (`CreateWidget` creates `widgets`). A Model’s name is made singular, with a note (`g model line_items` writes `LineItem`). Names are letters, digits, and `_`, starting with a letter.
 
@@ -375,9 +407,9 @@ Nothing is written unless all of these hold:
 
 - the Model’s file doesn’t exist yet (or, with one models file, doesn’t have the class yet);
 - the config’s `migrations_pattern`, if it has one, would match the new file, so Wrangler would apply it;
-- on D1, it isn’t a required column added without a default, which SQLite can’t add.
+- on D1 and SQLite, it isn’t a required column added without a default, which SQLite can’t add.
 
-Then the generator writes the migration, the Model, and the base class when it’s missing, and prints the next step: `npx arbor migrate`, which applies the migration and writes the schema. For `user:references`, it reads the `users` key’s type from your local database. Before you’ve migrated `users`, it uses the adapter’s key type (`TEXT` on D1, `UUID` on Postgres), with a note.
+Then the generator writes the migration, the Model, and the base class when it’s missing, and prints the next step: `npx arbor migrate`, which applies the migration and writes the schema. For `user:references`, it reads the `users` key’s type from your local database. Before you’ve migrated `users`, it uses the adapter’s key type (`TEXT` on D1 and SQLite, `UUID` on Postgres), with a note.
 
 ## Exit codes
 

@@ -37,6 +37,14 @@ Inside `withDatabase`, a Database opened from the variable’s file serves your 
 
 The library opens each file once in a process, however many times you connect to it. A `:memory:` database is never shared, so each `connect(":memory:")` is a new, empty database. A `DatabaseSync` you pass stays yours to close.
 
+## Migrating with the command
+
+Run `npx arbor init --adapter sqlite` to name your database in [`arbor.jsonc`](./command-line#declaring-your-databases). It writes `DATABASE_URL` on the file `storage/development.sqlite3`, and adds `/storage/*.sqlite3*` to `.gitignore`. Then `npx arbor migrate` makes the file and applies your migrations. It writes your schema from the file, with `adapter: sqlite({ binding: "DATABASE_URL" })`. `npx arbor console` opens the file with your Models.
+
+The command records each migration’s version in a `schema_migrations` table, as on Postgres. Each migration runs with its version between `BEGIN IMMEDIATE` and `COMMIT`, so one that fails leaves nothing behind. A second `arbor migrate` at the same time waits for the first one’s migration, then skips what it applied. A migration with its own `BEGIN`, `COMMIT`, or `ROLLBACK` is refused, but a trigger’s `BEGIN … END` is fine.
+
+A SQLite file has no remote database, so `--remote` is refused. In production, set the entry’s `"path": "${DATABASE_URL}"` and run `npx arbor migrate` on the machine that has the file.
+
 ## Waiting for a write
 
 Files the library opens use SQLite’s write-ahead log, so reading never waits for a write. A write waits up to 5 seconds for another process’s write to finish, then throws `database is locked`. A `DatabaseSync` you pass keeps its own settings.
@@ -67,5 +75,4 @@ Opening a database with an older SQLite throws, naming its version. Node.js 22.1
 
 These features aren’t in Arbor yet:
 
-- The `arbor` command for SQLite: `init`, `migrate`, `schema`, and `console` ([#694](https://github.com/forestfuture/arbor/issues/694))
 - better-sqlite3 as the driver ([#693](https://github.com/forestfuture/arbor/issues/693))
