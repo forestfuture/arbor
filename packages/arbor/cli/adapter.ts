@@ -197,6 +197,11 @@ export interface CliAdapter {
   /** A migration's SQL; the command names its file. */
   migration(change: MigrationChange): MigrationResult;
   /**
+   * What a generated schema's factory takes besides its binding, from the database's entry:
+   * `{ driver: "better-sqlite3" }`. None when the adapter's factory takes only its binding.
+   */
+  factorySettings?(entry: Record<string, unknown>): Record<string, string>;
+  /**
    * The remote database `chosen` names, or why it has none: the one the console opens, or the one
    * `migrate` applies migrations to, which needn't be the same (a preview database, say).
    */

@@ -89,10 +89,22 @@ export interface ListedModel {
   enumScopes?: readonly string[];
 }
 
-/** An adapter as a generated schema imports it: its factory, named for it, and its package. */
+/**
+ * An adapter as a generated schema imports it: its factory, named for it, its package, and what
+ * its factory takes besides the binding, when it takes more.
+ */
 interface SchemaAdapter {
   factory: string;
   from: string;
+  settings?: Readonly<Record<string, string>>;
+}
+
+/** The factory's call: its binding, then what else its database's entry gives it. */
+function factorySource({ factory, settings = {} }: SchemaAdapter, binding: string): string {
+  const entries = Object.entries({ binding, ...settings }).map(
+    ([key, value]) => `${keySource(key)}: ${stringLiteral(value)}`,
+  );
+  return `${factory}({ ${entries.join(", ")} })`;
 }
 
 /** What a database's generated schema is made of: its adapter, tables, binding and Models. */
@@ -162,7 +174,7 @@ function schemaValueSource({ adapter, tables, binding, models }: SchemaSource): 
   );
   return `/** The database's adapter and binding, its tables (with their primary keys), and the Models built on them. */
 export const schema = defineSchema({
-  adapter: ${adapter.factory}({ binding: ${stringLiteral(binding)} }),
+  adapter: ${factorySource(adapter, binding)},
   tables: {
 ${entries}
   },

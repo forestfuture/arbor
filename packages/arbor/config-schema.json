@@ -13,7 +13,11 @@
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {
-        "oneOf": [{ "$ref": "#/definitions/d1" }, { "$ref": "#/definitions/postgresql" }]
+        "oneOf": [
+          { "$ref": "#/definitions/d1" },
+          { "$ref": "#/definitions/postgresql" },
+          { "$ref": "#/definitions/sqlite" }
+        ]
       }
     }
   },
@@ -58,6 +62,35 @@
           "type": "string"
         },
         "remoteUrl": { "description": "The real database, for --remote.", "type": "string" }
+      },
+      "required": ["adapter"],
+      "additionalProperties": false
+    },
+    "sqlite": {
+      "description": "A SQLite file, through node:sqlite or better-sqlite3. `${NAME}` in its path reads the variable NAME from the environment.",
+      "type": "object",
+      "properties": {
+        "adapter": { "description": "The database's adapter.", "const": "sqlite" },
+        "migrate": {
+          "description": "false leaves it to another app's migrations: migrate skips it, and refuses --database naming it.",
+          "type": "boolean",
+          "default": true
+        },
+        "migrationsDir": {
+          "description": "Its migrations folder, relative to this file.",
+          "type": "string",
+          "default": "migrations"
+        },
+        "path": {
+          "description": "Its file, relative to this file: what migrate, the schema and the console use.",
+          "type": "string",
+          "default": "storage/development.sqlite3"
+        },
+        "driver": {
+          "description": "The driver the app's Models open it with, which arbor schema writes into the factory.",
+          "enum": ["node:sqlite", "better-sqlite3"],
+          "default": "node:sqlite"
+        }
       },
       "required": ["adapter"],
       "additionalProperties": false
