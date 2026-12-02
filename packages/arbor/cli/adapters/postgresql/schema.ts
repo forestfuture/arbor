@@ -1,4 +1,5 @@
 // Reads a migrated Postgres database's tables and columns, from its `url`, and the migrations it has applied.
+import { readdirSync } from "node:fs";
 import {
   generatedSchema,
   type ChosenDatabase,
@@ -11,6 +12,7 @@ import { convert } from "./conventions.ts";
 import { migrationsTable as defaultTable } from "./config.ts";
 import { target } from "./targets.ts";
 import { hostOf } from "./urls.ts";
+import { versionsOf } from "./versions.ts";
 
 /** The error for a table without a primary key, saying what Postgres's keys look like. */
 const missingKey = (name: string) =>
@@ -48,8 +50,26 @@ export async function schemaOn(query: Query, table = defaultTable): Promise<Sche
 }
 
 /**
+ * Each applied version as the migration file it's from, so they compare with the folder's; a
+ * version no file has (one from another branch) stays as it is. Or why the folder's files have no
+ * versions to match, which `migrate` refuses too.
+ */
+function asFiles(versions: readonly string[], dir: string): string[] | string {
+  let names: string[];
+  try {
+    names = readdirSync(dir).filter((name) => name.endsWith(".sql"));
+  } catch {
+    return [...versions];
+  }
+  const byFile = versionsOf(names);
+  if (typeof byFile === "string") return byFile;
+  const files = new Map([...byFile].map(([file, version]) => [version, file]));
+  return versions.map((version) => files.get(version) ?? version);
+}
+
+/**
  * The tables of the database the chosen entry's `url` names, which `migrate` migrates locally,
- * and the versions it has applied; or why they can't be read. Never its `remoteUrl`.
+ * and the migrations it has applied; or why they can't be read. Never its `remoteUrl`.
  */
 export async function readLocalSchema(
   _cwd: string,
@@ -68,7 +88,10 @@ export async function readLocalSchema(
   }
   try {
     const query: Query = async (sql) => (await client.query({ text: sql })).rows;
-    return await schemaOn(query, migrationsTable);
+    const result = await schemaOn(query, migrationsTable);
+    if (!result.ok) return result;
+    const applied = asFiles(result.applied, chosen.migrationsDir);
+    return typeof applied === "string" ? { ok: false, errors: [applied] } : { ...result, applied };
   } catch (error) {
     return { ok: false, errors: [`Couldn't read ${chosen.binding}: ${(error as Error).message}`] };
   } finally {
