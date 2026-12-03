@@ -2,6 +2,7 @@
 import type { ReadBack, SqlWriter, Written } from "../sql-writer.ts";
 import type { Expr, Insert, JsonRows, Predicate, Returning, Select, Update } from "../tree.ts";
 import { cellValue, jsonColumn } from "./json-table.ts";
+import type { MysqlWriter } from "./mysql-writer.ts";
 
 /** The read of `returning` from `table`'s rows that `where` keeps. */
 function readOf(
@@ -24,7 +25,7 @@ function readOf(
 }
 
 /** How `insert`'s rows are read back, or undefined when it returns none. */
-export function insertReadBack(writer: SqlWriter, insert: Insert): ReadBack | undefined {
+export function insertReadBack(writer: MysqlWriter, insert: Insert): ReadBack | undefined {
   const { table, key, rows, conflict, returning } = insert;
   if (returning === undefined) return undefined;
   const where = givenKeyCondition(insert);
@@ -39,7 +40,10 @@ export function insertReadBack(writer: SqlWriter, insert: Insert): ReadBack | un
     return generatedKeyReadBack(writer, { table, key, returning });
   }
   if (returning.isDefault === true) return undefined;
-  throw conflict === undefined || conflict.kind === "skip" ? unreadBulkInsert() : unreadUpsert();
+  const { databaseName } = writer;
+  throw conflict === undefined || conflict.kind === "skip"
+    ? unreadBulkInsert(databaseName)
+    : unreadUpsert(databaseName);
 }
 
 /** What finds the rows by the keys `insert` gives them, or undefined when it gives none. */
@@ -82,13 +86,13 @@ function givenKeys({
  * all when the key is all it returns.
  */
 function generatedKeyReadBack(
-  writer: SqlWriter,
+  writer: MysqlWriter,
   { table, key, returning }: { table: string; key: string; returning: Returning },
 ): ReadBack {
   return ({ insertId }) => {
     if (insertId === undefined || insertId === 0) {
       throw new TypeError(
-        `MySQL generated no key for the row inserted into ${table}, so it can't be read back: ` +
+        `${writer.databaseName} generated no key for the row inserted into ${table}, so it can't be read back: ` +
           `give the row its ${key}, or make ${key} AUTO_INCREMENT`,
       );
     }
@@ -125,15 +129,15 @@ export function updateReadBack(writer: SqlWriter, update: Update): ReadBack | un
   return () => read;
 }
 
-const unreadBulkInsert = () =>
+const unreadBulkInsert = (databaseName: string) =>
   new TypeError(
-    "MySQL can't return the rows of a bulk insert whose keys the database generates: its " +
-      "AUTO_INCREMENT keys aren't sure to be consecutive, and a skipped duplicate has none. Give " +
-      "each row its key, or leave returning out",
+    `${databaseName} can't return the rows of a bulk insert whose keys the database generates: ` +
+      "its AUTO_INCREMENT keys aren't sure to be consecutive, and a skipped duplicate has none. " +
+      "Give each row its key, or leave returning out",
   );
 
-const unreadUpsert = () =>
+const unreadUpsert = (databaseName: string) =>
   new TypeError(
-    "MySQL can't return the rows of an upsert whose rows don't give their primary key: give each " +
-      "row its key, or leave returning out",
+    `${databaseName} can't return the rows of an upsert whose rows don't give their primary ` +
+      "key: give each row its key, or leave returning out",
   );

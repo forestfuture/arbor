@@ -43,7 +43,7 @@ function writeRows(
 function writeConflict(writer: MysqlWriter, insert: Insert, out: Out): string {
   const { table, key, conflict } = insert;
   if (conflict === undefined) return "";
-  if (conflict.kind === "update") refuseTarget(conflict, key);
+  if (conflict.kind === "update") refuseTarget(writer, conflict, key);
   if (conflict.kind === "skip" || conflict.sets.length === 0) {
     const own = writer.expr({ kind: "column", table, column: key }, out);
     return ` ON DUPLICATE KEY UPDATE ${writer.quote(key)} = ${own}`;
@@ -68,10 +68,10 @@ function writeConflict(writer: MysqlWriter, insert: Insert, out: Out): string {
 }
 
 /** Refuses an upsert that names its conflict target, other than the primary key: MySQL can't. */
-function refuseTarget({ target }: UpdateConflict, key: string): void {
+function refuseTarget(writer: MysqlWriter, { target }: UpdateConflict, key: string): void {
   if (target.length === 1 && target[0] === key) return;
   throw new TypeError(
-    `MySQL can't name the unique index an upsert matches on: it updates the row any unique ` +
+    `${writer.databaseName} can't name the unique index an upsert matches on: it updates the row any unique ` +
       `index finds, so uniqueBy (${target.join(", ")}) can't be honored; leave uniqueBy out`,
   );
 }
