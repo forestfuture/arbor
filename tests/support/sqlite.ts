@@ -1,8 +1,8 @@
-// A SQLite file of its own for one of the /sqlite entry's test files or the conformance harness, in a temporary folder, with its schema applied; process.versions stubbed, for the Node.js versions the entry refuses; and an arbor.jsonc entry for the command.
+// A SQLite file of its own for one of the /sqlite entry's test files or the conformance harness, in a temporary folder, with its schema applied; process.versions stubbed, for the Node.js versions the entry refuses; and an arbor.jsonc entry for the command, with what it prints on a Node /sqlite refuses. node:sqlite loads only when a file is opened, so the D1 command's tests can import this on a Node without it (#719).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 
 export interface SqliteFile {
   /** The folder it's in, removed by `dispose`. */
@@ -17,6 +17,10 @@ export interface SqliteFile {
 /** A /sqlite database's entry in `arbor.jsonc`, as `arbor init --adapter sqlite` writes it. */
 export const sqliteEntry = { adapter: "sqlite", path: "storage/development.sqlite3" };
 
+/** What the command prints on Node 22.22 (`withProcessVersions({ node: "22.22.0" }, …)`), whose node:sqlite /sqlite's plugin refuses (#695). */
+export const sqliteRefusal =
+  "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite (this is Node 22.22.0)";
+
 /** A users table, as the tests' Models read it. */
 export const usersTable =
   "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, age INTEGER)";
@@ -25,7 +29,7 @@ export const usersTable =
 export function openSqliteFile(schema = usersTable): SqliteFile {
   const folder = mkdtempSync(join(tmpdir(), "arbor-sqlite-"));
   const path = join(folder, "test.sqlite3");
-  const own = new DatabaseSync(path);
+  const own = new (process.getBuiltinModule("node:sqlite").DatabaseSync)(path);
   own.exec(schema);
   return {
     folder,

@@ -4,7 +4,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { loadDatabases } from "../../../packages/arbor/cli/project/databases.ts";
 import { libraryPaths } from "../../support/library-paths.ts";
 import { scratchDirs } from "../../support/scratch.ts";
-import { sqliteEntry, withProcessVersions } from "../../support/sqlite.ts";
+import { sqliteEntry, sqliteRefusal, withProcessVersions } from "../../support/sqlite.ts";
 
 const scratch = scratchDirs();
 
@@ -25,10 +25,6 @@ function project(files: Record<string, string>): string {
 
 /** An `arbor.jsonc` declaring these databases. */
 const config = (databases: Record<string, unknown>) => JSON.stringify({ databases });
-
-/** What the command prints on Node 22.22, whose node:sqlite /sqlite's plugin refuses (#695). */
-const sqliteRefusal =
-  "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite (this is Node 22.22.0)";
 
 const wrangler = (...bindings: string[]) =>
   JSON.stringify({ d1_databases: bindings.map((binding) => ({ binding, database_id: "x" })) });
