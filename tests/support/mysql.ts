@@ -11,7 +11,7 @@ function serverUrl(): string {
 }
 
 /** Each statement of a fixture file, split where a line ends one. */
-export function statementsOf(file: URL): string[] {
+function statementsOf(file: URL): string[] {
   return readFileSync(file, "utf8")
     .split(/;\s*\n/)
     .map((statement) => statement.trim())

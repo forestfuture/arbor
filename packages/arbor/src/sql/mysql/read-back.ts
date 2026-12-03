@@ -39,7 +39,7 @@ export function insertReadBack(writer: SqlWriter, insert: Insert): ReadBack | un
     return generatedKeyReadBack(writer, { table, key, returning });
   }
   if (returning.isDefault === true) return undefined;
-  throw conflict === undefined ? unreadBulkInsert() : unreadUpsert();
+  throw conflict === undefined || conflict.kind === "skip" ? unreadBulkInsert() : unreadUpsert();
 }
 
 /** What finds the rows by the keys `insert` gives them, or undefined when it gives none. */
@@ -128,7 +128,8 @@ export function updateReadBack(writer: SqlWriter, update: Update): ReadBack | un
 const unreadBulkInsert = () =>
   new TypeError(
     "MySQL can't return the rows of a bulk insert whose keys the database generates: its " +
-      "AUTO_INCREMENT keys aren't sure to be consecutive. Give each row its key, or leave returning out",
+      "AUTO_INCREMENT keys aren't sure to be consecutive, and a skipped duplicate has none. Give " +
+      "each row its key, or leave returning out",
   );
 
 const unreadUpsert = () =>

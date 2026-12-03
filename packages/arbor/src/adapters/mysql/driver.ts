@@ -2,6 +2,7 @@
 import {
   boundValueAs,
   type CompiledSql,
+  MysqlWriter,
   type Driver,
   sendWithReadBacks,
   type StatementResult,
@@ -41,7 +42,7 @@ function resultOf(result: QueryResult): StatementResult {
 }
 
 /** A bound value as MySQL takes it: a datetime as zoneless UTC text, as a DATETIME column holds it. */
-const mysqlValue = boundValueAs("zonelessUtc");
+const mysqlValue = boundValueAs(MysqlWriter.datetimeText);
 
 /** Sends `statement` on `connection`, its values escaped into its text. */
 async function sent(connection: Queryable, { sql, params }: Written): Promise<StatementResult> {

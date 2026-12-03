@@ -1,4 +1,4 @@
-// Filtered attributes: values hidden from `onQuery` listeners and error messages (#83).
+// Filtered attributes: values hidden from `onQuery` listeners and error messages (#83); and a bound value as a database takes it, a datetime in its adapter's form (#697).
 import { DatetimeCell, datetimeText, type DatetimeText } from "./datetime-text.ts";
 import { attributeName } from "./attribute-aliases.ts";
 import type { ModelClass } from "./model.ts";
@@ -83,14 +83,6 @@ export function shownKey(model: ModelClass, key: unknown): string {
   return isFiltered(model, model.primaryKey) ? FILTERED : String(key);
 }
 
-/** A datetime cell's ISO text, or any other value as it is. */
-const isoOf = (value: unknown) => (value instanceof DatetimeCell ? value.iso : value);
-
-/** The value a database binds: a datetime as ISO text. */
-export function boundValue(param: unknown): unknown {
-  return isoOf(param instanceof Filtered ? param.value : param);
-}
-
 /**
  * The values a database binds, a datetime in the `form` it takes one in (#697): only its driver
  * sends that form, so listeners and `toSql` still see the ISO text.
@@ -101,6 +93,12 @@ export function boundValueAs(form: DatetimeText): (param: unknown) => unknown {
     return value instanceof DatetimeCell ? datetimeText(value.iso, form) : value;
   };
 }
+
+/** A datetime cell's ISO text, or any other value as it is. */
+const isoOf = (value: unknown) => (value instanceof DatetimeCell ? value.iso : value);
+
+/** The value a database binds: a datetime as ISO text. */
+export const boundValue = boundValueAs("iso");
 
 /** The value listeners see. */
 export function shownValue(param: unknown): unknown {

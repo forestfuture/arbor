@@ -1,6 +1,6 @@
 // MySQL's JSON_TABLE, which reads a bulk insert's rows and a list's cells from one bound JSON value (#697): each into a column of the type its attribute's column holds it as.
 import { hexOf } from "../../binary-values.ts";
-import { datetimeText } from "../../datetime-text.ts";
+import { datetimeText, type DatetimeText } from "../../datetime-text.ts";
 import type { AttributeType } from "../../metadata.ts";
 import type { ValueList } from "../tree.ts";
 
@@ -49,6 +49,9 @@ export function cellValue(column: string, storedType: AttributeType): string {
   return storedType === "string" || storedType === "uuid" ? `JSON_UNQUOTE(${column})` : column;
 }
 
+/** How a `DATETIME` column takes a time: UTC text with no zone, which MySQL refuses in one. */
+export const mysqlDatetimeText: DatetimeText = "zonelessUtc";
+
 /**
  * A list's cells as its JSON value holds them: bytes as hex, datetimes as zoneless UTC text, and
  * JSON as itself, so its JSON column compares as JSON.
@@ -63,5 +66,7 @@ export function listCells({ cells, storedType }: ValueList): unknown[] {
     );
   }
   if (storedType !== "datetime") return [...cells];
-  return cells.map((cell) => (typeof cell === "string" ? datetimeText(cell, "zonelessUtc") : cell));
+  return cells.map((cell) =>
+    typeof cell === "string" ? datetimeText(cell, mysqlDatetimeText) : cell,
+  );
 }

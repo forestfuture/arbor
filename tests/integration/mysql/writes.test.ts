@@ -66,9 +66,8 @@ describe("the MySQL adapter's writes", () => {
     ]);
   });
 
-  test("a bulk insert whose keys MySQL generates returns no rows, and refuses an explicit returning", async () => {
-    const db = connect(database.url);
-    const users = db.model(User);
+  test("a bulk insert whose keys MySQL generates returns no rows when returning is left out", async () => {
+    const users = connect(database.url).model(User);
 
     const result = await users.insertAll([
       { email: "jane@example.com" },
@@ -76,18 +75,31 @@ describe("the MySQL adapter's writes", () => {
     ]);
 
     expect([result.rows, result.rowsAffected]).toEqual([[], 2]);
-    await expect(
-      users.insertAll([{ email: "kim@example.com" }, { email: "lee@example.com" }], {
-        returning: ["id"],
-      }),
-    ).rejects.toThrow(
-      new TypeError(
-        "MySQL can't return the rows of a bulk insert whose keys the database generates: its " +
-          "AUTO_INCREMENT keys aren't sure to be consecutive. Give each row its key, or leave returning out",
-      ),
-    );
-    expect(await users.count()).toBe(2);
   });
+
+  test.each([
+    ["inserts", {}],
+    ["skips duplicates", { onDuplicate: "skip" as const }],
+  ])(
+    "a bulk insert whose keys MySQL generates and that %s refuses a returning, writing nothing",
+    async (_, options) => {
+      const users = connect(database.url).model(User);
+
+      const write = users.insertAll([{ email: "kim@example.com" }, { email: "lee@example.com" }], {
+        ...options,
+        returning: ["id"],
+      });
+
+      await expect(write).rejects.toThrow(
+        new TypeError(
+          "MySQL can't return the rows of a bulk insert whose keys the database generates: its " +
+            "AUTO_INCREMENT keys aren't sure to be consecutive, and a skipped duplicate has none. Give " +
+            "each row its key, or leave returning out",
+        ),
+      );
+      expect(await users.count()).toBe(0);
+    },
+  );
 
   test("an upsert can't name the unique index it matches on", async () => {
     const db = connect(database.url);
@@ -120,19 +132,36 @@ describe("the MySQL adapter's writes", () => {
     expect(result.rows.map((row) => row.role)).toEqual(["admin", "member"]);
   });
 
-  test("a time is sent as UTC with no zone, which a DATETIME holds, and onQuery shows it in ISO", async () => {
-    const { sent, onQuery } = listened();
-    const db = connect(database.url, { onQuery });
+  describe("a time", () => {
     const createdAt = new Date("2026-01-02T03:04:05.678Z");
 
-    const made = await db.model(User).create({ email: "jane@example.com", createdAt });
-    const [rows] = await database.pool.query({
-      sql: "SELECT CAST(created_at AS CHAR) AS held FROM users WHERE id = ?",
-      values: [made.id],
+    test("is stored as UTC with no zone, which a DATETIME holds", async () => {
+      const made = await connect(database.url)
+        .model(User)
+        .create({ email: "jane@example.com", createdAt });
+      const [rows] = await database.pool.query({
+        sql: "SELECT CAST(created_at AS CHAR) AS held FROM users WHERE id = ?",
+        values: [made.id],
+      });
+
+      expect((rows as { held: string }[])[0]!.held).toBe("2026-01-02 03:04:05.678000");
     });
 
-    expect((rows as { held: string }[])[0]!.held).toBe("2026-01-02 03:04:05.678000");
-    expect(sent[0]!.params).toContain("2026-01-02T03:04:05.678Z");
-    expect((await db.model(User).find(made.id)).createdAt).toEqual(createdAt);
+    test("is shown to onQuery as ISO text", async () => {
+      const { sent, onQuery } = listened();
+
+      await connect(database.url, { onQuery })
+        .model(User)
+        .create({ email: "jane@example.com", createdAt });
+
+      expect(sent[0]!.params).toContain("2026-01-02T03:04:05.678Z");
+    });
+
+    test("is read back as the time saved", async () => {
+      const users = connect(database.url).model(User);
+      const made = await users.create({ email: "jane@example.com", createdAt });
+
+      expect((await users.find(made.id)).createdAt).toEqual(createdAt);
+    });
   });
 });
