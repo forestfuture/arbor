@@ -26,6 +26,9 @@ function project(files: Record<string, string>): string {
 /** An `arbor.jsonc` declaring these databases. */
 const config = (databases: Record<string, unknown>) => JSON.stringify({ databases });
 
+/** A /sqlite database's entry. */
+const sqlite = { adapter: "sqlite", path: "storage/development.sqlite3" };
+
 const wrangler = (...bindings: string[]) =>
   JSON.stringify({ d1_databases: bindings.map((binding) => ({ binding, database_id: "x" })) });
 
@@ -219,21 +222,18 @@ describe("the adapter the command uses", () => {
     expect(cli.unsupported?.()).toBeUndefined();
   });
 
-  // D1's schema reading needs node:sqlite, so its plugin refuses a Node without it, up front (#284).
+  // /sqlite needs node:sqlite, so its plugin refuses a Node without it, up front (#284).
   test("one this Node can't run says why as it loads, before anything is read", async () => {
     const builtin = process.getBuiltinModule.bind(process);
     const spy = vi
       .spyOn(process, "getBuiltinModule")
       .mockImplementation(((id: string) =>
         id === "node:sqlite" ? undefined : builtin(id)) as never);
-    const cwd = project({
-      "arbor.jsonc": config({ DB: { adapter: "d1" } }),
-      "wrangler.jsonc": wrangler("DB"),
-    });
+    const cwd = project({ "arbor.jsonc": config({ DATABASE_URL: sqlite }) });
 
     try {
       expect(await found(cwd)).toBe(
-        "The D1 adapter needs Node 22.13 or later (23.4 on Node 23), for node:sqlite " +
+        "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite " +
           `(this is Node ${process.versions.node})`,
       );
     } finally {
@@ -251,14 +251,13 @@ describe("the adapter the command uses", () => {
     const cwd = project({
       "arbor.jsonc": config({
         HYPERDRIVE: { adapter: "postgresql" },
-        DB: { adapter: "d1" },
+        DATABASE_URL: sqlite,
       }),
-      "wrangler.jsonc": wrangler("DB"),
     });
 
     try {
       expect(await found(cwd)).toBe(
-        "The D1 adapter needs Node 22.13 or later (23.4 on Node 23), for node:sqlite " +
+        "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite " +
           `(this is Node ${process.versions.node})`,
       );
     } finally {
