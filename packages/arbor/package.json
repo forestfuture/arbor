@@ -1,7 +1,7 @@
 {
   "name": "@forestfuture/arbor",
   "version": "0.15.1",
-  "description": "Arbor ORM: an Active Record ORM for TypeScript on Cloudflare D1 and PostgreSQL, built for Cloudflare Workers.",
+  "description": "Arbor ORM: an Active Record ORM for TypeScript on Cloudflare D1, PostgreSQL, SQLite and MySQL, built for Cloudflare Workers.",
   "keywords": [
     "active-record",
     "arbor",

@@ -5,10 +5,10 @@ The guide at arbor.forestfuture.dev is written from it.
 Terms follow `GLOSSARY.md`; the reasons for decisions are in `docs/adr/`.
 Each section names the modules that implement it on its _Code_ line, and its guide pages where it has them.
 Each is marked _Portable_, proven on every adapter by the conformance suite (`tests/conformance/`), or _D1_, proven by the D1 adapter's own tests (`tests/integration/d1/`).
-A bullet or sentence marked (D1) in a portable section is the D1 adapter's alone, one marked (Postgres) is the PostgreSQL adapter's, and one marked (SQLite) is the SQLite adapter's.
+A bullet or sentence marked (D1) in a portable section is the D1 adapter's alone, one marked (Postgres) is the PostgreSQL adapter's, one marked (SQLite) is the SQLite adapter's, and one marked (MySQL) is the MySQL adapter's.
 The file holds one sentence per line, so changes to one bullet in parallel merge without a conflict (`tests/unit/contract-sentences.test.ts`).
 
-A path on a _Code_ line that starts with `arbor/` is within `packages/`: `arbor/src/` is the core and `arbor/cli/` its command, `arbor/src/adapters/d1/` and `arbor/cli/adapters/d1/` are the D1 adapter and its plugin for the command, `arbor/src/adapters/postgresql/` and `arbor/cli/adapters/postgresql/` are the PostgreSQL adapter and its plugin, and `arbor/src/adapters/sqlite/` and `arbor/cli/adapters/sqlite/` are the SQLite adapter and its plugin.
+A path on a _Code_ line that starts with `arbor/` is within `packages/`: `arbor/src/` is the core and `arbor/cli/` its command, `arbor/src/adapters/d1/` and `arbor/cli/adapters/d1/` are the D1 adapter and its plugin for the command, `arbor/src/adapters/postgresql/` and `arbor/cli/adapters/postgresql/` are the PostgreSQL adapter and its plugin, `arbor/src/adapters/sqlite/` and `arbor/cli/adapters/sqlite/` are the SQLite adapter and its plugin, and `arbor/src/adapters/mysql/` is the MySQL adapter, which has no plugin yet.
 Every module there is named on some section's _Code_ line, or listed with a reason in `tests/unit/contract-code-lines.test.ts`, which checks it.
 
 ## Toolchain
@@ -23,13 +23,13 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
 - One package, `@forestfuture/arbor` (`packages/arbor`, ADR-0019), in a pnpm workspace with the site; scoped, published with `access: public`, ESM-only, target ES2022, `.d.ts` emitted, attw `esm-only` profile and publint on every `vp pack`.
   MIT license.
   One build, so every entry shares the core's modules (one copy of each class).
-  - Its entries: `.`, the core; `/d1`, `/postgresql` and `/sqlite` (#692), the adapters (#301); and two unstable entries for an adapter outside the package: `/adapter`, and `/cli` for its plugin for the command.
+  - Its entries: `.`, the core; `/d1`, `/postgresql`, `/sqlite` (#692) and `/mysql` (#697), the adapters (#301); and two unstable entries for an adapter outside the package: `/adapter`, and `/cli` for its plugin for the command.
     It ships the `arbor` command, the agent skill, `llms-full.txt`, and `config-schema.json`, and depends on `jiti` alone, which only the command loads.
   - Each adapter's runtime is in `src/adapters/<name>/` and its plugin in `cli/adapters/<name>/`.
     An adapter reaches the core only through the core's public entries, by their names, and never another adapter; the core imports no adapter, but the command's registry loads each plugin with `import()` (`arbor/cli/project/adapters.ts`).
     Lint enforces both.
-  - The adapters' drivers are optional peer dependencies, never bundled (`check:package` checks the build): `pg`, which only the `/postgresql` entry imports, and `better-sqlite3` at `^13` (#693), which `/sqlite` loads with `createRequire` only when a driver names it, saying to install it when it's missing (`npm install better-sqlite3`).
-    A D1 app installs neither.
+  - The adapters' drivers are optional peer dependencies, never bundled (`check:package` checks the build): `pg`, which only the `/postgresql` entry imports, `mysql2` at `^3.13` (#697), which only `/mysql` imports, and `better-sqlite3` at `^13` (#693), which `/sqlite` loads with `createRequire` only when a driver names it, saying to install it when it's missing (`npm install better-sqlite3`).
+    A D1 app installs none of them.
     `/sqlite`'s default driver needs no package: it loads `node:sqlite` with `process.getBuiltinModule` when it first opens a file, and `check:package` checks its build imports none.
     better-sqlite3's `allowBuilds` entry in `pnpm-workspace.yaml` is `false`: it ships a prebuilt binary for each platform, so the repo builds nothing.
     The plugin loads it when a command first needs it, and says to install it when it's missing (`npm install pg`).
@@ -37,6 +37,9 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
     An app moves to it from D1 with its Models and code unchanged (#270): `tests/integration/pg/move-to-postgres.test.ts` takes the Getting started app across as the guide's [move-to-postgres](<../site/docs/(how-to)/move-to-postgres.mdx>) does, with only the library and `pg` installed, and after the move its Worker, on Hyperdrive, returns what it returned on D1.
     It types the part of `pg` it calls itself (`src/adapters/postgresql/pg-module.d.ts`), since `@types/pg` brings Node's types.
   - (SQLite) The SQLite adapter runs on Node.js 24.16 and later (26.1 on Node 26) and on Bun, through `node:sqlite`'s `DatabaseSync` by default or better-sqlite3's `Database` (#693), each typed by the part it calls (`src/adapters/sqlite/handle.ts`, `src/adapters/sqlite/better-sqlite3.ts`); one driver runs both through the handle interface `DatabaseSync` fills.
+  - (MySQL) The MySQL adapter runs on Node, on MySQL 8.4 and later (CI runs 8.4 and 9.7), through mysql2's promise API, typed by the part it calls (`src/adapters/mysql/mysql2.ts`) (#697).
+    Every statement goes through `query()`, which escapes its values into its text, never a prepared statement, on connections opened with `charset: "utf8mb4"` and `supportBigNumbers`, `FOUND_ROWS` left on so a write's affected rows are the rows it matched, and no session variable set.
+    Values are read through a `typeCast` given per query, so the app's own mysql2 keeps its defaults: dates and times as text, JSON as its text, `DECIMAL` as text, `TINYINT(1)` as 0 or 1, and `BIGINT` without loss.
     An older Node.js is refused when a database is opened, before any file is made, naming its version (`The /sqlite entry needs Node.js 24.16 or later (26.1 on Node 26), or Bun (this is Node 22.22.0)`), since its `node:sqlite` cuts a text value at its first NUL when it reads it, and better-sqlite3 crashes on Node.js 22.13 (#695); Bun, which reports a Node.js version of its own, runs it.
   - `@forestfuture/d1-record`, the D1 adapter's package until 0.7, is deprecated on npm, with no alias.
     In the repo, the package's `exports` resolve to its source (tsdown's `devExports`), so the command runs untranspiled; `publishConfig` points the published package at `dist/`.
@@ -51,6 +54,8 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
   See ADR-0002.
   With `DATABASE_URL` set, two more run against that Postgres server, each file in a schema of its own: `conformance:pg`, the suite through `tests/support/harnesses/pg.ts` and the Postgres schemas in `tests/fixtures/postgres/`, and `integration:pg` (`tests/integration/pg/**`), the PostgreSQL adapter's own tests, on Node and in workerd.
   Without it they're left out; CI runs them against a Postgres 17 service, and a unit test fails in CI when `DATABASE_URL` is missing.
+  With `MYSQL_URL` set, two more run against that MySQL server, each file in a database of its own: `conformance:mysql`, the suite through `tests/support/harnesses/mysql.ts` and the MySQL schemas in `tests/fixtures/mysql/`, and `integration:mysql` (`tests/integration/mysql/**`), the MySQL adapter's own tests (#697).
+  Without it they're left out; CI runs them against MySQL 9.7 in the shards and 8.4 in a job of their own, and a unit test fails in CI when `MYSQL_URL` is missing.
   Three more need nothing set: `conformance:sqlite` and `conformance:better-sqlite3` (#693), the suite through `tests/support/harnesses/sqlite.ts` on a temporary file per test file with node:sqlite and better-sqlite3, with D1's SQLite fixtures, and `integration:sqlite` (`tests/integration/sqlite/**`), the SQLite adapter's own tests.
 - Pre-commit hooks lint and format staged files.
   GitHub Actions runs `vp install`, `vp check`, `vp test` and `vp run build` on push to `main`.
@@ -60,7 +65,7 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
 _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
-_Guide:_ [connecting](<../site/docs/(basics)/connecting.mdx>), [query-databases](<../site/docs/(background)/query-databases.md>), [several-databases](<../site/docs/(how-to)/several-databases.mdx>), [read-your-own-writes](<../site/docs/(how-to)/read-your-own-writes.mdx>), [d1](<../site/docs/(adapters)/d1.mdx>), [postgresql](<../site/docs/(adapters)/postgresql.mdx>), [sqlite](<../site/docs/(adapters)/sqlite.mdx>).
+_Guide:_ [connecting](<../site/docs/(basics)/connecting.mdx>), [query-databases](<../site/docs/(background)/query-databases.md>), [several-databases](<../site/docs/(how-to)/several-databases.mdx>), [read-your-own-writes](<../site/docs/(how-to)/read-your-own-writes.mdx>), [d1](<../site/docs/(adapters)/d1.mdx>), [postgresql](<../site/docs/(adapters)/postgresql.mdx>), [sqlite](<../site/docs/(adapters)/sqlite.mdx>), [mysql](<../site/docs/(adapters)/mysql.mdx>).
 _Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapters/sqlite/`, `arbor/src/adapters/mysql/`, `arbor/src/datetime-text.ts`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/database-lookup.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`.
 
 A query finds its database one of three ways (#77):
@@ -140,7 +145,7 @@ const models = db.models({ User, Post }); // convenience: models.User has the sa
   Outside a Worker (Node, Bun), the binding is the environment variable of that name in `process.env` (#689): `postgresql({ binding: "DATABASE_URL" })` reads `process.env.DATABASE_URL`, so statics need no `withDatabase`.
   It uses the request's database opened from the same connection string, or from a Pool built from it (`new pg.Pool({ connectionString })`; a Pool built any other way never serves statics, and a matched Pool serves the binding with all its own settings, its `options` such as a `search_path` included, as a request's database wins on D1), or else the binding's own: in a Worker, one that holds no client between operations; outside one, a `pg` Pool kept for the life of the process, whose idle clients never hold it open (`allowExitOnIdle`), opening clients within the same `connect_timeout` limit; a query that waits that long for a free client (the pool holds `pg`'s default of 10) fails with `pg`'s own `timeout exceeded when trying to connect`.
   A variable that's unset or empty leaves the request's database rule below: one serves, several are an error, and none throws `NoDatabase` naming the variable.
-  Each adapter imports `cloudflare:workers` itself, so a test mocks it with that adapter inlined; the core's `DatabaseLookup` (`/adapter`) holds the rule for every adapter, and each adapter supplies how a binding's value and a Database are keyed (D1's by the binding object, Postgres's by connection string, SQLite's by resolved path) and how its own Database opens.
+  Each adapter imports `cloudflare:workers` itself, so a test mocks it with that adapter inlined; the core's `DatabaseLookup` (`/adapter`) holds the rule for every adapter, and each adapter supplies how a binding's value and a Database are keyed (D1's by the binding object, Postgres's by connection string, SQLite's by resolved path, MySQL's by the user, host, port and database a connection reaches) and how its own Database opens.
 - (SQLite) `connect(source, { onQuery, cache, driver })` takes a path, `":memory:"`, a `file:` URL, or the app's open `DatabaseSync` or better-sqlite3 `Database`, told apart by shape, which the app closes (#692).
   `driver` opens a path with `"node:sqlite"`, the default, or `"better-sqlite3"` (#693); better-sqlite3 refuses a `file:` URL with an `ArborError`, since it would open one as a file of that name.
   A path is resolved from the process's working directory, and every Database opened from one file in the process with one driver shares one connection, opened on first use, so a file opened with both drivers has one connection for each; `:memory:` opens a new database each time.
@@ -148,6 +153,12 @@ const models = db.models({ User, Post }); // convenience: models.User has the sa
   Opening checks `sqlite_version()` and throws an `ArborError` below 3.41, naming the version (`SQLite 3.40.1 is older than 3.41, which the /sqlite entry needs; …`).
 - (SQLite) **The binding (level 1):** a Model whose schema names `sqlite({ binding, driver })` reads the environment variable of that name in `process.env`, a path to its file, and opens its own with `driver`: node:sqlite unless a schema on the same binding names better-sqlite3, and an `ArborError` when two schemas name different drivers for one binding.
   It uses the request's database opened from the same file with either driver (a path or `file:` URL resolved from the working directory with its links followed, a `DatabaseSync` whose `location()`, or `PRAGMA database_list`, names it, or a better-sqlite3 `Database` whose `name` does), or else the binding's own; a `:memory:` database never matches.
+  A variable that's unset or empty leaves the request's database rule below, as for Postgres.
+- (MySQL) `connect(source, { onQuery, cache })` takes a connection string or the app's mysql2 Pool (`mysql2/promise`'s `createPool`), which the app ends (#697).
+  From a string, connections are opened as Postgres's clients are: one per `withDatabase` call, taking turns, or one per operation outside one.
+  A Pool lends a connection per operation.
+- (MySQL) **The binding (level 1):** a Model whose schema names `mysql({ binding })` reads the environment variable of that name in `process.env`, a `mysql://` connection string.
+  It uses the request's database whose connections reach the same user, host, port and database, a Pool's read from the options mysql2 keeps, so a Pool built from the string or from the same settings serves; or else the binding's own, a mysql2 Pool kept for the life of the process whose idle connections never hold it open (each one's socket is unref'd while the pool holds it).
   A variable that's unset or empty leaves the request's database rule below, as for Postgres.
 - **The request's database (level 2):** `withDatabase(db | [db, …], fn)` runs `fn` with those databases as the request's own, through Workers' `AsyncLocalStorage`: every query started from a Model inside it, and everything it awaits, uses the one whose D1 binding is that Model's binding, with its Session and `onQuery`.
   Nested calls add to the outer ones, and a Database given twice (in one call, or again in a nested one) counts once.
@@ -275,6 +286,8 @@ class User extends ApplicationRecord.define({
 - Types: `string`, `integer`, `real`, `boolean` (0/1), `datetime` (a `Date`, stored as ISO-8601 TEXT; text with no zone, such as SQLite's `CURRENT_TIMESTAMP` writes, reads as UTC in any time zone; or, with `storage`, as an integer Unix time), `json` (stored as JSON text, in a `TEXT` column as D1 recommends; adding `CHECK (json_valid(column))` makes D1 reject invalid JSON).
   A column declared `JSON` also works: SQLite stores number-like values in it as numbers, and they still read back as the value written.
   `binary` (#20): bytes, a `Uint8Array`, in a `BLOB` column (`bytea` on Postgres).
+  (MySQL) A `datetime` is bound as UTC text with no zone (`2026-01-02 03:04:05.123`), which a `DATETIME` column holds, and read back as UTC (#697): the adapter's `datetimeText` is `"zonelessUtc"`, where every other adapter's is `"iso"`, and its driver converts the value as it sends it, so `onQuery` and `toSql()` show ISO text.
+  A `DATETIME` holds the years 1000 to 9999, so a time outside them fails with MySQL's own error (an allowed difference).
   D1 returns a BLOB as an array of numbers and `pg` a `Buffer`; either reads as a new plain `Uint8Array`.
   A change is found by comparing bytes, so a byte changed in place is saved, as a `json` value changed in place is.
   In a list condition (D1) and a bulk insert's rows, both bound as one JSON value, bytes travel as hex text, read back with `unhex` on D1 and `decode` on Postgres.
@@ -362,6 +375,7 @@ class User extends ApplicationRecord.define({
     - A value JSON writes lossily (a `Map` as `{}`, `NaN` as `null`) is kept as JSON writes it.
     - A value changed in place into one JSON can't write throws the same `TypeError`, naming the attribute, at save, `isChanged()` and `changes()`.
     - (Postgres) A `bigint` cell reads as a number, and one past `Number.MAX_SAFE_INTEGER` throws the same `TypeError`, showing its digits.
+    - (MySQL) So does a `BIGINT` cell past `Number.MAX_SAFE_INTEGER`, which mysql2 reads as its digits (#697).
     - (SQLite) So does an integer cell past `Number.MAX_SAFE_INTEGER`: the adapter reads integers as BigInts (node:sqlite's `setReadBigInts`, better-sqlite3's `safeIntegers`) and a safe one as a number, and binds a safe integer as a BigInt on both drivers, so `3` is stored as an integer, never as the real `3.0`, and a boolean as 1 or 0.
       Each adapter reads its database's values as the core keeps them (booleans as 1 and 0, times as ISO text, JSON as its text), the PostgreSQL adapter through type parsers given per query, so the app's own `pg` keeps its defaults.
     - A `json` cell that isn't JSON throws the same `TypeError` when the record loads (`find`, a list, `reload`, a preload) or `pluck` reads it, instead of the parser's `SyntaxError`, and fails the list it's in.
@@ -1461,6 +1475,7 @@ _Code:_ `arbor/src/optimistic-locking.ts`, `arbor/src/lock-version.ts`, `arbor/s
   (D1) A `SELECT` after it, reading `changes()`, fails with a JSON path that isn't one.
   (Postgres) The write is a CTE `RETURNING 1`, and the statement casts a marker to an integer when it returned nothing.
   Either error names the write by a marker of the library's, which Postgres's error keeps, and is thrown as `StaleRecord`.
+  (MySQL) The driver guards the write itself (#697): it reads the write's affected rows before `COMMIT`, and when it changed none rolls the batch back with the write's marker, since MySQL's errors don't repeat a refused value that would say which write was stale.
 - A NULL `lock_version` reads as 0, and a write expecting 0 matches NULL too, as Rails reads it.
   A new locked record without a version is written with 0.
 - Another record's touch of a locked record (a belongsTo's or hasOne's `touch`) adds 1 to its `lock_version` in SQL without checking it, and a touched record in memory holds the next version, so copies loaded before the touch go stale.
@@ -1477,6 +1492,9 @@ _Guide:_ [errors](<../site/docs/(basics)/errors.mdx>).
 _Code:_ `arbor/src/constraints.ts`, `arbor/src/sql/sqlite/error-reader.ts`, `arbor/src/adapters/d1/errors.ts`, `arbor/src/adapters/sqlite/errors.ts`, `arbor/src/adapters/mysql/errors.ts`.
 
 - `RecordNotUnique`, `InvalidForeignKey`, `NotNullViolation` and `CheckViolation`, all subclasses of `ConstraintViolation`, are recognized from D1 error messages on insert, update and delete, and (Postgres) from Postgres's SQLSTATE codes, whose errors name their table and columns even in a batch (an allowed difference).
+  (MySQL) From MySQL's error numbers (#697): 1062 unique, 1048 and 1364 not null, 1451 and 1452 foreign key, 3819 check; a missing table is 1146.
+  A unique failure's message names its index, not its columns, so they're read from `information_schema.STATISTICS` once per index; a foreign-key failure's names its table and columns.
+  The value MySQL repeats in a message (a duplicate entry, a value a column refused) is `[FILTERED]`, in its stack too, and mysql2's `sql`, which holds every value, is removed, so neither the error nor `onQuery`'s `error` puts them in a log.
   They carry the original error as `cause` (on Postgres, without its `detail`, `where` and `internalQuery`, where Postgres writes a row's values, so neither `cause` nor `onQuery`'s `error` puts them in a log; #269), and `.table`, `.columns` and `.attributes` where the message names them (SQLite's foreign-key and check messages don't name a column).
   The same errors come from statements and batches.
   `.table` is the table D1's message names, and `.attributes` are mapped when that table is one being written to (a trigger's write to another table leaves them empty).
@@ -2156,6 +2174,8 @@ await db.model(Post).updateAll(sql`${column("views")} = ${column("views")} + ${1
     A save or destroy is a **record statement**, compiled only when the batch runs.
 - `db.batch` runs statements atomically with D1's `batch()`: all of them are written, or none.
   (Postgres) On Postgres it's a transaction, on a client of its own, so a write sent beside it on the request's client never joins it, nor is lost when it rolls back (ADR-0017).
+  (MySQL) On MySQL it's `START TRANSACTION` … `COMMIT`, on a connection of its own, rolled back on any error (#697); a deadlock fails the batch with MySQL's own error and isn't tried again.
+  A group of reads runs in order on one connection.
   (SQLite) On SQLite it's one synchronous `BEGIN IMMEDIATE` … `COMMIT`, rolled back when a statement fails, so nothing else in the process runs inside it; a group of reads (a preload's tree, a page's `COUNT` and records) runs in one synchronous `BEGIN` … `COMMIT`, so it reads one snapshot.
   It resolves to each entry's result, in order: a statement's `WriteResult` (its `rows` empty for `updateAll` and `deleteAll`), or a record statement's record.
   A callback returning `[]` resolves to `[]` without a query.
@@ -2193,6 +2213,7 @@ await db.model(Post).updateAll(sql`${column("views")} = ${column("views")} + ${1
 - `insert(attrs, { onDuplicate: "skip" })` and `insertAll(rows, { onDuplicate: "skip" })` skip rows that clash with a unique index (`ON CONFLICT DO NOTHING`).
   Skipping is opt-in: Rails' `insert` and `insert_all` skip by default, which ADR-0005 rules out.
 - `upsert(attrs)` and `upsertAll(rows)` update a row that clashes with the unique index on `uniqueBy`, which is the primary key by default or names another unique index's attributes.
+  (MySQL) `ON DUPLICATE KEY UPDATE` updates the row any unique index finds, so a `uniqueBy` other than the primary key throws `TypeError` (#697, an allowed difference); `onDuplicate: "skip"` sets a clashing row's key to itself, never `INSERT IGNORE`, which would turn other errors into warnings.
   As in Rails, the attributes given are updated, and so are the Relation's values the write adds to each row (its equality values, `createWith`, a default scope's, and a hasMany owner's key and, with `as`, its type; #475), but never ones filled in by defaults (such as a generated key), and not the `uniqueBy` ones, the primary key or `createdAt`, so a clashing row keeps its primary key when `uniqueBy` names another index, as Rails leaves it out (#533).
 - `updateOnly` (#36), Rails' `update_only`, names the only attributes an upsert updates on a clash: `upsertAll(rows, { uniqueBy: "email", updateOnly: ["name"] })`.
   It takes one attribute or a list, and an alias resolves to its attribute.
@@ -2221,6 +2242,9 @@ await db.model(Post).updateAll(sql`${column("views")} = ${column("views")} + ${1
   `returning: false` sends no `RETURNING` and gives `rows: []`, and so does `returning: []`.
   A `returning` that's neither a list nor `false` throws `TypeError`.
   A row that `ON CONFLICT DO NOTHING` skips isn't returned, and neither D1 nor Postgres promises the rows' order.
+  (MySQL) MySQL has no `RETURNING`, so the rows are read back inside the write's transaction (ADR-0026, #697): a row by the key it gives, or one row by the key its result says MySQL generated, and a bulk write by the keys its rows give.
+  A bulk insert whose keys MySQL generates gives `rows: []` when `returning` isn't given, and throws `TypeError` when it is, since `AUTO_INCREMENT` keys aren't sure to be consecutive; so does an upsert whose rows don't give their keys.
+  Rows an upsert found and left as they were are read back too, and counted once in `rowsAffected`, and a row it updated is counted twice (an allowed difference).
   A name that isn't an attribute throws `UnknownAttribute` when the write is built.
   `rowsAffected` is D1's `changes`: an upsert counts the rows it inserted and the ones it updated.
 - `updateAll(changes)` takes an object of declared attributes (converted like any write) or an `sql` fragment, and leaves `updatedAt` alone, as in Rails.
@@ -2248,7 +2272,7 @@ _Code:_ `arbor/src/executor.ts`, `arbor/src/adapters/d1/driver.ts`, `arbor/src/f
 
 - `connect(env.DB, { onQuery(event) })` is called once per statement, batches included, with `{ model, sql, params, durationMs, meta, error?, cached? }` (`model` is the statement's Model's class name).
   A read answered from the request cache (#218) is reported too, with `cached: true`, `durationMs: 0` and no `meta`; the console's `--verbose` prints `cached` in place of its time.
-  `meta` is the database's own detail about the statement: on D1, its `meta` (`changes`, `rows_read`, `duration`, …); on Postgres, `{ command, rowCount }` (`PgMeta`).
+  `meta` is the database's own detail about the statement: on D1, its `meta` (`changes`, `rows_read`, `duration`, …); on Postgres, `{ command, rowCount }` (`PgMeta`); on MySQL, `{ rowCount, insertId }` (`MySQLMeta`), and a write's read-back (ADR-0026) is part of its write's event, not one of its own.
   `sql` is the SQL as sent, with the database's own placeholders.
   The core's `QueryEvent<Meta>` takes its type as a parameter; the package exports `QueryEvent` and `QueryListener` with `D1Meta` filled in (#266).
   A `QueryListener` is declared as a method's type, so one typed for D1's `meta` can be a Model's `static onQuery`.
