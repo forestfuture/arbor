@@ -183,6 +183,27 @@ describe("migrate, on /mysql", () => {
     expect(rows).toEqual([{ note: "a;b;", n: 1 }]);
   });
 
+  test("runs a dump's executable comments, which the server reads as code", async () => {
+    const cwd = project({
+      "migrations/1_create.sql": [
+        "/*!40101 SET NAMES utf8mb4 */;",
+        "CREATE TABLE counts (id INT PRIMARY KEY, n INT DEFAULT 0);",
+        "/*!40000 INSERT INTO counts (id) VALUES (1) */;",
+        "DELIMITER ;;",
+        "/*!50003 CREATE*/ /*!50003 TRIGGER counts_before BEFORE INSERT ON counts FOR EACH ROW SET NEW.n = 7 */;;",
+        "DELIMITER ;",
+        "INSERT INTO counts (id) VALUES (2);",
+      ].join("\n"),
+    });
+
+    expect((await migrated(cwd)).code).toBe(0);
+    const [rows] = await database.pool.query("SELECT id, n FROM counts ORDER BY id");
+    expect(rows).toEqual([
+      { id: 1, n: 0 },
+      { id: 2, n: 7 },
+    ]);
+  });
+
   test("refuses while another migrate holds the database's lock", async () => {
     const holder = await createConnection({ uri: database.url });
     try {
