@@ -20,9 +20,23 @@ jobs:
       - uses: ./.github/actions/setup-vp
       - run: vp check
 
-  # Everything else but the tests, beside them (#365).
+  # Everything else but the tests, beside them (#365). The packed /mysql entry runs in workerd,
+  # through Wrangler's local Hyperdrive, and under Bun, on MySQL 8.4 (#699): Hyperdrive lists
+  # MySQL only to 8.x.
   static:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+          MYSQL_DATABASE: arbor_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,11 +53,12 @@ jobs:
       # Each tarball holds exactly its files: the core with its docs for agents (llms-full.txt and
       # its skill) and the `arbor` command, and the D1 adapter with its plugin for the command.
       - run: vp run check:package
-      # The packed package, bundled by Wrangler as an app's Worker is, in workerd (#10). It needs
-      # the build above, so it runs here rather than in the test shards.
+      # The packed package, bundled by Wrangler as an app's Worker is, in workerd (#10): on D1, and
+      # /mysql through local Hyperdrive. It needs the build above, so it runs here rather than in
+      # the test shards.
       - run: vp run test:workerd
       # The packed package under the one Bun tools/bun pins, as an app on Bun runs it (#695): /sqlite
-      # through node:sqlite. It needs the build above too. Bun's lockfile is its own, installed
+      # through node:sqlite, and /mysql through mysql2 (#699). It needs the build above too. Bun's lockfile is its own, installed
       # frozen; its install script only links the binary its platform's package brings.
       - run: pnpm install --frozen-lockfile
         working-directory: tools/bun
