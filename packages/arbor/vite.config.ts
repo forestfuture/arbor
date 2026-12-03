@@ -11,6 +11,7 @@ export default defineConfig({
       adapter: "src/for-adapters.ts",
       cli: "cli/for-adapters.ts",
       d1: "src/adapters/d1/index.ts",
+      mysql: "src/adapters/mysql/index.ts",
       postgresql: "src/adapters/postgresql/index.ts",
       sqlite: "src/adapters/sqlite/index.ts",
       command: "cli/bin.ts",

@@ -25,6 +25,7 @@
       "@forestfuture/arbor/adapter": ["./packages/arbor/src/for-adapters.ts"],
       "@forestfuture/arbor/cli": ["./packages/arbor/cli/for-adapters.ts"],
       "@forestfuture/arbor/d1": ["./packages/arbor/src/adapters/d1/index.ts"],
+      "@forestfuture/arbor/mysql": ["./packages/arbor/src/adapters/mysql/index.ts"],
       "@forestfuture/arbor/postgresql": ["./packages/arbor/src/adapters/postgresql/index.ts"],
       "@forestfuture/arbor/sqlite": ["./packages/arbor/src/adapters/sqlite/index.ts"]
     }

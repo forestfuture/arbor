@@ -1,0 +1,26 @@
+// How MySQL's values read as the core keeps them (#697): dates, times and decimals as their text, JSON as its text, and integers as numbers while they're safe.
+import type { TypeCast } from "./mysql2.ts";
+
+/** Types read as their own text: the core reads a zoneless datetime as UTC, and a decimal exactly. */
+const asText = new Set(["DATETIME", "TIMESTAMP", "DATE", "TIME", "NEWDECIMAL", "DECIMAL"]);
+
+/**
+ * A `BIGINT`'s number, or the value as a JavaScript `bigint` past a safe integer, which the core
+ * refuses to read, naming its attribute, so a key is never silently wrong.
+ */
+function integer(text: string | null): number | bigint | null {
+  if (text === null) return null;
+  const value = Number(text);
+  return Number.isSafeInteger(value) ? value : BigInt(text);
+}
+
+/**
+ * What each query reads its columns with: given per query, so the app's own mysql2 (and its Pool's
+ * other queries) keep mysql2's defaults. A `TINYINT(1)` reads as 1 or 0 already.
+ */
+export const typeCast: TypeCast = (field, next) => {
+  if (asText.has(field.type)) return field.string();
+  if (field.type === "JSON") return field.string("utf8");
+  if (field.type === "LONGLONG") return integer(field.string());
+  return next();
+};
