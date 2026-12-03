@@ -164,10 +164,10 @@ describe("CI's tests (#365)", () => {
   test("are merged by check, the required job, which holds the coverage floor", () => {
     const job = ci().get("check") ?? "";
 
-    expect(job).toMatch(/needs: \[lint, static, test, sqlite\]/);
+    expect(job).toMatch(/needs: \[lint, static, test, sqlite, mysql\]/);
     // A skipped required check counts as passing, so check runs and fails when a job it needs did.
     expect(job).toMatch(
-      /needs: \[lint, static, test, sqlite\]\n(?:\s+#.*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}/,
+      /needs: \[lint, static, test, sqlite, mysql\]\n(?:\s+#.*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}/,
     );
     // The gate reads each job's result, and tests that it passed.
     for (const [name, variable] of [
@@ -175,6 +175,7 @@ describe("CI's tests (#365)", () => {
       ["static", "STATIC"],
       ["test", "TEST"],
       ["sqlite", "SQLITE"],
+      ["mysql", "MYSQL"],
     ]) {
       expect(job, name).toContain(`${variable}: \${{ needs.${name}.result }}`);
       expect(job, name).toContain(`[ "$${variable}" != success ]`);
@@ -218,6 +219,27 @@ describe("CI's SQLite job", () => {
     expect(runs).toEqual([
       "vp test --project conformance:sqlite --project conformance:better-sqlite3 --project integration:sqlite",
     ]);
+  });
+});
+
+// The oldest MySQL the /mysql adapter supports, beside the newest the shards run (#697).
+describe("CI's MySQL databases", () => {
+  const jobs = () => new Map(partsOf(join(github, "workflows/ci.yml")).jobs);
+
+  test("the shards run against MySQL 9.7, and the mysql job against 8.4, each pinned by its digest", () => {
+    expect(jobs().get("test")).toMatch(/image: mysql:9\.7@sha256:[0-9a-f]{64}\n/);
+    expect(jobs().get("mysql")).toMatch(/image: mysql:8\.4@sha256:[0-9a-f]{64}\n/);
+    for (const name of ["test", "mysql", "check"]) {
+      expect(jobs().get(name), name).toContain("MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test");
+    }
+  });
+
+  test("the mysql job runs the MySQL projects, and only them", () => {
+    const runs = [...(jobs().get("mysql") ?? "").matchAll(/^\s+- run: (vp test.*)$/gm)].map(
+      ([, run]) => run,
+    );
+
+    expect(runs).toEqual(["vp test --project conformance:mysql --project integration:mysql"]);
   });
 });
 
