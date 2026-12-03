@@ -15,6 +15,7 @@ import {
   openBetterSqlite3,
 } from "./better-sqlite3.ts";
 import {
+  checkRuntime,
   checkVersion,
   openNodeSqlite,
   pathOf,
@@ -56,6 +57,7 @@ const opened: Record<SqliteDriverName, Map<string, SqliteHandle>> = {
 
 /** The handle on `source` with `driver`: the one already open on its file, or a new one. */
 export function handleOn(source: string, driver: SqliteDriverName = "node:sqlite"): SqliteHandle {
+  checkRuntime();
   const path = pathOf(source, driver);
   const open = () =>
     driver === "better-sqlite3" ? openBetterSqlite3(source, path) : openNodeSqlite(source);
@@ -82,6 +84,7 @@ function partsOf(
   if (typeof source === "string") {
     return { handle: handleOn(source, driver), path: pathOf(source, driver) };
   }
+  checkRuntime();
   const handle = isBetterSqlite3(source) ? asHandle(source) : source;
   checkVersion(handle);
   return { handle, path: pathOfHandle(handle) };

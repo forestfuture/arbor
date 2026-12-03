@@ -187,7 +187,7 @@ echo 'await User.count()' | npx arbor console
 That prints the same transcript a session does (the database, a prompt before each line, `#=> ` before each result) and exits 0 even when a line fails. For a script that checks the result or the exit code, use `-e`.
 
 :::note
-The console reads your TypeScript Models directly, including extensionless imports and `tsconfig.json` paths, so it works in TypeScript projects. It needs Node.js 22.13 or later, and `wrangler` and `@forestfuture/arbor` installed in your project. It uses your copies, so your Models and the console share one library.
+The console reads your TypeScript Models directly, including extensionless imports and `tsconfig.json` paths, so it works in TypeScript projects. It needs Node.js 22.13 or later (24.16 or later on SQLite), and `wrangler` and `@forestfuture/arbor` installed in your project. It uses your copies, so your Models and the console share one library.
 :::
 
 :::warning[Only in projects you trust]

@@ -13,21 +13,54 @@ export interface SqliteStatement {
 export interface SqliteHandle {
   prepare(sql: string): SqliteStatement;
   exec(sql: string): void;
-  /** Whether a transaction is open: node:sqlite from 22.16. */
-  readonly isTransaction?: boolean;
-  /** The file it opened, or null in memory: node:sqlite from 24 and 22.16. */
+  /** Whether a transaction is open. */
+  readonly isTransaction: boolean;
+  /** The file it opened, or null in memory. */
   location?(): string | null;
 }
 
 /** The oldest SQLite the library's SQL runs on: it needs 3.41's JSON and `unixepoch`. */
 const oldestVersion = [3, 41];
 
+/**
+ * The oldest minor of each Node.js major the entry runs on, newer majors than these all running it.
+ * Before them, node:sqlite cuts a text value at its first NUL when it reads it (#695).
+ */
+const oldestNode = new Map([
+  [24, 16],
+  [26, 1],
+]);
+const newestRefusedNode = 26;
+
+/** Whether the Node.js `version` reads every text value whole: 24.16, 26.1, or a later major. */
+function isSupportedNode(version: string): boolean {
+  const [major = 0, minor = 0] = version.split(".").map(Number);
+  if (major > newestRefusedNode) return true;
+  const oldest = oldestNode.get(major);
+  return oldest !== undefined && minor >= oldest;
+}
+
+/**
+ * Throws on a Node.js the entry doesn't run on, naming its version, before anything is opened.
+ * Bun, which reports a Node.js version of its own, runs it; so does no Node.js at all, where
+ * loading node:sqlite refuses instead.
+ */
+export function checkRuntime(): void {
+  const process = (globalThis as { process?: { versions?: Record<string, string | undefined> } })
+    .process;
+  const { node, bun } = process?.versions ?? {};
+  if (node === undefined || bun !== undefined || isSupportedNode(node)) return;
+  throw new ArborError(
+    `The /sqlite entry needs Node.js 24.16 or later (26.1 on Node 26), or Bun (this is Node ${node})`,
+  );
+}
+
 /** A Node.js built-in module, loaded when it's first needed, so a Worker never loads it. */
 export function builtin<T>(id: string): T {
   const process = (globalThis as { process?: { getBuiltinModule?(id: string): unknown } }).process;
   const loaded = process?.getBuiltinModule?.(id) as T | undefined;
   if (loaded === undefined) {
-    throw new ArborError(`The /sqlite entry needs ${id}, from Node.js 22.13 or later, or Bun`);
+    throw new ArborError(`The /sqlite entry needs ${id}, from Node.js 24.16 or later, or Bun`);
   }
   return loaded;
 }

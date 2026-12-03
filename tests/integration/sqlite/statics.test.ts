@@ -1,11 +1,11 @@
-import { symlinkSync } from "node:fs";
+import { existsSync, symlinkSync } from "node:fs";
 import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { Model, NoDatabase, withDatabase } from "../../../packages/arbor/src/index.ts";
 import { connect, sqlite } from "../../../packages/arbor/src/adapters/sqlite/index.ts";
 import { scratchDirs } from "../../support/scratch.ts";
-import { openSqliteFile, usersTable } from "../../support/sqlite.ts";
+import { onRuntime, openSqliteFile, usersTable } from "../../support/sqlite.ts";
 
 /** A binding of this file's own, set per test. */
 const BINDING = "STATICS_SQLITE_PATH";
@@ -121,5 +121,16 @@ describe("a Model's statics on /sqlite", () => {
           'withDatabase(connect("storage/development.sqlite3"), …)',
       ),
     );
+  });
+
+  // node:sqlite on an older Node.js cuts a text value at its first NUL when it reads it (#695).
+  test("on Node.js 22, refuse before opening the binding's file, naming the version", async () => {
+    const path = join(scratch("statics-node-22-"), "never.sqlite3");
+    vi.stubEnv(BINDING, path);
+
+    await expect(onRuntime({ node: "22.22.0" }, () => User.count())).rejects.toThrow(
+      "The /sqlite entry needs Node.js 24.16 or later (26.1 on Node 26), or Bun (this is Node 22.22.0)",
+    );
+    expect(existsSync(path)).toBe(false);
   });
 });

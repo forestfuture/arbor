@@ -8,13 +8,35 @@ import { openDatabase } from "./open.ts";
 import { readLocalSchema } from "./schema.ts";
 
 /**
- * Why this Node can't run the plugin: no node:sqlite, unflagged from 22.13 and 23.4.
+ * The oldest minor of each Node major the plugin runs on, newer majors all running it, as the
+ * /sqlite entry's own check has them: before them, node:sqlite cuts a text value at its first NUL
+ * when it reads it (#695).
+ */
+const oldestNode = new Map([
+  [24, 16],
+  [26, 1],
+]);
+const newestRefusedNode = 26;
+
+/** Whether node:sqlite on Node `version` reads every text value whole. */
+function isSupportedNode(version: string): boolean {
+  const [major = 0, minor = 0] = version.split(".").map(Number);
+  if (major > newestRefusedNode) return true;
+  const oldest = oldestNode.get(major);
+  return oldest !== undefined && minor >= oldest;
+}
+
+/**
+ * Why this Node can't run the plugin: no node:sqlite, or one that reads text short.
  * `getBuiltinModule` itself is there: the command checks for it before it loads a plugin.
  */
 function unsupported(): string | undefined {
-  if (process.getBuiltinModule("node:sqlite") !== undefined) return undefined;
   const node = process.versions.node;
-  return `The SQLite adapter needs Node 22.13 or later (23.4 on Node 23), for node:sqlite (this is Node ${node})`;
+  const hasSqlite = process.getBuiltinModule("node:sqlite") !== undefined;
+  if (hasSqlite && (process.versions["bun"] !== undefined || isSupportedNode(node))) {
+    return undefined;
+  }
+  return `The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite (this is Node ${node})`;
 }
 
 /** /sqlite, as the command line sees it: `arbor.jsonc`'s databases, their files, and node:sqlite. */

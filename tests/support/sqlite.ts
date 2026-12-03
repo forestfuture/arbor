@@ -34,3 +34,29 @@ export function openSqliteFile(schema = usersTable): SqliteFile {
     },
   };
 }
+
+/**
+ * Runs `body` as if on another runtime: `process.versions` with `versions` in place of its own,
+ * such as `{ node: "22.22.0" }`, or `{ bun: "1.4.5" }` for Bun. Puts the real ones back after,
+ * once its promise settles when it returns one.
+ */
+export function onRuntime<T>(versions: Record<string, string>, body: () => T): T {
+  const real = Object.getOwnPropertyDescriptor(process, "versions")!;
+  const restore = () => Object.defineProperty(process, "versions", real);
+  Object.defineProperty(process, "versions", {
+    ...real,
+    value: { ...process.versions, ...versions },
+  });
+  let result: T;
+  try {
+    result = body();
+  } catch (error) {
+    restore();
+    throw error;
+  }
+  if (!(result instanceof Promise)) {
+    restore();
+    return result;
+  }
+  return result.finally(restore) as T;
+}
