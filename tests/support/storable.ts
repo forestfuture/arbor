@@ -34,8 +34,10 @@ function isOutOfRange(value: unknown): boolean {
  */
 export function storable<T>(values: fc.Arbitrary<T>): fc.Arbitrary<T> {
   const adapter = providedAdapter();
-  const nul = isAllowed(adapter, "nul-in-text");
-  const range = isAllowed(adapter, "datetime-range");
-  if (!nul && !range) return values;
-  return values.filter((value) => !(nul && hasNul(value)) && !(range && isOutOfRange(value)));
+  const isNulRefused = isAllowed(adapter, "nul-in-text");
+  const isRangeLimited = isAllowed(adapter, "datetime-range");
+  if (!isNulRefused && !isRangeLimited) return values;
+  return values.filter(
+    (value) => !(isNulRefused && hasNul(value)) && !(isRangeLimited && isOutOfRange(value)),
+  );
 }

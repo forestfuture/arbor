@@ -16,7 +16,7 @@ import type {
   StoredColumn,
   UpsertSet,
 } from "../tree.ts";
-import { cellValue, jsonColumn, listCells, listColumn } from "./json-table.ts";
+import { cellValue, jsonColumn, listCells, listColumn, mysqlDatetimeText } from "./json-table.ts";
 import { incomingRow, writeMysqlInsert } from "./mysql-insert.ts";
 import { insertReadBack, updateReadBack } from "./read-back.ts";
 
@@ -34,6 +34,12 @@ export class MysqlWriter extends SqlWriter {
    * with no padding, so a change of case or of trailing spaces is a change.
    */
   readonly exactCollation: string = "utf8mb4_0900_bin";
+
+  /** How MySQL's `DATETIME` takes a time, which its adapter and driver send it in. */
+  static readonly datetimeText = mysqlDatetimeText;
+
+  /** Whether the statement being written changes rows: an update or a delete. */
+  #isWriting = false;
 
   /** Every placeholder is `?`, bound in order. */
   placeholder(): string {
@@ -56,9 +62,6 @@ export class MysqlWriter extends SqlWriter {
           : undefined;
     return readBack === undefined ? written : { ...written, readBack };
   }
-
-  /** Whether the statement being written changes rows: an update or a delete. */
-  #isWriting = false;
 
   override statement(tree: SqlTree, out: Out): string {
     if (tree.kind === "insert") return writeMysqlInsert(this, tree, out);

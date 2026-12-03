@@ -2,7 +2,7 @@
 import { createConnection as openConnection, createPool as openPool } from "mysql2/promise";
 
 /** How a column's value is read, given per query (mysql2's `typeCast`). */
-export interface TypeCastField {
+interface TypeCastField {
   /** The column's type, by mysql2's name: `LONGLONG`, `NEWDECIMAL`, `DATETIME`, `JSON`, …. */
   readonly type: string;
   /** Its length in the column's definition: 1 for a `TINYINT(1)`. */
@@ -14,14 +14,14 @@ export interface TypeCastField {
 export type TypeCast = (field: TypeCastField, next: () => unknown) => unknown;
 
 /** One query, as mysql2's `query()` takes it: its values escaped into its text. */
-export interface QueryOptions {
+interface QueryOptions {
   sql: string;
   values?: unknown[];
   typeCast?: TypeCast;
 }
 
 /** What a write resolves to: how many rows it matched, and the key it generated. */
-export interface ResultHeader {
+interface ResultHeader {
   affectedRows: number;
   insertId: number | bigint;
 }
@@ -35,7 +35,7 @@ export interface Queryable {
 }
 
 /** A connection lent by a Pool, given back with `release`. */
-export interface PoolConnection extends Queryable {
+interface PoolConnection extends Queryable {
   release(): void;
   destroy(): void;
 }

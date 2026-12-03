@@ -144,7 +144,7 @@ function returningOf(
 ): { returning?: Tree.Returning } {
   if (returning?.length === 0) return {};
   if (returning === undefined && !isIgnoringColumns(model)) {
-    return { returning: { kind: "row", isDefault: true } };
+    return { returning: { kind: "row", ...(isDefault && { isDefault: true }) } };
   }
   const names =
     returning ??

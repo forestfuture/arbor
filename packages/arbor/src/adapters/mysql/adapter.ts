@@ -9,8 +9,7 @@ export const mysqlAdapter: Adapter = {
   // The protocol counts a prepared statement's values in 16 bits; values escaped into a query's
   // text have no such count, but the same cap keeps a statement's size in bounds.
   maxBoundValues: 65_535,
-  // MySQL refuses a zone in a datetime's text.
-  datetimeText: "zonelessUtc",
+  datetimeText: MysqlWriter.datetimeText,
   constraintFailure,
   missingTable,
   refusal: () => undefined,
