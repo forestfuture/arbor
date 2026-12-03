@@ -756,7 +756,7 @@ Both then print the next step (`npx arbor migrate`, which applies the migration 
   (Postgres) Types write `TEXT`, `BIGINT` (an integer attribute holds any safe integer, which `INTEGER` can't), `DOUBLE PRECISION`, `NUMERIC`, `BOOLEAN`, `TIMESTAMPTZ`, `DATE`, `TIME`, `JSONB` and `BYTEA`.
   (MySQL) Types write `VARCHAR(255)` (a `TEXT` column can't be indexed without a length), `BIGINT`, `DOUBLE`, `DECIMAL(65, 30)` without a size (a bare `DECIMAL` is `DECIMAL(10, 0)`, which rounds to whole numbers), `BOOLEAN`, `DATETIME(6)`, `DATE`, `TIME(6)`, `JSON` and `LONGBLOB`; every name is in backticks, as the words each version reserves differ, and a table ends `DEFAULT CHARSET=utf8mb4`.
   `user:references` writes `user_id`, typed like the `users` key as its adapter declares it (read from the local database; `TEXT` on D1, `UUID` on Postgres, `CHAR(36)` on MySQL, if `users` isn't in the local database yet, with a note), `NOT NULL` with `REFERENCES users (id)`, and an index.
-  (MySQL) Its foreign key is a constraint of its own, `CONSTRAINT fk_line_items_order_id FOREIGN KEY (order_id) REFERENCES orders (id)`, as MariaDB ignores a `REFERENCES` in a column's definition.
+  (MySQL) Its foreign key is a constraint of its own, `CONSTRAINT fk_line_items_order_id FOREIGN KEY (order_id) REFERENCES orders (id)`, as MariaDB ignores a `REFERENCES` in a column's definition; a name past 64 characters is `fk_` and a digest of the table and column.
   Names the database reserves are quoted.
 - **Names** are letters, digits and `_`, starting with a letter; anything else is refused, so a file can only land in the migrations or Models folder.
   A Model's name is made singular, as Rails makes it (`g model line_items` writes `LineItem`, with a note), and a migration's table plural (`CreateWidget` creates `widgets`).
@@ -767,7 +767,7 @@ Both then print the next step (`npx arbor migrate`, which applies the migration 
 - **`g migration`** reads its name as Rails does (`AddSkuToProducts` or `add_sku_to_products`): `Create<Table>` creates the table as `g model` does, `Add…To<Table>` adds the columns (a reference added this way can be `NULL`, as Rails' `add_reference`), `Remove…From<Table>` drops them (D1: after `DROP INDEX IF EXISTS` for the index a generator would have named; Postgres and MySQL drop a column's indexes with it, and MySQL drops a reference's foreign key first), and any other name is an empty migration.
   (D1) Adding a `NOT NULL` column without a default is refused, since SQLite can't.
   (Postgres) It's written, and Postgres refuses it when it runs on a table with rows.
-  (MySQL) So is it on MySQL, which would fill a table's rows with an empty value (`''`, `0`, `null` for JSON), or refuse a date.
+  (MySQL) It's written, and MySQL fills a table's rows with an empty value (`''`, `0`, and on MySQL `null` for JSON), refusing a date or a datetime on MySQL, where MariaDB writes a zero date.
 - **Files** are named for the UTC second they're written in, on every adapter, as Rails names them (`20261108090503_add_sku_to_products.sql`), or one past the highest leading number in the migrations folder when that's later, so two written in one second keep their order (#285).
   Files numbered `0001_…` sort before them, and Wrangler orders D1's migrations by that number too.
   The command names the file, and the plugin writes the SQL.

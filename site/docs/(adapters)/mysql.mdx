@@ -161,7 +161,7 @@ The generators write every name in backticks and end each table with `DEFAULT CH
 
 A reference’s foreign key is a constraint of its own, `fk_line_items_order_id`, since MariaDB ignores one in a column’s definition. Removing the reference drops it first.
 
-A generated migration can’t add a `NOT NULL` column without a default. MySQL would fill the rows a table has with an empty value, such as `''` or `0`, and refuses one for a date.
+A generated migration can add a `NOT NULL` column without a default. MySQL fills the rows a table has with an empty value, such as `''` or `0`. It refuses a date column on a table with rows, and MariaDB fills one with a zero date.
 
 ## MariaDB
 

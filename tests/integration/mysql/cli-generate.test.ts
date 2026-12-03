@@ -159,15 +159,32 @@ describe("the generators, on /mysql", () => {
     expect(read(cwd, "src/db/schema.ts")).not.toContain("customerId");
   });
 
-  test("adding a NOT NULL column without a default is refused", async () => {
+  test("adds a NOT NULL column without a default, which MySQL fills with an empty value", async () => {
     const cwd = project();
     await generate(cwd, ["model", "Product"]);
 
-    const { code, output } = await generate(cwd, ["migration", "AddSkuToProducts", "sku:string!"]);
+    const { code } = await generate(cwd, ["migration", "AddSkuToProducts", "sku:string!"]);
 
-    expect([code, output]).toEqual([
-      1,
-      "products.sku: MySQL fills a table's rows with an empty value for a NOT NULL column added without a default; give one (sku:string!=…) or leave out the !\nWrote nothing",
+    expect(code).toBe(0);
+    expect(read(cwd, "migrations/20261108090504_add_sku_to_products.sql")).toBe(
+      "ALTER TABLE `products` ADD COLUMN `sku` VARCHAR(255) NOT NULL;\n",
+    );
+  });
+
+  test("a foreign key's name past MySQL's 64 characters is a digest, the same when it's dropped", async () => {
+    const cwd = project();
+    const long = "a_rather_long_table_name_for_a_reference";
+    await generate(cwd, ["model", "Customer"]);
+    await generate(cwd, ["migration", `Create${long}`, "customer_with_a_long_name:references"]);
+    await migrate(cwd);
+
+    await generate(cwd, [
+      "migration",
+      `RemoveCustomerWithALongNameFrom${long}`,
+      "customer_with_a_long_name:references",
     ]);
+    await migrate(cwd);
+
+    expect(read(cwd, "src/db/schema.ts")).not.toContain("customerWithALongNameId");
   });
 });
