@@ -1,4 +1,5 @@
 // A generated migration's SQL, in MySQL's and MariaDB's own types: every name in backticks, utf8mb4 tables, CHAR(36) keys made in code or AUTO_INCREMENT ones, and foreign keys as constraints of their own.
+import { createHash } from "node:crypto";
 import {
   migrationSql,
   quotedName,
@@ -8,8 +9,18 @@ import {
 } from "@forestfuture/arbor/cli";
 import { quoted } from "./schema.ts";
 
-/** A reference's foreign key's name, which removing the reference drops first. */
-const foreignKeyName = (table: string, column: string) => `fk_${table}_${column}`;
+/** The most characters a name can have. */
+const longestName = 64;
+
+/**
+ * A reference's foreign key's name, which removing the reference drops first: `fk_<table>_<column>`,
+ * or past MySQL's limit, a digest of both, so the two migrations still name the same key.
+ */
+function foreignKeyName(table: string, column: string): string {
+  const name = `fk_${table}_${column}`;
+  if (name.length <= longestName) return name;
+  return `fk_${createHash("sha256").update(`${table}.${column}`).digest("hex").slice(0, 20)}`;
+}
 
 /** MySQL's and MariaDB's SQL for a generated migration. */
 const mysql: MigrationDialect = {
@@ -40,12 +51,8 @@ const mysql: MigrationDialect = {
   foreignKeyName,
   timestampType: "DATETIME(6)",
   guessedKeyType: "CHAR(36)",
-  // MySQL fills the rows a table has with an empty value for one, which isn't a value the
-  // Model gave (`''`, `0`, and `null` for JSON), or refuses it for a date, so none is written.
-  addRefusal: (table, column) =>
-    column.type !== "references" && column.notNull && column.default === undefined
-      ? `${table}.${column.name}: MySQL fills a table's rows with an empty value for a NOT NULL column added without a default; give one (${column.name}:${column.type}!=…) or leave out the !`
-      : undefined,
+  // Adding a NOT NULL column without a default isn't refused: MySQL fills the rows a table has
+  // with an empty value, and refuses a date only there.
   // A reference's foreign key goes first, as its column can't be dropped while it has one.
   dropColumn: (table, column, arg) => {
     const name = quotedName(mysql, table);

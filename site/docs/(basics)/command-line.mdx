@@ -434,7 +434,7 @@ Nothing is written unless all of these hold:
 
 - the Model’s file doesn’t exist yet (or, with one models file, doesn’t have the class yet);
 - the config’s `migrations_pattern`, if it has one, would match the new file, so Wrangler would apply it;
-- on D1, SQLite, and MySQL, it isn’t a required column added without a default, which SQLite can’t add, and MySQL would fill with an empty value.
+- on D1 and SQLite, it isn’t a required column added without a default, which SQLite can’t add.
 
 Then the generator writes the migration, the Model, and the base class when it’s missing, and prints the next step: `npx arbor migrate`, which applies the migration and writes the schema. For `user:references`, it reads the `users` key’s type from your local database. Before you’ve migrated `users`, it uses the adapter’s key type (`TEXT` on D1 and SQLite, `UUID` on Postgres, `CHAR(36)` on MySQL), with a note.
 
