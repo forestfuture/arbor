@@ -5,11 +5,9 @@ import { readDatabases } from "./config.ts";
 import { init } from "./init.ts";
 import { migrate } from "./migrate.ts";
 import { migration } from "./migration.ts";
+import { openDatabase } from "./open.ts";
 import { readLocalSchema } from "./schema.ts";
 import { remoteTarget } from "./targets.ts";
-
-/** What the plugin doesn't do yet. */
-const notYet = "arbor's /mysql plugin can't do this yet";
 
 /** MySQL and MariaDB, as the command line sees them: `arbor.jsonc`'s databases, and mysql2. */
 export const cli: CliAdapter = {
@@ -21,6 +19,6 @@ export const cli: CliAdapter = {
   remote: (chosen) => remoteTarget(chosen),
   // Ignored wherever node_modules is, with no line of its own in .gitignore.
   stateFolder: ({ configFile }) => join(dirname(configFile), "node_modules/.cache/arbor"),
-  open: async () => notYet,
+  open: (_cwd, chosen, options) => openDatabase(chosen, options),
   migrate,
 };

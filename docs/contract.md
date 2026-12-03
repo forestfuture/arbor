@@ -782,14 +782,15 @@ Both then print the next step (`npx arbor migrate`, which applies the migration 
 _Portable: the session, its commands and `-e` are the core's; each adapter opens its own database._
 
 _Guide:_ [console](<../site/docs/(how-to)/console.mdx>), [command-line](<../site/docs/(basics)/command-line.mdx>).
-_Code:_ `arbor/cli/console/`, `arbor/cli/adapters/d1/binding.ts`, `arbor/cli/adapters/d1/installed-wrangler.ts`, `arbor/cli/adapters/d1/remote.ts`, `arbor/cli/adapters/postgresql/open.ts`, `arbor/cli/adapters/postgresql/targets.ts`, `arbor/cli/adapters/sqlite/open.ts`.
+_Code:_ `arbor/cli/console/`, `arbor/cli/adapters/d1/binding.ts`, `arbor/cli/adapters/d1/installed-wrangler.ts`, `arbor/cli/adapters/d1/remote.ts`, `arbor/cli/adapters/postgresql/open.ts`, `arbor/cli/adapters/postgresql/targets.ts`, `arbor/cli/adapters/mysql/open.ts`, `arbor/cli/adapters/mysql/targets.ts`, `arbor/cli/adapters/sqlite/open.ts`.
 See ADR-0014.
 
 - `arbor console` (also `c`; options `--database`, `--models`, `--config`, `--no-history`, `--history`, `--verbose`, `--remote`, `--yes`, `-e`/`--eval`) opens the project's database in a REPL (#104).
   (Postgres) It opens a `pg` Pool on the database's `url` (with `--remote`, its `remoteUrl`), from the `pg` the project's PostgreSQL adapter imports, passes it to the project's `connect`, and ends it when the console closes; it prints `Local database DB (shop_development on localhost)` after any notes, and `--remote` asks for the database's name, from the connection string.
+  (MySQL) It opens a mysql2 Pool the same way, talking as the adapter's own connections do (`utf8mb4`, integers past 2^53 kept whole), and prints the database's name and host as on Postgres.
   (SQLite) It hands the project's `connect` the absolute path of the file the entry's `path` names, with `{ driver }` when the entry names one, so values bind as they do in the app (#694); the library keeps the file open for the process.
   A file that isn't there is refused rather than made empty (``DATABASE_URL has no database at storage/development.sqlite3: run `arbor migrate` first``), `--remote` is refused (`SQLite has no remote database`), and it prints `Local database DATABASE_URL (storage/development.sqlite3)`.
-  (Postgres, SQLite) While it runs, the binding's environment variable holds what it opened (the `url`, or with `--remote` the `remoteUrl`; the file's path), and is put back when it closes, so a Model's statics, which read the variable first, use the console's database rather than another the variable names (#694).
+  (Postgres, MySQL, SQLite) While it runs, the binding's environment variable holds what it opened (the `url`, or with `--remote` the `remoteUrl`; the file's path), and is put back when it closes, so a Model's statics, which read the variable first, use the console's database rather than another the variable names (#694).
   The rest of this section is D1's.
   (D1) **Local unless `--remote`**: `getPlatformProxy` is called with `remoteBindings: false`, so a binding marked `remote: true` still opens locally.
 - **The database** is the first database `arbor.jsonc` names, or the one `--database` names (#313); a name the config doesn't bind prints why and exits 1, as `g` does.
