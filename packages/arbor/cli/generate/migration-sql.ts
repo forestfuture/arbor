@@ -11,11 +11,11 @@ export interface MigrationDialect {
   quote?: (name: string) => string;
   /** Each column type's SQL; a reference takes its table's key type. */
   types: Readonly<Record<Exclude<ColumnArg["type"], "references">, string>>;
-  /** A type's SQL when its column gives no size, where that isn't the type's own: `DECIMAL(65, 30)`. */
+  /** A type's SQL when its column gives no size, where that isn't the type's own. */
   unsized?: Partial<Readonly<Record<Exclude<ColumnArg["type"], "references">, string>>>;
   /** The key column a new table gets: one made in code, or with `--id integer`, the database's. */
   key: (integerId: boolean) => string;
-  /** What follows a table's columns in `CREATE TABLE`: ` DEFAULT CHARSET=utf8mb4`. */
+  /** What follows a table's columns in `CREATE TABLE`, after its closing parenthesis. */
   tableOptions?: string;
   /**
    * The name of a reference's foreign key, written as a constraint of its own, for a database
