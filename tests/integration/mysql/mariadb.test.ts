@@ -5,6 +5,13 @@ import { integrationServer, openMysqlDatabase, type MysqlDatabase } from "../../
 
 const fixture = new URL("../../fixtures/mysql/fixture.sql", import.meta.url);
 
+class JsonValue extends Model.define({
+  id: { type: "integer", null: false },
+  checked: "json",
+}) {
+  static table = "json_values";
+}
+
 class User extends Model.define({
   id: { type: "integer", null: false },
   email: { type: "string", null: false },
@@ -24,6 +31,22 @@ describe.runIf(integrationServer() === "MARIADB_URL")("the MySQL adapter on Mari
   afterAll(() => database.dispose());
   afterEach(async () => {
     await database.pool.query("DELETE FROM users");
+    await database.pool.query("DELETE FROM json_values");
+  });
+
+  // Its toSql() is MySQL's until then, whose CAST(… AS JSON) MariaDB refuses.
+  test("a read written before the database first connects is sent in MariaDB's SQL", async () => {
+    await database.pool.query(`INSERT INTO json_values (id, checked) VALUES (1, '{"a":1}')`);
+    const sent: string[] = [];
+    const db = connect(database.url, { onQuery: ({ sql }) => void sent.push(sql) });
+    const matching = db.model(JsonValue).where({ checked: { a: 1 } });
+    const written = matching.toSql().sql;
+
+    expect((await matching.toArray()).map(({ id }) => id)).toEqual([1]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toBe(written);
+    // oxlint-disable-next-line arbor/no-sql-text -- what's tested is which writer wrote it
+    expect(matching.toSql().sql).toBe(sent[0]);
   });
 
   // Guard: MariaDB takes the derived table's columns in INSERT … SELECT … ON DUPLICATE KEY

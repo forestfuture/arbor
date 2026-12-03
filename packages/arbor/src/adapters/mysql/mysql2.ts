@@ -5,6 +5,8 @@ import { createConnection as openConnection, createPool as openPool } from "mysq
 interface TypeCastField {
   /** The column's type, by mysql2's name: `LONGLONG`, `NEWDECIMAL`, `DATETIME`, `JSON`, …. */
   readonly type: string;
+  /** MariaDB's extended format for the column: `json` for a JSON column, which is LONGTEXT there. */
+  readonly extendedFormat?: string;
   /** Its length in the column's definition: 1 for a `TINYINT(1)`. */
   readonly length: number;
   /** Its value as text, or null. */

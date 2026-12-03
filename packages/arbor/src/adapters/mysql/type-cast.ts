@@ -1,4 +1,4 @@
-// How MySQL's values read as the core keeps them (#697): dates, times and decimals as their text, JSON as its text, and integers as numbers while they're safe.
+// How MySQL's and MariaDB's values read as the core keeps them (#697): dates, times and decimals as their text, JSON as its text, and integers as numbers while they're safe.
 import type { TypeCast } from "./mysql2.ts";
 
 /** Types read as their own text: the core reads a zoneless datetime as UTC, and a decimal exactly. */
@@ -20,7 +20,8 @@ function integer(text: string | null): number | bigint | null {
  */
 export const typeCast: TypeCast = (field, next) => {
   if (asText.has(field.type)) return field.string();
-  if (field.type === "JSON") return field.string("utf8");
+  // MariaDB's JSON is LONGTEXT, which mysql2 would parse by its extended format (#698).
+  if (field.type === "JSON" || field.extendedFormat === "json") return field.string("utf8");
   if (field.type === "LONGLONG") return integer(field.string());
   return next();
 };
