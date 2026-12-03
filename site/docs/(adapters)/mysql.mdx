@@ -1,0 +1,106 @@
+---
+title: MySQL
+description: "Run your Models on MySQL 8.4 or later, through mysql2 on Node."
+seo:
+  description: "Use Arbor on MySQL: install mysql2, connect by connection string or Pool, and what works differently from D1, from returned rows to text comparison."
+---
+
+## Installing
+
+The MySQL adapter comes with `@forestfuture/arbor`, as its `/mysql` entry. Install the library with `mysql2`, version 3.13 or later:
+
+```sh
+npm install @forestfuture/arbor mysql2
+```
+
+It needs MySQL 8.4 or later. Arbor is tested on MySQL 8.4 and 9.7. Run your server in UTC with its default strict `sql_mode`, so a value a column can’t hold is refused rather than changed.
+
+Your Models, queries, and callbacks work the same on MySQL. The sections after [Connecting](#connecting) are the places MySQL works differently from D1.
+
+## Connecting
+
+Your schema names a binding with `adapter: mysql({ binding: "DATABASE_URL" })`. On Node, the binding is the environment variable of that name, holding a connection string such as `mysql://app@localhost:3306/app_development`. With it set, `User.find(id)` works with nothing to set up. The first query opens a pool from the connection string, and every later query uses it. If the variable isn’t set, a query throws `NoDatabase` naming it.
+
+:::tip
+The pool never keeps your process running, so a script exits when its work is done.
+:::
+
+`connect` takes a connection string or a mysql2 Pool. To choose the pool’s settings, pass your own Pool, which your app ends when it shuts down:
+
+```ts
+import { createPool } from "mysql2/promise";
+import { withDatabase } from "@forestfuture/arbor";
+import { connect } from "@forestfuture/arbor/mysql";
+
+const pool = createPool({ uri: process.env.DATABASE_URL, connectionLimit: 20 });
+const db = connect(pool);
+await withDatabase(db, () => runTests());
+```
+
+Inside `withDatabase`, a Database serves your Models when it reaches the database the variable names: the same user, host, port, and database. A Pool built from the variable’s connection string serves, and so does one built from the same settings. One on another database doesn’t, and the binding’s own pool serves instead.
+
+## Batches are transactions
+
+A [batch](./batches#batching-writes) is written whole or not at all, as on D1. On MySQL its writes run between `START TRANSACTION` and `COMMIT`, on a connection of its own. A query your request sends while the batch runs stays outside the transaction, so a failed batch never rolls it back. A [locked](./optimistic-locking) write that changes no row rolls the batch back before it commits, and throws `StaleRecord`.
+
+A deadlock fails the batch with MySQL’s own error, and isn’t tried again.
+
+## Rows a write returns
+
+MySQL has no `RETURNING`. Your Models read a written row back by its key, in the write’s transaction, so `create` and `save` see the defaults MySQL filled in, as on D1. A row is read back by the key it gives, or by the key MySQL generated for it. `onQuery` hears the write alone, and its `meta.insertId` holds a generated key.
+
+A bulk insert whose keys MySQL generates can’t be read back, since MySQL doesn’t promise its keys are consecutive. It resolves to no rows when you leave `returning` out, and throws a `TypeError` when you give one:
+
+```ts
+const { rows } = await User.insertAll([
+  { email: "jane@example.com" },
+  { email: "sam@example.com" },
+]);
+// rows: []
+```
+
+Give each row its key to have its rows returned. An upsert whose rows don’t give their keys throws a `TypeError` when you give `returning`, for the same reason.
+
+## Upserts match any unique index
+
+MySQL’s `ON DUPLICATE KEY UPDATE` updates the row that any unique index finds, and can’t name the index to match on. An upsert matches on all of them, so `uniqueBy` other than the primary key throws a `TypeError`. Skipping a duplicate leaves the row as it was, and never hides another error, as `INSERT IGNORE` would.
+
+An upsert’s `rowsAffected` is MySQL’s: a row it inserted counts once, a row it updated twice, and a clashing row it left as it was once. Rows it left as they were are also returned.
+
+## Text compares in the column’s collation
+
+MySQL compares text by the column’s collation. Its default, `utf8mb4_0900_ai_ci`, ignores case and accents, so `User.where({ name: "jane" })` also finds `"Jane"` and `"Jané"`, and a unique index refuses both. It also sorts capitals and lowercase letters together, where D1 sorts every capital first. To compare a column’s text exactly, give it a binary collation such as `utf8mb4_0900_bin`.
+
+That collation also ignores the NUL character (`\u0000`), so text that differs only by one compares equal.
+
+## Times are UTC
+
+A `datetime` attribute is stored in a `DATETIME` column as UTC, with no zone, and read back as UTC. `onQuery` shows it as ISO text. A `DATETIME` holds the years 1000 to 9999, so a time outside them fails with MySQL’s own error.
+
+## Large integers
+
+A `BIGINT` column reads as a number. A value past `Number.MAX_SAFE_INTEGER` throws a `TypeError` naming its attribute, rather than reading as a number that’s slightly wrong. For exact numbers of any size, use a `DECIMAL` column and a [`decimal`](./attribute-types#storing-exact-numbers-days-and-times) attribute.
+
+## Bound parameters
+
+A statement binds at most 65,535 values. The adapter binds lists and a bulk insert’s rows as one JSON value, as on D1, so `where({ id: [...] })` and `insertAll` work with any number of values. A statement longer than your server’s `max_allowed_packet` fails with MySQL’s own error.
+
+## Raw SQL stays on its database
+
+An [`sql` fragment](./conditions#writing-sql-fragments) is sent as you wrote it. `onQuery` and `toSql()` show names quoted with backticks. In MySQL, `||` means OR, so use `CONCAT()` to join text.
+
+## Distinct records ordered by another column
+
+MySQL refuses to order `distinct()` records by a column they don’t select, and throws its own error. Select the column, or order by one you select.
+
+## JSON columns keep the value
+
+A `JSON` column keeps a JSON value, not the text you wrote. A raw query reads its object’s keys in MySQL’s order. Your Models read the same value either way.
+
+## Constraint errors name their table
+
+MySQL’s constraint errors name their table. A unique failure has the columns of the index it clashed on, which the adapter reads from your database. A foreign-key failure has `.table` and `.columns` too. The values MySQL repeats in its errors are left out, so a log never holds them.
+
+## Migrations
+
+The `arbor` command doesn’t migrate a MySQL database yet. Apply your migrations with a tool of your own, and declare your Models’ attributes by hand.

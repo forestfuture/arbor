@@ -1,6 +1,6 @@
 # Arbor ORM
 
-Arbor is an Active Record ORM for TypeScript on Cloudflare D1 and PostgreSQL, built for Cloudflare Workers: one package, `@forestfuture/arbor`: a core, and an **Adapter** for each database inside it, D1's (`/d1`) and PostgreSQL's (`/postgresql`). It maps a database's rows to domain objects with a lazy, composable query vocabulary and a predictable persistence lifecycle.
+Arbor is an Active Record ORM for TypeScript on Cloudflare D1, PostgreSQL, SQLite and MySQL, built for Cloudflare Workers: one package, `@forestfuture/arbor`: a core, and an **Adapter** for each database inside it, D1's (`/d1`), PostgreSQL's (`/postgresql`), SQLite's (`/sqlite`) and MySQL's (`/mysql`). It maps a database's rows to domain objects with a lazy, composable query vocabulary and a predictable persistence lifecycle.
 
 ## Language
 
@@ -317,7 +317,7 @@ A **Database scope**'s answers to the reads it sent (#218): a read with the same
 _Avoid_: Query cache, identity map (records aren't shared, only rows)
 
 **Adapter**:
-What the Arbor core needs for one database (#260, ADR-0016): its driver, its family's **Writer**, type mapping, constraint errors and schema reader, with its plugin for the command. Each ships inside `@forestfuture/arbor` as an entry named for its database, `/d1` and `/postgresql` (ADR-0019), and its driver is the app's to install. The **Project config** names a database's adapter, and the **Generated schema** imports it.
+What the Arbor core needs for one database (#260, ADR-0016): its driver, its family's **Writer**, type mapping, constraint errors and schema reader, with its plugin for the command. Each ships inside `@forestfuture/arbor` as an entry named for its database, `/d1`, `/postgresql`, `/sqlite` and `/mysql` (ADR-0019), and its driver is the app's to install. The **Project config** names a database's adapter, and the **Generated schema** imports it.
 _Avoid_: Dialect (its **Writer** writes its SQL), driver, connector
 
 **Allowed difference**:
@@ -327,6 +327,10 @@ _Avoid_: Quirk, known difference, incompatibility, bug
 **Writer**:
 What turns a **SQL tree** into SQL text and its bound values (ADR-0026). There's one for each family of databases, which its **Adapter**s share: SQLite (D1, and SQLite outside Workers), Postgres (Postgres, PGlite and Hyperdrive), and MySQL, whose MariaDB writer extends MySQL's.
 _Avoid_: Dialect, compiler
+
+**Read-back**:
+The read that returns a write's rows where its database has no `RETURNING`, as on MySQL (ADR-0026): its **Writer** hands it back with the statement, and the driver sends it in the write's transaction, by the keys the rows give or the one the database generated. It's part of its write's `onQuery` event.
+_Avoid_: Refetch, reload
 
 **SQL tree**:
 A statement as the core builds it from a **Model** and its **Relation**: what to read or write, with every attribute resolved to its column and every value bound, and nothing of how a database spells it. A **Writer** writes it out.
