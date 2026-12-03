@@ -57,7 +57,7 @@ Name your database in `arbor.jsonc`, which every `arbor` command reads:
 npx arbor init
 ```
 
-The generator writes each table’s migration and its Model, as `rails generate model` does (it needs Node.js 22.12 or later):
+The generator writes each table’s migration and its Model, as `rails generate model` does. These commands need Node.js 22.12 or later, for Wrangler:
 
 ```sh
 npx arbor g model User 'email:string!:unique' 'isActive:boolean!=true'
