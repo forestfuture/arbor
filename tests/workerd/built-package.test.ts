@@ -1,33 +1,14 @@
 // The built package in workerd (#10): its packed tarball, imported by name in a Worker that
 // Wrangler bundles as an app's is, run by Miniflare on a real D1. Needs `vp run build` first.
-import { cpSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type { Miniflare } from "miniflare";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { startMiniflare } from "../support/miniflare.ts";
 import { installPacked } from "../support/packed.ts";
 import { scratchDirs } from "../support/scratch.ts";
-import { runWrangler } from "../support/wrangler.ts";
+import { bundleWorker, workerCompatibility } from "../support/wrangler.ts";
 
 const fixture = new URL("../fixtures/workerd/built/", import.meta.url).pathname;
 const scratch = scratchDirs();
-
-/** The Worker's compatibility settings, for Wrangler's bundle and Miniflare's runtime alike. */
-const compatibility = { date: "2026-01-01", flags: ["nodejs_compat"] };
-
-/** The app's Worker, bundled by Wrangler's own build as a deploy is, without uploading it. */
-function bundle(app: string): string {
-  cpSync(fixture, app, { recursive: true });
-  const config = {
-    name: "built-package",
-    main: "worker.ts",
-    compatibility_date: compatibility.date,
-    compatibility_flags: compatibility.flags,
-  };
-  writeFileSync(join(app, "wrangler.jsonc"), JSON.stringify(config));
-  runWrangler(app, ["deploy", "--dry-run", "--outdir", join(app, "bundle")]);
-  return join(app, "bundle/worker.js");
-}
 
 describe("the built package in workerd", () => {
   let mf: Miniflare;
@@ -35,9 +16,9 @@ describe("the built package in workerd", () => {
 
   beforeAll(async () => {
     mf = startMiniflare({
-      main: bundle(installPacked(scratch, "built-package-")),
-      compatibilityDate: compatibility.date,
-      compatibilityFlags: compatibility.flags,
+      main: bundleWorker(installPacked(scratch, "built-package-"), fixture, "built-package"),
+      compatibilityDate: workerCompatibility.date,
+      compatibilityFlags: workerCompatibility.flags,
       d1: { DB: "DB" },
     });
     const db = await mf.getD1Database("DB");

@@ -1,22 +1,13 @@
 // The built package under Bun (#695): its packed tarball, imported by name in an app that Bun runs on a SQLite file through /sqlite's node:sqlite driver. Needs `vp run build` first, and the Bun that tools/bun pins.
-import { execFileSync } from "node:child_process";
-import { cpSync, existsSync } from "node:fs";
+import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
+import { pinnedBunVersion, runBunApp } from "../support/bun.ts";
 import { installPacked } from "../support/packed.ts";
 import { scratchDirs } from "../support/scratch.ts";
 
 const fixture = new URL("../fixtures/bun/", import.meta.url).pathname;
-const bun = new URL("../../tools/bun/node_modules/.bin/bun", import.meta.url).pathname;
 const scratch = scratchDirs();
-
-/** The pinned Bun, or an error saying how to install it. */
-function pinnedBun(): string {
-  if (!existsSync(bun)) {
-    throw new Error("The pinned Bun isn't installed: run `pnpm install` in tools/bun first.");
-  }
-  return bun;
-}
 
 describe("the built package under Bun", () => {
   let body: Record<string, unknown>;
@@ -24,17 +15,12 @@ describe("the built package under Bun", () => {
   beforeAll(() => {
     const app = installPacked(scratch, "bun-package-");
     cpSync(fixture, app, { recursive: true });
-    const output = execFileSync(pinnedBun(), ["app.ts"], {
-      cwd: app,
-      env: { ...process.env, DATABASE_URL: join(app, "app.sqlite3") },
-      encoding: "utf8",
-    });
-    body = JSON.parse(output) as Record<string, unknown>;
+    body = runBunApp(app, "app.ts", { DATABASE_URL: join(app, "app.sqlite3") });
   }, 120_000);
 
   test("runs under the pinned Bun, without an error", () => {
     expect(body["error"]).toBeUndefined();
-    expect(body["bun"]).toBe(execFileSync(pinnedBun(), ["--version"], { encoding: "utf8" }).trim());
+    expect(body["bun"]).toBe(pinnedBunVersion());
   });
 
   test("a Model created from its binding's file is found again", () => {

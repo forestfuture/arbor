@@ -1,34 +1,15 @@
 // The built package's /mysql entry in workerd (#699): its packed tarball, imported by name in a Worker that Wrangler bundles as an app's is, run by Miniflare with a Hyperdrive binding that reaches the MySQL server MYSQL_URL names through Miniflare's local Hyperdrive, as `wrangler dev` runs a binding's `localConnectionString`. Needs `vp run build` first; left out without MYSQL_URL.
 import { randomUUID } from "node:crypto";
-import { cpSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import type { Miniflare } from "miniflare";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { startMiniflare } from "../support/miniflare.ts";
 import { openMysqlDatabase, type MysqlDatabase } from "../support/mysql.ts";
 import { installPacked } from "../support/packed.ts";
 import { scratchDirs } from "../support/scratch.ts";
-import { runWrangler } from "../support/wrangler.ts";
+import { bundleWorker, workerCompatibility } from "../support/wrangler.ts";
 
 const fixture = new URL("../fixtures/workerd/mysql/", import.meta.url).pathname;
 const scratch = scratchDirs();
-
-/** The Worker's compatibility settings: mysql2 needs Node's APIs, as Hyperdrive's docs say. */
-const compatibility = { date: "2026-01-01", flags: ["nodejs_compat"] };
-
-/** The app's Worker, bundled by Wrangler's own build as a deploy is, without uploading it. */
-function bundle(app: string): string {
-  cpSync(fixture, app, { recursive: true });
-  const config = {
-    name: "built-package-mysql",
-    main: "worker.ts",
-    compatibility_date: compatibility.date,
-    compatibility_flags: compatibility.flags,
-  };
-  writeFileSync(join(app, "wrangler.jsonc"), JSON.stringify(config));
-  runWrangler(app, ["deploy", "--dry-run", "--outdir", join(app, "bundle")]);
-  return join(app, "bundle/worker.js");
-}
 
 /**
  * A connection string to `database` as a user of its own with a password, which Hyperdrive
@@ -61,9 +42,13 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
       );
       user = await userWithPassword(database);
       mf = startMiniflare({
-        main: bundle(installPacked(scratch, "built-package-mysql-", ["mysql2"])),
-        compatibilityDate: compatibility.date,
-        compatibilityFlags: compatibility.flags,
+        main: bundleWorker(
+          installPacked(scratch, "built-package-mysql-", ["mysql2"]),
+          fixture,
+          "built-package-mysql",
+        ),
+        compatibilityDate: workerCompatibility.date,
+        compatibilityFlags: workerCompatibility.flags,
         hyperdrives: { HYPERDRIVE: user.url },
       });
       const response = await mf.dispatchFetch("http://localhost/");
