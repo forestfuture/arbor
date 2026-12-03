@@ -92,7 +92,7 @@ describe("the MySQL adapter's writes", () => {
   if (isMysql) refusingBulkInserts.unshift(["inserts", {}]);
 
   test.each(refusingBulkInserts)(
-    "a bulk insert whose keys MySQL generates and that %s refuses a returning, writing nothing",
+    "a bulk insert whose keys the database generates and that %s refuses a returning, writing nothing",
     async (_, options) => {
       const users = connect(database.url).model(User);
 

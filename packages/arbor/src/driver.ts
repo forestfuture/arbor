@@ -32,10 +32,11 @@ export interface Driver<Scope = unknown> {
   write(statements: readonly CompiledSql[], scope?: Scope): Promise<StatementResult[]>;
   /**
    * The writer for the database it sends to, where its adapter's family writes some SQL its own
-   * way on some servers: asked once, before the first statement is sent, as MySQL's asks its
-   * server's `VERSION()` for MariaDB (#698). Without it, the adapter's writer writes every statement.
+   * way on some servers: asked once, before the first statement is sent, inside that statement's
+   * `scope`, as MySQL's asks its server's `VERSION()` for MariaDB (#698). Without it, the
+   * adapter's writer writes every statement.
    */
-  writer?(): Promise<SqlWriter>;
+  writer?(scope?: Scope): Promise<SqlWriter>;
   /** Whether sending again can succeed after `error`, having readied the connection for it. */
   recover(error: unknown): boolean;
   /**

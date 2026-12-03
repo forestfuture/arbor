@@ -1,4 +1,4 @@
-// Sends statements to MySQL: reads in order on one connection, and writes in a transaction on a connection of their own, reading back the rows MySQL can't return and checking each locked write changed its row before it commits (ADR-0017, ADR-0024, ADR-0026).
+// Sends statements to MySQL, and finds MariaDB's writer by the server's VERSION() (#698): reads in order on one connection, and writes in a transaction on a connection of their own, reading back the rows MySQL can't return and checking each locked write changed its row before it commits (ADR-0017, ADR-0024, ADR-0026).
 import {
   boundValueAs,
   type CompiledSql,
@@ -48,12 +48,15 @@ function resultOf(result: QueryResult): StatementResult {
 const mysqlValue = boundValueAs(MysqlWriter.datetimeText);
 
 /** Sends `statement` on `connection`, its values escaped into its text. Its error keeps its table. */
-async function sent(connection: Queryable, statement: Written): Promise<StatementResult> {
+async function sent(
+  connection: Queryable,
+  statement: Written & Partial<Pick<CompiledSql, "model">>,
+): Promise<StatementResult> {
   const { sql, params } = statement;
   try {
     return resultOf(await queried(connection, sql, params.map(mysqlValue)));
   } catch (error) {
-    const table = (statement as Partial<CompiledSql>).model?.table;
+    const table = statement.model?.table;
     throw table === undefined ? error : failedOn(error, table);
   }
 }
@@ -129,8 +132,8 @@ export class MysqlDriver implements Driver<ConnectionScope | undefined> {
   }
 
   /** MySQL's writer, or MariaDB's when the server's `VERSION()` names MariaDB (#698). */
-  async writer(): Promise<SqlWriter> {
-    const lease = await this.#connections.borrow();
+  async writer(scope?: ConnectionScope): Promise<SqlWriter> {
+    const lease = await this.#connections.borrow(scope);
     try {
       const rows = await queried(lease.connection, "SELECT VERSION() AS version");
       await lease.done();
