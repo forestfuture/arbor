@@ -164,16 +164,17 @@ describe("CI's tests (#365)", () => {
   test("are merged by check, the required job, which holds the coverage floor", () => {
     const job = ci().get("check") ?? "";
 
-    expect(job).toMatch(/needs: \[lint, static, test\]/);
+    expect(job).toMatch(/needs: \[lint, static, test, sqlite\]/);
     // A skipped required check counts as passing, so check runs and fails when a job it needs did.
     expect(job).toMatch(
-      /needs: \[lint, static, test\]\n(?:\s+#.*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}/,
+      /needs: \[lint, static, test, sqlite\]\n(?:\s+#.*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}/,
     );
     // The gate reads each job's result, and tests that it passed.
     for (const [name, variable] of [
       ["lint", "LINT"],
       ["static", "STATIC"],
       ["test", "TEST"],
+      ["sqlite", "SQLITE"],
     ]) {
       expect(job, name).toContain(`${variable}: \${{ needs.${name}.result }}`);
       expect(job, name).toContain(`[ "$${variable}" != success ]`);
@@ -191,5 +192,41 @@ describe("CI's tests (#365)", () => {
     expect(staticJob).toContain("vp run docs:build");
     expect(lintJob).not.toContain("needs:");
     expect(staticJob).not.toContain("needs:");
+  });
+});
+
+// The /sqlite entry's floor and the newest LTS, beside the .node-version the shards run (#695).
+describe("CI's SQLite job", () => {
+  const job = () => new Map(partsOf(join(github, "workflows/ci.yml")).jobs).get("sqlite") ?? "";
+
+  test("runs on Node 24.16.0, the /sqlite floor, and on Node 26, each on its own", () => {
+    expect(job()).toMatch(/fail-fast: false/);
+    expect(job()).toMatch(/node: \["24\.16\.0", "26"\]/);
+  });
+
+  test("runs Vite+ and the tests on the matrix's Node, and checks it does", () => {
+    expect(job()).toMatch(
+      /uses: \.\/\.github\/actions\/setup-vp\n\s+with:\n\s+node-version: \$\{\{ matrix\.node \}\}/,
+    );
+    expect(job()).toMatch(/VP_NODE_VERSION: \$\{\{ matrix\.node \}\}/);
+    expect(job()).toContain("vp exec node --version");
+  });
+
+  test("runs the SQLite projects, and only them", () => {
+    const runs = [...job().matchAll(/^\s+- run: (vp test.*)$/gm)].map(([, run]) => run);
+
+    expect(runs).toEqual([
+      "vp test --project conformance:sqlite --project conformance:better-sqlite3 --project integration:sqlite",
+    ]);
+  });
+});
+
+describe("CI's setup-vp action", () => {
+  const action = () => readFileSync(join(github, "actions/setup-vp/action.yml"), "utf8");
+
+  test("takes a Node version, and otherwise reads .node-version", () => {
+    expect(action()).toMatch(/^ {2}node-version:\n/m);
+    expect(action()).toContain("node-version: ${{ inputs.node-version }}");
+    expect(action()).toContain("node-version-file: .node-version");
   });
 });
