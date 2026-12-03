@@ -60,20 +60,21 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "text-collation",
-    adapters: ["pg", "mysql"],
+    adapters: ["pg", "mysql", "mariadb"],
     reason:
-      "Postgres and MySQL sort text by the column's collation (Postgres's usually its locale's, " +
-      "MySQL's utf8mb4_0900_ai_ci by default), where capitals and lowercase letters interleave. " +
+      "Postgres, MySQL and MariaDB sort text by the column's collation (Postgres's usually its " +
+      "locale's, MySQL's utf8mb4_0900_ai_ci and MariaDB's utf8mb4_general_ci or " +
+      "utf8mb4_uca1400_ai_ci by default), where capitals and lowercase letters interleave. " +
       "SQLite sorts by code point, so every capital comes before every lowercase letter.",
     contract: ordering,
     tests: ["ordering extras > merging a reorder() replaces the order, even with nothing"],
   },
   {
     id: "text-equality",
-    adapters: ["mysql"],
+    adapters: ["mysql", "mariadb"],
     reason:
-      "MySQL compares text in the column's collation, and its default, utf8mb4_0900_ai_ci, " +
-      'ignores case and accents, so `where({ name: "jane" })` also finds "Jane" and "Jané". ' +
+      "MySQL and MariaDB compare text in the column's collation, and their defaults ignore " +
+      'case, so `where({ name: "jane" })` also finds "Jane". ' +
       "Postgres's usual collations and SQLite compare text exactly.",
     contract:
       "Condition values (`where`, `whereNot`, `findBy`, `exists`, lists and comparisons) are cast as assigned values are",
@@ -82,7 +83,7 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "distinct-order",
-    adapters: ["pg", "mysql"],
+    adapters: ["pg", "mysql", "mariadb"],
     reason:
       "Postgres and MySQL refuse to order a `distinct()` query by a column it doesn't select, " +
       "each with its own error. SQLite orders by it.",
@@ -95,7 +96,7 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "nul-in-text",
-    adapters: ["pg", "mysql"],
+    adapters: ["pg", "mysql", "mariadb"],
     reason:
       "Postgres text can't hold the NUL character (U+0000), nor can a jsonb string, so a value " +
       "with one is refused with Postgres's own error. MySQL stores it, but its default " +
@@ -128,7 +129,7 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "constraint-tables",
-    adapters: ["pg", "mysql"],
+    adapters: ["pg", "mysql", "mariadb"],
     reason:
       "Postgres's and MySQL's constraint errors name their table and columns, so a batch's " +
       "foreign-key failure has them too, where D1's names neither.",
@@ -152,7 +153,7 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "upsert-match",
-    adapters: ["mysql"],
+    adapters: ["mysql", "mariadb"],
     reason:
       "MySQL's ON DUPLICATE KEY UPDATE has no conflict target: it updates the row any unique " +
       "index finds, so an upsert can't name the index it matches on, and `uniqueBy` other than " +
@@ -179,7 +180,7 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "upsert-count",
-    adapters: ["mysql"],
+    adapters: ["mysql", "mariadb"],
     reason:
       "MySQL counts a row an upsert updated twice, and a clashing row it found but left as it " +
       "was (skipped, unchanged, or another owner's) once, and an upsert's rows are read back " +
@@ -203,7 +204,7 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "generated-bulk-keys",
-    adapters: ["mysql"],
+    adapters: ["mysql", "mariadb"],
     reason:
       "MySQL has no RETURNING, and the AUTO_INCREMENT keys of a multi-row insert aren't sure to " +
       "be consecutive, so a bulk insert whose keys the database generates returns no rows when " +
@@ -216,7 +217,7 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "pipes-concat",
-    adapters: ["mysql"],
+    adapters: ["mysql", "mariadb"],
     reason:
       "MySQL reads `||` in an `sql` fragment as OR, unless the server's sql_mode has " +
       "PIPES_AS_CONCAT: a fragment's text is the app's own SQL, sent as written. `CONCAT()` " +
@@ -234,7 +235,8 @@ export const allowedDifferences: readonly AllowedDifference[] = [
     adapters: ["mysql"],
     reason:
       "A MySQL JSON column keeps a JSON value, not its text: an object reads back with its keys " +
-      "in MySQL's own order, shortest first. The value is the same, key for key.",
+      "in MySQL's own order, shortest first. The value is the same, key for key. MariaDB's JSON " +
+      "is LONGTEXT, which keeps the text as written.",
     contract: "`Model.typeForAttribute(name)` (#148) gives an attribute's conversions",
     tests: [
       "a JSON attribute, saved and read back through the database > is the value that was saved, key for key",
@@ -242,7 +244,7 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "datetime-range",
-    adapters: ["mysql"],
+    adapters: ["mysql", "mariadb"],
     reason:
       "A MySQL DATETIME holds the years 1000 to 9999, so a time outside them is refused with " +
       "MySQL's own error, where SQLite stores its ISO text.",
