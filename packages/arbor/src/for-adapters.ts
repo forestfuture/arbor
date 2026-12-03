@@ -3,6 +3,7 @@ export type { Adapter, ConstraintFailure, SchemaAdapter } from "./adapter.ts";
 export type { Attribute } from "./attribute.ts";
 export { hexOf } from "./binary-values.ts";
 export type { CompiledSql } from "./compiler.ts";
+export { MariadbWriter } from "./sql/mysql/mariadb-writer.ts";
 export { MysqlWriter } from "./sql/mysql/mysql-writer.ts";
 export { PostgresWriter } from "./sql/postgres/postgres-writer.ts";
 export {

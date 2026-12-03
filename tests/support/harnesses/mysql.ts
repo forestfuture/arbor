@@ -71,7 +71,9 @@ export async function openMysqlHarness(
     // (oxc-project/tsrs#1019). Drop the annotation once tsrs has microsoft/TypeScript#65556.
     connect({ onQuery, cache, driver }: ConnectOptions = {}) {
       if (driver === undefined) return connect(pool, { onQuery, cache });
-      const own = driver(new MysqlDriver(new PoolConnections(pool)));
+      const inner = new MysqlDriver(new PoolConnections(pool));
+      // A test's wrapper sends through the driver, which still finds the server's writer.
+      const own = { writer: () => inner.writer(), ...driver(inner) };
       return new AnyDatabase(new DatabaseExecutor(mysqlAdapter, own, onQuery, cache));
     },
     asSent: backticked,

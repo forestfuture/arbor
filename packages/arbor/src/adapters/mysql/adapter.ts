@@ -2,10 +2,11 @@
 import { type Adapter, MysqlWriter, type SchemaAdapter } from "@forestfuture/arbor/adapter";
 import { mysqlLookup } from "./current-database.ts";
 import { constraintFailure, missingTable } from "./errors.ts";
+import { mysqlWriter } from "./writers.ts";
 
 export const mysqlAdapter: Adapter = {
   name: "MySQL",
-  writer: new MysqlWriter(),
+  writer: mysqlWriter,
   // The protocol counts a prepared statement's values in 16 bits; values escaped into a query's
   // text have no such count, but the same cap keeps a statement's size in bounds.
   maxBoundValues: 65_535,
