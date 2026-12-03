@@ -276,7 +276,9 @@ export default defineConfig({
                   group: [
                     "**/adapters/**",
                     "@forestfuture/arbor/d1",
+                    "@forestfuture/arbor/mysql",
                     "@forestfuture/arbor/postgresql",
+                    "@forestfuture/arbor/sqlite",
                   ],
                   message: "The core reaches a database through its Adapter: see src/adapter.ts.",
                 },
@@ -305,7 +307,12 @@ export default defineConfig({
                     "Import the core from @forestfuture/arbor, or its /adapter or /cli entry.",
                 },
                 {
-                  group: ["@forestfuture/arbor/d1", "@forestfuture/arbor/postgresql"],
+                  group: [
+                    "@forestfuture/arbor/d1",
+                    "@forestfuture/arbor/mysql",
+                    "@forestfuture/arbor/postgresql",
+                    "@forestfuture/arbor/sqlite",
+                  ],
                   message: "An adapter never imports another adapter.",
                 },
               ],

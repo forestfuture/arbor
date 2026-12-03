@@ -119,7 +119,7 @@ describe("arbor init, on /sqlite", () => {
     expect(await init(cwd)).toEqual({
       code: 1,
       output:
-        "Nothing here says which database the project uses; choose d1, postgresql or sqlite with --adapter",
+        "Nothing here says which database the project uses; choose d1, mysql, postgresql or sqlite with --adapter",
     });
     expect(existsSync(join(cwd, "arbor.jsonc"))).toBe(false);
   });
