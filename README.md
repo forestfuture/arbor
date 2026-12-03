@@ -17,12 +17,12 @@ npm install @forestfuture/arbor
 
 [`@forestfuture/arbor`](packages/arbor/) holds the core (Models, Relations, validations, callbacks, and associations), the `arbor` command, and an adapter for each database:
 
-| Entry                            |                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------- |
-| `@forestfuture/arbor/d1`         | The D1 adapter: `connect` and `withSession`                               |
-| `@forestfuture/arbor/postgresql` | The PostgreSQL adapter, through Hyperdrive or on Node, with your own `pg` |
-| `@forestfuture/arbor/sqlite`     | The SQLite adapter, for a file on Node.js or Bun                          |
-| `@forestfuture/arbor/mysql`      | The MySQL adapter, for MySQL or MariaDB on Node, with your own `mysql2`   |
+| Entry                            |                                                                                                      |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `@forestfuture/arbor/d1`         | The D1 adapter: `connect` and `withSession`                                                          |
+| `@forestfuture/arbor/postgresql` | The PostgreSQL adapter, through Hyperdrive or on Node, with your own `pg`                            |
+| `@forestfuture/arbor/sqlite`     | The SQLite adapter, for a file on Node.js or Bun                                                     |
+| `@forestfuture/arbor/mysql`      | The MySQL adapter, for MySQL or MariaDB through Hyperdrive or on Node or Bun, with your own `mysql2` |
 
 An app moves from D1 to Postgres with its Models and code unchanged. See [Moving to Postgres](https://arbor.forestfuture.dev/move-to-postgres).
 
