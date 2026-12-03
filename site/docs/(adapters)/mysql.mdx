@@ -13,6 +13,8 @@ The MySQL adapter comes with `@forestfuture/arbor`, as its `/mysql` entry. Insta
 npm install @forestfuture/arbor mysql2
 ```
 
+Then name your database in [`arbor.jsonc`](./command-line#declaring-your-databases), with `npx arbor init --adapter mysql`.
+
 It needs MySQL 8.4 or later, or MariaDB 10.11 or later. Arbor is tested on MySQL 8.4 and 9.7, and on MariaDB 10.11 and 12.3. Run your server in UTC with its default strict `sql_mode`, so a value a column can’t hold is refused rather than changed.
 
 A Worker on MySQL needs `"compatibility_flags": ["nodejs_compat"]` in its Wrangler config, for `mysql2`.
@@ -137,9 +139,29 @@ A `JSON` column keeps a JSON value, not the text you wrote. A raw query reads it
 
 MySQL’s constraint errors name their table. A unique failure has the columns of the index it clashed on, which the adapter reads from your database. A foreign-key failure has `.table` and `.columns` too. The values MySQL repeats in its errors are left out, so a log never holds them.
 
-## Migrations
+## Migrations are applied by the command
 
-The `arbor` command doesn’t migrate a MySQL database yet. Apply your migrations with a tool of your own, and declare your Models’ attributes by hand.
+On MySQL, `arbor migrate` applies your migrations itself. It records each one’s version in a `schema_migrations` table. A version is the number a file’s name starts with, so every file’s name needs one.
+
+Each migration runs between `START TRANSACTION` and `COMMIT`, one statement at a time. A `DELIMITER` line changes what ends a statement, as in the `mysql` client, so a trigger or a procedure can hold semicolons.
+
+:::warning[A schema change commits as it runs]
+MySQL commits a `CREATE TABLE` or an `ALTER TABLE` as soon as it runs, and can’t undo it. A migration that fails after one leaves the statements before it applied, and isn’t recorded. The error names the statement that failed and says which ones are applied. Undo them or finish the migration by hand, then run `arbor migrate` again.
+:::
+
+A second `arbor migrate` at the same time is refused, through a lock named for the database. [Migrating the real database](./command-line#arbor-migrate) needs its connection string and a route to its server.
+
+## Reading the schema
+
+`arbor schema` reads your schema from the database your `url` names, so a local server needs to be running. Run [`arbor migrate`](./command-line#arbor-migrate) first. MySQL’s column types decide the attributes, as [Mapping MySQL’s columns](./command-line#mapping-mysqls-columns) shows. A column’s name never does.
+
+## Generated migrations
+
+The generators write every name in backticks and end each table with `DEFAULT CHARSET=utf8mb4`. A key made in code is `CHAR(36)`, and `--id integer` gives a `BIGINT AUTO_INCREMENT` key. A `string` column is `VARCHAR(255)`, since MySQL can’t index a `TEXT` column without a length.
+
+A reference’s foreign key is a constraint of its own, `fk_line_items_order_id`, since MariaDB ignores one in a column’s definition. Removing the reference drops it first.
+
+A generated migration can’t add a `NOT NULL` column without a default. MySQL would fill the rows a table has with an empty value, such as `''` or `0`, and refuses one for a date.
 
 ## MariaDB
 
@@ -151,3 +173,4 @@ MariaDB works differently from MySQL in a few places:
 - Text compares in the column’s collation, as on MySQL. MariaDB’s default collation ignores case. It’s `utf8mb4_general_ci` on 10.11 and `utf8mb4_uca1400_ai_ci` from 11.5. To compare a column’s text exactly, give it `utf8mb4_bin` or `utf8mb4_nopad_bin`.
 - A `JSON` column is `LONGTEXT` that must hold valid JSON. It keeps the text you wrote, and a condition on it compares that text.
 - A refusal’s `TypeError` names MariaDB, and a failed `CHECK` constraint is MariaDB’s error 4025.
+- `arbor schema` reads a `LONGTEXT` column with a `json_valid` check as a `json` attribute. It reads string defaults as MariaDB writes them, quoted.
