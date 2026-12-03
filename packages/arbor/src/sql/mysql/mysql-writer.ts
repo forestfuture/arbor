@@ -1,5 +1,6 @@
 // MySQL's SQL (#697): backticks, rows and lists read from JSON with JSON_TABLE, ON DUPLICATE KEY UPDATE, rows read back where there's no RETURNING, a limited or joined target as a derived table, and the stale guard left to the driver.
 import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
+import type { AttributeType } from "../../metadata.ts";
 import type {
   AsText,
   Expr,
@@ -94,7 +95,7 @@ export class MysqlWriter extends SqlWriter {
       jsonColumn(name, rows.storedTypes[index]!, `$[${index}]`),
     );
     const cells = names.map(
-      (name, index) => `${cellValue(`cells.${name}`, rows.storedTypes[index]!)} AS ${name}`,
+      (name, index) => `${this.cellValue(`cells.${name}`, rows.storedTypes[index]!)} AS ${name}`,
     );
     const table = `JSON_TABLE(${this.expr(rows.json, out)}, '$[*]' COLUMNS (${defined.join(", ")})) AS cells`;
     return {
@@ -106,14 +107,19 @@ export class MysqlWriter extends SqlWriter {
   inList({ value, list }: InList, out: Out): string {
     const written = this.expr(value, out);
     const cells = this.#listTable(list, { ordered: false }, out);
-    return `${written} IN (SELECT ${cellValue("cell", list.storedType)} FROM ${cells})`;
+    return `${written} IN (SELECT ${this.cellValue("cell", list.storedType)} FROM ${cells})`;
   }
 
   /** `<=>` matches a NULL in the list too; the first place a value has is its own. */
   placeInList({ value, list }: PlaceInList, out: Out): string {
     const cells = this.#listTable(list, { ordered: true }, out);
-    const cell = cellValue("cell", list.storedType);
+    const cell = this.cellValue("cell", list.storedType);
     return `(SELECT MIN(place) FROM ${cells} WHERE ${cell} <=> ${this.expr(value, out)})`;
+  }
+
+  /** A JSON_TABLE column's value as its row holds it: bytes from their hex text, and text unquoted. */
+  cellValue(column: string, storedType: AttributeType): string {
+    return cellValue(column, storedType);
   }
 
   /** A list's cells as a JSON_TABLE, each in a column of their stored type, with its place if `ordered`. */

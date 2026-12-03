@@ -132,6 +132,22 @@ describe("the MySQL adapter's writes", () => {
     expect(result.rows.map((row) => row.role)).toEqual(["admin", "member"]);
   });
 
+  // MariaDB unquotes a JSON null as the text "null" (#698).
+  test("a bulk write's missing text is stored as NULL, and the text null as itself", async () => {
+    const users = connect(database.url).model(User);
+
+    await users.insertAll([
+      { id: 1, email: "jane@example.com", role: null },
+      { id: 2, email: "sam@example.com", role: "null" },
+    ]);
+
+    const [rows] = await database.pool.query("SELECT id, role FROM users ORDER BY id");
+    expect(rows).toEqual([
+      { id: 1, role: null },
+      { id: 2, role: "null" },
+    ]);
+  });
+
   // The text compares in a binary collation, whichever server: MySQL's utf8mb4_0900_bin, or
   // MariaDB's utf8mb4_nopad_bin, as one connect() finds when it first connects (#698).
   test("an upsert's touch notices a change of case the column's collation ignores", async () => {
