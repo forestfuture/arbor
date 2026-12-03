@@ -81,8 +81,19 @@ export interface OwnPool extends Pool {
   end(): Promise<void>;
 }
 
-/** How every connection the adapter opens talks: UTF-8 in full, and integers past 2^53 without loss. */
-const options = { charset: "utf8mb4", supportBigNumbers: true } as const;
+/**
+ * Whether this runs in workerd, which refuses code made from strings: there mysql2 reads rows
+ * without compiling a parser for them (`disableEval`), as Hyperdrive's docs say to.
+ */
+const inWorkerd =
+  (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ===
+  "Cloudflare-Workers";
+
+/**
+ * How every connection the adapter opens talks: UTF-8 in full, integers past 2^53 without loss,
+ * and, in workerd, rows read without code made from strings.
+ */
+const options = { charset: "utf8mb4", supportBigNumbers: true, disableEval: inWorkerd } as const;
 
 /** Opens a connection on `connectionString`. */
 export async function connectionOn(connectionString: string): Promise<Connection> {
