@@ -5,11 +5,11 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15356/badge)](https://www.bestpractices.dev/projects/15356)
 [![OpenSSF Baseline](https://www.bestpractices.dev/projects/15356/baseline)](https://www.bestpractices.dev/projects/15356)
 
-Arbor is an Active Record ORM for TypeScript on [Cloudflare D1](https://developers.cloudflare.com/d1/), PostgreSQL, SQLite, and MySQL, built for [Cloudflare Workers](https://developers.cloudflare.com/workers/), with an adapter for each database.
+Arbor is an Active Record ORM for TypeScript on [Cloudflare D1](https://developers.cloudflare.com/d1/), PostgreSQL, SQLite, MySQL, and MariaDB, built for [Cloudflare Workers](https://developers.cloudflare.com/workers/), with an adapter for each database.
 
 Models with validations, callbacks, associations, and change tracking; lazy, composable queries; and a predictable save lifecycle, built for the Worker runtime and honest about what each database can and can’t do.
 
-> **Status: pre-release (0.x).** The API is tested against real D1, Postgres, SQLite, and MySQL, but it may still change before 1.0.
+> **Status: pre-release (0.x).** The API is tested against real D1, Postgres, SQLite, MySQL, and MariaDB, but it may still change before 1.0.
 
 ```sh
 npm install @forestfuture/arbor
@@ -22,7 +22,7 @@ npm install @forestfuture/arbor
 | `@forestfuture/arbor/d1`         | The D1 adapter: `connect` and `withSession`                               |
 | `@forestfuture/arbor/postgresql` | The PostgreSQL adapter, through Hyperdrive or on Node, with your own `pg` |
 | `@forestfuture/arbor/sqlite`     | The SQLite adapter, for a file on Node.js or Bun                          |
-| `@forestfuture/arbor/mysql`      | The MySQL adapter, on Node, with your own `mysql2`                        |
+| `@forestfuture/arbor/mysql`      | The MySQL adapter, for MySQL or MariaDB on Node, with your own `mysql2`   |
 
 An app moves from D1 to Postgres with its Models and code unchanged. See [Moving to Postgres](https://arbor.forestfuture.dev/move-to-postgres).
 

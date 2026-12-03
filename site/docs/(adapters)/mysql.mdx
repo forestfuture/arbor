@@ -1,8 +1,8 @@
 ---
 title: MySQL
-description: "Run your Models on MySQL 8.4 or later, through mysql2 on Node."
+description: "Run your Models on MySQL 8.4 or later, or MariaDB 10.11 or later, through mysql2 on Node."
 seo:
-  description: "Use Arbor on MySQL: install mysql2, connect by connection string or Pool, and what works differently from D1, from returned rows to text comparison."
+  description: "Use Arbor on MySQL or MariaDB: install mysql2, connect by connection string or Pool, and what works differently from D1, from returned rows to text."
 ---
 
 ## Installing
@@ -13,9 +13,9 @@ The MySQL adapter comes with `@forestfuture/arbor`, as its `/mysql` entry. Insta
 npm install @forestfuture/arbor mysql2
 ```
 
-It needs MySQL 8.4 or later. Arbor is tested on MySQL 8.4 and 9.7. Run your server in UTC with its default strict `sql_mode`, so a value a column can’t hold is refused rather than changed.
+It needs MySQL 8.4 or later, or MariaDB 10.11 or later. Arbor is tested on MySQL 8.4 and 9.7, and on MariaDB 10.11 and 12.3. Run your server in UTC with its default strict `sql_mode`, so a value a column can’t hold is refused rather than changed.
 
-Your Models, queries, and callbacks work the same on MySQL. The sections after [Connecting](#connecting) are the places MySQL works differently from D1.
+Your Models, queries, and callbacks work the same on MySQL. The sections after [Connecting](#connecting) are the places MySQL works differently from D1. [MariaDB](#mariadb) says where MariaDB works differently from MySQL.
 
 ## Connecting
 
@@ -104,3 +104,14 @@ MySQL’s constraint errors name their table. A unique failure has the columns o
 ## Migrations
 
 The `arbor` command doesn’t migrate a MySQL database yet. Apply your migrations with a tool of your own, and declare your Models’ attributes by hand.
+
+## MariaDB
+
+The same entry runs on MariaDB, with the same binding and `connect`. When a Database first connects, it asks the server for its `VERSION()`, and writes MariaDB’s SQL from then on. Until then, `toSql()` shows MySQL’s SQL, but a query is always sent in the SQL of the server it reaches.
+
+MariaDB works differently from MySQL in a few places:
+
+- A plain insert returns its rows with `RETURNING`, so a bulk insert whose keys MariaDB generates returns them. An upsert’s rows are still read back by their keys, so an upsert, or an insert that skips duplicates, whose rows don’t give their keys throws a `TypeError` when you give `returning`.
+- Text compares in the column’s collation, as on MySQL. MariaDB’s default ignores case: `utf8mb4_general_ci` on 10.11, and `utf8mb4_uca1400_ai_ci` from 11.5. To compare a column’s text exactly, give it `utf8mb4_bin` or `utf8mb4_nopad_bin`.
+- A `JSON` column is `LONGTEXT` that must hold valid JSON. It keeps the text you wrote, and a condition on it compares that text.
+- A refusal’s `TypeError` names MariaDB, and a failed `CHECK` constraint is MariaDB’s error 4025.
