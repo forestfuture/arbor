@@ -126,7 +126,9 @@ describe("joins", () => {
 
       // oxlint-disable-next-line arbor/no-sql-text -- only the SQL shows a table's alias
       expect(sql).toContain(
-        'INNER JOIN "users" "users_posts" ON "posts"."user_id" = "users_posts"."id"',
+        harness.asSent(
+          'INNER JOIN "users" "users_posts" ON "posts"."user_id" = "users_posts"."id"',
+        ),
       );
     });
   });

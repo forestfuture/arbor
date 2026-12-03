@@ -231,7 +231,8 @@ describe("an association through another", () => {
   test("reads the target records its owner's join records point at", async () => {
     const user = await db().model(User).find(1);
 
-    expect(names(await user.projects().toArray())).toEqual(["Apollo", "Cygnus"]);
+    // With no order, a database may return them in any.
+    expect(names(await user.projects().toArray()).sort()).toEqual(["Apollo", "Cygnus"]);
   });
 
   test("answers every Relation method, narrowed to the owner's records", async () => {
@@ -243,7 +244,7 @@ describe("an association through another", () => {
       "Apollo",
     ]);
     expect(await user.projects().count()).toBe(2);
-    expect(await user.projects().pluck("name")).toEqual(["Apollo", "Cygnus"]);
+    expect((await user.projects().pluck("name")).sort()).toEqual(["Apollo", "Cygnus"]);
     expect((await user.projects().first())?.name).toBe("Apollo");
     expect((await user.projects().find(3)).name).toBe("Cygnus");
     await expect(user.projects().find(2)).rejects.toThrow(RecordNotFound);

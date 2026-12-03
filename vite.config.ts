@@ -34,9 +34,36 @@ const postgres: ServerProjects = {
   ],
 };
 
+// The same suite on MySQL (#697), and the MySQL adapter's own tests: the server MYSQL_URL names,
+// as CI provides. Without it, they're left out, and the run says so.
+const mysql: ServerProjects = {
+  variable: "MYSQL_URL",
+  server: "a MySQL server's connection string",
+  projects: [
+    {
+      extends: true,
+      test: {
+        name: "conformance:mysql",
+        include: ["tests/conformance/**/*.test.ts"],
+        setupFiles: ["tests/support/conformance-setup.ts"],
+        provide: { adapter: "mysql" },
+      },
+    },
+    {
+      // The MySQL adapter's own tests: its connections, errors and transactions.
+      extends: true,
+      test: {
+        name: "integration:mysql",
+        include: ["tests/integration/mysql/**/*.test.ts"],
+        testTimeout: commandTestTimeout,
+      },
+    },
+  ],
+};
+
 export default defineConfig({
   // Each database project left out for want of a server prints a line when the tests start.
-  plugins: [leftOutNotice([postgres])],
+  plugins: [leftOutNotice([postgres, mysql])],
   staged: {
     "*": "vp check --fix",
   },
@@ -114,6 +141,8 @@ export default defineConfig({
       },
       // The same suite on Postgres, and its own tests: only with a server to run on.
       ...whenSet(postgres),
+      // The same suite on MySQL, and its own tests: only with a server to run on.
+      ...whenSet(mysql),
       // The built package, packed and bundled by Wrangler, in workerd (#10): only for
       // `vp run test:workerd`, which sets ARBOR_WORKERD, since it needs `vp run build` first.
       ...(process.env["ARBOR_WORKERD"] === "1"

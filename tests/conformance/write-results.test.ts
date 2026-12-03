@@ -54,6 +54,15 @@ describe("what a bulk write resolves to", () => {
     expect(rows).toEqual([{ id: (await comments.pluck("id"))[0] }]);
   });
 
+  test("insertAll returns each key the database generates", async () => {
+    const comments = harness.connect().model(Comment);
+
+    const { rows } = await comments.insertAll([{ body: "First" }, { body: "Second" }]);
+
+    const ids = await comments.order({ id: "asc" }).pluck("id");
+    expect(rows).toEqual(ids.map((id) => ({ id })));
+  });
+
   test("insertAll returns every row's key, in one statement", async () => {
     const events: QueryEvent[] = [];
     const keys = harness.connect({ onQuery: (event) => events.push(event) }).model(ApiKey);

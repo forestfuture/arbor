@@ -473,7 +473,8 @@ describe("autosave: true (#37)", () => {
     posts[1]!.title = "Changed";
     await db().batch((b) => [b.save(author), b.destroy(posts[0]!), b.save(posts[1]!)]);
 
-    expect(events.filter(({ sql }) => sql.startsWith('DELETE FROM "posts"'))).toHaveLength(1);
+    const deletePosts = harness.asSent('DELETE FROM "posts"');
+    expect(events.filter(({ sql }) => sql.startsWith(deletePosts))).toHaveLength(1);
     expect(events.filter(({ sql }) => sql.startsWith("UPDATE"))).toHaveLength(1);
     expect(await titles()).toEqual(["Changed"]);
   });

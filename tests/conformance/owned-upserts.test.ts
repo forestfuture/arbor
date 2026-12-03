@@ -8,7 +8,8 @@ import {
   Model,
   sql,
 } from "../../packages/arbor/src/index.ts";
-import { openHarness, type Harness } from "../support/harness.ts";
+import { openHarness, providedAdapter, type Harness } from "../support/harness.ts";
+import { isAllowed } from "./allowed-differences.ts";
 
 type Database = ReturnType<Harness["connect"]>;
 
@@ -150,7 +151,8 @@ describe("upserting through an owner's hasMany (#451)", () => {
 
     const result = await posts(user, database).upsert({ id: 2, title: "Mine now" });
 
-    expect(result.rowsAffected).toBe(0);
+    // A generated title can't be listed in an allowed difference, so the count is left out here.
+    if (!isAllowed(providedAdapter(), "upsert-count")) expect(result.rowsAffected).toBe(0);
     expect(await harness.exec("SELECT user_id, title FROM posts WHERE id = 2")).toEqual([
       { user_id: 2, title: "Theirs" },
     ]);

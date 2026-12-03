@@ -8,6 +8,8 @@ import type { CacheOptions, QueryListener } from "../../packages/arbor/src/execu
 const harnesses = {
   d1: async (schema: SchemaName) => (await import("./harnesses/d1.ts")).openD1Harness(schema),
   pg: async (schema: SchemaName) => (await import("./harnesses/pg.ts")).openPgHarness(schema),
+  mysql: async (schema: SchemaName) =>
+    (await import("./harnesses/mysql.ts")).openMysqlHarness(schema),
   sqlite: async (schema: SchemaName) =>
     (await import("./harnesses/sqlite.ts")).openSqliteHarness(schema, "node:sqlite"),
   "better-sqlite3": async (schema: SchemaName) =>
@@ -40,7 +42,10 @@ export interface Harness {
    * library: for seeding rows and reading them back. Resolves to its rows.
    */
   exec(sql: string, params?: readonly unknown[]): Promise<Record<string, unknown>[]>;
-  /** `sql`, written with `?` placeholders, as this adapter sends it: on Postgres, with `$1`, `$2`, …. */
+  /**
+   * `sql`, written with `?` placeholders and double-quoted names, as this adapter sends it: on
+   * Postgres, with `$1`, `$2`, …; on MySQL, with backticked names.
+   */
   asSent(sql: string): string;
   /** Deletes every row of `tables`, in order. */
   reset(...tables: readonly string[]): Promise<void>;
