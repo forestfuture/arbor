@@ -1,4 +1,4 @@
-// MySQL's SQL (#697): backticks, rows and lists read from JSON with JSON_TABLE, ON DUPLICATE KEY UPDATE, rows read back where there's no RETURNING, a limited or joined target as a derived table, and the stale guard left to the driver.
+// MySQL's SQL (#697): backticks, rows and lists read from JSON with JSON_TABLE, ON DUPLICATE KEY UPDATE, rows read back where there's no RETURNING (RETURNING for an insert where `isReturning` says MariaDB has it, #698), a limited or joined target as a derived table, and the stale guard left to the driver.
 import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
 import type { AttributeType } from "../../metadata.ts";
 import type {
@@ -83,7 +83,7 @@ export class MysqlWriter extends SqlWriter {
 
   override statement(tree: SqlTree, out: Out): string {
     if (tree.kind === "insert") {
-      const returned = this.isReturning(tree) ? this.#returningClause(tree.returning) : "";
+      const returned = this.isReturning(tree) ? super.returning(tree.returning) : "";
       return `${writeMysqlInsert(this, tree, out)}${returned}`;
     }
     this.#isWriting = tree.kind === "update" || tree.kind === "delete";
@@ -94,14 +94,12 @@ export class MysqlWriter extends SqlWriter {
     }
   }
 
-  /** MySQL has no RETURNING: a write's rows are read back instead. */
+  /**
+   * MySQL has no RETURNING: a write's rows are read back instead. An insert that returns its rows
+   * itself (`isReturning`) is given its clause in `statement`.
+   */
   override returning(): string {
     return "";
-  }
-
-  /** The RETURNING clause of an insert that returns its rows itself. */
-  #returningClause(returning: Insert["returning"]): string {
-    return super.returning(returning);
   }
 
   /**

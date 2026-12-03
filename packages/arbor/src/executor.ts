@@ -1,4 +1,4 @@
-// Sending statements through a database's Driver, with the `withDatabase` scope they're sent in, and reporting each to `onQuery`; where a database is from, and the pinning of records to it.
+// Sending statements through a database's Driver, with the `withDatabase` scope they're sent in and the writer its driver finds (#698), and reporting each to `onQuery`; where a database is from, and the pinning of records to it.
 import { shownValue } from "./filtering.ts";
 import { type Compiled, type CompiledSql, isCompiledSql } from "./compiler.ts";
 import type { Adapter } from "./adapter.ts";
@@ -136,7 +136,7 @@ export class DatabaseExecutor implements Executor {
   async #databaseWriter(): Promise<SqlWriter> {
     const known = this.#knownWriter();
     if (known !== undefined) return known;
-    this.#findingWriter ??= this.#driver.writer!().then(
+    this.#findingWriter ??= this.#driver.writer!(this.#scope()).then(
       (writer) => (this.#writer = writer),
       (error: unknown) => {
         this.#findingWriter = undefined;
