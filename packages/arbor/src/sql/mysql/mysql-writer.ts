@@ -35,6 +35,12 @@ export class MysqlWriter extends SqlWriter {
    */
   readonly exactCollation: string = "utf8mb4_0900_bin";
 
+  /**
+   * Whether a JSON value compares as its text: MariaDB's JSON is LONGTEXT, which keeps its text as
+   * written, and has no `CAST(… AS JSON)`. MySQL's JSON column keeps the value, compared as JSON.
+   */
+  readonly isJsonText: boolean = false;
+
   /** How MySQL's `DATETIME` takes a time, which its adapter and driver send it in. */
   static readonly datetimeText = mysqlDatetimeText;
 
@@ -112,9 +118,10 @@ export class MysqlWriter extends SqlWriter {
 
   /** A list's cells as a JSON_TABLE, each in a column of their stored type, with its place if `ordered`. */
   #listTable(list: InList["list"], { ordered }: { ordered: boolean }, out: Out): string {
-    const bound = this.bindList(list, JSON.stringify(listCells(list)), out);
+    const { isJsonText } = this;
+    const bound = this.bindList(list, JSON.stringify(listCells(list, isJsonText)), out);
     const place = ordered ? "place FOR ORDINALITY, " : "";
-    const cell = listColumn("cell", list.storedType, "$");
+    const cell = listColumn("cell", list.storedType, { path: "$", isJsonText });
     return `JSON_TABLE(${bound}, '$[*]' COLUMNS (${place}${cell})) AS list`;
   }
 
@@ -189,7 +196,7 @@ export class MysqlWriter extends SqlWriter {
   override unchanged(table: string, set: UpsertSet, out: Out): string {
     const left = this.expr({ kind: "column", table, column: set.column }, out);
     const right = this.setValue(set.value, out);
-    if (set.isJson) return `${left} <=> CAST(${right} AS JSON)`;
+    if (set.isJson) return `${left} <=> ${this.#asJson(right)}`;
     if (!set.isText) return `${left} <=> ${right}`;
     return `${left} COLLATE ${this.exactCollation} <=> ${right}`;
   }
@@ -197,6 +204,11 @@ export class MysqlWriter extends SqlWriter {
   /** A json attribute's value in a condition is read as JSON: MySQL compares JSON text as a string. */
   override expr(expr: Expr, out: Out): string {
     const written = super.expr(expr, out);
-    return expr.kind === "param" && expr.isJson === true ? `CAST(${written} AS JSON)` : written;
+    return expr.kind === "param" && expr.isJson === true ? this.#asJson(written) : written;
+  }
+
+  /** `written`, JSON text, as JSON, unless JSON compares as its text. */
+  #asJson(written: string): string {
+    return this.isJsonText ? written : `CAST(${written} AS JSON)`;
   }
 }

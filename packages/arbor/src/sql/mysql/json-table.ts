@@ -32,9 +32,16 @@ const columnTypes: Record<AttributeType, string> = {
 export const jsonColumn = (name: string, storedType: AttributeType, path: string) =>
   `${name} ${columnTypes[storedType]} PATH '${path}' ERROR ON ERROR`;
 
-/** A list's JSON_TABLE column: as `jsonColumn`, but JSON read as JSON, to compare with a JSON column. */
-export const listColumn = (name: string, storedType: AttributeType, path: string) =>
-  storedType === "json"
+/**
+ * A list's JSON_TABLE column: as `jsonColumn`, but JSON read as JSON, to compare with a JSON
+ * column, unless the database compares JSON as its text.
+ */
+export const listColumn = (
+  name: string,
+  storedType: AttributeType,
+  { path, isJsonText }: { path: string; isJsonText: boolean },
+) =>
+  storedType === "json" && !isJsonText
     ? `${name} JSON PATH '${path}' ERROR ON ERROR`
     : jsonColumn(name, storedType, path);
 
@@ -54,10 +61,10 @@ export const mysqlDatetimeText: DatetimeText = "zonelessUtc";
 
 /**
  * A list's cells as its JSON value holds them: bytes as hex, datetimes as zoneless UTC text, and
- * JSON as itself, so its JSON column compares as JSON.
+ * JSON as itself, so its JSON column compares as JSON, or as its text where JSON is compared so.
  */
-export function listCells({ cells, storedType }: ValueList): unknown[] {
-  if (storedType === "json") {
+export function listCells({ cells, storedType }: ValueList, isJsonText: boolean): unknown[] {
+  if (storedType === "json" && !isJsonText) {
     return cells.map((cell) => (typeof cell === "string" ? JSON.parse(cell) : cell));
   }
   if (storedType === "binary") {
