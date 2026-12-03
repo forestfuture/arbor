@@ -4,6 +4,7 @@ import type { CliAdapter } from "@forestfuture/arbor/cli";
 import { readDatabases } from "./config.ts";
 import { init } from "./init.ts";
 import { migrate } from "./migrate.ts";
+import { migration } from "./migration.ts";
 import { readLocalSchema } from "./schema.ts";
 import { remoteTarget } from "./targets.ts";
 
@@ -16,7 +17,7 @@ export const cli: CliAdapter = {
   init,
   databases: readDatabases,
   readSchema: readLocalSchema,
-  migration: () => ({ ok: false, error: notYet }),
+  migration,
   remote: (chosen) => remoteTarget(chosen),
   // Ignored wherever node_modules is, with no line of its own in .gitignore.
   stateFolder: ({ configFile }) => join(dirname(configFile), "node_modules/.cache/arbor"),

@@ -1,0 +1,173 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PassThrough } from "node:stream";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vite-plus/test";
+import { runGenerate } from "../../../packages/arbor/cli/generate/command.ts";
+import { runMigrate } from "../../../packages/arbor/cli/migrate/command.ts";
+import { openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
+import { writeMysqlProject } from "../../support/mysql-project.ts";
+import { scratchDirs } from "../../support/scratch.ts";
+
+const scratch = scratchDirs();
+
+/** Runs a generator (`g model …` or `g migration …`), collecting what it prints. */
+async function generate(cwd: string, args: string[], options: { integerId?: boolean } = {}) {
+  const [kind, name, ...columns] = args as ["model" | "migration", string, ...string[]];
+  const output: string[] = [];
+  const code = await runGenerate({ cwd, kind, name, columns, ...options }, (line) =>
+    output.push(line),
+  );
+  return { code, output: output.join("\n") };
+}
+
+/** Applies the project's pending migrations, which writes its schema, or throws what it printed. */
+async function migrate(cwd: string): Promise<void> {
+  const said: string[] = [];
+  const output = new PassThrough();
+  output.on("data", (chunk: Buffer) => said.push(chunk.toString()));
+  const io = { input: new PassThrough(), output, terminal: false };
+  const code = await runMigrate({ cwd }, (line) => said.push(`${line}\n`), io);
+  if (code !== 0) throw new Error(said.join(""));
+}
+
+const read = (cwd: string, path: string) => readFileSync(join(cwd, path), "utf8");
+
+// `g model` and `g migration` on a /mysql project (#700).
+describe("the generators, on /mysql", () => {
+  let database: MysqlDatabase;
+  beforeAll(async () => {
+    database = await openMysqlDatabase([]);
+  });
+  afterAll(() => database.dispose());
+  // Migrations are named for the UTC second they're written in, so the clock is set.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-08T09:05:03Z"));
+  });
+  afterEach(async () => {
+    vi.useRealTimers();
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 0");
+    const [rows] = await database.pool.query(
+      "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()",
+    );
+    for (const { name } of rows as { name: string }[]) {
+      await database.pool.query(`DROP TABLE IF EXISTS \`${name}\``);
+    }
+    await database.pool.query("SET FOREIGN_KEY_CHECKS = 1");
+  });
+
+  const project = () =>
+    writeMysqlProject(scratch("mysql-generate-", true), { DB: { url: database.url } });
+
+  test("g model writes MySQL's migration, with a key made in code, which arbor migrate applies", async () => {
+    const cwd = project();
+
+    const { code, output } = await generate(cwd, [
+      "model",
+      "Product",
+      "name:string!",
+      "price:decimal",
+      "order:integer",
+      "tags:json",
+    ]);
+
+    expect([code, output.split("\n")[0]]).toEqual([
+      0,
+      "Wrote migrations/20261108090503_create_products.sql",
+    ]);
+    expect(read(cwd, "migrations/20261108090503_create_products.sql")).toBe(
+      [
+        "CREATE TABLE `products` (",
+        "  `id` CHAR(36) PRIMARY KEY,",
+        "  `name` VARCHAR(255) NOT NULL,",
+        "  `price` DECIMAL(65, 30),",
+        "  `order` BIGINT,",
+        "  `tags` JSON,",
+        "  `created_at` DATETIME(6) NOT NULL,",
+        "  `updated_at` DATETIME(6) NOT NULL",
+        ") DEFAULT CHARSET=utf8mb4;",
+        "",
+      ].join("\n"),
+    );
+    await migrate(cwd);
+    const schema = read(cwd, "src/db/schema.ts");
+    expect(schema).toContain('id: { type: "string", null: false, generateId: true },');
+    expect(schema).toContain('price: { type: "decimal", precision: 65, scale: 30 },');
+    expect(schema).toContain('order: "integer",');
+    expect(schema).toContain('tags: "json",');
+  });
+
+  test("--id integer gives the table a key MySQL makes", async () => {
+    const cwd = project();
+
+    await generate(cwd, ["model", "Order", "total:integer"], { integerId: true });
+
+    expect(read(cwd, "migrations/20261108090503_create_orders.sql")).toContain(
+      "  `id` BIGINT AUTO_INCREMENT PRIMARY KEY,\n",
+    );
+    await migrate(cwd);
+    expect(read(cwd, "src/db/schema.ts")).toContain('id: { type: "integer", null: false },');
+  });
+
+  test("a reference takes its table's key type, with a foreign key the database keeps", async () => {
+    const cwd = project();
+    await generate(cwd, ["model", "Order", "total:integer"], { integerId: true });
+    await generate(cwd, ["model", "Customer"]);
+    await migrate(cwd);
+
+    await generate(cwd, ["model", "LineItem", "order:references", "customer:references"]);
+
+    const written = read(cwd, "migrations/20261108090505_create_line_items.sql");
+    expect(written).toContain(
+      "  `order_id` BIGINT NOT NULL,\n  `customer_id` CHAR(36) NOT NULL,\n",
+    );
+    expect(written).toContain(
+      "  CONSTRAINT `fk_line_items_order_id` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`),\n",
+    );
+    await migrate(cwd);
+    const [keys] = await database.pool.query(
+      `SELECT COLUMN_NAME AS name FROM information_schema.KEY_COLUMN_USAGE
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'line_items'
+         AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY COLUMN_NAME`,
+    );
+    expect(keys).toEqual([{ name: "customer_id" }, { name: "order_id" }]);
+  });
+
+  test("g migration adds and removes a reference, its foreign key with it", async () => {
+    const cwd = project();
+    await generate(cwd, ["model", "Customer"]);
+    await generate(cwd, ["model", "Invoice"]);
+    await migrate(cwd);
+
+    await generate(cwd, ["migration", "AddCustomerToInvoices", "customer:references"]);
+    await migrate(cwd);
+    await generate(cwd, ["migration", "RemoveCustomerFromInvoices", "customer:references"]);
+
+    expect(read(cwd, "migrations/20261108090506_remove_customer_from_invoices.sql")).toMatch(
+      /^ALTER TABLE `invoices` DROP FOREIGN KEY `fk_invoices_customer_id`;\n/,
+    );
+    await migrate(cwd);
+    expect(read(cwd, "src/db/schema.ts")).not.toContain("customerId");
+  });
+
+  test("adding a NOT NULL column without a default is refused", async () => {
+    const cwd = project();
+    await generate(cwd, ["model", "Product"]);
+
+    const { code, output } = await generate(cwd, ["migration", "AddSkuToProducts", "sku:string!"]);
+
+    expect([code, output]).toEqual([
+      1,
+      "products.sku: MySQL fills a table's rows with an empty value for a NOT NULL column added without a default; give one (sku:string!=…) or leave out the !\nWrote nothing",
+    ]);
+  });
+});
