@@ -1,4 +1,4 @@
-// What `arbor init` writes on Postgres: each Hyperdrive binding the Wrangler config beside the file declares, with its local database, or else `DATABASE_URL` (#301).
+// What `arbor init` writes on Postgres: each Hyperdrive binding the Wrangler config beside the file declares, with its local database, but a MySQL one (#700), or else `DATABASE_URL` (#301).
 import { basename } from "node:path";
 import type { InitResult } from "@forestfuture/arbor/cli";
 import { hyperdriveIn, type Hyperdrive } from "./wrangler.ts";
@@ -19,6 +19,13 @@ function guessed(dir: string, binding: string, why = "") {
   return { entry: { url }, note };
 }
 
+/** The scheme that makes a Hyperdrive binding MySQL's, which the /mysql plugin claims. */
+const mysqlScheme = /^mysql:\/\//i;
+
+/** Whether a binding is Postgres's: any but one whose local connection string is `mysql://`. */
+const isPostgres = ({ localConnectionString }: Hyperdrive) =>
+  typeof localConnectionString !== "string" || !mysqlScheme.test(localConnectionString);
+
 /** A Hyperdrive binding's entry: its local connection string as the `url`, or a guess, noted. */
 function entryOf(
   dir: string,
@@ -38,8 +45,9 @@ function entryOf(
 export function init(dir: string, named: boolean): InitResult {
   const found = hyperdriveIn(dir);
   if (typeof found === "string") return found;
-  if (found !== undefined && found.bindings.length > 0) {
-    const made = found.bindings.map(
+  const bindings = found?.bindings.filter(isPostgres) ?? [];
+  if (found !== undefined && bindings.length > 0) {
+    const made = bindings.map(
       (binding) => [binding.binding, entryOf(dir, found.file, binding)] as const,
     );
     return {

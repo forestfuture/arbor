@@ -2,6 +2,7 @@
 import { dirname, join } from "node:path";
 import type { CliAdapter } from "@forestfuture/arbor/cli";
 import { readDatabases } from "./config.ts";
+import { init } from "./init.ts";
 import { remoteTarget } from "./targets.ts";
 
 /** What the plugin doesn't do yet. */
@@ -10,7 +11,7 @@ const notYet = "arbor's /mysql plugin can't do this yet";
 /** MySQL and MariaDB, as the command line sees them: `arbor.jsonc`'s databases, and mysql2. */
 export const cli: CliAdapter = {
   name: "mysql",
-  init: () => undefined,
+  init,
   databases: readDatabases,
   readSchema: async () => ({ ok: false, errors: [notYet] }),
   migration: () => ({ ok: false, error: notYet }),
