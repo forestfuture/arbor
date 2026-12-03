@@ -35,8 +35,9 @@ async function queried(connection: Queryable, sql: string, values: unknown[] = [
 
 /** A statement's result, from MySQL's rows or its write's header. */
 function resultOf(result: QueryResult): StatementResult {
+  // A read's rows, or the rows a write returned with MariaDB's RETURNING, one for each it wrote.
   if (Array.isArray(result)) {
-    return { rows: result, rowsAffected: 0, meta: { rowCount: result.length } };
+    return { rows: result, rowsAffected: result.length, meta: { rowCount: result.length } };
   }
   const { affectedRows, insertId } = result;
   const meta: MySQLMeta = { rowCount: affectedRows, insertId };

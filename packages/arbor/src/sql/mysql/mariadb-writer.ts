@@ -1,5 +1,6 @@
 // MariaDB's SQL (#698): MySQL's, with what MariaDB writes its own way.
 import type { AttributeType } from "../../metadata.ts";
+import type { Insert } from "../tree.ts";
 import { MysqlWriter } from "./mysql-writer.ts";
 
 /** Writes MariaDB's SQL. */
@@ -9,6 +10,14 @@ export class MariadbWriter extends MysqlWriter {
 
   /** MariaDB's JSON is LONGTEXT in a binary collation, compared as the text it holds. */
   override readonly isJsonText: boolean = true;
+
+  /**
+   * A plain insert returns its rows with RETURNING, which MariaDB has for INSERT and DELETE; an
+   * upsert's rows are read back, as MariaDB's ON DUPLICATE KEY UPDATE returns no row it updated.
+   */
+  override isReturning(insert: Insert): boolean {
+    return insert.conflict === undefined;
+  }
 
   /**
    * Text unquoted, but a JSON null kept NULL: MariaDB unquotes it as the text `null`. The JSON text

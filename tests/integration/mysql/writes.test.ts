@@ -1,7 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../../packages/arbor/src/index.ts";
 import { connect } from "../../../packages/arbor/src/adapters/mysql/index.ts";
-import { openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
+import { integrationServer, openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
+
+/** Whether the server is MySQL's: MariaDB returns a plain insert's rows with RETURNING (#698). */
+const isMysql = integrationServer() === "MYSQL_URL";
 
 const fixture = new URL("../../fixtures/mysql/fixture.sql", import.meta.url);
 
@@ -66,21 +69,26 @@ describe("the MySQL adapter's writes", () => {
     ]);
   });
 
-  test("a bulk insert whose keys MySQL generates returns no rows when returning is left out", async () => {
-    const users = connect(database.url).model(User);
+  test.runIf(isMysql)(
+    "a bulk insert whose keys MySQL generates returns no rows when returning is left out",
+    async () => {
+      const users = connect(database.url).model(User);
 
-    const result = await users.insertAll([
-      { email: "jane@example.com" },
-      { email: "sam@example.com" },
-    ]);
+      const result = await users.insertAll([
+        { email: "jane@example.com" },
+        { email: "sam@example.com" },
+      ]);
 
-    expect([result.rows, result.rowsAffected]).toEqual([[], 2]);
-  });
+      expect([result.rows, result.rowsAffected]).toEqual([[], 2]);
+    },
+  );
 
-  test.each([
-    ["inserts", {}],
-    ["skips duplicates", { onDuplicate: "skip" as const }],
-  ])(
+  const refusingBulkInserts: [string, { onDuplicate?: "skip" }][] = [
+    ["skips duplicates", { onDuplicate: "skip" }],
+  ];
+  if (isMysql) refusingBulkInserts.unshift(["inserts", {}]);
+
+  test.each(refusingBulkInserts)(
     "a bulk insert whose keys MySQL generates and that %s refuses a returning, writing nothing",
     async (_, options) => {
       const users = connect(database.url).model(User);

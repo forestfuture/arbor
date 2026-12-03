@@ -6,6 +6,7 @@ import type {
   Expr,
   GuardedWrite,
   InList,
+  Insert,
   JsonRows,
   Limited,
   LinkedKey,
@@ -58,20 +59,30 @@ export class MysqlWriter extends SqlWriter {
     return `\`${name.replaceAll("`", "``")}\``;
   }
 
-  /** `tree` as SQL, and how its rows are read back when it returns any (ADR-0026). */
+  /** `tree` as SQL, and how its rows are read back when it returns any it can't return itself (ADR-0026). */
   override write(tree: SqlTree): Written {
     const written = super.write(tree);
     const readBack =
       tree.kind === "insert"
-        ? insertReadBack(this, tree)
+        ? this.isReturning(tree)
+          ? undefined
+          : insertReadBack(this, tree)
         : tree.kind === "update"
           ? updateReadBack(this, tree)
           : undefined;
     return readBack === undefined ? written : { ...written, readBack };
   }
 
+  /** Whether `insert` returns its rows itself: MySQL has no RETURNING, so its rows are read back. */
+  isReturning(_insert: Insert): boolean {
+    return false;
+  }
+
   override statement(tree: SqlTree, out: Out): string {
-    if (tree.kind === "insert") return writeMysqlInsert(this, tree, out);
+    if (tree.kind === "insert") {
+      const returned = this.isReturning(tree) ? this.#returningClause(tree.returning) : "";
+      return `${writeMysqlInsert(this, tree, out)}${returned}`;
+    }
     this.#isWriting = tree.kind === "update" || tree.kind === "delete";
     try {
       return super.statement(tree, out);
@@ -83,6 +94,11 @@ export class MysqlWriter extends SqlWriter {
   /** MySQL has no RETURNING: a write's rows are read back instead. */
   override returning(): string {
     return "";
+  }
+
+  /** The RETURNING clause of an insert that returns its rows itself. */
+  #returningClause(returning: Insert["returning"]): string {
+    return super.returning(returning);
   }
 
   /**
