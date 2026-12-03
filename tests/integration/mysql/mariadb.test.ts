@@ -49,6 +49,21 @@ describe.runIf(integrationServer() === "MARIADB_URL")("the MySQL adapter on Mari
     expect(matching.toSql().sql).toBe(sent[0]);
   });
 
+  test("a bulk insert returns the keys MariaDB generates, with RETURNING, in one statement", async () => {
+    const statements: string[] = [];
+    const db = connect(database.url, { onQuery: ({ sql }) => void statements.push(sql) });
+
+    const result = await db
+      .model(User)
+      .insertAll([{ email: "jane@example.com" }, { email: "sam@example.com" }], {
+        returning: ["id", "email"],
+      });
+
+    const [rows] = await database.pool.query("SELECT id, email FROM users ORDER BY id");
+    expect(result.rows).toEqual(rows);
+    expect([result.rowsAffected, statements.length]).toEqual([2, 1]);
+  });
+
   // Guard: MariaDB takes the derived table's columns in INSERT … SELECT … ON DUPLICATE KEY
   // UPDATE, so a bulk upsert is one statement there too, not a VALUES list in groups.
   test("a bulk upsert updates clashing rows and inserts the rest, in one statement", async () => {

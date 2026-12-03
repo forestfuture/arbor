@@ -204,7 +204,7 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "generated-bulk-keys",
-    adapters: ["mysql", "mariadb"],
+    adapters: ["mysql"],
     reason:
       "MySQL has no RETURNING, and the AUTO_INCREMENT keys of a multi-row insert aren't sure to " +
       "be consecutive, so a bulk insert whose keys the database generates returns no rows when " +
