@@ -26,11 +26,17 @@ function lineEnd(sql: string, index: number): number {
 const isDashComment = (sql: string, index: number) =>
   sql.startsWith("--", index) && /^(?:\s|$)/.test(sql.slice(index + 2, index + 3));
 
-/** Where the quoted text or comment starting at `index` ends, or `index` when none starts there. */
+/**
+ * Where the quoted text or comment starting at `index` ends, or `index` when none starts there; for
+ * an executable comment, where its opening ends.
+ */
 export function skippedEnd(sql: string, index: number): number {
   const char = sql[index];
   if (char === "'" || char === '"' || char === "`") return quoteEnd(sql, index);
   if (char === "#" || isDashComment(sql, index)) return lineEnd(sql, index);
+  // An executable comment (`/*!50003 CREATE*/`) is code the server runs: only its opening is skipped.
+  const executable = /^\/\*!\d*/.exec(sql.slice(index, index + 9));
+  if (executable !== null) return index + executable[0].length;
   if (sql.startsWith("/*", index)) {
     const end = sql.indexOf("*/", index + 2);
     return end < 0 ? sql.length : end + 2;
