@@ -6,7 +6,7 @@ import { cli } from "../../../packages/arbor/cli/adapters/sqlite/plugin.ts";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 import { writeSqliteProject, type SqliteDatabases } from "../../support/sqlite-project.ts";
-import { onRuntime } from "../../support/sqlite.ts";
+import { withProcessVersions } from "../../support/sqlite.ts";
 
 const scratch = scratchDirs();
 
@@ -214,13 +214,13 @@ describe("the /sqlite plugin", () => {
   test.each(["22.22.0", "24.15.0", "25.9.0", "26.0.0"])(
     "refuses Node %s, which has node:sqlite but reads text short",
     (node) => {
-      expect(onRuntime({ node }, () => cli.unsupported?.())).toBe(
+      expect(withProcessVersions({ node }, () => cli.unsupported?.())).toBe(
         `The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite (this is Node ${node})`,
       );
     },
   );
 
   test.each(["24.16.0", "26.1.0", "27.0.0"])("runs on Node %s", (node) => {
-    expect(onRuntime({ node }, () => cli.unsupported?.())).toBeUndefined();
+    expect(withProcessVersions({ node }, () => cli.unsupported?.())).toBeUndefined();
   });
 });

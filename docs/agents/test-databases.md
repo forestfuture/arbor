@@ -19,7 +19,7 @@ A project that needs a server runs only when its variable names one. When it's l
 conformance:pg left out: set DATABASE_URL to a Postgres server's connection string to run it.
 ```
 
-A run filtered with `--project` to other projects prints nothing. CI sets every variable, so CI never leaves a project out. A local pass with these lines didn't touch that database, and `vp run coverage` (so `vp run validate`) falls short of the branch-coverage floor without Postgres. The server-gated projects are listed in `vite.config.ts`, and `tests/support/left-out-projects.ts` prints the lines.
+A run filtered with `--project` to other projects prints nothing. A run filtered to a left-out project prints its line, then ends with Vitest's `No test files found`. CI's test shards set `DATABASE_URL`, so the Postgres projects always run there. A local pass with these lines didn't touch that database, and `vp run coverage` (so `vp run validate`) falls short of the branch-coverage floor without Postgres. The server-gated projects are listed in `vite.config.ts`, and `tests/support/left-out-projects.ts` prints the lines.
 
 ## Postgres
 

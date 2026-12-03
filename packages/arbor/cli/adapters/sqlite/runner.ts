@@ -7,11 +7,7 @@ import { openFile, queryOn } from "./connection.ts";
 
 /** Ends a transaction that failed; one SQLite already ended on its own has nothing to roll back. */
 function rollBack(database: DatabaseSync): void {
-  try {
-    database.exec("ROLLBACK");
-  } catch {
-    // No transaction was open: node:sqlite before 22.16 can't say so up front.
-  }
+  if (database.isTransaction) database.exec("ROLLBACK");
 }
 
 /**

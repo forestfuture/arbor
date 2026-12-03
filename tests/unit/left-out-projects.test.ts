@@ -33,9 +33,15 @@ describe("database projects that need a server", () => {
     expect(names).toEqual(["conformance:pg", "integration:pg"]);
   });
 
-  test("are left out when their variable is unset or empty", () => {
-    expect(whenSet(postgres, {})).toEqual([]);
-    expect(whenSet(postgres, { DATABASE_URL: "" })).toEqual([]);
+  // So a run filtered to one still starts, and prints why it ran nothing.
+  test("are left out when their variable is unset or empty, each name kept with no test files", () => {
+    const placeholders = [
+      { test: { name: "conformance:pg", include: [] } },
+      { test: { name: "integration:pg", include: [] } },
+    ];
+
+    expect(whenSet(postgres, {})).toEqual(placeholders);
+    expect(whenSet(postgres, { DATABASE_URL: "" })).toEqual(placeholders);
   });
 
   test("a left-out project gets one line naming it and the variable that turns it on", () => {

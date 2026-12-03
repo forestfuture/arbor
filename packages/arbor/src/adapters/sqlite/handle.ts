@@ -1,4 +1,4 @@
-// An open SQLite database, as the /sqlite entry uses one: the small interface both drivers fill, how the library opens a file with node:sqlite, and the path a database is matched by.
+// An open SQLite database, as the /sqlite entry uses one: the small interface both drivers fill, the Node.js and SQLite versions it runs on, how the library opens a file with node:sqlite, and the path a database is matched by.
 import { ArborError } from "@forestfuture/arbor";
 
 /** A prepared statement: its rows, read with integers in full, or its run. */
@@ -60,7 +60,9 @@ export function builtin<T>(id: string): T {
   const process = (globalThis as { process?: { getBuiltinModule?(id: string): unknown } }).process;
   const loaded = process?.getBuiltinModule?.(id) as T | undefined;
   if (loaded === undefined) {
-    throw new ArborError(`The /sqlite entry needs ${id}, from Node.js 24.16 or later, or Bun`);
+    throw new ArborError(
+      `The /sqlite entry needs ${id}, from Node.js 24.16 or later (26.1 on Node 26), or Bun`,
+    );
   }
   return loaded;
 }
