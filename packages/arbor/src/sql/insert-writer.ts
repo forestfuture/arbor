@@ -1,6 +1,6 @@
 // An insert's SQL, written from its tree: its rows, what a clash does (skip it, or update the clashing row, #36, #451) and what it returns.
 import type { Out, SqlWriter } from "./sql-writer.ts";
-import type { Insert, UpdateConflict } from "./tree.ts";
+import type { Insert, OwnedColumn, UpdateConflict } from "./tree.ts";
 
 /** `insert` as SQL, the values it binds added to `out` in their placeholders' order. */
 export function writeInsert(writer: SqlWriter, insert: Insert, out: Out): string {
@@ -61,11 +61,11 @@ function writeTouch(
 /** ` WHERE "t"."a" = excluded."a" AND …`: the clashing row already has the new row's values. */
 function writeOwnedBy(
   writer: SqlWriter,
-  { table, ownedBy }: { table: string; ownedBy: readonly string[] },
+  { table, ownedBy }: { table: string; ownedBy: readonly OwnedColumn[] },
   out: Out,
 ): string {
   if (ownedBy.length === 0) return "";
-  const same = ownedBy.map((column) => {
+  const same = ownedBy.map(({ column }) => {
     const clashing = writer.expr({ kind: "column", table, column }, out);
     return `${clashing} = ${writer.expr({ kind: "incoming", column }, out)}`;
   });

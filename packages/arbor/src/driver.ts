@@ -1,5 +1,6 @@
-// What a database's driver does for the core: sends statements, and returns their rows, how many rows they changed, and the database's own detail.
+// What a database's driver does for the core: sends statements, and returns their rows, how many rows they changed, and the database's own detail; and the rows a write's read-back reads, in its transaction.
 import type { CompiledSql } from "./compiler.ts";
+import type { Written } from "./sql/sql-writer.ts";
 
 /** One statement's result, the same on every database. */
 export interface StatementResult {
@@ -11,6 +12,11 @@ export interface StatementResult {
   durationMs?: number | undefined;
   /** The database's own detail about it, for `onQuery` (D1's `meta`). */
   meta?: unknown;
+  /**
+   * The key the database generated for the row it inserted, where it reports one (MySQL's insert
+   * id): what a write's `readBack` reads its row by.
+   */
+  insertId?: number | bigint;
 }
 
 /**
@@ -38,4 +44,28 @@ export interface Driver<Scope = unknown> {
    * finish. `withDatabase` waits for it, so it shouldn't wait for them.
    */
   closeScope?(scope: Scope): Promise<void>;
+}
+
+/**
+ * Sends a write batch's statements in order through `send`, inside the transaction its driver
+ * holds: after a statement whose rows its database can't return, the read its `readBack` makes
+ * from its result, whose rows become the statement's (ADR-0026). Resolves to each one's result.
+ */
+export async function sendWithReadBacks<Statement extends Written>(
+  statements: readonly Statement[],
+  send: (statement: Statement | Written) => Promise<StatementResult>,
+): Promise<StatementResult[]> {
+  const results: StatementResult[] = [];
+  for (const statement of statements) {
+    const result = await send(statement);
+    const { readBack } = statement;
+    if (readBack === undefined) {
+      results.push(result);
+      continue;
+    }
+    const read = readBack(result);
+    const rows = "sql" in read ? (await send(read)).rows : read.rows;
+    results.push({ ...result, rows });
+  }
+  return results;
 }

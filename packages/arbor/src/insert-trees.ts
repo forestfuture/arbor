@@ -40,6 +40,8 @@ export interface BulkInsert {
   rows: readonly (readonly unknown[])[];
   conflict?: Conflict | undefined;
   returning: readonly string[];
+  /** Whether `returning` is the default, as none was asked for (#697). */
+  isReturningDefault?: boolean | undefined;
 }
 
 /**
@@ -67,6 +69,7 @@ export function compileInsert(
   const tree: Tree.Insert = {
     kind: "insert",
     table: model.table,
+    key: keyColumn(model),
     columns: attributes.map(({ column }) => column),
     rows,
     ...returned,
@@ -82,26 +85,37 @@ export function compileInsert(
  * pass it binds each of its values apart, as `compileInsert` does (#392).
  */
 export function compileInsertRows(
-  { maxValueBytes }: Adapter,
+  { maxValueBytes, datetimeText }: Adapter,
   model: ModelClass<Model>,
-  { names, rows, conflict, returning }: BulkInsert,
+  { names, rows, conflict, returning, isReturningDefault = false }: BulkInsert,
 ): CompiledTree[] {
   const attributes = names.map((name) => attributeFor(model, name));
   const base = {
     kind: "insert" as const,
     table: model.table,
+    key: keyColumn(model),
     columns: attributes.map(({ column }) => column),
     ...(conflict === undefined ? {} : { conflict: conflictOf(model, conflict) }),
-    ...returningOf(model, returning),
+    ...returningOf(model, returning, isReturningDefault),
   };
-  return rowGroups(model, names, rows, maxValueBytes).map((group) => {
+  const form = { maxBytes: maxValueBytes, datetimeText };
+  return rowGroups(model, names, rows, form).map((group) => {
     const groupRows: Tree.Rows =
       group.kind === "json"
-        ? { kind: "jsonRows", json: param(group.value), cells: attributes.map(cellType) }
+        ? {
+            kind: "jsonRows",
+            json: param(group.value),
+            cells: attributes.map(cellType),
+            storedTypes: attributes.map(({ storedType }) => storedType),
+            count: group.count,
+          }
         : { kind: "values", values: boundRow(attributes, group.row) };
     return { tree: { ...base, rows: groupRows }, model };
   });
 }
+
+/** The column of `model`'s primary key. */
+const keyColumn = (model: ModelClass<Model>) => attributeFor(model, model.primaryKey).column;
 
 /** Each of `values`, stored as its attribute's column holds it, bound as itself. */
 function boundRow(attributes: readonly Attribute[], values: readonly unknown[]): Tree.Param[] {
@@ -126,14 +140,19 @@ function cellType({ isBinary, isJson }: Attribute): Tree.CellType {
 function returningOf(
   model: ModelClass<Model>,
   returning: readonly string[] | undefined,
+  isDefault = returning === undefined,
 ): { returning?: Tree.Returning } {
   if (returning?.length === 0) return {};
-  if (returning === undefined && !isIgnoringColumns(model)) return { returning: { kind: "row" } };
+  if (returning === undefined && !isIgnoringColumns(model)) {
+    return { returning: { kind: "row", isDefault: true } };
+  }
   const names =
     returning ??
     [...model.attributeDefinitions].filter(([, { virtual }]) => !virtual).map(([name]) => name);
   const columns = names.map((name) => attributeFor(model, name).column);
-  return { returning: { kind: "columns", columns } };
+  return {
+    returning: { kind: "columns", columns, ...(isDefault && { isDefault: true }) },
+  };
 }
 
 /**
@@ -146,13 +165,21 @@ function conflictOf(model: ModelClass<Model>, conflict: Conflict): Tree.Conflict
   return {
     kind: "update",
     target: conflict.uniqueBy.map(column),
-    sets: setsOf(conflict).map((set) => ({
-      column: column(set.name),
-      value: setValue(model, set),
-      isJson: attributeFor(model, set.name).isJson,
-    })),
+    sets: setsOf(conflict).map((set) => {
+      const attribute = attributeFor(model, set.name);
+      const { isJson, storedType } = attribute;
+      return {
+        column: attribute.column,
+        value: setValue(model, set),
+        isJson,
+        isText: storedType === "string",
+      };
+    }),
     ...(conflict.touch === undefined ? {} : { touch: column(conflict.touch) }),
-    ownedBy: conflict.ownedBy.map(column),
+    ownedBy: conflict.ownedBy.map((name) => {
+      const { column, storedType } = attributeFor(model, name);
+      return { column, isText: storedType === "string" };
+    }),
   };
 }
 

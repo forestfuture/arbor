@@ -3,18 +3,25 @@ export type { Adapter, ConstraintFailure, SchemaAdapter } from "./adapter.ts";
 export type { Attribute } from "./attribute.ts";
 export { hexOf } from "./binary-values.ts";
 export type { CompiledSql } from "./compiler.ts";
+export { MysqlWriter } from "./sql/mysql/mysql-writer.ts";
 export { PostgresWriter } from "./sql/postgres/postgres-writer.ts";
-export { type Out, type RowsSource, SqlWriter, type Written } from "./sql/sql-writer.ts";
+export {
+  type Out,
+  type ReadBack,
+  type RowsSource,
+  SqlWriter,
+  type Written,
+} from "./sql/sql-writer.ts";
 export { sqliteConstraintFailure, sqliteMissingTable } from "./sql/sqlite/error-reader.ts";
 export { SqliteWriter } from "./sql/sqlite/sqlite-writer.ts";
 export type * as Tree from "./sql/tree.ts";
 export { AnyDatabase, databaseExecutor } from "./database.ts";
-export type { Driver, StatementResult } from "./driver.ts";
+export { type Driver, sendWithReadBacks, type StatementResult } from "./driver.ts";
 export {
   type CacheOptions,
   DatabaseExecutor,
   type QueryEvent,
   type QueryListener,
 } from "./executor.ts";
-export { boundValue } from "./filtering.ts";
+export { boundValue, boundValueAs } from "./filtering.ts";
 export { type BindingPlace, DatabaseLookup } from "./database-lookup.ts";

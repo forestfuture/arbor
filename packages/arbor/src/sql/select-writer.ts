@@ -111,9 +111,7 @@ function writeJoin(writer: SqlWriter, join: Join, out: Out): string {
 
 /** An order's term: a fragment as it's written, or a value and its direction. */
 function writeOrderTerm(writer: SqlWriter, term: OrderTerm, out: Out): string {
-  if (term.kind === "raw") return writer.expr(term, out);
-  const nulls = term.nulls === undefined ? "" : ` NULLS ${term.nulls.toUpperCase()}`;
-  return `${writer.expr(term.value, out)} ${term.direction.toUpperCase()}${nulls}`;
+  return term.kind === "raw" ? writer.expr(term, out) : writer.ordered(term, out);
 }
 
 /** How each kind of condition is written. */

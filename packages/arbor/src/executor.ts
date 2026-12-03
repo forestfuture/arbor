@@ -55,6 +55,10 @@ function notify(listener: QueryListener | undefined, event: QueryEvent): void {
   }
 }
 
+/** Whether a write needs a transaction of its own: its rows are read back, or its driver checks its guard. */
+const isTransacted = ({ readBack, guardMarker }: CompiledSql) =>
+  readBack !== undefined || guardMarker !== undefined;
+
 /**
  * The concrete database a handle sends to now. Private to this module (#93): callers ask
  * `oneDatabase` (through `jointly` and `pinBefore`) instead, so "is this the same database?" is
@@ -186,7 +190,7 @@ export class DatabaseExecutor implements Executor {
 
   /** Runs one statement for its effect and resolves to its result. */
   async run(query: Compiled): Promise<StatementResult> {
-    return this.#writing(() => this.#one(this.#sendable(query)));
+    return (await this.write([query]))[0]!;
   }
 
   /** Runs reads together and resolves to each one's result. */
@@ -235,8 +239,9 @@ export class DatabaseExecutor implements Executor {
 
   /** `compiled` as SQL: a tree written by its database's writer (ADR-0026). */
   #written(compiled: Compiled): CompiledSql {
-    if (isCompiledSql(compiled)) return compiled;
-    return { ...this.adapter.writer.write(compiled.tree), model: compiled.model };
+    return isCompiledSql(compiled)
+      ? compiled
+      : { ...this.adapter.writer.write(compiled.tree), model: compiled.model };
   }
 
   /** `statements`, sent by `send`, unless there are none. On failure every one is reported. */
@@ -267,11 +272,15 @@ export class DatabaseExecutor implements Executor {
     return results;
   }
 
-  /** Runs statements atomically: one on its own, several all or none. Resolves to each result. */
+  /**
+   * Runs statements atomically: one on its own, several all or none. Resolves to each result. One
+   * whose rows are read back, or whose stale guard its driver checks, is a batch of its own, so
+   * the driver holds a transaction for it (ADR-0026, ADR-0024).
+   */
   async write(statements: readonly Compiled[]): Promise<StatementResult[]> {
     const sent = statements.map((statement) => this.#sendable(statement));
     const [only] = sent;
-    if (sent.length === 1 && only !== undefined) {
+    if (sent.length === 1 && only !== undefined && !isTransacted(only)) {
       return [await this.#writing(() => this.#one(only))];
     }
     return this.#writing(() => this.#together(sent, () => this.#driver.write(sent, this.#scope())));

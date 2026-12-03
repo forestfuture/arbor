@@ -1,4 +1,5 @@
 // Writing a statement's tree as SQL text and its bound values: what every database writes alike, which a family of databases extends with what it writes its own way (ADR-0026).
+import type { StatementResult } from "../driver.ts";
 import { Filtered } from "../filtering.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { quoteIdentifier } from "./quote.ts";
@@ -13,6 +14,7 @@ import type {
   JsonRows,
   Limited,
   LinkedKey,
+  Ordered,
   Picked,
   PlaceInList,
   Predicate,
@@ -27,7 +29,23 @@ import type {
 export interface Written {
   sql: string;
   params: unknown[];
+  /**
+   * How the rows it would return are read, where its database has no `RETURNING` (ADR-0026): sent
+   * after it, inside its transaction.
+   */
+  readBack?: ReadBack;
+  /**
+   * A locked write's marker (#357), where its database checks the stale guard in its driver: when
+   * it changed no row, the batch is rolled back with an error saying the marker (ADR-0024).
+   */
+  guardMarker?: string;
 }
+
+/**
+ * Reads back a write's rows from its result: the read to send after it, in its transaction, or
+ * the rows when its result says them already (a generated key, from its insert id).
+ */
+export type ReadBack = (result: StatementResult) => Written | { rows: Record<string, unknown>[] };
 
 /**
  * What one statement is collecting: the values bound so far, each numbered by its place. A
@@ -207,6 +225,12 @@ export abstract class SqlWriter {
   /** Columns' names, quoted and listed: `"a", "b"`. */
   quotedList(columns: readonly string[]): string {
     return columns.map((column) => this.quote(column)).join(", ");
+  }
+
+  /** A value an order sorts by, its direction, and where its NULLs go when it places them. */
+  ordered({ value, direction, nulls }: Ordered, out: Out): string {
+    const placed = nulls === undefined ? "" : ` NULLS ${nulls.toUpperCase()}`;
+    return `${this.expr(value, out)} ${direction.toUpperCase()}${placed}`;
   }
 
   /** ` LIMIT` and ` OFFSET`, each when it's set. */

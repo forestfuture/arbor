@@ -6,6 +6,7 @@ import { Comparison } from "./comparisons.ts";
 import {
   columnHolds,
   comparisonOf,
+  conditionParam,
   equalityOf,
   storedParam,
   valueListOf,
@@ -32,7 +33,7 @@ import { writeUntypedValue } from "./conversion.ts";
 import { CounterSets } from "./counters.ts";
 import { isMixedType } from "./linked-keys.ts";
 import { boundValue } from "./filtering.ts";
-import type { SqlWriter } from "./sql/sql-writer.ts";
+import type { SqlWriter, Written } from "./sql/sql-writer.ts";
 import type * as Tree from "./sql/tree.ts";
 import {
   type Expr,
@@ -60,9 +61,7 @@ import {
 } from "./query-tables.ts";
 
 /** One SQL statement ready to send, with the Model whose table it reads or writes. */
-export interface CompiledSql {
-  sql: string;
-  params: unknown[];
+export interface CompiledSql extends Written {
   model: ModelClass<Model>;
 }
 
@@ -293,9 +292,9 @@ function fragmentValueOf(value: unknown, source: Source): Expr {
     return { kind: "incoming", column: attributeFor(source.model, value.attribute).column };
   }
   if (value instanceof ColumnValue) {
-    // Normalized as an assigned value is (#354).
+    // Normalized as an assigned value is (#354), and compared as the attribute's values are.
     const attribute = attributeFor(source.model, value.attribute);
-    return param(attribute.boundCell(attribute.storeNormalized(value.assigned)));
+    return conditionParam(attribute, attribute.storeNormalized(value.assigned));
   }
   return param(writeUntypedValue(value));
 }

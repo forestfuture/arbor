@@ -15,6 +15,7 @@ import {
   uncastable,
   writeValue,
 } from "./conversion.ts";
+import { DatetimeCell } from "./datetime-text.ts";
 import { listedNames } from "./enum-values.ts";
 import { castLinked, storedTypeOf } from "./linked-keys.ts";
 import type { OwnersLink } from "./owned-collection.ts";
@@ -323,9 +324,14 @@ export class Attribute {
     for (const cell of cells) params.push(this.boundCell(cell));
   }
 
-  /** A cell as it's bound: hidden from `onQuery` listeners when the attribute is filtered (#83). */
+  /**
+   * A cell as it's bound: a datetime's text marked, for the executor to send in its database's
+   * form (#697), and hidden from `onQuery` listeners when the attribute is filtered (#83).
+   */
   boundCell(cell: unknown): unknown {
-    return this.isFiltered ? new Filtered(cell) : cell;
+    const bound =
+      this.storedType === "datetime" && typeof cell === "string" ? new DatetimeCell(cell) : cell;
+    return this.isFiltered ? new Filtered(bound) : bound;
   }
 
   #orRefuse(cast: unknown, value: unknown, association?: string): unknown {
