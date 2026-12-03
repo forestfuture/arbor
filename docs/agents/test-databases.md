@@ -7,6 +7,7 @@ Every public behavior is tested against a real database. This page says which te
 | `conformance:d1`, `integration:d1`                                       | D1, through Miniflare                           | Always                                                                 |
 | `conformance:sqlite`, `conformance:better-sqlite3`, `integration:sqlite` | A temporary SQLite file                         | Always                                                                 |
 | `conformance:pg`, `integration:pg`                                       | The Postgres server `DATABASE_URL` names        | Only with `DATABASE_URL` set                                           |
+| `conformance:mysql`, `integration:mysql`                                 | The MySQL server `MYSQL_URL` names              | Only with `MYSQL_URL` set                                              |
 | `workerd`                                                                | D1, in workerd, on the packed package           | Only through `vp run test:workerd`                                     |
 | `bun`                                                                    | A SQLite file, under Bun, on the packed package | Only through `vp run test:bun`                                         |
 | `remote`                                                                 | A real remote D1 and Hyperdrive                 | Only through `vp run test:remote` ([remote-smoke.md](remote-smoke.md)) |
@@ -19,7 +20,7 @@ A project that needs a server runs only when its variable names one. When it's l
 conformance:pg left out: set DATABASE_URL to a Postgres server's connection string to run it.
 ```
 
-A run filtered with `--project` to other projects prints nothing. A run filtered to a left-out project prints its line, then ends with Vitest's `No test files found`. CI's test shards set `DATABASE_URL`, so the Postgres projects always run there. A local pass with these lines didn't touch that database, and `vp run coverage` (so `vp run validate`) falls short of the branch-coverage floor without Postgres. The server-gated projects are listed in `vite.config.ts`, and `tests/support/left-out-projects.ts` prints the lines.
+A run filtered with `--project` to other projects prints nothing. A run filtered to a left-out project prints its line, then ends with Vitest's `No test files found`. CI's test shards set `DATABASE_URL` and `MYSQL_URL`, so the Postgres and MySQL projects always run there. A local pass with these lines didn't touch that database, and `vp run coverage` (so `vp run validate`) falls short of the branch-coverage floor without Postgres and MySQL. The server-gated projects are listed in `vite.config.ts`, and `tests/support/left-out-projects.ts` prints the lines.
 
 ## Postgres
 
@@ -31,6 +32,17 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/active_record_test vp t
 ```
 
 CI runs it as a service container in each test shard, pinned by digest in `.github/workflows/ci.yml`.
+
+## MySQL
+
+MySQL 8.4 or later works. Each test file creates a database of its own on the server, named `arbor_` and a random suffix, and drops it when it's done, so `MYSQL_URL` needs a user that can create and drop databases. Its own database is only where the tests connect first:
+
+```sh
+docker run --rm -d -p 3306:3306 -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -e MYSQL_DATABASE=arbor_test mysql:9.7
+MYSQL_URL=mysql://root@127.0.0.1:3306/arbor_test vp test
+```
+
+CI runs MySQL 9.7 as a service container in each test shard, and its `mysql` job runs the two MySQL projects on MySQL 8.4, the oldest the `/mysql` adapter supports. Both are pinned by digest in `.github/workflows/ci.yml`.
 
 ## SQLite on other Node versions
 
