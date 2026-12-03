@@ -55,7 +55,10 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
     let body: Record<string, unknown>;
 
     beforeAll(async () => {
-      database = await openMysqlDatabase([new URL("schema.sql", `file://${fixture}`)], "MYSQL_URL");
+      database = await openMysqlDatabase(
+        [new URL("../fixtures/mysql/products.sql", import.meta.url)],
+        "MYSQL_URL",
+      );
       user = await userWithPassword(database);
       mf = startMiniflare({
         main: bundle(installPacked(scratch, "built-package-mysql-", ["mysql2"])),
