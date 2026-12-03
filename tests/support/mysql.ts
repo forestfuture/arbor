@@ -1,18 +1,36 @@
-// A MySQL database of its own for one of the MySQL adapter's test files, on the server MYSQL_URL names.
+// A MySQL or MariaDB database of its own for one of the MySQL adapter's test files, on the server MYSQL_URL or MARIADB_URL names.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createPool, type Pool } from "mysql2/promise";
 
-/** The server the MySQL projects run against. */
-function serverUrl(): string {
-  const url = process.env["MYSQL_URL"];
-  if (url === undefined) throw new Error("The MySQL projects need MYSQL_URL");
+/** The servers the MySQL projects run against, by the variable that names each. */
+export type MysqlServer = "MYSQL_URL" | "MARIADB_URL";
+
+/**
+ * The server `integration:mysql` runs against: MySQL's when MYSQL_URL names one, and otherwise
+ * MariaDB's, as CI's MariaDB jobs set only MARIADB_URL.
+ */
+export function integrationServer(): MysqlServer {
+  return (process.env["MYSQL_URL"] ?? "") === "" ? "MARIADB_URL" : "MYSQL_URL";
+}
+
+/** The connection string `server` names. */
+export function serverUrl(server: MysqlServer = integrationServer()): string {
+  const url = process.env[server];
+  if (url === undefined || url === "") throw new Error(`This MySQL project needs ${server}`);
   return url;
 }
 
+/**
+ * MySQL's fixture SQL as MariaDB takes it: MariaDB has no `utf8mb4_0900_bin`, and its binary
+ * collation with no padding is `utf8mb4_nopad_bin`.
+ */
+const forMariadb = (sql: string) => sql.replaceAll("utf8mb4_0900_bin", "utf8mb4_nopad_bin");
+
 /** Each statement of a fixture file, split where a line ends one. */
-function statementsOf(file: URL): string[] {
-  return readFileSync(file, "utf8")
+function statementsOf(file: URL, server: MysqlServer): string[] {
+  const sql = readFileSync(file, "utf8");
+  return (server === "MARIADB_URL" ? forMariadb(sql) : sql)
     .split(/;\s*\n/)
     .map((statement) => statement.trim())
     .filter((statement) => statement.replace(/^--.*$/gm, "").trim() !== "");
@@ -26,16 +44,19 @@ export interface MysqlDatabase {
   dispose(): Promise<void>;
 }
 
-/** Creates a database with `schema`'s tables. Dispose in `afterAll`. */
-export async function openMysqlDatabase(schema: readonly URL[]): Promise<MysqlDatabase> {
+/** Creates a database with `schema`'s tables on `server`. Dispose in `afterAll`. */
+export async function openMysqlDatabase(
+  schema: readonly URL[],
+  server: MysqlServer = integrationServer(),
+): Promise<MysqlDatabase> {
   const name = `arbor_${randomUUID().replaceAll("-", "")}`;
-  const admin = createPool({ uri: serverUrl(), connectionLimit: 1 });
+  const admin = createPool({ uri: serverUrl(server), connectionLimit: 1 });
   await admin.query(`CREATE DATABASE ${name} CHARACTER SET utf8mb4`);
-  const url = new URL(serverUrl());
+  const url = new URL(serverUrl(server));
   url.pathname = `/${name}`;
   const pool = createPool({ uri: url.toString() });
   for (const file of schema) {
-    for (const statement of statementsOf(file)) await pool.query(statement);
+    for (const statement of statementsOf(file, server)) await pool.query(statement);
   }
   return {
     url: url.toString(),

@@ -1,0 +1,49 @@
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vite-plus/test";
+import { Model } from "../../../packages/arbor/src/index.ts";
+import { connect } from "../../../packages/arbor/src/adapters/mysql/index.ts";
+import { integrationServer, openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
+
+const fixture = new URL("../../fixtures/mysql/fixture.sql", import.meta.url);
+
+class User extends Model.define({
+  id: { type: "integer", null: false },
+  email: { type: "string", null: false },
+  role: "string",
+}) {
+  static table = "users";
+}
+
+// What the /mysql adapter does on MariaDB alone (#698), when integration:mysql runs on the server
+// MARIADB_URL names.
+describe.runIf(integrationServer() === "MARIADB_URL")("the MySQL adapter on MariaDB", () => {
+  let database: MysqlDatabase;
+
+  beforeAll(async () => {
+    database = await openMysqlDatabase([fixture]);
+  });
+  afterAll(() => database.dispose());
+  afterEach(async () => {
+    await database.pool.query("DELETE FROM users");
+  });
+
+  // Guard: MariaDB takes the derived table's columns in INSERT … SELECT … ON DUPLICATE KEY
+  // UPDATE, so a bulk upsert is one statement there too, not a VALUES list in groups.
+  test("a bulk upsert updates clashing rows and inserts the rest, in one statement", async () => {
+    const statements: string[] = [];
+    const db = connect(database.url, { onQuery: ({ sql }) => void statements.push(sql) });
+    await db.model(User).insertAll([{ id: 1, email: "jane@example.com", role: "reader" }]);
+    statements.length = 0;
+
+    await db.model(User).upsertAll([
+      { id: 1, email: "jane@example.com", role: "admin" },
+      { id: 2, email: "sam@example.com", role: "reader" },
+    ]);
+
+    const [rows] = await database.pool.query("SELECT id, role FROM users ORDER BY id");
+    expect(rows).toEqual([
+      { id: 1, role: "admin" },
+      { id: 2, role: "reader" },
+    ]);
+    expect(statements).toHaveLength(1);
+  });
+});

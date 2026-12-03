@@ -67,6 +67,24 @@ describe("database projects that need a server", () => {
     expect(leftOutLines([postgres], {}, ["!conformance:pg"])).toHaveLength(1);
   });
 
+  // The MySQL adapter's own tests run on either server (#698).
+  test("a group that either of two variables turns on runs when one is set, and its line names both", () => {
+    const either: ServerProjects = {
+      variable: ["MYSQL_URL", "MARIADB_URL"],
+      server: "a MySQL or MariaDB server's connection string",
+      projects: [{ test: { name: "integration:mysql" } }],
+    };
+    const ran = (env: Record<string, string>) =>
+      whenSet(either, env).map((project) => project.test?.include);
+
+    expect(ran({ MARIADB_URL: "mysql://localhost/test" })).toEqual([undefined]);
+    expect(ran({ MYSQL_URL: "mysql://localhost/test" })).toEqual([undefined]);
+    expect(ran({})).toEqual([[]]);
+    expect(leftOutLines([either], {}, [])).toEqual([
+      "integration:mysql left out: set MYSQL_URL or MARIADB_URL to a MySQL or MariaDB server's connection string to run it.",
+    ]);
+  });
+
   test("the notice is printed once a run, though Vitest configures each project", () => {
     const { context, logged } = runFiltered([]);
     const plugin = leftOutNotice([postgres], {});
