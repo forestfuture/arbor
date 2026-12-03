@@ -14,6 +14,7 @@ export { byName, byVersion, type Migration } from "./project/migrations.ts";
 export { blanked, ownTransactions } from "./project/transaction-control.ts";
 export { appliedFiles, versionsOf } from "./project/versions.ts";
 export { configFileName, parseJsonc } from "./project/config-file.ts";
+export { connectionString } from "./project/connection-strings.ts";
 export { attributeName, exportName, listed } from "./project/names.ts";
 export { castDefault, isCastDefaultType, type CastDefaultType } from "./schema/cast-default.ts";
 export { withDigits } from "./schema/decimal-digits.ts";

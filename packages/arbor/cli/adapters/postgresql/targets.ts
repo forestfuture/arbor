@@ -1,7 +1,7 @@
 // Which database a command reaches: the entry's url, or with `--remote` its remoteUrl, named for a person by its database and host.
 import { basename } from "node:path";
-import type { ChosenDatabase, RemoteTarget } from "@forestfuture/arbor/cli";
-import { connectionString, databaseNameOf, hostOf } from "./urls.ts";
+import { connectionString, type ChosenDatabase, type RemoteTarget } from "@forestfuture/arbor/cli";
+import { databaseNameOf, hostOf } from "./urls.ts";
 
 /** A database, named for a person: its binding, its database's name and its host. */
 const described = (kind: string, binding: string, url: string) =>
