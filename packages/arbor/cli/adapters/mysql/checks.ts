@@ -1,13 +1,6 @@
 // The names a `CHECK (… IN …)` restricts a column to, from the clauses MySQL and MariaDB write back (#64), and whether a column is checked to hold JSON.
 import { literalTexts, stringLiteral } from "./literals.ts";
 
-/** A table's CHECK constraint, as its catalog has it. */
-export interface CheckConstraint {
-  table: string;
-  /** `(\`status\` in (_utf8mb4'draft',_utf8mb4'published'))`, or MariaDB's `` `status` in ('draft','published') ``. */
-  clause: string;
-}
-
 /** A column as a clause names it: in backticks, a doubled backtick inside. */
 const columnName = "`(?:[^`]|``)+`";
 
