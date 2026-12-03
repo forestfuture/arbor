@@ -17,7 +17,10 @@ class Product extends ApplicationRecord.define({
   static override table = "products";
 }
 
-/** Whether `run` failed with RecordNotUnique: a unique key's failure, as the library reads it. */
+/**
+ * Whether `run` failed with RecordNotUnique: a unique key's failure, as the library reads it. The
+ * Bun apps share theirs in ../../bun/refusals.ts, but a test copies only its own fixture folder.
+ */
 async function isRefusedAsNotUnique(run: () => Promise<unknown>): Promise<boolean> {
   try {
     await run();
