@@ -43,10 +43,25 @@ export function migrationFiles(dir: string): MigrationFile[] | string {
   }));
 }
 
+/**
+ * A migration that failed at one of its statements, which a family that runs them one at a time
+ * names: `at statement 3 of 4`, and why, with what the failure left behind.
+ */
+export class StatementFailure extends Error {
+  readonly at: string;
+
+  constructor(at: string, message: string) {
+    super(message);
+    this.at = at;
+  }
+}
+
 /** The database the runner migrates, as its family reaches it: its lock, its transaction and its SQL. */
 export interface MigrationTarget {
   /** The table that records each applied migration's version. */
   table: string;
+  /** Quotes the table's name, as the family quotes a name: `"schema_migrations"` unless it says. */
+  quote?: (name: string) => string;
   /** The version column's type, which the table is created with: `TEXT`. */
   versionType: string;
   /** The placeholder for the one value the runner binds, a version: `$1`, or `?`. */
@@ -55,7 +70,7 @@ export interface MigrationTarget {
   query(sql: string, values?: readonly unknown[]): Promise<Record<string, unknown>[]>;
   /**
    * Runs a migration's SQL, which may be several statements, when `query` runs only one at a time,
-   * as a prepared statement does.
+   * as a prepared statement does. It may throw a `StatementFailure`, naming the statement.
    */
   exec?(sql: string): Promise<void>;
   /** The names of a table's columns. */
@@ -66,13 +81,17 @@ export interface MigrationTarget {
   lock?(): Promise<string | undefined>;
 }
 
+/** The record's name, quoted as its family quotes a name. */
+const quotedTable = (database: MigrationTarget) =>
+  database.quote === undefined ? quoteIdentifier(database.table) : database.quote(database.table);
+
 /**
  * The versions already applied, once the table that records them is there; or why they can't be
  * read, such as a table of that name that isn't a record of versions.
  */
 async function appliedVersions(database: MigrationTarget): Promise<Set<string> | string> {
   const { table, versionType } = database;
-  const name = quoteIdentifier(table);
+  const name = quotedTable(database);
   try {
     await database.query(`CREATE TABLE IF NOT EXISTS ${name} (version ${versionType} PRIMARY KEY)`);
     const refused = recordRefusal(table, await database.columns(table));
@@ -86,13 +105,15 @@ async function appliedVersions(database: MigrationTarget): Promise<Set<string> |
 
 /** Whether the version is recorded as applied, read inside the transaction about to apply it. */
 async function isRecorded(database: MigrationTarget, version: string): Promise<boolean> {
-  const { table, placeholder } = database;
-  const select = `SELECT version FROM ${quoteIdentifier(table)} WHERE version = ${placeholder}`;
+  const select = `SELECT version FROM ${quotedTable(database)} WHERE version = ${database.placeholder}`;
   return (await database.query(select, [version])).length > 0;
 }
 
-/** What became of one migration: applied, skipped since another run applied it, or why it failed. */
-type Outcome = "applied" | "skipped" | { failed: string };
+/**
+ * What became of one migration: applied, skipped since another run applied it, or why it failed,
+ * and at which statement when its family says.
+ */
+type Outcome = "applied" | "skipped" | { failed: string; at?: string };
 
 /**
  * Applies one migration and records its version, in one transaction, unless another run applied
@@ -102,19 +123,21 @@ async function applyOne(
   database: MigrationTarget,
   { sql, version }: MigrationFile,
 ): Promise<Outcome> {
-  const { table, placeholder } = database;
   let outcome: Outcome = "skipped";
   try {
     await database.transaction(async () => {
       if (await isRecorded(database, version)) return;
       await (database.exec === undefined ? database.query(sql) : database.exec(sql));
-      const insert = `INSERT INTO ${quoteIdentifier(table)} (version) VALUES (${placeholder})`;
+      const insert = `INSERT INTO ${quotedTable(database)} (version) VALUES (${database.placeholder})`;
       await database.query(insert, [version]);
       outcome = "applied";
     });
     return outcome;
   } catch (error) {
-    return { failed: (error as Error).message };
+    const { message } = error as Error;
+    return error instanceof StatementFailure
+      ? { failed: message, at: error.at }
+      : { failed: message };
   }
 }
 
@@ -136,7 +159,9 @@ async function applyPending(
   for (const file of files.filter((each) => !applied.has(each.version))) {
     const outcome = await applyOne(database, file);
     if (typeof outcome === "object") {
-      say(`${file.file} failed: ${outcome.failed}`);
+      say(
+        `${file.file} failed${outcome.at === undefined ? "" : ` ${outcome.at}`}: ${outcome.failed}`,
+      );
       return false;
     }
     if (outcome === "applied") say(`Applied ${file.file}`);
