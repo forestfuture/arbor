@@ -852,7 +852,8 @@ See ADR-0014.
   They are matched as whole lines, so `quit()` or `await quit` are not.
 - **Ctrl-C** on a terminal stops a line that is still running (`breakEvalOnSigint`), such as an `await` that never ends; the session carries on.
 - **When it can't start** it prints why and exits 1: a binding Wrangler can't open (with Wrangler's reason), or `wrangler` or the library that is found but throws on load (named as that, not as "not installed").
-- **Needs** Node 22.5 or later, as every command does, and on D1 a Node the project's Wrangler supports, since it runs that Wrangler; the D1 plugin has no Node check of its own (#719).
+- **Needs** Node 22.5 or later, or 24.16 or later (26.1 on Node 26) on /sqlite.
+  On D1 it also needs a Node the project's Wrangler supports, since it runs that Wrangler; the D1 plugin has no Node check of its own (#719).
   It starts with any notes about the project's databases (`Note: wrangler.jsonc has the D1 database LOGS, …`), before `--remote` asks for a name, then prints the database (`Local database DB (.wrangler/state)`) and the Models (`Models: Post, User`).
 - Not yet: `--sandbox` (#107, which records why it is a discardable copy and not a transaction).
 
