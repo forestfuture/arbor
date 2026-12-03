@@ -7,6 +7,7 @@ export {
   migrationFiles,
   recordRefusal,
   runMigrations,
+  StatementFailure,
   type MigrationFile,
   type MigrationTarget,
 } from "./project/migration-runner.ts";

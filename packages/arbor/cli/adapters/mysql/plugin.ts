@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import type { CliAdapter } from "@forestfuture/arbor/cli";
 import { readDatabases } from "./config.ts";
 import { init } from "./init.ts";
+import { migrate } from "./migrate.ts";
 import { readLocalSchema } from "./schema.ts";
 import { remoteTarget } from "./targets.ts";
 
@@ -20,8 +21,5 @@ export const cli: CliAdapter = {
   // Ignored wherever node_modules is, with no line of its own in .gitignore.
   stateFolder: ({ configFile }) => join(dirname(configFile), "node_modules/.cache/arbor"),
   open: async () => notYet,
-  migrate: async (_cwd, _chosen, _options, io) => {
-    io.output(`${notYet}\n`);
-    return 1;
-  },
+  migrate,
 };
