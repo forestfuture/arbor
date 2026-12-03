@@ -6,7 +6,7 @@ import { loadDatabases } from "../../../packages/arbor/cli/project/databases.ts"
 import { parseJsonc } from "../../../packages/arbor/cli/project/config-file.ts";
 import { libraryPaths } from "../../support/library-paths.ts";
 import { scratchDirs } from "../../support/scratch.ts";
-import { withProcessVersions } from "../../support/sqlite.ts";
+import { sqliteRefusal, withProcessVersions } from "../../support/sqlite.ts";
 
 const scratch = scratchDirs();
 
@@ -342,11 +342,7 @@ describe("arbor init", () => {
 
       expect(
         await withProcessVersions({ node: "22.22.0" }, () => init(cwd, { adapter: "sqlite" })),
-      ).toEqual({
-        code: 1,
-        output:
-          "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite (this is Node 22.22.0)",
-      });
+      ).toEqual({ code: 1, output: sqliteRefusal });
       expect(readFileSync(join(cwd, "arbor.jsonc"), "utf8")).toBe(text);
     });
 
