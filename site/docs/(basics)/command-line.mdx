@@ -20,7 +20,7 @@ Without `@forestfuture/arbor` installed, `npx arbor` runs a different npm packag
 
 Every command reads your databases, and the adapter each one uses, from `arbor.jsonc`. `arbor init` writes it.
 
-It needs Node.js 22.5 or later. On D1, it needs 22.13 or later, for Node’s built-in SQLite. On SQLite, it needs 24.16 or later, or 26.1 or later on Node.js 26. [Generators](./generators) shows it step by step.
+It needs Node.js 22.5 or later. On D1, it runs your project’s Wrangler, so it also needs a Node.js version your Wrangler supports. On SQLite, it needs 24.16 or later, or 26.1 or later on Node.js 26. [Generators](./generators) shows it step by step.
 
 ## `arbor init`
 

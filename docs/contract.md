@@ -583,7 +583,7 @@ _Portable: the schema, its Models and `--check` are the core's, and each adapter
 _Guide:_ [schema](<../site/docs/(background)/schema.md>), [adopt-a-database](<../site/docs/(how-to)/adopt-a-database.mdx>), [command-line](<../site/docs/(basics)/command-line.mdx>).
 _Code:_ `arbor/cli/schema/`, `arbor/cli/project/`, `arbor/cli/adapters/d1/schema.ts`, `arbor/cli/adapters/d1/local-schema.ts`, `arbor/cli/sqlite/`, `arbor/cli/adapters/d1/wrangler.ts`, `arbor/cli/adapters/postgresql/schema.ts`, `arbor/cli/adapters/postgresql/catalog.ts`, `arbor/cli/adapters/postgresql/conventions.ts`, `arbor/cli/adapters/postgresql/checks.ts`, `arbor/cli/adapters/sqlite/schema.ts`, `arbor/src/generated-model.ts`, `arbor/src/spec-keys.ts`, `arbor/cli/source.ts`, `arbor/src/attribute-aliases.ts`, `arbor/cli/adapters/mysql/schema.ts`, `arbor/cli/adapters/mysql/catalog.ts`, `arbor/cli/adapters/mysql/conventions.ts`, `arbor/cli/adapters/mysql/checks.ts`, `arbor/cli/adapters/mysql/literals.ts`, `arbor/cli/adapters/mysql/client.ts`.
 
-`npx arbor schema` (Node 22.13+, or 24.16+ and 26.1+ on /sqlite) writes `src/db/schema.ts` from each database's migrated local copy and the project's Models (#690, ADR-0027; one file per binding when there are several); it never reads the remote database.
+`npx arbor schema` (Node 22.5+; on D1, a Node the project's Wrangler supports, #719; on /sqlite, 24.16+ and 26.1+) writes `src/db/schema.ts` from each database's migrated local copy and the project's Models (#690, ADR-0027; one file per binding when there are several); it never reads the remote database.
 A local database that isn't there, or a server it can't reach, is refused, saying to run `arbor migrate` (or on Postgres to start the server or create the database) (``DB has no local database in .wrangler/state: run `arbor migrate` first``).
 It compares the migrations the database has applied with its migrations folder (on D1, the one its Wrangler config names, with `migrations_dir`, `migrations_pattern` and `migrations_table`): migrations it hasn't applied are refused, named, saying to run `arbor migrate` first (`DB has pending migrations: 0002_add_name.sql`), with or without `--check`; migrations it has applied that the folder doesn't have, as after switching branches, are written as the database has them, with a note naming them.
 The header names the latest migration applied (`// Latest migration: 0002_add_name.sql`), outside the fingerprint.
@@ -852,8 +852,7 @@ See ADR-0014.
   They are matched as whole lines, so `quit()` or `await quit` are not.
 - **Ctrl-C** on a terminal stops a line that is still running (`breakEvalOnSigint`), such as an `await` that never ends; the session carries on.
 - **When it can't start** it prints why and exits 1: a binding Wrangler can't open (with Wrangler's reason), or `wrangler` or the library that is found but throws on load (named as that, not as "not installed").
-- **Needs** Node 22.13 or later on D1, as every command there does (23.4 on Node 23): its plugin needs `node:sqlite`.
-  The core alone needs 22.5.
+- **Needs** Node 22.5 or later, as every command does, and on D1 a Node the project's Wrangler supports, since it runs that Wrangler; the D1 plugin has no Node check of its own (#719).
   It starts with any notes about the project's databases (`Note: wrangler.jsonc has the D1 database LOGS, …`), before `--remote` asks for a name, then prints the database (`Local database DB (.wrangler/state)`) and the Models (`Models: Post, User`).
 - Not yet: `--sandbox` (#107, which records why it is a discardable copy and not a transaction).
 
