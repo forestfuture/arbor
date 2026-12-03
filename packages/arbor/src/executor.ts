@@ -134,10 +134,9 @@ export class DatabaseExecutor implements Executor {
    * connects (#698). A failed search is tried again by the next statement.
    */
   async #databaseWriter(): Promise<SqlWriter> {
-    if (this.#writer !== undefined) return this.#writer;
-    const driver = this.#driver;
-    if (driver.writer === undefined) return this.adapter.writer;
-    this.#findingWriter ??= driver.writer().then(
+    const known = this.#knownWriter();
+    if (known !== undefined) return known;
+    this.#findingWriter ??= this.#driver.writer!().then(
       (writer) => (this.#writer = writer),
       (error: unknown) => {
         this.#findingWriter = undefined;
@@ -191,10 +190,14 @@ export class DatabaseExecutor implements Executor {
     return scope === undefined || scope.hasEnded ? undefined : scope.cache;
   }
 
+  /** The database's writer, when it's known without asking its driver. */
+  #knownWriter(): SqlWriter | undefined {
+    return this.#writer ?? (this.#driver.writer === undefined ? this.adapter.writer : undefined);
+  }
+
   /** Runs one statement and resolves to its rows. */
   async all(query: Compiled): Promise<Record<string, unknown>[]> {
-    const [sent] = await this.#allSendable([query]);
-    return (await this.#readOne(sent!)).rows;
+    return this.#whenSendable([query], async ([sent]) => (await this.#readOne(sent!)).rows);
   }
 
   /** Sends one read, unless the request cache has its answer, or an identical read is in flight. */
@@ -218,7 +221,11 @@ export class DatabaseExecutor implements Executor {
 
   /** Runs reads together and resolves to each one's result. */
   async read(statements: readonly Compiled[]): Promise<StatementResult[]> {
-    const sent = await this.#allSendable(statements);
+    return this.#whenSendable(statements, (sent) => this.#readSent(sent));
+  }
+
+  /** Runs reads written as SQL together, answering from the request cache where it can. */
+  async #readSent(sent: readonly CompiledSql[]): Promise<StatementResult[]> {
     const cache = this.#cache();
     if (cache === undefined) return this.#readTogether(sent);
     const hits = sent.map((statement) => cache.get(statement));
@@ -260,10 +267,19 @@ export class DatabaseExecutor implements Executor {
     return query;
   }
 
-  /** Each of `statements` as it's sent and reported. */
-  async #allSendable(statements: readonly Compiled[]): Promise<CompiledSql[]> {
-    const writer = await this.#databaseWriter();
-    return statements.map((statement) => this.#sendable(statement, writer));
+  /**
+   * Sends `statements` with `send`, each as it's sent and reported. When the writer is known it
+   * calls `send` at once, so the `withDatabase` scope an operation began in is the one it's sent
+   * in; it waits only for a driver finding the writer when the database first connects (#698).
+   */
+  #whenSendable<T>(
+    statements: readonly Compiled[],
+    send: (sent: CompiledSql[]) => Promise<T>,
+  ): Promise<T> {
+    const written = (writer: SqlWriter) =>
+      send(statements.map((statement) => this.#sendable(statement, writer)));
+    const known = this.#knownWriter();
+    return known === undefined ? this.#databaseWriter().then(written) : written(known);
   }
 
   /**
@@ -313,7 +329,11 @@ export class DatabaseExecutor implements Executor {
    * the driver holds a transaction for it (ADR-0026, ADR-0024).
    */
   async write(statements: readonly Compiled[]): Promise<StatementResult[]> {
-    const sent = await this.#allSendable(statements);
+    return this.#whenSendable(statements, (sent) => this.#writeSent(sent));
+  }
+
+  /** Runs writes written as SQL: one on its own, several in the driver's transaction. */
+  async #writeSent(sent: readonly CompiledSql[]): Promise<StatementResult[]> {
     const [only] = sent;
     if (sent.length === 1 && only !== undefined && !isTransacted(only)) {
       return [await this.#writing(() => this.#one(only))];
