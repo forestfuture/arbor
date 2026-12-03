@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 import { ArborError, Model } from "../../../packages/arbor/src/index.ts";
 import { connect, type SqliteHandle } from "../../../packages/arbor/src/adapters/sqlite/index.ts";
-import { onRuntime, openSqliteFile, usersTable } from "../../support/sqlite.ts";
+import { withProcessVersions, openSqliteFile, usersTable } from "../../support/sqlite.ts";
 
 class User extends Model.define({
   id: { type: "integer", null: false },
@@ -122,7 +122,7 @@ describe("the Node.js the /sqlite entry runs on", () => {
     (node) => {
       const path = join(file.folder, `on-${node}.sqlite3`);
 
-      expect(() => onRuntime({ node }, () => connect(path))).toThrow(refusal(node));
+      expect(() => withProcessVersions({ node }, () => connect(path))).toThrow(refusal(node));
       expect(existsSync(path)).toBe(false);
     },
   );
@@ -130,17 +130,21 @@ describe("the Node.js the /sqlite entry runs on", () => {
   test("Node.js 22 is refused a database the app opened itself, naming its version", () => {
     const handle = new DatabaseSync(":memory:");
 
-    expect(() => onRuntime({ node: "22.22.0" }, () => connect(handle))).toThrow(refusal("22.22.0"));
+    expect(() => withProcessVersions({ node: "22.22.0" }, () => connect(handle))).toThrow(
+      refusal("22.22.0"),
+    );
   });
 
   test.each(["24.16.0", "26.1.0", "27.0.0"])("Node.js %s opens a file", async (node) => {
-    const users = onRuntime({ node }, () => connect(file.path)).model(User);
+    const users = withProcessVersions({ node }, () => connect(file.path)).model(User);
 
     expect(await users.count()).toBeGreaterThanOrEqual(0);
   });
 
   test("Bun opens a file, whatever Node.js version it reports", async () => {
-    const users = onRuntime({ node: "24.3.0", bun: "1.4.5" }, () => connect(file.path)).model(User);
+    const users = withProcessVersions({ node: "24.3.0", bun: "1.4.5" }, () =>
+      connect(file.path),
+    ).model(User);
 
     expect(await users.count()).toBeGreaterThanOrEqual(0);
   });

@@ -1,4 +1,4 @@
-// A SQLite file of its own for one of the /sqlite entry's test files or the conformance harness, in a temporary folder, with its schema applied.
+// A SQLite file of its own for one of the /sqlite entry's test files or the conformance harness, in a temporary folder, with its schema applied; and process.versions stubbed, for the Node.js versions the entry refuses.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,7 +40,7 @@ export function openSqliteFile(schema = usersTable): SqliteFile {
  * such as `{ node: "22.22.0" }`, or `{ bun: "1.4.5" }` for Bun. Puts the real ones back after,
  * once its promise settles when it returns one.
  */
-export function onRuntime<T>(versions: Record<string, string>, body: () => T): T {
+export function withProcessVersions<T>(versions: Record<string, string>, body: () => T): T {
   const real = Object.getOwnPropertyDescriptor(process, "versions")!;
   const restore = () => Object.defineProperty(process, "versions", real);
   Object.defineProperty(process, "versions", {

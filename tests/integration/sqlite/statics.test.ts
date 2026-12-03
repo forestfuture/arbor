@@ -5,7 +5,7 @@ import { afterAll, afterEach, describe, expect, test, vi } from "vite-plus/test"
 import { Model, NoDatabase, withDatabase } from "../../../packages/arbor/src/index.ts";
 import { connect, sqlite } from "../../../packages/arbor/src/adapters/sqlite/index.ts";
 import { scratchDirs } from "../../support/scratch.ts";
-import { onRuntime, openSqliteFile, usersTable } from "../../support/sqlite.ts";
+import { withProcessVersions, openSqliteFile, usersTable } from "../../support/sqlite.ts";
 
 /** A binding of this file's own, set per test. */
 const BINDING = "STATICS_SQLITE_PATH";
@@ -128,7 +128,7 @@ describe("a Model's statics on /sqlite", () => {
     const path = join(scratch("statics-node-22-"), "never.sqlite3");
     vi.stubEnv(BINDING, path);
 
-    await expect(onRuntime({ node: "22.22.0" }, () => User.count())).rejects.toThrow(
+    await expect(withProcessVersions({ node: "22.22.0" }, () => User.count())).rejects.toThrow(
       "The /sqlite entry needs Node.js 24.16 or later (26.1 on Node 26), or Bun (this is Node 22.22.0)",
     );
     expect(existsSync(path)).toBe(false);

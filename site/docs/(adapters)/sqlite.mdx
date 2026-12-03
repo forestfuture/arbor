@@ -7,11 +7,13 @@ seo:
 
 ## Installing
 
-The SQLite adapter comes with `@forestfuture/arbor`, as its `/sqlite` entry. It runs on `node:sqlite`, which is built into Node.js 24.16 and later and into Bun, so there’s nothing else to install:
+The SQLite adapter comes with `@forestfuture/arbor`, as its `/sqlite` entry. It runs on `node:sqlite`, which is built into Node.js and Bun, so there’s nothing else to install:
 
 ```sh
 npm install @forestfuture/arbor
 ```
+
+It needs Bun, or [Node.js 24.16 or later](#nodejs-2416-or-later).
 
 Your Models, queries, and callbacks work the same on SQLite as on D1, which runs SQLite too. The sections after [Connecting](#connecting) are the places the adapter works differently.
 
@@ -89,4 +91,6 @@ Files the library opens check the foreign keys a table declares with `REFERENCES
 
 Opening a database with an older SQLite throws, naming its version. Node.js 24.16 brings a newer one, so this only happens with an older build of SQLite.
 
-Opening a database on an older Node.js throws too, naming its version. Node.js 24 needs 24.16 or later, and Node.js 26 needs 26.1 or later. Before them, `node:sqlite` cuts a text value at its first NUL character when it reads it, so a value could come back shorter than you saved it. Bun runs the adapter whatever Node.js version it reports.
+## Node.js 24.16 or later
+
+Opening a database on an older Node.js throws, naming its version. Node.js 24 needs 24.16 or later, and Node.js 26 needs 26.1 or later. Before them, `node:sqlite` cuts a text value at its first NUL character when it reads it, so a value could come back shorter than you saved it. Bun runs the adapter whatever Node.js version it reports.

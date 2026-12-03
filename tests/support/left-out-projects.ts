@@ -15,9 +15,16 @@ type Env = Record<string, string | undefined>;
 
 const isSet = (group: ServerProjects, env: Env) => (env[group.variable] ?? "") !== "";
 
-/** The group's projects when its variable names a server, and none otherwise. */
-export function whenSet(group: ServerProjects, env: Env = process.env) {
-  return isSet(group, env) ? group.projects : [];
+/**
+ * The group's projects when its variable names a server. Otherwise a project of each name with no
+ * test files, so a run filtered to one still starts, and the notice says why it ran nothing.
+ */
+export function whenSet(
+  group: ServerProjects,
+  env: Env = process.env,
+): TestProjectInlineConfiguration[] {
+  if (isSet(group, env)) return group.projects;
+  return group.projects.map((project) => ({ test: { name: nameOf(project), include: [] } }));
 }
 
 /** A project's name, written as a string or as a label with a color. */
