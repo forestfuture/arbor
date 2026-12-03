@@ -38,11 +38,14 @@ describe("the arbor command line", () => {
     expect(output[1]).toMatch(/^Wrote .*out\.ts \(1 table\)/);
   });
 
-  // On main, a Node D1 can't run on was refused before --watch began; it still exits 1 (#284).
+  // On main, a Node its adapter can't run was refused before --watch began; it still exits 1 (#284).
   test("schema --watch on a Node its adapter can't run says why and fails, without watching", async () => {
     const cwd = scratch("main-");
-    writeFileSync(join(cwd, "wrangler.jsonc"), '{ "d1_databases": [{ "binding": "DB" }] }');
-    writeFileSync(join(cwd, "arbor.jsonc"), d1Config("DB"));
+    const sqlite = { adapter: "sqlite", path: "storage/development.sqlite3" };
+    writeFileSync(
+      join(cwd, "arbor.jsonc"),
+      JSON.stringify({ databases: { DATABASE_URL: sqlite } }),
+    );
     const output: string[] = [];
     const inProject = vi.spyOn(process, "cwd").mockReturnValue(cwd);
     const builtin = process.getBuiltinModule.bind(process);
@@ -57,7 +60,7 @@ describe("the arbor command line", () => {
 
     expect(await main(["schema", "--watch"], (line) => output.push(line))).toBe(1);
     expect(output).toEqual([
-      "The D1 adapter needs Node 22.13 or later (23.4 on Node 23), for node:sqlite " +
+      "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite " +
         `(this is Node ${process.versions.node})`,
     ]);
   });

@@ -342,16 +342,13 @@ describe("arbor init", () => {
           id === "node:sqlite" ? undefined : builtin(id)) as never);
       const text =
         '{ "databases": { "HYPERDRIVE": { "adapter": "postgresql", "url": "postgres://x/y" } } }';
-      const cwd = project({
-        "arbor.jsonc": text,
-        "wrangler.jsonc": JSON.stringify({ d1_databases: [{ binding: "DB" }] }),
-      });
+      const cwd = project({ "arbor.jsonc": text });
 
       try {
-        expect(await init(cwd, { adapter: "d1" })).toEqual({
+        expect(await init(cwd, { adapter: "sqlite" })).toEqual({
           code: 1,
           output:
-            "The D1 adapter needs Node 22.13 or later (23.4 on Node 23), for node:sqlite " +
+            "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite " +
             `(this is Node ${process.versions.node})`,
         });
       } finally {
