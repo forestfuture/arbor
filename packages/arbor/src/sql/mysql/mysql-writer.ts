@@ -1,0 +1,199 @@
+// MySQL's SQL (#697): backticks, rows and lists read from JSON with JSON_TABLE, ON DUPLICATE KEY UPDATE, rows read back where there's no RETURNING, a limited or joined target as a derived table, and the stale guard left to the driver.
+import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
+import type {
+  AsText,
+  Expr,
+  GuardedWrite,
+  InList,
+  JsonRows,
+  Limited,
+  LinkedKey,
+  Ordered,
+  Picked,
+  PlaceInList,
+  Select,
+  SqlTree,
+  StoredColumn,
+  UpsertSet,
+} from "../tree.ts";
+import { cellValue, jsonColumn, listCells, listColumn } from "./json-table.ts";
+import { incomingRow, writeMysqlInsert } from "./mysql-insert.ts";
+import { insertReadBack, updateReadBack } from "./read-back.ts";
+
+/** The most rows a `LIMIT` can take: an offset alone is written after it. */
+const allRows = "18446744073709551615";
+
+/** Whether `column` holds a number of any stored type. */
+const isNumber = ({ storedType }: StoredColumn) =>
+  storedType === "integer" || storedType === "real" || storedType === "decimal";
+
+/** Writes MySQL's SQL. */
+export class MysqlWriter extends SqlWriter {
+  /**
+   * The collation the comparisons Arbor writes for its own purposes compare text in: binary, and
+   * with no padding, so a change of case or of trailing spaces is a change.
+   */
+  readonly exactCollation: string = "utf8mb4_0900_bin";
+
+  /** Every placeholder is `?`, bound in order. */
+  placeholder(): string {
+    return "?";
+  }
+
+  /** Backticks quote a name in any `sql_mode`; `"` quotes a string unless `ANSI_QUOTES` is on. */
+  override quote(name: string): string {
+    return `\`${name.replaceAll("`", "``")}\``;
+  }
+
+  /** `tree` as SQL, and how its rows are read back when it returns any (ADR-0026). */
+  override write(tree: SqlTree): Written {
+    const written = super.write(tree);
+    const readBack =
+      tree.kind === "insert"
+        ? insertReadBack(this, tree)
+        : tree.kind === "update"
+          ? updateReadBack(this, tree)
+          : undefined;
+    return readBack === undefined ? written : { ...written, readBack };
+  }
+
+  /** Whether the statement being written changes rows: an update or a delete. */
+  #isWriting = false;
+
+  override statement(tree: SqlTree, out: Out): string {
+    if (tree.kind === "insert") return writeMysqlInsert(this, tree, out);
+    this.#isWriting = tree.kind === "update" || tree.kind === "delete";
+    try {
+      return super.statement(tree, out);
+    } finally {
+      this.#isWriting = false;
+    }
+  }
+
+  /** MySQL has no RETURNING: a write's rows are read back instead. */
+  override returning(): string {
+    return "";
+  }
+
+  /**
+   * Each row is a JSON array, its cells read by index into columns of their stored types, and
+   * then as their rows hold them, in a derived table an upsert's update reads them from by name.
+   */
+  jsonRows(_table: string, columns: readonly string[], rows: JsonRows, out: Out): RowsSource {
+    const names = columns.map((column) => this.quote(column));
+    const defined = names.map((name, index) =>
+      jsonColumn(name, rows.storedTypes[index]!, `$[${index}]`),
+    );
+    const cells = names.map(
+      (name, index) => `${cellValue(`cells.${name}`, rows.storedTypes[index]!)} AS ${name}`,
+    );
+    const table = `JSON_TABLE(${this.expr(rows.json, out)}, '$[*]' COLUMNS (${defined.join(", ")})) AS cells`;
+    return {
+      select: names.map((name) => `${incomingRow}.${name}`).join(", "),
+      from: `(SELECT ${cells.join(", ")} FROM ${table}) AS ${incomingRow}`,
+    };
+  }
+
+  inList({ value, list }: InList, out: Out): string {
+    const written = this.expr(value, out);
+    const cells = this.#listTable(list, { ordered: false }, out);
+    return `${written} IN (SELECT ${cellValue("cell", list.storedType)} FROM ${cells})`;
+  }
+
+  /** `<=>` matches a NULL in the list too; the first place a value has is its own. */
+  placeInList({ value, list }: PlaceInList, out: Out): string {
+    const cells = this.#listTable(list, { ordered: true }, out);
+    const cell = cellValue("cell", list.storedType);
+    return `(SELECT MIN(place) FROM ${cells} WHERE ${cell} <=> ${this.expr(value, out)})`;
+  }
+
+  /** A list's cells as a JSON_TABLE, each in a column of their stored type, with its place if `ordered`. */
+  #listTable(list: InList["list"], { ordered }: { ordered: boolean }, out: Out): string {
+    const bound = this.bindList(list, JSON.stringify(listCells(list)), out);
+    const place = ordered ? "place FOR ORDINALITY, " : "";
+    const cell = listColumn("cell", list.storedType, "$");
+    return `JSON_TABLE(${bound}, '$[*]' COLUMNS (${place}${cell})) AS list`;
+  }
+
+  /**
+   * The write alone, carrying its marker: its driver reads how many rows it changed before the
+   * batch commits, and rolls the batch back with the marker when none (ADR-0024). MySQL's errors
+   * don't repeat a refused JSON path, so a guard in SQL couldn't say which write was stale.
+   */
+  writeGuarded({ write, marker }: GuardedWrite): Written[] {
+    return [{ ...this.write(write), guardMarker: String(marker.value) }];
+  }
+
+  /** A value as text in the exact collation, for a mixed-type link (#596). */
+  override asText({ value }: AsText, out: Out): string {
+    return `CAST(${this.expr(value, out)} AS CHAR) COLLATE ${this.exactCollation}`;
+  }
+
+  /** A number key of another type than the column it links to compares as a `DOUBLE` (#625). */
+  override linkedKey({ key, keyColumn, linked }: LinkedKey, out: Out): string {
+    const written = this.expr(key, out);
+    const isOtherNumber =
+      isNumber(keyColumn) && isNumber(linked) && keyColumn.storedType !== linked.storedType;
+    return isOtherNumber ? `CAST(${written} AS DOUBLE)` : written;
+  }
+
+  /**
+   * MySQL refuses a limit in an `IN` subquery, and an update or a delete whose subquery reads the
+   * table it writes, but takes both in a derived table, which it reads in full first.
+   */
+  override subquery(subquery: Select | Limited, out: Out): string {
+    if (subquery.kind === "select" && !this.#isWriting) return super.subquery(subquery, out);
+    return `SELECT * FROM (${super.subquery(subquery, out)}) AS chosen`;
+  }
+
+  /**
+   * The rows a select picks, from a derived table, which MySQL materializes: it refuses a
+   * subquery of the table a statement writes, and a limit in an `IN` subquery.
+   */
+  override picked({ key, select }: Picked, out: Out): string {
+    return `${this.quote(key)} IN (${this.subquery({ kind: "limited", select }, out)})`;
+  }
+
+  /** An offset alone is written after the most rows a limit takes. */
+  override pagination({ limit, offset }: Select, out: Out): string {
+    if (limit === undefined && offset === undefined) return "";
+    const limited = ` LIMIT ${limit === undefined ? allRows : this.expr(limit, out)}`;
+    return offset === undefined ? limited : `${limited} OFFSET ${this.expr(offset, out)}`;
+  }
+
+  /**
+   * MySQL has no `NULLS FIRST` or `NULLS LAST`: placed NULLs sort by whether the value is one, and
+   * a list's missing place as a place before or past every other.
+   */
+  override ordered({ value, direction, nulls }: Ordered, out: Out): string {
+    if (nulls !== undefined && value.kind === "placeInList") {
+      // A place is a count from 1: one sort key, so its list is bound once.
+      const isLowest = (nulls === "first") === (direction === "asc");
+      const place = `COALESCE(${this.expr(value, out)}, ${isLowest ? "0" : allRows})`;
+      return `${place} ${direction.toUpperCase()}`;
+    }
+    const written = `${this.expr(value, out)} ${direction.toUpperCase()}`;
+    if (nulls === undefined) return written;
+    const isNull = `${this.expr(value, out)} IS NULL ${nulls === "first" ? "DESC" : "ASC"}`;
+    return `${isNull}, ${written}`;
+  }
+
+  override incoming(column: string): string {
+    return `${incomingRow}.${this.quote(column)}`;
+  }
+
+  /** `<=>` is `IS NOT DISTINCT FROM`; text compares in the exact collation, so case counts (#697). */
+  override unchanged(table: string, set: UpsertSet, out: Out): string {
+    const left = this.expr({ kind: "column", table, column: set.column }, out);
+    const right = this.setValue(set.value, out);
+    if (set.isJson) return `${left} <=> CAST(${right} AS JSON)`;
+    if (!set.isText) return `${left} <=> ${right}`;
+    return `${left} COLLATE ${this.exactCollation} <=> ${right}`;
+  }
+
+  /** A json attribute's value in a condition is read as JSON: MySQL compares JSON text as a string. */
+  override expr(expr: Expr, out: Out): string {
+    const written = super.expr(expr, out);
+    return expr.kind === "param" && expr.isJson === true ? `CAST(${written} AS JSON)` : written;
+  }
+}
