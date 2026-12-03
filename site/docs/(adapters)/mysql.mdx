@@ -61,13 +61,15 @@ The first query inside `withDatabase` opens a connection, and the rest of the re
 
 Your schema names the binding with `adapter: mysql({ binding: "HYPERDRIVE" })`, so `User.find(id)` works in a Worker with nothing to set up.
 
-In a Worker, `mysql2` reads rows without compiling code, as Workers require. A Pool you pass to `connect` in a Worker needs `disableEval: true` for the same reason.
+A Pool you pass to `connect` in a Worker needs `disableEval: true`, since Workers refuse code made from strings.
 
-:::warning
+:::warning[Hyperdrive caches reads]
 Hyperdrive caches the results of reads, and a write doesn’t clear them. A read soon after a write can return the rows as they were before it. To turn caching off, run `npx wrangler hyperdrive update <id> --caching-disabled`.
 :::
 
+:::note
 Hyperdrive lists MySQL up to 8.x, so Arbor is tested through Hyperdrive on MySQL 8.4. It tests MySQL 9.7 on Node only.
+:::
 
 ## Running on Bun
 
