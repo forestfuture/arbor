@@ -164,10 +164,10 @@ describe("CI's tests (#365)", () => {
   test("are merged by check, the required job, which holds the coverage floor", () => {
     const job = ci().get("check") ?? "";
 
-    expect(job).toMatch(/needs: \[lint, static, test, sqlite, mysql\]/);
+    expect(job).toMatch(/needs: \[lint, static, test, sqlite, mysql, mariadb\]/);
     // A skipped required check counts as passing, so check runs and fails when a job it needs did.
     expect(job).toMatch(
-      /needs: \[lint, static, test, sqlite, mysql\]\n(?:\s+#.*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}/,
+      /needs: \[lint, static, test, sqlite, mysql, mariadb\]\n(?:\s+#.*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}/,
     );
     // The gate reads each job's result, and tests that it passed.
     for (const [name, variable] of [
@@ -176,6 +176,7 @@ describe("CI's tests (#365)", () => {
       ["test", "TEST"],
       ["sqlite", "SQLITE"],
       ["mysql", "MYSQL"],
+      ["mariadb", "MARIADB"],
     ]) {
       expect(job, name).toContain(`${variable}: \${{ needs.${name}.result }}`);
       expect(job, name).toContain(`[ "$${variable}" != success ]`);
@@ -240,6 +241,39 @@ describe("CI's MySQL databases", () => {
     );
 
     expect(runs).toEqual(["vp test --project conformance:mysql --project integration:mysql"]);
+  });
+});
+
+// The oldest and newest MariaDB the /mysql adapter supports, each a server of its own (#698).
+describe("CI's MariaDB databases", () => {
+  const jobs = () => new Map(partsOf(join(github, "workflows/ci.yml")).jobs);
+  const job = () => jobs().get("mariadb") ?? "";
+
+  test("the mariadb job runs on MariaDB 10.11 and 12.3, each pinned by its digest", () => {
+    expect(job()).toMatch(/fail-fast: false/);
+    expect(job()).toMatch(/- mariadb:10\.11@sha256:[0-9a-f]{64}\n/);
+    expect(job()).toMatch(/- mariadb:12\.3@sha256:[0-9a-f]{64}\n/);
+    expect(job()).toContain("image: ${{ matrix.image }}");
+  });
+
+  // integration:mysql runs on MARIADB_URL's server only when MYSQL_URL is unset.
+  test("names its server in MARIADB_URL alone, as check does beside the others", () => {
+    expect(job()).toContain("MARIADB_URL: mysql://root@127.0.0.1:3306/arbor_test");
+    expect(job()).not.toContain("MYSQL_URL");
+    expect(jobs().get("check")).toContain("MARIADB_URL: mysql://root@127.0.0.1:3306/arbor_test");
+  });
+
+  test("runs the MariaDB projects, and only them, its results and coverage merged by check", () => {
+    const runs = [...job().matchAll(/^\s+- run: (vp test.*)$/gm)].map(([, run]) => run);
+
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatch(
+      /^vp test --project conformance:mariadb --project integration:mysql --coverage /,
+    );
+    expect(runs[0]).toMatch(
+      /--reporter=blob --outputFile\.blob=blob\/.+\.json --reporter=github-actions/,
+    );
+    expect(job()).toMatch(/name: blob-mariadb-/);
   });
 });
 
