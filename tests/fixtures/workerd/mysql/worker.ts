@@ -1,4 +1,4 @@
-// A Worker on the built package's /mysql entry, for tests/workerd/mysql.test.ts: Wrangler bundles it against the packed tarball, and the test runs it in workerd with a Hyperdrive binding that reaches a MySQL server through Wrangler's local Hyperdrive.
+// A Worker on the built package's /mysql entry, for tests/workerd/mysql.test.ts: Wrangler bundles it against the packed tarball, and the test runs it in workerd with a Hyperdrive binding that reaches a MySQL server through Miniflare's local Hyperdrive.
 import { batch, Model, RecordNotUnique, withDatabase } from "@forestfuture/arbor";
 import { connect, mysql } from "@forestfuture/arbor/mysql";
 

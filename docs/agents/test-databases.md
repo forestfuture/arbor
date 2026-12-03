@@ -46,7 +46,7 @@ MYSQL_URL=mysql://root@127.0.0.1:3306/arbor_test vp test
 
 CI runs MySQL 9.7 as a service container in each test shard, and its `mysql` job runs the two MySQL projects on MySQL 8.4, the oldest the `/mysql` adapter supports. Its `static` job runs MySQL 8.4 too, for the packed `/mysql` entry in workerd and under Bun: Hyperdrive lists MySQL only to 8.x. Each is pinned by digest in `.github/workflows/ci.yml`.
 
-`tests/workerd/mysql.test.ts` and `tests/bun/mysql.test.ts` run with `MYSQL_URL` set and are skipped without it. The workerd file reaches the server through Wrangler's local Hyperdrive, which needs a password, so it creates a user with one on the server, and drops it when it's done: `MYSQL_URL`'s user needs `CREATE USER` too.
+`tests/workerd/mysql.test.ts` and `tests/bun/mysql.test.ts` run with `MYSQL_URL` set and are skipped without it. The workerd file reaches the server through Miniflare's local Hyperdrive, as `wrangler dev` runs a binding's `localConnectionString`. Local Hyperdrive needs a password, so the file creates a user with one on the server, and drops it when it's done: `MYSQL_URL`'s user needs `CREATE USER` too.
 
 ## MariaDB
 

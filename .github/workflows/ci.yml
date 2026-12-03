@@ -21,7 +21,7 @@ jobs:
       - run: vp check
 
   # Everything else but the tests, beside them (#365). The packed /mysql entry runs in workerd,
-  # through Wrangler's local Hyperdrive, and under Bun, on MySQL 8.4 (#699): Hyperdrive lists
+  # through Miniflare's local Hyperdrive, and under Bun, on MySQL 8.4 (#699): Hyperdrive lists
   # MySQL only to 8.x.
   static:
     runs-on: ubuntu-latest
