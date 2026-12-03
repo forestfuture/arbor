@@ -21,7 +21,7 @@ export function comparisonOf({ column, attribute }: Compared, comparison: Compar
   const { operator, values } = comparison[comparisonParts];
   const stored = values.map((value) => attribute.conditionCell(value));
   if (stored.includes(noMatch)) return NOTHING;
-  const [first, second] = stored.map((cell) => param(attribute.boundCell(cell)));
+  const [first, second] = stored.map((cell) => conditionParam(attribute, cell));
   return COMPARISONS[operator](column, first!, second);
 }
 
@@ -63,7 +63,13 @@ export function storedParam(attribute: Attribute, value: unknown): Param {
  */
 export function columnHolds(attribute: Attribute, cell: unknown): Predicate {
   const column: Expr = { kind: "column", column: attribute.column };
-  return compare("=", column, param(attribute.boundCell(cell)));
+  return compare("=", column, conditionParam(attribute, cell));
+}
+
+/** `cell` bound to compare with `attribute`'s column: as JSON, when it's a json attribute's. */
+export function conditionParam(attribute: Attribute, cell: unknown): Param {
+  const bound = param(attribute.boundCell(cell));
+  return attribute.storedType === "json" ? { ...bound, isJson: true } : bound;
 }
 
 /** `attr = value`, with NULL and arrays (IN) handled the way the contract specifies. */
@@ -72,7 +78,7 @@ export function equalityOf({ column, attribute }: Compared, value: unknown): Pre
   if (!Array.isArray(value)) {
     const stored = attribute.conditionCell(value);
     if (stored === noMatch) return NOTHING;
-    return compare("=", column, param(attribute.boundCell(stored)));
+    return compare("=", column, conditionParam(attribute, stored));
   }
   const present = value
     .filter((item) => item !== null)
@@ -88,5 +94,6 @@ export function equalityOf({ column, attribute }: Compared, value: unknown): Pre
 
 /** `attribute`'s condition cells, bound as one list, hidden from `onQuery` if it's filtered. */
 export function valueListOf(attribute: Attribute, cells: readonly unknown[]): ValueList {
-  return { cells, isBinary: attribute.isBinary, isFiltered: attribute.isFiltered };
+  const { isBinary, isFiltered, storedType } = attribute;
+  return { cells, isBinary, isFiltered, storedType };
 }

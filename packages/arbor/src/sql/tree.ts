@@ -31,10 +31,15 @@ export type Expr =
   | Counter
   | RemovedCount;
 
-/** A value bound apart from the SQL, already stored as its column holds it (and maybe `Filtered`). */
+/**
+ * A value bound apart from the SQL, already stored as its column holds it (and maybe `Filtered`).
+ * `isJson` marks a json attribute's value in a condition, which a database that compares JSON
+ * apart from its text reads as JSON (#697).
+ */
 export interface Param {
   readonly kind: "param";
   readonly value: unknown;
+  readonly isJson?: boolean;
 }
 
 /** A column, of `table` when it's qualified (an upsert's clashing row), or bare. */
@@ -155,11 +160,18 @@ export interface Values {
   readonly values: readonly Expr[];
 }
 
-/** Any number of rows bound as one JSON array of arrays, read back as the columns' cells. */
+/**
+ * Any number of rows bound as one JSON array of arrays, read back as the columns' cells: each
+ * cell's kind, and the type its column holds it as, which a database that reads JSON into typed
+ * columns names (#697).
+ */
 export interface JsonRows {
   readonly kind: "jsonRows";
   readonly json: Param;
   readonly cells: readonly CellType[];
+  readonly storedTypes: readonly AttributeType[];
+  /** How many rows the JSON value holds. */
+  readonly count: number;
 }
 
 /** A column an update sets, and to what. */
@@ -168,9 +180,13 @@ export interface ColumnSet {
   readonly value: Expr;
 }
 
-/** A column an upsert's update sets, to what, and whether its values compare as JSON. */
+/**
+ * A column an upsert's update sets, to what, and whether its values compare as JSON, or as text,
+ * which a database whose comparisons may ignore case compares exactly (#697).
+ */
 export interface UpsertSet extends ColumnSet {
   readonly isJson: boolean;
+  readonly isText: boolean;
 }
 
 /** An insert's clash skipped: `ON CONFLICT DO NOTHING`. */
@@ -189,21 +205,38 @@ export interface UpdateConflict {
   readonly target: readonly string[];
   readonly sets: readonly UpsertSet[];
   readonly touch?: string;
-  readonly ownedBy: readonly string[];
+  readonly ownedBy: readonly OwnedColumn[];
+}
+
+/** A column an upsert's clashing row must share with the new row (#451), and whether it holds text. */
+export interface OwnedColumn {
+  readonly column: string;
+  readonly isText: boolean;
 }
 
 /** What an insert does when a row clashes with a unique index. */
 export type Conflict = SkipConflict | UpdateConflict;
 
 /** The columns a write returns: its whole row, or these. None is `undefined`. */
-export type Returning =
+export type Returning = (
   | { readonly kind: "row" }
-  | { readonly kind: "columns"; readonly columns: readonly string[] };
+  | { readonly kind: "columns"; readonly columns: readonly string[] }
+) & {
+  /**
+   * Whether the write returns these because none were asked for: a database that can't say
+   * which rows a bulk insert made may then return none (#697).
+   */
+  readonly isDefault?: boolean;
+};
 
-/** `INSERT`: into `table`, its `columns` from `rows`, what a clash does, and what it returns. */
+/**
+ * `INSERT`: into `table`, its `columns` from `rows`, what a clash does, and what it returns. `key`
+ * is the table's primary key column, by which a database without `RETURNING` reads its rows back.
+ */
 export interface Insert {
   readonly kind: "insert";
   readonly table: string;
+  readonly key: string;
   readonly columns: readonly string[];
   readonly rows: Rows;
   readonly conflict?: Conflict;
@@ -367,6 +400,8 @@ export interface ValueList {
   readonly cells: readonly unknown[];
   readonly isBinary: boolean;
   readonly isFiltered: boolean;
+  /** The type its column holds the cells as, which a database reading them into a typed column names (#697). */
+  readonly storedType: AttributeType;
 }
 
 /** An order's term: a value, ascending or descending, with its NULLs first or last if given. */

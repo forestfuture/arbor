@@ -1,6 +1,7 @@
 // Converting values between attribute types and what D1 stores, per attribute type, for enums, and for custom types (#20).
 import { castBinary, readBinary } from "./binary-values.ts";
 import { castDay, castTime } from "./calendar-values.ts";
+import { DatetimeCell } from "./datetime-text.ts";
 import { castDecimal, limitDecimal, readDecimal } from "./decimal-values.ts";
 import { enumEntries, type EnumValues } from "./enum-values.ts";
 import type { EpochStorage } from "./epoch-storage.ts";
@@ -259,7 +260,8 @@ export function writeValue(attribute: Convertible, value: unknown): unknown {
  * stored the same way as an attribute of that type.
  */
 export function writeUntypedValue(value: unknown): unknown {
-  if (value instanceof Date) return writeValue({ type: "datetime" }, value);
+  if (value instanceof Date)
+    return new DatetimeCell(writeValue({ type: "datetime" }, value) as string);
   if (typeof value === "boolean") return writeValue({ type: "boolean" }, value);
   return value;
 }

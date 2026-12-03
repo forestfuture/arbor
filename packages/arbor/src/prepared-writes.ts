@@ -111,6 +111,7 @@ function insertRows<Row>(
     method,
     landed: clearCollectionUntilWritten(relation),
     returning: returnedNames(relation.model, returning),
+    isReturningDefault: returning === undefined,
   });
 }
 

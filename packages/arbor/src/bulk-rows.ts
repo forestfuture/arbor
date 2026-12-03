@@ -1,6 +1,8 @@
 // A bulk write's rows as the values that bind them: JSON values within the database's cap on one value, and a row too large for one bound value by value (#392).
 import { attributeFor } from "./attribute.ts";
+import type { Attribute } from "./attribute.ts";
 import { bytesAsHex } from "./binary-values.ts";
+import { datetimeText, type DatetimeText } from "./datetime-text.ts";
 import { FILTERED, Filtered, isFiltered } from "./filtering.ts";
 import type { ModelClass } from "./model.ts";
 
@@ -9,7 +11,7 @@ import type { ModelClass } from "./model.ts";
  * from, or one `row` whose JSON alone would pass the cap, its values bound apart.
  */
 export type RowGroup =
-  | { kind: "json"; value: unknown }
+  | { kind: "json"; value: unknown; count: number }
   | { kind: "values"; row: readonly unknown[] };
 
 /** The "[" and "]" around a JSON value's rows. */
@@ -25,23 +27,34 @@ interface JsonRow {
   shown: string;
 }
 
+/** How a database takes a bulk write's rows: its cap on one value's bytes, and its datetimes' text (#697). */
+export interface RowsForm {
+  maxBytes?: number | undefined;
+  datetimeText?: DatetimeText | undefined;
+}
+
 /**
  * `rows` of `names`' values, assigned, in groups whose JSON value is at most `maxBytes` long in
- * UTF-8 (all in one when it's undefined); listeners see a filtered attribute as "[FILTERED]".
+ * UTF-8 (all in one when it's undefined), each datetime in the form its database takes;
+ * listeners see a filtered attribute as "[FILTERED]".
  */
 export function rowGroups(
   model: ModelClass,
   names: readonly string[],
   rows: readonly (readonly unknown[])[],
-  maxBytes?: number,
+  { maxBytes, datetimeText: form = "iso" }: RowsForm = {},
 ): RowGroup[] {
-  const jsonRows = rows.map(jsonRowOf(model, names));
-  if (maxBytes === undefined) return [{ kind: "json", value: jsonValue(jsonRows) }];
+  const jsonRows = rows.map(jsonRowOf(model, names, form));
+  if (maxBytes === undefined) {
+    return [{ kind: "json", value: jsonValue(jsonRows), count: jsonRows.length }];
+  }
   const groups: RowGroup[] = [];
   let pending: JsonRow[] = [];
   let bytes = brackets; // The pending rows' JSON value's length in bytes, brackets included.
   const flush = () => {
-    if (pending.length > 0) groups.push({ kind: "json", value: jsonValue(pending) });
+    if (pending.length > 0) {
+      groups.push({ kind: "json", value: jsonValue(pending), count: pending.length });
+    }
     pending = [];
   };
   for (const row of jsonRows) {
@@ -59,13 +72,24 @@ export function rowGroups(
   return groups;
 }
 
+/** `attribute`'s cell as a JSON row holds it: bytes as hex (#20), a datetime in `form` (#697). */
+function jsonCell(attribute: Attribute, cell: unknown, form: DatetimeText): unknown {
+  if (attribute.storedType === "datetime" && typeof cell === "string") {
+    return datetimeText(cell, form);
+  }
+  return bytesAsHex(cell);
+}
+
 /** A function that writes a row of `names`' values as JSON, and as listeners see it. */
-function jsonRowOf(model: ModelClass, names: readonly string[]) {
+function jsonRowOf(model: ModelClass, names: readonly string[], form: DatetimeText) {
   const attributes = names.map((name) => attributeFor(model, name));
   const filtered = names.map((name) => isFiltered(model, name));
   const hiding = filtered.includes(true);
   return (values: readonly unknown[]): JsonRow => {
-    const stored = values.map((value, index) => bytesAsHex(attributes[index]!.store(value)));
+    const stored = values.map((value, index) => {
+      const attribute = attributes[index]!;
+      return jsonCell(attribute, attribute.store(value), form);
+    });
     const text = JSON.stringify(stored);
     if (!hiding) return { values, text, shown: text };
     const shown = JSON.stringify(stored.map((cell, index) => (filtered[index] ? FILTERED : cell)));

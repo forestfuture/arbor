@@ -180,7 +180,7 @@ export function insertStatement<Row>(
   executor: Executor,
   model: ModelClass,
   rows: readonly Record<string, unknown>[],
-  { conflict, method, landed, returning }: InsertPlan,
+  { conflict, method, landed, returning, isReturningDefault }: InsertPlan,
 ): Statement<Row> {
   const read = rowReader(model, returning);
   const given = sameAttributes(rows, method);
@@ -203,6 +203,7 @@ export function insertStatement<Row>(
     rows: values,
     conflict: resolved,
     returning,
+    isReturningDefault,
   });
   return new Statement(executor, compiled, landed, read);
 }
@@ -241,6 +242,8 @@ interface InsertPlan {
   method: string;
   landed?: () => void;
   returning: readonly string[];
+  /** Whether `returning` is the default, the primary key, as none was asked for (#697). */
+  isReturningDefault?: boolean;
 }
 
 /** The attributes every row was given; they must be the same for all rows, in any order. */
