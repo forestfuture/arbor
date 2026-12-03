@@ -1,40 +1,19 @@
 // The built package in workerd (#10): its packed tarball, imported by name in a Worker that
 // Wrangler bundles as an app's is, run by Miniflare on a real D1. Needs `vp run build` first.
-import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Miniflare } from "miniflare";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { startMiniflare } from "../support/miniflare.ts";
+import { installPacked } from "../support/packed.ts";
 import { scratchDirs } from "../support/scratch.ts";
 import { runWrangler } from "../support/wrangler.ts";
 
-const pkg = new URL("../../packages/arbor/", import.meta.url).pathname;
 const fixture = new URL("../fixtures/workerd/built/", import.meta.url).pathname;
 const scratch = scratchDirs();
 
 /** The Worker's compatibility settings, for Wrangler's bundle and Miniflare's runtime alike. */
 const compatibility = { date: "2026-01-01", flags: ["nodejs_compat"] };
-
-/**
- * A folder outside the repo holding the packed package in its node_modules, as an app installs
- * it, so nothing the Worker imports can come from the workspace's sources.
- */
-function installPacked(): string {
-  if (!existsSync(join(pkg, "dist/index.mjs"))) {
-    throw new Error("The package isn't built: run `vp run build` first.");
-  }
-  const app = scratch("built-package-", true);
-  const tarball = join(app, "arbor.tgz");
-  execFileSync("pnpm", ["pack", "--out", tarball, "--config.ignore-scripts=true"], {
-    cwd: pkg,
-    stdio: "pipe",
-  });
-  const installed = join(app, "node_modules/@forestfuture/arbor");
-  mkdirSync(installed, { recursive: true });
-  execFileSync("tar", ["-xzf", tarball, "-C", installed, "--strip-components=1"]);
-  return app;
-}
 
 /** The app's Worker, bundled by Wrangler's own build as a deploy is, without uploading it. */
 function bundle(app: string): string {
@@ -56,7 +35,7 @@ describe("the built package in workerd", () => {
 
   beforeAll(async () => {
     mf = startMiniflare({
-      main: bundle(installPacked()),
+      main: bundle(installPacked(scratch, "built-package-")),
       compatibilityDate: compatibility.date,
       compatibilityFlags: compatibility.flags,
       d1: { DB: "DB" },

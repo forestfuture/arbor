@@ -17,6 +17,14 @@ const steps = [
   { name: "package contents", args: ["run", "check:package"] },
   // The packed package, bundled by Wrangler, in workerd: after the build (#10).
   { name: "workerd", args: ["run", "test:workerd"] },
+  // The packed package under the Bun tools/bun pins: after the build (#695).
+  {
+    name: "bun install",
+    command: "pnpm",
+    args: ["install", "--frozen-lockfile"],
+    cwd: "tools/bun",
+  },
+  { name: "bun", args: ["run", "test:bun"] },
   // docs-deploy's own Wrangler, as check runs it (#253).
   {
     name: "docs deploy install",
