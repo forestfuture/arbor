@@ -7,10 +7,21 @@ import { indexName, migrationPlan } from "./migration-plan.ts";
 export interface MigrationDialect {
   /** The words the database reserves, which a table or column named one is quoted for. */
   reserved: ReadonlySet<string>;
+  /** Quotes every name, as a database whose reserved words change with its version needs. */
+  quote?: (name: string) => string;
   /** Each column type's SQL; a reference takes its table's key type. */
   types: Readonly<Record<Exclude<ColumnArg["type"], "references">, string>>;
+  /** A type's SQL when its column gives no size, where that isn't the type's own: `DECIMAL(65, 30)`. */
+  unsized?: Partial<Readonly<Record<Exclude<ColumnArg["type"], "references">, string>>>;
   /** The key column a new table gets: one made in code, or with `--id integer`, the database's. */
   key: (integerId: boolean) => string;
+  /** What follows a table's columns in `CREATE TABLE`: ` DEFAULT CHARSET=utf8mb4`. */
+  tableOptions?: string;
+  /**
+   * The name of a reference's foreign key, written as a constraint of its own, for a database
+   * that ignores a `REFERENCES` in a column's definition; inline, without one.
+   */
+  foreignKeyName?: (table: string, column: string) => string;
   /** The type of `created_at` and `updated_at`. */
   timestampType: string;
   /** The key type a reference takes when its table isn't in the local database yet. */
@@ -20,13 +31,14 @@ export interface MigrationDialect {
   /** Why the database can't add this column to an existing table, if it can't. */
   addRefusal?: (table: string, column: ColumnArg) => string | undefined;
   /** The statements that drop a column (and what has to go first), each ending in `;\n`. */
-  dropColumn: (table: string, column: string) => string;
+  dropColumn: (table: string, column: string, arg: ColumnArg) => string;
 }
 
 type SqlResult = { ok: true; sql: string } | { ok: false; error: string };
 
 /** A name as SQL: quoted only when the database reserves it, so migrations stay readable. */
 export function quotedName(dialect: MigrationDialect, name: string): string {
+  if (dialect.quote !== undefined) return dialect.quote(name);
   return dialect.reserved.has(name) ? `"${name}"` : name;
 }
 
@@ -44,20 +56,43 @@ interface Writing {
 
 /** A column's type, with a decimal's precision and scale: `NUMERIC(10, 2)` (#398). */
 function sizedType(column: ColumnArg, dialect: MigrationDialect): string {
-  const type = dialect.types[column.type as Exclude<ColumnArg["type"], "references">];
-  if (column.precision === undefined) return type;
+  const kind = column.type as Exclude<ColumnArg["type"], "references">;
+  const type = dialect.types[kind];
+  if (column.precision === undefined) return dialect.unsized?.[kind] ?? type;
   const size =
     column.scale === undefined ? `${column.precision}` : `${column.precision}, ${column.scale}`;
   return `${type}(${size})`;
 }
 
+/** A reference's foreign key, as its column's `REFERENCES` or a constraint of its own. */
+function foreignKey(dialect: MigrationDialect, table: string, column: ColumnArg): string {
+  const target = `REFERENCES ${quotedName(dialect, column.references!)} (${quotedName(dialect, "id")})`;
+  if (dialect.foreignKeyName === undefined) return target;
+  const name = quotedName(dialect, dialect.foreignKeyName(table, column.name));
+  return `CONSTRAINT ${name} FOREIGN KEY (${quotedName(dialect, column.name)}) ${target}`;
+}
+
+/** The foreign keys a table's references get as constraints of their own, if its dialect writes them so. */
+function foreignKeys(dialect: MigrationDialect, table: string, columns: readonly ColumnArg[]) {
+  if (dialect.foreignKeyName === undefined) return [];
+  return columns
+    .filter((column) => column.type === "references")
+    .map((column) => foreignKey(dialect, table, column));
+}
+
 /** A column's definition, as `CREATE TABLE` and `ADD COLUMN` write it. */
-function definition(column: ColumnArg, { dialect, keys }: Writing, notNull: boolean): string {
+function definition(
+  table: string,
+  column: ColumnArg,
+  { dialect, keys }: Writing,
+  notNull: boolean,
+): string {
   const name = quotedName(dialect, column.name);
   if (column.type === "references") {
     const type = (keys.get(column.references!) ?? dialect.guessedKeyType).toUpperCase();
-    const target = quotedName(dialect, column.references!);
-    return `${name} ${type}${notNull ? " NOT NULL" : ""} REFERENCES ${target} (id)`;
+    const inline =
+      dialect.foreignKeyName === undefined ? ` ${foreignKey(dialect, table, column)}` : "";
+    return `${name} ${type}${notNull ? " NOT NULL" : ""}${inline}`;
   }
   const parts = [name, sizedType(column, dialect)];
   if (notNull) parts.push("NOT NULL");
@@ -83,13 +118,19 @@ function indexes(dialect: MigrationDialect, table: string, columns: readonly Col
 function createTable(table: string, change: MigrationChange, writing: Writing): string {
   const { dialect } = writing;
   const lines = [dialect.key(change.options.integerId === true)];
-  for (const column of change.columns) lines.push(definition(column, writing, column.notNull));
+  for (const column of change.columns) {
+    lines.push(definition(table, column, writing, column.notNull));
+  }
   if (change.options.timestamps !== false) {
     const type = dialect.timestampType;
-    lines.push(`created_at ${type} NOT NULL`, `updated_at ${type} NOT NULL`);
+    for (const name of ["created_at", "updated_at"]) {
+      lines.push(`${quotedName(dialect, name)} ${type} NOT NULL`);
+    }
   }
+  lines.push(...foreignKeys(dialect, table, change.columns));
   const body = lines.join(",\n  ");
-  return `CREATE TABLE ${quotedName(dialect, table)} (\n  ${body}\n);\n${indexes(dialect, table, change.columns)}`;
+  const options = dialect.tableOptions ?? "";
+  return `CREATE TABLE ${quotedName(dialect, table)} (\n  ${body}\n)${options};\n${indexes(dialect, table, change.columns)}`;
 }
 
 /**
@@ -106,7 +147,9 @@ function addColumns(table: string, columns: readonly ColumnArg[], writing: Writi
     .map((column) => {
       const notNull = column.type !== "references" && column.notNull;
       const quoted = quotedName(dialect, table);
-      return `ALTER TABLE ${quoted} ADD COLUMN ${definition(column, writing, notNull)};\n`;
+      const added = [`ADD COLUMN ${definition(table, column, writing, notNull)}`];
+      added.push(...foreignKeys(dialect, table, [column]).map((key) => `ADD ${key}`));
+      return `ALTER TABLE ${quoted} ${added.join(", ")};\n`;
     })
     .join("");
   return { ok: true, sql: added + indexes(dialect, table, columns) };
@@ -129,7 +172,9 @@ function migrationFor(change: MigrationChange, writing: Writing): SqlResult {
   }
   if (plan.kind === "create") return { ok: true, sql: createTable(plan.table, change, writing) };
   if (plan.kind === "add") return addColumns(plan.table, columns, writing);
-  const dropped = columns.map((column) => writing.dialect.dropColumn(plan.table, column.name));
+  const dropped = columns.map((column) =>
+    writing.dialect.dropColumn(plan.table, column.name, column),
+  );
   return { ok: true, sql: dropped.join("") };
 }
 
