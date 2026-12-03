@@ -111,7 +111,7 @@ The same entry runs on MariaDB, with the same binding and `connect`. When a Data
 
 MariaDB works differently from MySQL in a few places:
 
-- A plain insert returns its rows with `RETURNING`, so a bulk insert whose keys MariaDB generates returns them. An upsert’s rows are still read back by their keys, so an upsert, or an insert that skips duplicates, whose rows don’t give their keys throws a `TypeError` when you give `returning`.
-- Text compares in the column’s collation, as on MySQL. MariaDB’s default ignores case: `utf8mb4_general_ci` on 10.11, and `utf8mb4_uca1400_ai_ci` from 11.5. To compare a column’s text exactly, give it `utf8mb4_bin` or `utf8mb4_nopad_bin`.
+- A plain insert returns its rows with `RETURNING`, so a bulk insert whose keys MariaDB generates returns them. An upsert’s rows are still read back by their keys. An upsert or an insert that skips duplicates throws a `TypeError` when you give `returning` and its rows don’t give their keys.
+- Text compares in the column’s collation, as on MySQL. MariaDB’s default collation ignores case. It’s `utf8mb4_general_ci` on 10.11 and `utf8mb4_uca1400_ai_ci` from 11.5. To compare a column’s text exactly, give it `utf8mb4_bin` or `utf8mb4_nopad_bin`.
 - A `JSON` column is `LONGTEXT` that must hold valid JSON. It keeps the text you wrote, and a condition on it compares that text.
 - A refusal’s `TypeError` names MariaDB, and a failed `CHECK` constraint is MariaDB’s error 4025.
