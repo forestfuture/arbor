@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { runSchema, watchSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { d1Config, withD1Config } from "../../support/d1-config.ts";
 import { migrateLocalD1 } from "../../support/local-d1.ts";
@@ -56,6 +56,30 @@ const wranglerJsonc = `{
 }`;
 
 describe("arbor schema", () => {
+  // The schema is read through the project's own Wrangler, so D1 needs no node:sqlite (#719).
+  test("reads a local D1 on a Node without node:sqlite", async () => {
+    const cwd = project({
+      "wrangler.jsonc": wranglerJsonc,
+      "migrations/0001_create_users.sql": "CREATE TABLE users (id TEXT PRIMARY KEY);",
+    });
+    await migrateLocalD1(cwd);
+    const builtin = process.getBuiltinModule.bind(process);
+    const noSqlite = vi
+      .spyOn(process, "getBuiltinModule")
+      .mockImplementation(((id: string) =>
+        id === "node:sqlite" ? undefined : builtin(id)) as never);
+    onTestFinished(() => noSqlite.mockRestore());
+
+    const { code, output } = await run(cwd);
+
+    expect({ code, output }).toEqual({
+      code: 0,
+      output:
+        "Wrote src/db/schema.ts (1 table) from migrations/\nWrote src/models/application-record.ts",
+    });
+    expect(generatedSchema(cwd)).toContain("export const users = {");
+  });
+
   test("writes src/db/schema.ts from the Wrangler config's migrations", async () => {
     const cwd = project({
       "wrangler.jsonc": wranglerJsonc,

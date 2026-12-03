@@ -8,21 +8,10 @@ import { migrate } from "./migrate.ts";
 import { remoteTarget } from "./remote.ts";
 import { readLocalSchema } from "./local-schema.ts";
 
-/**
- * Why this Node can't read D1 migrations: no node:sqlite, unflagged from 22.13 and 23.4.
- * `getBuiltinModule` itself is there: the command checks for it before it loads a plugin.
- */
-function unsupported(): string | undefined {
-  if (process.getBuiltinModule("node:sqlite") !== undefined) return undefined;
-  const node = process.versions.node;
-  return `The D1 adapter needs Node 22.13 or later (23.4 on Node 23), for node:sqlite (this is Node ${node})`;
-}
-
 /** D1, as the command line sees it: Wrangler's config and migrations, SQLite's schema, and its bindings. */
 export const cli: CliAdapter = {
   name: "d1",
   patternSetting: "migrations_pattern",
-  unsupported,
   init,
   databases: readDatabases,
   readSchema: readLocalSchema,
