@@ -1,0 +1,56 @@
+# Running the database tests
+
+Every public behavior is tested against a real database. This page says which test projects reach which database, what each needs on your machine, and how CI runs the ones a plain `vp test` can't.
+
+| Project                                                                  | Database                                        | Runs in `vp test`                                                      |
+| ------------------------------------------------------------------------ | ----------------------------------------------- | ---------------------------------------------------------------------- |
+| `conformance:d1`, `integration:d1`                                       | D1, through Miniflare                           | Always                                                                 |
+| `conformance:sqlite`, `conformance:better-sqlite3`, `integration:sqlite` | A temporary SQLite file                         | Always                                                                 |
+| `conformance:pg`, `integration:pg`                                       | The Postgres server `DATABASE_URL` names        | Only with `DATABASE_URL` set                                           |
+| `workerd`                                                                | D1, in workerd, on the packed package           | Only through `vp run test:workerd`                                     |
+| `bun`                                                                    | A SQLite file, under Bun, on the packed package | Only through `vp run test:bun`                                         |
+| `remote`                                                                 | A real remote D1 and Hyperdrive                 | Only through `vp run test:remote` ([remote-smoke.md](remote-smoke.md)) |
+
+## A project left out
+
+A project that needs a server runs only when its variable names one. When it's left out, `vp test` prints a line naming the project and the variable before the tests start:
+
+```text
+conformance:pg left out: set DATABASE_URL to a Postgres server's connection string to run it.
+```
+
+A run filtered with `--project` to other projects prints nothing. CI sets every variable, so CI never leaves a project out. A local pass with these lines didn't touch that database, and `vp run coverage` (so `vp run validate`) falls short of the branch-coverage floor without Postgres. The server-gated projects are listed in `vite.config.ts`, and `tests/support/left-out-projects.ts` prints the lines.
+
+## Postgres
+
+Any Postgres 17 server works. Its database is emptied by the tests, so give them one of their own:
+
+```sh
+docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=active_record_test postgres:17
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/active_record_test vp test
+```
+
+CI runs it as a service container in each test shard, pinned by digest in `.github/workflows/ci.yml`.
+
+## SQLite on other Node versions
+
+The `/sqlite` entry needs Node 24.16 or later (26.1 on Node 26), or Bun. CI's `sqlite` job runs the three SQLite projects on that floor, Node 24.16.0, and on the newest Node 26, beside the shards that run everything on `.node-version`. To run them on another Node locally, name it in `VP_NODE_VERSION`, which every `vp` command and the Node it starts follow:
+
+```sh
+vp env install 24.16.0
+VP_NODE_VERSION=24.16.0 vp test --project conformance:sqlite --project conformance:better-sqlite3 --project integration:sqlite
+```
+
+The SQLite projects need nothing else: each test file makes its own temporary files.
+
+## Bun
+
+`vp run test:bun` runs an app on the packed package under Bun: its Models find a SQLite file through `DATABASE_URL` and `node:sqlite`, then create, find, write a batch, and hit a unique key. Vitest runs in Node and Bun runs the app, so the whole suite never runs under Bun. It uses the one Bun `tools/bun` pins, exactly, with a lockfile of its own; Dependabot keeps it current. Install it once, and build the package first:
+
+```sh
+pnpm install --frozen-lockfile --dir tools/bun
+vp run build
+vp run test:bun
+```
+
+CI runs it in the `static` job, after the build, as it runs `vp run test:workerd`. `vp run validate` installs the pinned Bun and runs it too.

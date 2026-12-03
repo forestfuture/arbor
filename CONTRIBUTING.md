@@ -13,7 +13,7 @@ vp test      # every test
 vp run coverage   # every test, and fails if branch coverage is under its floor (90%)
 ```
 
-`vp test --project unit` runs the tests that need no database. `--project conformance:d1` runs what every adapter does, against a real D1 through Miniflare. `--project integration:d1` runs what only D1 does. Another suite runs against a remote D1; it's skipped unless configured, so you don't need it ([remote-smoke.md](docs/agents/remote-smoke.md)).
+`vp test --project unit` runs the tests that need no database. `--project conformance:d1` runs what every adapter does, against a real D1 through Miniflare. `--project integration:d1` runs what only D1 does. Another suite runs against a remote D1; it's skipped unless configured, so you don't need it ([remote-smoke.md](docs/agents/remote-smoke.md)). The Postgres projects run only when `DATABASE_URL` names a server, and [test-databases.md](docs/agents/test-databases.md) says how to run them, the SQLite projects on another Node, and the Bun smoke test.
 
 ## Making a change
 
