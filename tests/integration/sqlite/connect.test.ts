@@ -1,11 +1,12 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 import { ArborError, Model } from "../../../packages/arbor/src/index.ts";
 import { connect, type SqliteHandle } from "../../../packages/arbor/src/adapters/sqlite/index.ts";
-import { openSqliteFile, usersTable } from "../../support/sqlite.ts";
+import { onRuntime, openSqliteFile, usersTable } from "../../support/sqlite.ts";
 
 class User extends Model.define({
   id: { type: "integer", null: false },
@@ -97,6 +98,7 @@ describe("connect", () => {
           ? real.prepare("SELECT '3.40.1' AS version")
           : real.prepare(sql),
       exec: (sql) => real.exec(sql),
+      isTransaction: false,
     };
 
     expect(() => connect(old)).toThrow(
@@ -104,5 +106,42 @@ describe("connect", () => {
         "SQLite 3.40.1 is older than 3.41, which the /sqlite entry needs; use a newer Node.js or Bun",
       ),
     );
+  });
+});
+
+// node:sqlite cuts text at its first NUL before Node.js 24.16 and 26.1, and better-sqlite3 crashes on
+// Node.js 22.13, so the entry refuses an older Node.js rather than lose a value (#695).
+describe("the Node.js the /sqlite entry runs on", () => {
+  const refusal = (node: string) =>
+    new ArborError(
+      `The /sqlite entry needs Node.js 24.16 or later (26.1 on Node 26), or Bun (this is Node ${node})`,
+    );
+
+  test.each(["22.22.0", "24.15.0", "25.9.0", "26.0.0"])(
+    "Node.js %s is refused, naming its version, before a file is made",
+    (node) => {
+      const path = join(file.folder, `on-${node}.sqlite3`);
+
+      expect(() => onRuntime({ node }, () => connect(path))).toThrow(refusal(node));
+      expect(existsSync(path)).toBe(false);
+    },
+  );
+
+  test("Node.js 22 is refused a database the app opened itself, naming its version", () => {
+    const handle = new DatabaseSync(":memory:");
+
+    expect(() => onRuntime({ node: "22.22.0" }, () => connect(handle))).toThrow(refusal("22.22.0"));
+  });
+
+  test.each(["24.16.0", "26.1.0", "27.0.0"])("Node.js %s opens a file", async (node) => {
+    const users = onRuntime({ node }, () => connect(file.path)).model(User);
+
+    expect(await users.count()).toBeGreaterThanOrEqual(0);
+  });
+
+  test("Bun opens a file, whatever Node.js version it reports", async () => {
+    const users = onRuntime({ node: "24.3.0", bun: "1.4.5" }, () => connect(file.path)).model(User);
+
+    expect(await users.count()).toBeGreaterThanOrEqual(0);
   });
 });

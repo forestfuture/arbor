@@ -75,6 +75,9 @@ function handleWritingAfterFirstRead(): SqliteHandle {
   };
   return {
     exec: (sql) => handle.exec(sql),
+    get isTransaction() {
+      return handle.isTransaction;
+    },
     prepare(sql) {
       const statement = handle.prepare(sql);
       if (!sql.includes("users")) return statement;

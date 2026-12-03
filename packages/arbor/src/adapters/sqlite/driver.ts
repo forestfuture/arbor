@@ -80,12 +80,7 @@ export class SqliteDriver implements Driver {
 
   /** Ends the transaction a failed batch left open, if SQLite hasn't ended it already. */
   #rollBack(): void {
-    if (this.#handle.isTransaction === false) return;
-    try {
-      this.#handle.exec("ROLLBACK");
-    } catch {
-      // Before node:sqlite 22.16 there's no isTransaction: SQLite had already rolled back.
-    }
+    if (this.#handle.isTransaction) this.#handle.exec("ROLLBACK");
   }
 
   /**

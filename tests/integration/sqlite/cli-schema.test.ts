@@ -6,6 +6,7 @@ import { cli } from "../../../packages/arbor/cli/adapters/sqlite/plugin.ts";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 import { writeSqliteProject, type SqliteDatabases } from "../../support/sqlite-project.ts";
+import { onRuntime } from "../../support/sqlite.ts";
 
 const scratch = scratchDirs();
 
@@ -201,12 +202,25 @@ describe("the /sqlite plugin", () => {
 
     try {
       expect(cli.unsupported?.()).toBe(
-        "The SQLite adapter needs Node 22.13 or later (23.4 on Node 23), for node:sqlite " +
+        "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite " +
           `(this is Node ${process.versions.node})`,
       );
       expect(await run(cwd)).toEqual({ code: 1, output: cli.unsupported?.() });
     } finally {
       spy.mockRestore();
     }
+  });
+  // Before them, node:sqlite cuts a text value at its first NUL when it reads it (#695).
+  test.each(["22.22.0", "24.15.0", "25.9.0", "26.0.0"])(
+    "refuses Node %s, which has node:sqlite but reads text short",
+    (node) => {
+      expect(onRuntime({ node }, () => cli.unsupported?.())).toBe(
+        `The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite (this is Node ${node})`,
+      );
+    },
+  );
+
+  test.each(["24.16.0", "26.1.0", "27.0.0"])("runs on Node %s", (node) => {
+    expect(onRuntime({ node }, () => cli.unsupported?.())).toBeUndefined();
   });
 });
