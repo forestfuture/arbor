@@ -16,6 +16,10 @@ const adapters: Readonly<Record<string, Registered>> = {
     entry: "@forestfuture/arbor/d1",
     plugin: async () => (await import("../adapters/d1/plugin.ts")).cli,
   },
+  mysql: {
+    entry: "@forestfuture/arbor/mysql",
+    plugin: async () => (await import("../adapters/mysql/plugin.ts")).cli,
+  },
   postgresql: {
     entry: "@forestfuture/arbor/postgresql",
     plugin: async () => (await import("../adapters/postgresql/plugin.ts")).cli,

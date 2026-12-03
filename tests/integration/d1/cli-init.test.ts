@@ -146,7 +146,7 @@ describe("arbor init", () => {
     expect(await init(project())).toEqual({
       code: 1,
       output:
-        "Nothing here says which database the project uses; choose d1, postgresql or sqlite with --adapter",
+        "Nothing here says which database the project uses; choose d1, mysql, postgresql or sqlite with --adapter",
     });
   });
 
@@ -160,9 +160,9 @@ describe("arbor init", () => {
   });
 
   test("an --adapter that isn't one says which there are", async () => {
-    expect(await init(project(), { adapter: "mysql" })).toEqual({
+    expect(await init(project(), { adapter: "oracle" })).toEqual({
       code: 1,
-      output: "--adapter takes d1, postgresql or sqlite, not mysql",
+      output: "--adapter takes d1, mysql, postgresql or sqlite, not oracle",
     });
   });
 
@@ -366,9 +366,9 @@ describe("arbor init", () => {
         "wrangler.jsonc": JSON.stringify({ d1_databases: [{ binding: "DB" }] }),
       });
 
-      expect(await init(cwd, { adapter: "mysql" })).toEqual({
+      expect(await init(cwd, { adapter: "oracle" })).toEqual({
         code: 1,
-        output: "--adapter takes d1, postgresql or sqlite, not mysql",
+        output: "--adapter takes d1, mysql, postgresql or sqlite, not oracle",
       });
     });
 

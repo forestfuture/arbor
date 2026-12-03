@@ -86,10 +86,10 @@ describe("the adapter the command uses", () => {
 
   test("a database without an adapter, or with one that isn't one, says which there are", async () => {
     expect(await found(project({ "arbor.jsonc": config({ DB: {} }) }))).toBe(
-      'arbor.jsonc: databases.DB has no adapter (add "adapter": "d1", "postgresql" or "sqlite")',
+      'arbor.jsonc: databases.DB has no adapter (add "adapter": "d1", "mysql", "postgresql" or "sqlite")',
     );
-    expect(await found(project({ "arbor.jsonc": config({ DB: { adapter: "mysql" } }) }))).toBe(
-      'arbor.jsonc: databases.DB has the adapter "mysql", which isn\'t d1, postgresql or sqlite',
+    expect(await found(project({ "arbor.jsonc": config({ DB: { adapter: "oracle" } }) }))).toBe(
+      'arbor.jsonc: databases.DB has the adapter "oracle", which isn\'t d1, mysql, postgresql or sqlite',
     );
   });
 
