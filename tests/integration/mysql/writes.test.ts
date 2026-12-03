@@ -6,6 +6,9 @@ import { integrationServer, openMysqlDatabase, type MysqlDatabase } from "../../
 /** Whether the server is MySQL's: MariaDB returns a plain insert's rows with RETURNING (#698). */
 const isMysql = integrationServer() === "MYSQL_URL";
 
+/** What a refusal calls the server. */
+const databaseName = isMysql ? "MySQL" : "MariaDB";
+
 const fixture = new URL("../../fixtures/mysql/fixture.sql", import.meta.url);
 
 class User extends Model.define({
@@ -100,8 +103,8 @@ describe("the MySQL adapter's writes", () => {
 
       await expect(write).rejects.toThrow(
         new TypeError(
-          "MySQL can't return the rows of a bulk insert whose keys the database generates: its " +
-            "AUTO_INCREMENT keys aren't sure to be consecutive, and a skipped duplicate has none. Give " +
+          `${databaseName} can't return the rows of a bulk insert whose keys the database ` +
+            "generates: its AUTO_INCREMENT keys aren't sure to be consecutive, and a skipped duplicate has none. Give " +
             "each row its key, or leave returning out",
         ),
       );
@@ -118,8 +121,21 @@ describe("the MySQL adapter's writes", () => {
       }),
     ).rejects.toThrow(
       new TypeError(
-        "MySQL can't name the unique index an upsert matches on: it updates the row any unique " +
-          "index finds, so uniqueBy (email) can't be honored; leave uniqueBy out",
+        `${databaseName} can't name the unique index an upsert matches on: it updates the row ` +
+          "any unique index finds, so uniqueBy (email) can't be honored; leave uniqueBy out",
+      ),
+    );
+  });
+
+  test("an upsert whose rows don't give their keys can't return them", async () => {
+    const users = connect(database.url).model(User);
+
+    await expect(
+      users.upsertAll([{ email: "jane@example.com" }], { returning: ["id"] }),
+    ).rejects.toThrow(
+      new TypeError(
+        `${databaseName} can't return the rows of an upsert whose rows don't give their primary ` +
+          "key: give each row its key, or leave returning out",
       ),
     );
   });

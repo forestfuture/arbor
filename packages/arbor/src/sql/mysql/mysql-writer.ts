@@ -31,6 +31,9 @@ const isNumber = ({ storedType }: StoredColumn) =>
 
 /** Writes MySQL's SQL. */
 export class MysqlWriter extends SqlWriter {
+  /** What a refusal calls the database: a write MySQL can't do, MariaDB can't either. */
+  readonly databaseName: string = "MySQL";
+
   /**
    * The collation the comparisons Arbor writes for its own purposes compare text in: binary, and
    * with no padding, so a change of case or of trailing spaces is a change.
