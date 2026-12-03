@@ -218,8 +218,9 @@ describe("the adapter the command uses", () => {
     ]);
   });
 
-  test("D1's plugin runs on this Node, which has node:sqlite", () => {
-    expect(cli.unsupported?.()).toBeUndefined();
+  // D1 reads its schema through the project's own Wrangler, so it needs no node:sqlite (#719).
+  test("D1's plugin runs on any Node the command does", () => {
+    expect("unsupported" in cli).toBe(false);
   });
 
   // /sqlite needs node:sqlite, so its plugin refuses a Node without it, up front (#284).
