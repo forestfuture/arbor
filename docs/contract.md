@@ -574,7 +574,7 @@ _Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters
 _Portable: the schema, its Models and `--check` are the core's, and each adapter reads its own database's columns._
 
 _Guide:_ [schema](<../site/docs/(background)/schema.md>), [adopt-a-database](<../site/docs/(how-to)/adopt-a-database.mdx>), [command-line](<../site/docs/(basics)/command-line.mdx>).
-_Code:_ `arbor/cli/schema/`, `arbor/cli/project/`, `arbor/cli/adapters/d1/schema.ts`, `arbor/cli/adapters/d1/local-schema.ts`, `arbor/cli/sqlite/`, `arbor/cli/adapters/d1/wrangler.ts`, `arbor/cli/adapters/postgresql/schema.ts`, `arbor/cli/adapters/postgresql/catalog.ts`, `arbor/cli/adapters/postgresql/conventions.ts`, `arbor/cli/adapters/postgresql/checks.ts`, `arbor/cli/adapters/sqlite/schema.ts`, `arbor/src/generated-model.ts`, `arbor/src/spec-keys.ts`, `arbor/cli/source.ts`, `arbor/src/attribute-aliases.ts`.
+_Code:_ `arbor/cli/schema/`, `arbor/cli/project/`, `arbor/cli/adapters/d1/schema.ts`, `arbor/cli/adapters/d1/local-schema.ts`, `arbor/cli/sqlite/`, `arbor/cli/adapters/d1/wrangler.ts`, `arbor/cli/adapters/postgresql/schema.ts`, `arbor/cli/adapters/postgresql/catalog.ts`, `arbor/cli/adapters/postgresql/conventions.ts`, `arbor/cli/adapters/postgresql/checks.ts`, `arbor/cli/adapters/sqlite/schema.ts`, `arbor/src/generated-model.ts`, `arbor/src/spec-keys.ts`, `arbor/cli/source.ts`, `arbor/src/attribute-aliases.ts`, `arbor/cli/adapters/mysql/schema.ts`, `arbor/cli/adapters/mysql/catalog.ts`, `arbor/cli/adapters/mysql/conventions.ts`, `arbor/cli/adapters/mysql/checks.ts`, `arbor/cli/adapters/mysql/literals.ts`, `arbor/cli/adapters/mysql/client.ts`.
 
 `npx arbor schema` (Node 22.13+, or 24.16+ and 26.1+ on /sqlite) writes `src/db/schema.ts` from each database's migrated local copy and the project's Models (#690, ADR-0027; one file per binding when there are several); it never reads the remote database.
 A local database that isn't there, or a server it can't reach, is refused, saying to run `arbor migrate` (or on Postgres to start the server or create the database) (``DB has no local database in .wrangler/state: run `arbor migrate` first``).
@@ -615,6 +615,14 @@ A string or `uuid` key without a literal default gets `generateId: true`, even w
 A migration can create any extension the server has.
 Migrations `migrate` would refuse (one without a version, or two sharing one) are refused.
 Keys, collisions and the rest are as on D1.
+
+(MySQL) On /mysql, `npx arbor schema` connects to each database's `url` with mysql2 and reads each table's columns from `information_schema`, in the connection's database, leaving out views and `schema_migrations` (#700); applied versions are named by their files as on Postgres.
+Types map by `DATA_TYPE`: `TINYINT(1)` → `boolean`; every other integer type, and `YEAR`, → `integer`; `FLOAT` and `DOUBLE` → `real`; `DECIMAL` → `decimal`, with its precision and scale; `DATETIME` and `TIMESTAMP` → `datetime`; `DATE`, `TIME`; `JSON` → `json`, and so is a text column a `json_valid` CHECK holds to JSON, as MariaDB's `JSON` is; the `BINARY`, `VARBINARY` and `BLOB` types → `binary`; `CHAR`, `VARCHAR`, the `TEXT` types and `ENUM` → `string` (`CHAR(36)` too, made a `uuid` with an override); any other (`SET`, `BIT`, MariaDB's `UUID`) is read as a `string`, with a note.
+An `ENUM(…)` is a generated enum of its names, in their order, and so is a column one `CHECK (column IN (…))` restricts to strings, read as each server writes it back (MySQL's with charset introducers, and escaped once more), with `IS NULL OR` either side, by the Postgres rule for a second list or a one-name list.
+`NOT NULL` → `null: false`.
+A literal default is copied: MySQL writes one as its text and marks an expression default `DEFAULT_GENERATED`, and MariaDB quotes a string's (`'it''s'`) and writes `NULL` for none, so the reader asks the server which it is (`VERSION()`); a `DATETIME`'s is read as UTC; an expression's (`CURRENT_TIMESTAMP(6)`, `(CURRENT_DATE)`) is left to the server.
+The key is the primary key's one column (never a `UNIQUE NOT NULL` one, which MySQL's `COLUMN_KEY` may call `PRI`); an `AUTO_INCREMENT` key is the database's, and a `CHAR` or `VARCHAR` key without a literal default gets `generateId: true`; its type, as a referencing column declares it (`BIGINT`, `CHAR(36)`, `INT UNSIGNED`), is what the generators give a column that references it.
+A table without one is an error naming MySQL's keys (`id CHAR(36) PRIMARY KEY, or id BIGINT AUTO_INCREMENT PRIMARY KEY`).
 
 ```ts
 // src/models/application-record.ts (written once by `arbor schema`, then the app's)

@@ -21,6 +21,8 @@ function parsed(url: string, where: string): { database: string; host: string } 
 export interface Reached {
   url: string;
   database: string;
+  /** Its host, for a person: never its password. */
+  host: string;
   description: string;
 }
 
@@ -51,5 +53,5 @@ export function target(
   if (typeof named === "string") return named;
   const kind = remote ? "Remote" : "Local";
   const description = `${kind} database ${chosen.binding} (${named.database} on ${named.host})`;
-  return { url, database: named.database, description };
+  return { url, database: named.database, host: named.host, description };
 }

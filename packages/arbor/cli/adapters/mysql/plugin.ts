@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import type { CliAdapter } from "@forestfuture/arbor/cli";
 import { readDatabases } from "./config.ts";
 import { init } from "./init.ts";
+import { readLocalSchema } from "./schema.ts";
 import { remoteTarget } from "./targets.ts";
 
 /** What the plugin doesn't do yet. */
@@ -13,7 +14,7 @@ export const cli: CliAdapter = {
   name: "mysql",
   init,
   databases: readDatabases,
-  readSchema: async () => ({ ok: false, errors: [notYet] }),
+  readSchema: readLocalSchema,
   migration: () => ({ ok: false, error: notYet }),
   remote: (chosen) => remoteTarget(chosen),
   // Ignored wherever node_modules is, with no line of its own in .gitignore.
