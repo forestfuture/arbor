@@ -1492,7 +1492,7 @@ _Guide:_ [errors](<../site/docs/(basics)/errors.mdx>).
 _Code:_ `arbor/src/constraints.ts`, `arbor/src/sql/sqlite/error-reader.ts`, `arbor/src/adapters/d1/errors.ts`, `arbor/src/adapters/sqlite/errors.ts`, `arbor/src/adapters/mysql/errors.ts`.
 
 - `RecordNotUnique`, `InvalidForeignKey`, `NotNullViolation` and `CheckViolation`, all subclasses of `ConstraintViolation`, are recognized from D1 error messages on insert, update and delete, and (Postgres) from Postgres's SQLSTATE codes, whose errors name their table and columns even in a batch (an allowed difference).
-  (MySQL) From MySQL's error numbers (#697): 1062 unique, 1048 and 1364 not null, 1451 and 1452 foreign key, 3819 check; a missing table is 1146.
+  (MySQL) From MySQL's error numbers (#697): 1062 unique, 1048 and 1364 not null, 1451 and 1452 foreign key, 3819 check (4025 on MariaDB); a missing table is 1146.
   A unique failure's message names its index, not its columns, so they're read from `information_schema.STATISTICS` once per index; a foreign-key failure's names its table and columns.
   The value MySQL repeats in a message (a duplicate entry, a value a column refused) is `[FILTERED]`, in its stack too, and mysql2's `sql`, which holds every value, is removed, so neither the error nor `onQuery`'s `error` puts them in a log.
   They carry the original error as `cause` (on Postgres, without its `detail`, `where` and `internalQuery`, where Postgres writes a row's values, so neither `cause` nor `onQuery`'s `error` puts them in a log; #269), and `.table`, `.columns` and `.attributes` where the message names them (SQLite's foreign-key and check messages don't name a column).
@@ -1981,6 +1981,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   It shows the columns really loaded (a `select` plus the primary key and the keys `includes` needs), `limit` and `offset` as bound values, and a `none()` Relation as its conditions with `1 = 0`.
   It isn't the query `count()`, `pluck()` or `exists()` send, as in Rails.
   Values are never inlined (ADR-0006), so Rails' inlined values are `params` here.
+  (MySQL) mysql2's `query()` escapes the bound values into the statement's text as it sends it, since Hyperdrive refuses prepared statements (#697); `toSql()` and `onQuery` still show `?` and the params.
   The params are the values D1 would bind, filtered attributes included: `onQuery` hides them, `toSql()` doesn't, as Rails' `to_sql` doesn't filter.
   A Model has it as a static (`User.toSql()`).
 

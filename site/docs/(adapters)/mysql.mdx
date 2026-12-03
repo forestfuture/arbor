@@ -69,7 +69,7 @@ An upsert’s `rowsAffected` is MySQL’s: a row it inserted counts once, a row 
 
 ## Text compares in the column’s collation
 
-MySQL compares text by the column’s collation. Its default, `utf8mb4_0900_ai_ci`, ignores case and accents, so `User.where({ name: "jane" })` also finds `"Jane"` and `"Jané"`, and a unique index refuses both. It also sorts capitals and lowercase letters together, where D1 sorts every capital first. To compare a column’s text exactly, give it a binary collation such as `utf8mb4_0900_bin`.
+MySQL compares text by the column’s collation. The default collation is `utf8mb4_0900_ai_ci`, which ignores case and accents, so `User.where({ name: "jane" })` also finds `"Jane"` and `"Jané"`, and a unique index refuses both. It also sorts capitals and lowercase letters together, where D1 sorts every capital first. To compare a column’s text exactly, give it a binary collation such as `utf8mb4_0900_bin`.
 
 That collation also ignores the NUL character (`\u0000`), so text that differs only by one compares equal.
 
