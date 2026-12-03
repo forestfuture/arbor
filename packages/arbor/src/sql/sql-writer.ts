@@ -39,6 +39,11 @@ export interface Written {
    * it changed no row, the batch is rolled back with an error saying the marker (ADR-0024).
    */
   guardMarker?: string;
+  /**
+   * The tree it was written from, and the writer that wrote it: a database whose writer is
+   * another, as MariaDB's is where its adapter writes MySQL's SQL ahead, writes it again (#698).
+   */
+  source?: { readonly tree: SqlTree; readonly writer: SqlWriter };
 }
 
 /**
@@ -123,7 +128,7 @@ export abstract class SqlWriter {
   write(tree: SqlTree): Written {
     const out: Out = { params: [] };
     const sql = this.statement(tree, out);
-    return { sql, params: out.params };
+    return { sql, params: out.params, source: { tree, writer: this } };
   }
 
   /**

@@ -5,6 +5,7 @@ import {
   MysqlWriter,
   type Driver,
   sendWithReadBacks,
+  type SqlWriter,
   type StatementResult,
   type Written,
 } from "@forestfuture/arbor/adapter";
@@ -12,6 +13,7 @@ import type { Connections, ConnectionScope } from "./connections.ts";
 import { uniqueIndexOf, withIndexColumns, withoutValues } from "./errors.ts";
 import type { Queryable, QueryResult } from "./mysql2.ts";
 import { typeCast } from "./type-cast.ts";
+import { writerFor } from "./writers.ts";
 
 /** What `onQuery` hears from MySQL about a statement: how many rows it read or matched, and the key it generated. */
 export interface MySQLMeta {
@@ -116,6 +118,19 @@ export class MysqlDriver implements Driver<ConnectionScope | undefined> {
       await queried(connection, "ROLLBACK").catch(() => {});
       await lease.done(error);
       throw await this.#explained(error);
+    }
+  }
+
+  /** MySQL's writer, or MariaDB's when the server's `VERSION()` names MariaDB (#698). */
+  async writer(): Promise<SqlWriter> {
+    const lease = await this.#connections.borrow();
+    try {
+      const rows = await queried(lease.connection, "SELECT VERSION() AS version");
+      await lease.done();
+      return writerFor(Array.isArray(rows) ? String(rows[0]?.["version"]) : "");
+    } catch (error) {
+      await lease.done(error);
+      throw error;
     }
   }
 

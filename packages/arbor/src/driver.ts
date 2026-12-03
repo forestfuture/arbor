@@ -1,6 +1,6 @@
 // What a database's driver does for the core: sends statements, and returns their rows, how many rows they changed, and the database's own detail; and the rows a write's read-back reads, in its transaction.
 import type { CompiledSql } from "./compiler.ts";
-import type { Written } from "./sql/sql-writer.ts";
+import type { SqlWriter, Written } from "./sql/sql-writer.ts";
 
 /** One statement's result, the same on every database. */
 export interface StatementResult {
@@ -30,6 +30,12 @@ export interface Driver<Scope = unknown> {
   read(statements: readonly CompiledSql[], scope?: Scope): Promise<StatementResult[]>;
   /** Sends writes atomically, all or none, resolving to each one's result. */
   write(statements: readonly CompiledSql[], scope?: Scope): Promise<StatementResult[]>;
+  /**
+   * The writer for the database it sends to, where its adapter's family writes some SQL its own
+   * way on some servers: asked once, before the first statement is sent, as MySQL's asks its
+   * server's `VERSION()` for MariaDB (#698). Without it, the adapter's writer writes every statement.
+   */
+  writer?(): Promise<SqlWriter>;
   /** Whether sending again can succeed after `error`, having readied the connection for it. */
   recover(error: unknown): boolean;
   /**

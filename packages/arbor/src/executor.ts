@@ -113,6 +113,9 @@ export class DatabaseExecutor implements Executor {
   readonly #onQuery: QueryListener | undefined;
   readonly #cachesRequests: boolean;
   #origin: Origin = "connect";
+  /** The database's own writer, once found: its adapter's, or the one its driver finds (#698). */
+  #writer: SqlWriter | undefined;
+  #findingWriter: Promise<SqlWriter> | undefined;
 
   constructor(adapter: Adapter, driver: Driver, onQuery?: QueryListener, cache: CacheOptions = {}) {
     this.adapter = adapter;
@@ -121,8 +124,27 @@ export class DatabaseExecutor implements Executor {
     this.#cachesRequests = cache.request !== false;
   }
 
+  /** The database's writer once it's known, and until then its adapter's. */
   get writer(): SqlWriter {
-    return this.adapter.writer;
+    return this.#writer ?? this.adapter.writer;
+  }
+
+  /**
+   * The writer for this database: its adapter's, unless its driver finds another when it first
+   * connects (#698). A failed search is tried again by the next statement.
+   */
+  async #databaseWriter(): Promise<SqlWriter> {
+    if (this.#writer !== undefined) return this.#writer;
+    const driver = this.#driver;
+    if (driver.writer === undefined) return this.adapter.writer;
+    this.#findingWriter ??= driver.writer().then(
+      (writer) => (this.#writer = writer),
+      (error: unknown) => {
+        this.#findingWriter = undefined;
+        throw error;
+      },
+    );
+    return this.#findingWriter;
   }
 
   async [resolve](): Promise<DatabaseExecutor> {
@@ -171,7 +193,8 @@ export class DatabaseExecutor implements Executor {
 
   /** Runs one statement and resolves to its rows. */
   async all(query: Compiled): Promise<Record<string, unknown>[]> {
-    return (await this.#readOne(this.#sendable(query))).rows;
+    const [sent] = await this.#allSendable([query]);
+    return (await this.#readOne(sent!)).rows;
   }
 
   /** Sends one read, unless the request cache has its answer, or an identical read is in flight. */
@@ -195,7 +218,7 @@ export class DatabaseExecutor implements Executor {
 
   /** Runs reads together and resolves to each one's result. */
   async read(statements: readonly Compiled[]): Promise<StatementResult[]> {
-    const sent = statements.map((statement) => this.#sendable(statement));
+    const sent = await this.#allSendable(statements);
     const cache = this.#cache();
     if (cache === undefined) return this.#readTogether(sent);
     const hits = sent.map((statement) => cache.get(statement));
@@ -225,8 +248,8 @@ export class DatabaseExecutor implements Executor {
    * `query` as it's sent and reported: written as SQL, if it's a tree. Throws
    * `TooManyBoundValues` when it binds more values than the database takes (#540).
    */
-  #sendable(compiled: Compiled): CompiledSql {
-    const query = this.#written(compiled);
+  #sendable(compiled: Compiled, writer: SqlWriter): CompiledSql {
+    const query = this.#written(compiled, writer);
     const { name, maxBoundValues } = this.adapter;
     const count = query.params.length;
     if (count > maxBoundValues) {
@@ -237,11 +260,23 @@ export class DatabaseExecutor implements Executor {
     return query;
   }
 
-  /** `compiled` as SQL: a tree written by its database's writer (ADR-0026). */
-  #written(compiled: Compiled): CompiledSql {
-    return isCompiledSql(compiled)
-      ? compiled
-      : { ...this.adapter.writer.write(compiled.tree), model: compiled.model };
+  /** Each of `statements` as it's sent and reported. */
+  async #allSendable(statements: readonly Compiled[]): Promise<CompiledSql[]> {
+    const writer = await this.#databaseWriter();
+    return statements.map((statement) => this.#sendable(statement, writer));
+  }
+
+  /**
+   * `compiled` as SQL: a tree written by its database's writer (ADR-0026), and SQL another writer
+   * wrote ahead written again from its tree, keeping its stale guard's marker (#698).
+   */
+  #written(compiled: Compiled, writer: SqlWriter): CompiledSql {
+    const { model } = compiled;
+    if (!isCompiledSql(compiled)) return { ...writer.write(compiled.tree), model };
+    const { source, guardMarker } = compiled;
+    if (source === undefined || source.writer === writer) return compiled;
+    const rewritten = { ...writer.write(source.tree), model };
+    return guardMarker === undefined ? rewritten : { ...rewritten, guardMarker };
   }
 
   /** `statements`, sent by `send`, unless there are none. On failure every one is reported. */
@@ -278,7 +313,7 @@ export class DatabaseExecutor implements Executor {
    * the driver holds a transaction for it (ADR-0026, ADR-0024).
    */
   async write(statements: readonly Compiled[]): Promise<StatementResult[]> {
-    const sent = statements.map((statement) => this.#sendable(statement));
+    const sent = await this.#allSendable(statements);
     const [only] = sent;
     if (sent.length === 1 && only !== undefined && !isTransacted(only)) {
       return [await this.#writing(() => this.#one(only))];

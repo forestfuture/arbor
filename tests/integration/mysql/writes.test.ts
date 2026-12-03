@@ -132,6 +132,28 @@ describe("the MySQL adapter's writes", () => {
     expect(result.rows.map((row) => row.role)).toEqual(["admin", "member"]);
   });
 
+  // The text compares in a binary collation, whichever server: MySQL's utf8mb4_0900_bin, or
+  // MariaDB's utf8mb4_nopad_bin, as one connect() finds when it first connects (#698).
+  test("an upsert's touch notices a change of case the column's collation ignores", async () => {
+    class Stamped extends Model.define({
+      id: { type: "integer", null: false },
+      email: { type: "string", null: false },
+      role: "string",
+      updatedAt: "datetime",
+    }) {
+      static table = "users";
+    }
+    const past = new Date("2020-01-01T00:00:00.000Z");
+    const users = connect(database.url).model(Stamped);
+    await users.insert({ id: 1, email: "jane@example.com", role: "admin", updatedAt: past });
+
+    await users.upsert({ id: 1, email: "jane@example.com", role: "Admin" });
+
+    const { role, updatedAt } = await users.find(1);
+    expect(role).toBe("Admin");
+    expect(updatedAt).not.toEqual(past);
+  });
+
   describe("a time", () => {
     const createdAt = new Date("2026-01-02T03:04:05.678Z");
 
