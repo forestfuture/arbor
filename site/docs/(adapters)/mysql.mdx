@@ -1,8 +1,8 @@
 ---
 title: MySQL
-description: "Run your Models on MySQL 8.4 or later, or MariaDB 10.11 or later, through mysql2 on Node."
+description: "Run your Models on MySQL 8.4 or later, or MariaDB 10.11 or later, through Hyperdrive in a Worker, or through mysql2 on Node and Bun."
 seo:
-  description: "Use Arbor on MySQL or MariaDB: install mysql2, connect by connection string or Pool, and what works differently from D1, from returned rows to text."
+  description: "Use Arbor on MySQL or MariaDB: install mysql2, connect through Hyperdrive, a connection string or a Pool, and what works differently from D1, from returned rows to text."
 ---
 
 ## Installing
@@ -15,11 +15,13 @@ npm install @forestfuture/arbor mysql2
 
 It needs MySQL 8.4 or later, or MariaDB 10.11 or later. Arbor is tested on MySQL 8.4 and 9.7, and on MariaDB 10.11 and 12.3. Run your server in UTC with its default strict `sql_mode`, so a value a column can’t hold is refused rather than changed.
 
+A Worker on MySQL needs `"compatibility_flags": ["nodejs_compat"]` in its Wrangler config, for `mysql2`.
+
 Your Models, queries, and callbacks work the same on MySQL. The sections after [Connecting](#connecting) are the places MySQL works differently from D1. [MariaDB](#mariadb) says where MariaDB works differently from MySQL.
 
 ## Connecting
 
-Your schema names a binding with `adapter: mysql({ binding: "DATABASE_URL" })`. On Node, the binding is the environment variable of that name, holding a connection string such as `mysql://app@localhost:3306/app_development`. With it set, `User.find(id)` works with nothing to set up. The first query opens a pool from the connection string, and every later query uses it. If the variable isn’t set, a query throws `NoDatabase` naming it.
+Your schema names a binding with `adapter: mysql({ binding: "DATABASE_URL" })`. On Node and Bun, the binding is the environment variable of that name, holding a connection string such as `mysql://app@localhost:3306/app_development`. With it set, `User.find(id)` works with nothing to set up. The first query opens a pool from the connection string, and every later query uses it. If the variable isn’t set, a query throws `NoDatabase` naming it.
 
 :::tip
 The pool never keeps your process running, so a script exits when its work is done.
@@ -38,6 +40,38 @@ await withDatabase(db, () => runTests());
 ```
 
 Inside `withDatabase`, a Database serves your Models when it reaches the database the variable names: the same user, host, port, and database. A Pool built from the variable’s connection string serves, and so does one built from the same settings. One on another database doesn’t, and the binding’s own pool serves instead.
+
+## Connecting through Hyperdrive
+
+In a Worker, reach MySQL through a Hyperdrive binding. `connect` takes it. Open the request’s database from it:
+
+```ts
+import { withDatabase } from "@forestfuture/arbor";
+import { connect } from "@forestfuture/arbor/mysql";
+
+export default {
+  fetch(request, env) {
+    const db = connect(env.HYPERDRIVE);
+    return withDatabase(db, () => app.fetch(request, env));
+  },
+};
+```
+
+The first query inside `withDatabase` opens a connection, and the rest of the request shares it. It closes when `withDatabase` finishes. Without `withDatabase`, each query opens a connection of its own and closes it when it’s done.
+
+Your schema names the binding with `adapter: mysql({ binding: "HYPERDRIVE" })`, so `User.find(id)` works in a Worker with nothing to set up.
+
+In a Worker, `mysql2` reads rows without compiling code, as Workers require. A Pool you pass to `connect` in a Worker needs `disableEval: true` for the same reason.
+
+:::warning
+Hyperdrive caches the results of reads, and a write doesn’t clear them. A read soon after a write can return the rows as they were before it. To turn caching off, run `npx wrangler hyperdrive update <id> --caching-disabled`.
+:::
+
+Hyperdrive lists MySQL up to 8.x, so Arbor is tested through Hyperdrive on MySQL 8.4. It tests MySQL 9.7 on Node only.
+
+## Running on Bun
+
+The same entry runs on Bun through `mysql2`, as on Node. Your binding is the environment variable, and the pool never keeps your process running. Arbor is tested on Bun with MySQL 8.4.
 
 ## Batches are transactions
 
