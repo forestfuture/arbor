@@ -14,6 +14,7 @@ const projectFolders = [
   "tests/integration/sqlite/",
   "tests/remote/",
   "tests/workerd/",
+  "tests/bun/",
 ];
 
 /** Every test file in the repository, committed or not, that git doesn't ignore. */

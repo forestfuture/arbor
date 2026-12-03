@@ -42,6 +42,12 @@ jobs:
       # The packed package, bundled by Wrangler as an app's Worker is, in workerd (#10). It needs
       # the build above, so it runs here rather than in the test shards.
       - run: vp run test:workerd
+      # The packed package under the one Bun tools/bun pins, as an app on Bun runs it (#695): /sqlite
+      # through node:sqlite. It needs the build above too. Bun's lockfile is its own, installed
+      # frozen; its install script only links the binary its platform's package brings.
+      - run: pnpm install --frozen-lockfile
+        working-directory: tools/bun
+      - run: vp run test:bun
       # docs-deploy's own Wrangler, installed frozen with install scripts off, checks the site built
       # above as a deploy would, without uploading it or needing a token. So a bump of
       # tools/docs-deploy that breaks it fails here, not on main (#253).

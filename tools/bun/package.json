@@ -1,0 +1,15 @@
+{
+  "name": "arbor-bun",
+  "private": true,
+  "description": "The one Bun that `vp run test:bun` runs the packed package under, pinned apart from the workspace's dependencies.",
+  "devDependencies": {
+    "bun": "1.4.5"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.6.0",
+      "onFail": "download"
+    }
+  }
+}

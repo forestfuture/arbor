@@ -1,0 +1,10 @@
+# The Bun that `vp run test:bun` runs (#695). This file makes the folder a workspace of its own, so
+# the root's `vp install` never sees it. Bun is pinned exactly; Dependabot (.github/dependabot.yml)
+# keeps it current.
+packages:
+  - .
+# Bun's install script links the binary its platform's package brings; it downloads nothing.
+allowBuilds:
+  bun: true
+# New releases wait a week (in minutes), as in the root's pnpm-workspace.yaml (#424).
+minimumReleaseAge: 10080

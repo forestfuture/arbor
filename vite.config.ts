@@ -124,6 +124,17 @@ export default defineConfig({
             },
           ]
         : []),
+      // The built package, packed, under the Bun tools/bun pins (#695): only for `vp run test:bun`,
+      // which sets ARBOR_BUN, since it needs `vp run build` first. Vitest runs in Node; Bun runs
+      // the app.
+      ...(process.env["ARBOR_BUN"] === "1"
+        ? [
+            {
+              extends: true,
+              test: { name: "bun", include: ["tests/bun/**/*.test.ts"] },
+            },
+          ]
+        : []),
       // Real remote D1 through Wrangler's remote bindings (docs/agents/remote-smoke.md): only for
       // `vp run test:remote`, which sets D1_REMOTE_SMOKE, so a plain `vp test` stays local even
       // with the credentials in the environment (#202). Still skipped without them.

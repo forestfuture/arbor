@@ -230,3 +230,32 @@ describe("CI's setup-vp action", () => {
     expect(action()).toContain("node-version-file: .node-version");
   });
 });
+
+// The packed package under one exactly pinned Bun, after the build as test:workerd is (#695).
+describe("CI's Bun smoke test", () => {
+  const staticJob = () =>
+    new Map(partsOf(join(github, "workflows/ci.yml")).jobs).get("static") ?? "";
+
+  test("runs in the static job, after the build and the pinned Bun's install", () => {
+    const job = staticJob();
+    const build = job.indexOf("- run: vp run build");
+    const install = job.search(
+      /- run: pnpm install --frozen-lockfile\n\s+working-directory: tools\/bun/,
+    );
+    const bun = job.indexOf("- run: vp run test:bun");
+
+    expect(build).toBeGreaterThan(-1);
+    expect(install).toBeGreaterThan(build);
+    expect(bun).toBeGreaterThan(install);
+  });
+
+  test("runs one Bun, pinned exactly, which Dependabot keeps current", () => {
+    const tool = JSON.parse(
+      readFileSync(new URL("../../tools/bun/package.json", import.meta.url), "utf8"),
+    ) as { devDependencies: Record<string, string> };
+    const dependabot = readFileSync(join(github, "dependabot.yml"), "utf8");
+
+    expect(tool.devDependencies["bun"]).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(dependabot).toMatch(/package-ecosystem: npm\n\s+directory: \/tools\/bun\n/);
+  });
+});

@@ -52,3 +52,15 @@ updates:
     groups:
       docs-deploy:
         patterns: ["*"]
+
+  # The Bun that CI's test:bun runs (#695), pinned exactly, with a lockfile of its own and outside the
+  # workspace, as docs-deploy's Wrangler is.
+  - package-ecosystem: npm
+    directory: /tools/bun
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      bun:
+        patterns: ["*"]
