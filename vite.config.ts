@@ -1,12 +1,42 @@
 import { defineConfig } from "vite-plus";
 import { DurationSequencer } from "./tests/support/duration-sequencer.ts";
+import { leftOutNotice, whenSet, type ServerProjects } from "./tests/support/left-out-projects.ts";
 
 // These tests run the `arbor` command, which loads the library through jiti from src/,
 // compiling it in each test file's first test that loads it: about 0.6 s locally, 2–5 s on CI
 // with coverage, past Vitest's 5 s default now and then (#416). An app loads it built.
 const commandTestTimeout = 15_000;
 
+// The same suite on Postgres (#269), and the Postgres adapter's own tests: the server DATABASE_URL
+// names, as CI provides. Without it, they're left out, and the run says so (#695).
+const postgres: ServerProjects = {
+  variable: "DATABASE_URL",
+  server: "a Postgres server's connection string",
+  projects: [
+    {
+      extends: true,
+      test: {
+        name: "conformance:pg",
+        include: ["tests/conformance/**/*.test.ts"],
+        setupFiles: ["tests/support/conformance-setup.ts"],
+        provide: { adapter: "pg" },
+      },
+    },
+    {
+      // The Postgres adapter's own tests: its clients, on Node and in workerd.
+      extends: true,
+      test: {
+        name: "integration:pg",
+        include: ["tests/integration/pg/**/*.test.ts"],
+        testTimeout: commandTestTimeout,
+      },
+    },
+  ],
+};
+
 export default defineConfig({
+  // Each database project left out for want of a server prints a line when the tests start.
+  plugins: [leftOutNotice([postgres])],
   staged: {
     "*": "vp check --fix",
   },
@@ -82,30 +112,8 @@ export default defineConfig({
         extends: true,
         test: { name: "integration:sqlite", include: ["tests/integration/sqlite/**/*.test.ts"] },
       },
-      // The same suite on Postgres (#269), and pg-record's own tests: the server DATABASE_URL names,
-      // as CI provides. Without it, they're left out, as the remote smoke suite is.
-      ...(process.env["DATABASE_URL"] === undefined
-        ? []
-        : [
-            {
-              extends: true,
-              test: {
-                name: "conformance:pg",
-                include: ["tests/conformance/**/*.test.ts"],
-                setupFiles: ["tests/support/conformance-setup.ts"],
-                provide: { adapter: "pg" },
-              },
-            },
-            {
-              // pg-record's own tests: its clients, on Node and in workerd.
-              extends: true,
-              test: {
-                name: "integration:pg",
-                include: ["tests/integration/pg/**/*.test.ts"],
-                testTimeout: commandTestTimeout,
-              },
-            },
-          ]),
+      // The same suite on Postgres, and its own tests: only with a server to run on.
+      ...whenSet(postgres),
       // The built package, packed and bundled by Wrangler, in workerd (#10): only for
       // `vp run test:workerd`, which sets ARBOR_WORKERD, since it needs `vp run build` first.
       ...(process.env["ARBOR_WORKERD"] === "1"
