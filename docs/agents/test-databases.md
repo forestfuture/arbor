@@ -7,7 +7,9 @@ Every public behavior is tested against a real database. This page says which te
 | `conformance:d1`, `integration:d1`                                       | D1, through Miniflare                           | Always                                                                 |
 | `conformance:sqlite`, `conformance:better-sqlite3`, `integration:sqlite` | A temporary SQLite file                         | Always                                                                 |
 | `conformance:pg`, `integration:pg`                                       | The Postgres server `DATABASE_URL` names        | Only with `DATABASE_URL` set                                           |
-| `conformance:mysql`, `integration:mysql`                                 | The MySQL server `MYSQL_URL` names              | Only with `MYSQL_URL` set                                              |
+| `conformance:mysql`                                                      | The MySQL server `MYSQL_URL` names              | Only with `MYSQL_URL` set                                              |
+| `conformance:mariadb`                                                    | The MariaDB server `MARIADB_URL` names          | Only with `MARIADB_URL` set                                            |
+| `integration:mysql`                                                      | `MYSQL_URL`'s server, or else `MARIADB_URL`'s   | Only with either set                                                   |
 | `workerd`                                                                | D1, in workerd, on the packed package           | Only through `vp run test:workerd`                                     |
 | `bun`                                                                    | A SQLite file, under Bun, on the packed package | Only through `vp run test:bun`                                         |
 | `remote`                                                                 | A real remote D1 and Hyperdrive                 | Only through `vp run test:remote` ([remote-smoke.md](remote-smoke.md)) |
@@ -20,7 +22,7 @@ A project that needs a server runs only when its variable names one. When it's l
 conformance:pg left out: set DATABASE_URL to a Postgres server's connection string to run it.
 ```
 
-A run filtered with `--project` to other projects prints nothing. A run filtered to a left-out project prints its line, then ends with Vitest's `No test files found`. CI's test shards set `DATABASE_URL` and `MYSQL_URL`, so the Postgres and MySQL projects always run there. A local pass with these lines didn't touch that database, and `vp run coverage` (so `vp run validate`) falls short of the branch-coverage floor without Postgres and MySQL. The server-gated projects are listed in `vite.config.ts`, and `tests/support/left-out-projects.ts` prints the lines.
+A run filtered with `--project` to other projects prints nothing. A run filtered to a left-out project prints its line, then ends with Vitest's `No test files found`. CI's test shards set `DATABASE_URL` and `MYSQL_URL`, and its `mariadb` job `MARIADB_URL`, so every database project runs there. A local pass with these lines didn't touch that database, and `vp run coverage` (so `vp run validate`) can fall short of the branch-coverage floor without Postgres, MySQL and MariaDB. The server-gated projects are listed in `vite.config.ts`, and `tests/support/left-out-projects.ts` prints the lines.
 
 ## Postgres
 
@@ -43,6 +45,17 @@ MYSQL_URL=mysql://root@127.0.0.1:3306/arbor_test vp test
 ```
 
 CI runs MySQL 9.7 as a service container in each test shard, and its `mysql` job runs the two MySQL projects on MySQL 8.4, the oldest the `/mysql` adapter supports. Both are pinned by digest in `.github/workflows/ci.yml`.
+
+## MariaDB
+
+MariaDB 10.11 or later works, through the same `/mysql` adapter, which asks the server's `VERSION()` when it first connects. As with MySQL, each test file creates and drops a database of its own:
+
+```sh
+docker run --rm -d -p 3307:3306 -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=arbor_test mariadb:12.3
+MARIADB_URL=mysql://root@127.0.0.1:3307/arbor_test vp test --project conformance:mariadb --project integration:mysql
+```
+
+`integration:mysql` runs on `MYSQL_URL`'s server when it's set, so leave `MYSQL_URL` unset to run it on MariaDB. If another server already listens on the port, pick another: a MySQL there answers the tests instead, and fails them in ways that look like MariaDB's. CI's `mariadb` job runs both projects on MariaDB 10.11 and 12.3, each pinned by digest, and `check` merges their results with the shards'.
 
 ## SQLite on other Node versions
 
