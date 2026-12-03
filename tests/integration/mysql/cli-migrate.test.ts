@@ -273,7 +273,9 @@ describe("migrate's lock, on a database with a long name", () => {
   test("is named for the database's hash, and held as any other", async () => {
     const holder = await createConnection({ uri: url });
     try {
-      await holder.query("SELECT GET_LOCK(CONCAT('arbor migrate ', SHA1(DATABASE())), 0)");
+      await holder.query(
+        "SELECT GET_LOCK(CONCAT('arbor migrate ', LEFT(SHA2(DATABASE(), 256), 40)), 0)",
+      );
       const cwd = writeMysqlProject(scratch("mysql-migrate-", true), { DB: { url } }, createUsers);
 
       const { code, printed } = await migrated(cwd);

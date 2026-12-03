@@ -16,7 +16,7 @@ import { skippedEnd, statementsOf } from "./statements.ts";
  * database's may be 64 itself, so a long one is named by its hash.
  */
 const lockName = `IF(CHAR_LENGTH(DATABASE()) <= 50, CONCAT('arbor migrate ', DATABASE()),
-  CONCAT('arbor migrate ', SHA1(DATABASE())))`;
+  CONCAT('arbor migrate ', LEFT(SHA2(DATABASE(), 256), 40)))`;
 
 /** Takes the lock without waiting for it: why it couldn't, if it couldn't. */
 async function takeLock(query: Query): Promise<string | undefined> {
