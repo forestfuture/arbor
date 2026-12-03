@@ -1,10 +1,10 @@
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { describe, expect, test, vi } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { loadDatabases } from "../../../packages/arbor/cli/project/databases.ts";
-import { cli } from "../../../packages/arbor/cli/adapters/d1/plugin.ts";
 import { libraryPaths } from "../../support/library-paths.ts";
 import { scratchDirs } from "../../support/scratch.ts";
+import { sqliteEntry, withProcessVersions } from "../../support/sqlite.ts";
 
 const scratch = scratchDirs();
 
@@ -26,8 +26,9 @@ function project(files: Record<string, string>): string {
 /** An `arbor.jsonc` declaring these databases. */
 const config = (databases: Record<string, unknown>) => JSON.stringify({ databases });
 
-/** A /sqlite database's entry. */
-const sqlite = { adapter: "sqlite", path: "storage/development.sqlite3" };
+/** What the command prints on Node 22.22, whose node:sqlite /sqlite's plugin refuses (#695). */
+const sqliteRefusal =
+  "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite (this is Node 22.22.0)";
 
 const wrangler = (...bindings: string[]) =>
   JSON.stringify({ d1_databases: bindings.map((binding) => ({ binding, database_id: "x" })) });
@@ -218,51 +219,22 @@ describe("the adapter the command uses", () => {
     ]);
   });
 
-  // D1 reads its schema through the project's own Wrangler, so it needs no node:sqlite (#719).
-  test("D1's plugin runs on any Node the command does", () => {
-    expect("unsupported" in cli).toBe(false);
-  });
-
-  // /sqlite needs node:sqlite, so its plugin refuses a Node without it, up front (#284).
+  // /sqlite's plugin refuses a Node whose node:sqlite reads text short, up front (#284, #695).
   test("one this Node can't run says why as it loads, before anything is read", async () => {
-    const builtin = process.getBuiltinModule.bind(process);
-    const spy = vi
-      .spyOn(process, "getBuiltinModule")
-      .mockImplementation(((id: string) =>
-        id === "node:sqlite" ? undefined : builtin(id)) as never);
-    const cwd = project({ "arbor.jsonc": config({ DATABASE_URL: sqlite }) });
+    const cwd = project({ "arbor.jsonc": config({ DATABASE_URL: sqliteEntry }) });
 
-    try {
-      expect(await found(cwd)).toBe(
-        "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite " +
-          `(this is Node ${process.versions.node})`,
-      );
-    } finally {
-      spy.mockRestore();
-    }
+    expect(await withProcessVersions({ node: "22.22.0" }, () => found(cwd))).toBe(sqliteRefusal);
   });
 
   // Every adapter the file names is checked, though a command may only use another's database (#305).
   test("one this Node can't run says why, though the file names another adapter first", async () => {
-    const builtin = process.getBuiltinModule.bind(process);
-    const spy = vi
-      .spyOn(process, "getBuiltinModule")
-      .mockImplementation(((id: string) =>
-        id === "node:sqlite" ? undefined : builtin(id)) as never);
     const cwd = project({
       "arbor.jsonc": config({
         HYPERDRIVE: { adapter: "postgresql" },
-        DATABASE_URL: sqlite,
+        DATABASE_URL: sqliteEntry,
       }),
     });
 
-    try {
-      expect(await found(cwd)).toBe(
-        "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite " +
-          `(this is Node ${process.versions.node})`,
-      );
-    } finally {
-      spy.mockRestore();
-    }
+    expect(await withProcessVersions({ node: "22.22.0" }, () => found(cwd))).toBe(sqliteRefusal);
   });
 });

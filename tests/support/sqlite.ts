@@ -1,4 +1,4 @@
-// A SQLite file of its own for one of the /sqlite entry's test files or the conformance harness, in a temporary folder, with its schema applied; and process.versions stubbed, for the Node.js versions the entry refuses.
+// A SQLite file of its own for one of the /sqlite entry's test files or the conformance harness, in a temporary folder, with its schema applied; process.versions stubbed, for the Node.js versions the entry refuses; and an arbor.jsonc entry for the command.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +13,9 @@ export interface SqliteFile {
   own: DatabaseSync;
   dispose(): void;
 }
+
+/** A /sqlite database's entry in `arbor.jsonc`, as `arbor init --adapter sqlite` writes it. */
+export const sqliteEntry = { adapter: "sqlite", path: "storage/development.sqlite3" };
 
 /** A users table, as the tests' Models read it. */
 export const usersTable =

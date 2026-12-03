@@ -5,6 +5,7 @@ import { main } from "../../../packages/arbor/cli/main.ts";
 import { d1Config } from "../../support/d1-config.ts";
 import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
+import { sqliteEntry, withProcessVersions } from "../../support/sqlite.ts";
 
 // In the repo, so the Models the generators write find this repo's library, as an app's do.
 const scratch = scratchDirs();
@@ -41,27 +42,19 @@ describe("the arbor command line", () => {
   // On main, a Node its adapter can't run was refused before --watch began; it still exits 1 (#284).
   test("schema --watch on a Node its adapter can't run says why and fails, without watching", async () => {
     const cwd = scratch("main-");
-    const sqlite = { adapter: "sqlite", path: "storage/development.sqlite3" };
-    writeFileSync(
-      join(cwd, "arbor.jsonc"),
-      JSON.stringify({ databases: { DATABASE_URL: sqlite } }),
-    );
+    const databases = { DATABASE_URL: sqliteEntry };
+    writeFileSync(join(cwd, "arbor.jsonc"), JSON.stringify({ databases }));
     const output: string[] = [];
     const inProject = vi.spyOn(process, "cwd").mockReturnValue(cwd);
-    const builtin = process.getBuiltinModule.bind(process);
-    const noSqlite = vi
-      .spyOn(process, "getBuiltinModule")
-      .mockImplementation(((id: string) =>
-        id === "node:sqlite" ? undefined : builtin(id)) as never);
-    onTestFinished(() => {
-      noSqlite.mockRestore();
-      inProject.mockRestore();
-    });
+    onTestFinished(() => inProject.mockRestore());
 
-    expect(await main(["schema", "--watch"], (line) => output.push(line))).toBe(1);
+    const code = await withProcessVersions({ node: "22.22.0" }, () =>
+      main(["schema", "--watch"], (line) => output.push(line)),
+    );
+
+    expect(code).toBe(1);
     expect(output).toEqual([
-      "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite " +
-        `(this is Node ${process.versions.node})`,
+      "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite (this is Node 22.22.0)",
     ]);
   });
 
