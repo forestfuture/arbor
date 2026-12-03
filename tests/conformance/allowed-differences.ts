@@ -60,20 +60,32 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "text-collation",
-    adapters: ["pg"],
+    adapters: ["pg", "mysql"],
     reason:
-      "Postgres sorts text by the database's collation, usually its locale's, where capitals " +
-      "and lowercase letters interleave. SQLite sorts by code point, so every capital comes " +
-      "before every lowercase letter.",
+      "Postgres and MySQL sort text by the column's collation (Postgres's usually its locale's, " +
+      "MySQL's utf8mb4_0900_ai_ci by default), where capitals and lowercase letters interleave. " +
+      "SQLite sorts by code point, so every capital comes before every lowercase letter.",
     contract: ordering,
     tests: ["ordering extras > merging a reorder() replaces the order, even with nothing"],
   },
   {
-    id: "distinct-order",
-    adapters: ["pg"],
+    id: "text-equality",
+    adapters: ["mysql"],
     reason:
-      "Postgres refuses to order a `distinct()` query by a column it doesn't select, with its " +
-      "own error. SQLite orders by it.",
+      "MySQL compares text in the column's collation, and its default, utf8mb4_0900_ai_ci, " +
+      'ignores case and accents, so `where({ name: "jane" })` also finds "Jane" and "Jané". ' +
+      "Postgres's usual collations and SQLite compare text exactly.",
+    contract:
+      "Condition values (`where`, `whereNot`, `findBy`, `exists`, lists and comparisons) are cast as assigned values are",
+    tests: [],
+    avoidedBy: ["where, for a value of any shape > matches only rows holding the cast value"],
+  },
+  {
+    id: "distinct-order",
+    adapters: ["pg", "mysql"],
+    reason:
+      "Postgres and MySQL refuse to order a `distinct()` query by a column it doesn't select, " +
+      "each with its own error. SQLite orders by it.",
     contract: ordering,
     tests: [],
     avoidedBy: [
@@ -83,10 +95,12 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "nul-in-text",
-    adapters: ["pg"],
+    adapters: ["pg", "mysql"],
     reason:
       "Postgres text can't hold the NUL character (U+0000), nor can a jsonb string, so a value " +
-      "with one is refused with Postgres's own error. SQLite stores it.",
+      "with one is refused with Postgres's own error. MySQL stores it, but its default " +
+      "collation ignores it, so text that differs only by a NUL compares equal. SQLite stores " +
+      "and compares it.",
     contract: "Values are never inlined (ADR-0006)",
     tests: [],
     avoidedBy: [
@@ -114,10 +128,10 @@ export const allowedDifferences: readonly AllowedDifference[] = [
   },
   {
     id: "constraint-tables",
-    adapters: ["pg"],
+    adapters: ["pg", "mysql"],
     reason:
-      "Postgres's constraint errors name their table and columns, so a batch's foreign-key " +
-      "failure has them too, where D1's names neither.",
+      "Postgres's and MySQL's constraint errors name their table and columns, so a batch's " +
+      "foreign-key failure has them too, where D1's names neither.",
     contract: "A batch that writes to several then has `.table` `null`",
     tests: [
       "statements > db.batch > a constraint error names no table or columns when the batch writes to several Models",
@@ -134,6 +148,110 @@ export const allowedDifferences: readonly AllowedDifference[] = [
     tests: [],
     avoidedBy: [
       "typeForAttribute against the database: a raw statement and a save agree (#148) > serialize gives what a save writes, for every type",
+    ],
+  },
+  {
+    id: "upsert-match",
+    adapters: ["mysql"],
+    reason:
+      "MySQL's ON DUPLICATE KEY UPDATE has no conflict target: it updates the row any unique " +
+      "index finds, so an upsert can't name the index it matches on, and `uniqueBy` other than " +
+      "the primary key throws `TypeError`.",
+    contract:
+      "- `upsert(attrs)` and `upsertAll(rows)` update a row that clashes with the unique index on " +
+      "`uniqueBy`, which is the primary key by default or names another unique index's attributes.",
+    tests: [
+      "an attribute alias > in a write > inserts and upserts rows",
+      "an attribute alias > in a write > doesn't return a clashing row when uniqueBy names it and nothing else is given",
+      "an attribute alias > in a write > doesn't return a clashing row when uniqueBy names it, nothing else is given, and the Model has timestamps",
+      "statements > insertAll, and skipping or updating duplicates > uniqueBy names another unique index to match on",
+      "statements > insertAll, and skipping or updating duplicates > upsert only updates the attributes it was given, never filled-in defaults or the key",
+      "an upsert matching on another index keeps a clashing row's primary key (#533) > updates the other attributes it gives, and returns the row's own primary key",
+      "an upsert matching on another index keeps a clashing row's primary key (#533) > leaves the row alone, uncounted and unreturned, when the primary key is all it would update",
+      "an upsert's updateOnly (#36) > takes one attribute as a string, on upsert",
+      "an upsert's updatedAt on a clash (#36) > with nothing to update, leaves a clashing row alone, uncounted and unreturned",
+      "an upsert's updatedAt on a clash (#36) > with only read-only attributes left to update, leaves a clashing row alone",
+      "generated ids > an upsert that matches an existing row keeps that row's id",
+      "upserting through an owner's hasMany (#451) > matching on another unique index > an upsert matching another owner's row leaves it as it is",
+      "upserting through an owner's hasMany (#451) > matching on another unique index > an upsert matching on the owner's key and another attribute updates its row",
+      "read-only attributes (#358) > an upsert doesn't overwrite it on conflict, and inserts it on a new row",
+    ],
+  },
+  {
+    id: "upsert-count",
+    adapters: ["mysql"],
+    reason:
+      "MySQL counts a row an upsert updated twice, and a clashing row it found but left as it " +
+      "was (skipped, unchanged, or another owner's) once, and an upsert's rows are read back " +
+      "by their keys, so such a row is returned too. The rows themselves are written the same.",
+    contract:
+      "`rowsAffected` is D1's `changes`: an upsert counts the rows it inserted and the ones it updated.",
+    tests: [
+      "upserting through an owner's hasMany (#451) > upsert leaves another owner's clashing row as it is, and doesn't count it",
+      "upserting through an owner's hasMany (#451) > upsertAll updates the owner's rows and inserts new ones, but not another owner's",
+      "upserting through an owner's hasMany (#451) > with updateOnly, still leaves another owner's clashing row as it is (#36)",
+      "upserting through an owner's hasMany (#451) > upsert after createWith naming another owner leaves that owner's row as it is",
+      "upserting through a polymorphic hasMany (#451) > upsert leaves a row with the owner's key but another type as it is",
+      "statements > insertAll, and skipping or updating duplicates > onDuplicate: skip leaves existing rows alone and writes the rest",
+      "statements > insertAll, and skipping or updating duplicates > upsert inserts new rows and updates existing ones by primary key, keeping createdAt",
+      "statements > db.batch > every bulk write has a Batch method, resolving as it does alone",
+      "an upsert's onDuplicate (#531) > sets a clashing row's attributes to its expressions, and inserts a new row whole",
+      "an upsert's updateOnly (#36) > updates only the attributes it names on a clash, and inserts a new row whole",
+      "what a bulk write resolves to > a row skipped as a duplicate isn't returned",
+      "what a bulk write resolves to > upsert returns the rows it inserted and the ones it updated",
+    ],
+  },
+  {
+    id: "generated-bulk-keys",
+    adapters: ["mysql"],
+    reason:
+      "MySQL has no RETURNING, and the AUTO_INCREMENT keys of a multi-row insert aren't sure to " +
+      "be consecutive, so a bulk insert whose keys the database generates returns no rows when " +
+      "`returning` is left out, and throws `TypeError` when it's given. One row's key is read " +
+      "from the insert's result, and rows that give their keys are read back by them.",
+    contract:
+      "An insert or upsert's `rows` holds the `returning` attributes of each row it wrote, as Rails' " +
+      "`insert_all` returns its `:returning` columns (#266)",
+    tests: ["what a bulk write resolves to > insertAll returns each key the database generates"],
+  },
+  {
+    id: "pipes-concat",
+    adapters: ["mysql"],
+    reason:
+      "MySQL reads `||` in an `sql` fragment as OR, unless the server's sql_mode has " +
+      "PIPES_AS_CONCAT: a fragment's text is the app's own SQL, sent as written. `CONCAT()` " +
+      "joins text there.",
+    contract: "Values are never inlined (ADR-0006)",
+    tests: [
+      "group (#345) > by an sql fragment > binds its values first, beside an attribute's key",
+      "group (#345) > bound values > bind in the order their SQL reads, in every clause at once",
+      "a normalized attribute's conditions > a grouped inOrderOf orders by its values normalized once",
+      "upserting through an owner's hasMany (#451) > onDuplicate leaves another owner's clashing row as it is, and updates the owner's (#531)",
+    ],
+  },
+  {
+    id: "json-key-order",
+    adapters: ["mysql"],
+    reason:
+      "A MySQL JSON column keeps a JSON value, not its text: an object reads back with its keys " +
+      "in MySQL's own order, shortest first. The value is the same, key for key.",
+    contract: "`Model.typeForAttribute(name)` (#148) gives an attribute's conversions",
+    tests: [
+      "a JSON attribute, saved and read back through the database > is the value that was saved, key for key",
+    ],
+  },
+  {
+    id: "datetime-range",
+    adapters: ["mysql"],
+    reason:
+      "A MySQL DATETIME holds the years 1000 to 9999, so a time outside them is refused with " +
+      "MySQL's own error, where SQLite stores its ISO text.",
+    contract:
+      '- `datetime`: a valid `Date`, an ISO-8601 date (`"2026-01-02"`, midnight UTC), or a date and time with `Z` or an `±HH:MM` offset (`T` or a space between them; `T` and `Z` uppercase).',
+    tests: [],
+    avoidedBy: [
+      "where, for a value of any shape > is a TypeError only for undefined, which it names",
+      "where, for a value of any shape > matches only rows holding the cast value",
     ],
   },
 ];

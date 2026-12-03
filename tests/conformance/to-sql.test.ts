@@ -50,7 +50,7 @@ describe("toSql", () => {
 
       const { sql, params } = users.toSql();
 
-      expect(sql).toContain('"id"');
+      expect(sql).toContain(harness.asSent('"id"'));
       await users.toArray();
       expect(sent()[0]).toEqual({ sql, params });
     });
@@ -99,6 +99,6 @@ describe("toSql", () => {
     const user = await db().model(User).find(1);
     const posts = user.posts().toSql();
     expect(posts.params).toEqual([1]);
-    expect(posts.sql).toContain('FROM "posts"');
+    expect(posts.sql).toContain(harness.asSent('FROM "posts"'));
   });
 });

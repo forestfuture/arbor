@@ -1,4 +1,4 @@
-// Generated values the conformance suite's adapter can store: none holding a NUL on one whose text can't (nul-in-text).
+// Generated values the conformance suite's adapter can store: none holding a NUL on one whose text can't (nul-in-text), and no time outside the years one keeps (datetime-range).
 import type fc from "fast-check";
 import { isAllowed } from "../conformance/allowed-differences.ts";
 import { providedAdapter } from "./harness.ts";
@@ -15,8 +15,27 @@ function hasNul(value: unknown, seen = new Set<unknown>()): boolean {
   );
 }
 
-/** `values`, without those holding a NUL where the adapter refuses one. */
+/**
+ * Whether `value` is a time, or text that reads as one, outside the years 1000 to 9999, or a list
+ * holding one.
+ */
+function isOutOfRange(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(isOutOfRange);
+  const time =
+    value instanceof Date ? value.getTime() : typeof value === "string" ? Date.parse(value) : NaN;
+  if (Number.isNaN(time)) return false;
+  const year = new Date(time).getUTCFullYear();
+  return year < 1000 || year > 9999;
+}
+
+/**
+ * `values`, without those holding a NUL where the adapter refuses one, or a time outside the
+ * years it keeps.
+ */
 export function storable<T>(values: fc.Arbitrary<T>): fc.Arbitrary<T> {
-  if (!isAllowed(providedAdapter(), "nul-in-text")) return values;
-  return values.filter((value) => !hasNul(value));
+  const adapter = providedAdapter();
+  const nul = isAllowed(adapter, "nul-in-text");
+  const range = isAllowed(adapter, "datetime-range");
+  if (!nul && !range) return values;
+  return values.filter((value) => !(nul && hasNul(value)) && !(range && isOutOfRange(value)));
 }
