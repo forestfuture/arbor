@@ -1,4 +1,4 @@
-// The built package's /mysql entry in workerd (#699): its packed tarball, imported by name in a Worker that Wrangler bundles as an app's is, run by Miniflare with a Hyperdrive binding that reaches the MySQL server MYSQL_URL names through Wrangler's local Hyperdrive. Needs `vp run build` first; left out without MYSQL_URL.
+// The built package's /mysql entry in workerd (#699): its packed tarball, imported by name in a Worker that Wrangler bundles as an app's is, run by Miniflare with a Hyperdrive binding that reaches the MySQL server MYSQL_URL names through Miniflare's local Hyperdrive, as `wrangler dev` runs a binding's `localConnectionString`. Needs `vp run build` first; left out without MYSQL_URL.
 import { randomUUID } from "node:crypto";
 import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
