@@ -2,17 +2,17 @@
 
 Every public behavior is tested against a real database. This page says which test projects reach which database, what each needs on your machine, and how CI runs the ones a plain `vp test` can't.
 
-| Project                                                                  | Database                                        | Runs in `vp test`                                                      |
-| ------------------------------------------------------------------------ | ----------------------------------------------- | ---------------------------------------------------------------------- |
-| `conformance:d1`, `integration:d1`                                       | D1, through Miniflare                           | Always                                                                 |
-| `conformance:sqlite`, `conformance:better-sqlite3`, `integration:sqlite` | A temporary SQLite file                         | Always                                                                 |
-| `conformance:pg`, `integration:pg`                                       | The Postgres server `DATABASE_URL` names        | Only with `DATABASE_URL` set                                           |
-| `conformance:mysql`                                                      | The MySQL server `MYSQL_URL` names              | Only with `MYSQL_URL` set                                              |
-| `conformance:mariadb`                                                    | The MariaDB server `MARIADB_URL` names          | Only with `MARIADB_URL` set                                            |
-| `integration:mysql`                                                      | `MYSQL_URL`'s server, or else `MARIADB_URL`'s   | Only with either set                                                   |
-| `workerd`                                                                | D1, in workerd, on the packed package           | Only through `vp run test:workerd`                                     |
-| `bun`                                                                    | A SQLite file, under Bun, on the packed package | Only through `vp run test:bun`                                         |
-| `remote`                                                                 | A real remote D1 and Hyperdrive                 | Only through `vp run test:remote` ([remote-smoke.md](remote-smoke.md)) |
+| Project                                                                  | Database                                                                                 | Runs in `vp test`                                                            |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `conformance:d1`, `integration:d1`                                       | D1, through Miniflare                                                                    | Always                                                                       |
+| `conformance:sqlite`, `conformance:better-sqlite3`, `integration:sqlite` | A temporary SQLite file                                                                  | Always                                                                       |
+| `conformance:pg`, `integration:pg`                                       | The Postgres server `DATABASE_URL` names                                                 | Only with `DATABASE_URL` set                                                 |
+| `conformance:mysql`                                                      | The MySQL server `MYSQL_URL` names                                                       | Only with `MYSQL_URL` set                                                    |
+| `conformance:mariadb`                                                    | The MariaDB server `MARIADB_URL` names                                                   | Only with `MARIADB_URL` set                                                  |
+| `integration:mysql`                                                      | `MYSQL_URL`'s server, or else `MARIADB_URL`'s                                            | Only with either set                                                         |
+| `workerd`                                                                | D1, and `MYSQL_URL`'s server through local Hyperdrive, in workerd, on the packed package | Only through `vp run test:workerd`; its MySQL file only with `MYSQL_URL` set |
+| `bun`                                                                    | A SQLite file, and `MYSQL_URL`'s server, under Bun, on the packed package                | Only through `vp run test:bun`; its MySQL file only with `MYSQL_URL` set     |
+| `remote`                                                                 | A real remote D1 and Hyperdrive                                                          | Only through `vp run test:remote` ([remote-smoke.md](remote-smoke.md))       |
 
 ## A project left out
 
@@ -44,7 +44,9 @@ docker run --rm -d -p 3306:3306 -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -e MYSQL_DATAB
 MYSQL_URL=mysql://root@127.0.0.1:3306/arbor_test vp test
 ```
 
-CI runs MySQL 9.7 as a service container in each test shard, and its `mysql` job runs the two MySQL projects on MySQL 8.4, the oldest the `/mysql` adapter supports. Both are pinned by digest in `.github/workflows/ci.yml`.
+CI runs MySQL 9.7 as a service container in each test shard, and its `mysql` job runs the two MySQL projects on MySQL 8.4, the oldest the `/mysql` adapter supports. Its `static` job runs MySQL 8.4 too, for the packed `/mysql` entry in workerd and under Bun: Hyperdrive lists MySQL only to 8.x. Each is pinned by digest in `.github/workflows/ci.yml`.
+
+`tests/workerd/mysql.test.ts` and `tests/bun/mysql.test.ts` run with `MYSQL_URL` set and are skipped without it. The workerd file reaches the server through Wrangler's local Hyperdrive, which needs a password, so it creates a user with one on the server, and drops it when it's done: `MYSQL_URL`'s user needs `CREATE USER` too.
 
 ## MariaDB
 
@@ -70,7 +72,7 @@ The SQLite projects need nothing else: each test file makes its own temporary fi
 
 ## Bun
 
-`vp run test:bun` runs an app on the packed package under Bun: its Models find a SQLite file through `DATABASE_URL` and `node:sqlite`, then create, find, write a batch, and hit a unique key. Vitest runs in Node and Bun runs the app, so the whole suite never runs under Bun. It uses the one Bun `tools/bun` pins, exactly, with a lockfile of its own; Dependabot keeps it current. Install it once, and build the package first:
+`vp run test:bun` runs an app on the packed package under Bun: its Models find a SQLite file through `DATABASE_URL` and `node:sqlite`, then create, find, write a batch, and hit a unique key. With `MYSQL_URL` set, a second app does the same on that server through `/mysql` and mysql2. Vitest runs in Node and Bun runs the app, so the whole suite never runs under Bun. It uses the one Bun `tools/bun` pins, exactly, with a lockfile of its own; Dependabot keeps it current. Install it once, and build the package first:
 
 ```sh
 pnpm install --frozen-lockfile --dir tools/bun
