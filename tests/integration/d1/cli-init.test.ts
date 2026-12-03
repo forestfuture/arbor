@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { describe, expect, test, vi } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { runInit } from "../../../packages/arbor/cli/init/command.ts";
 import { loadDatabases } from "../../../packages/arbor/cli/project/databases.ts";
 import { parseJsonc } from "../../../packages/arbor/cli/project/config-file.ts";
 import { libraryPaths } from "../../support/library-paths.ts";
 import { scratchDirs } from "../../support/scratch.ts";
+import { withProcessVersions } from "../../support/sqlite.ts";
 
 const scratch = scratchDirs();
 
@@ -335,25 +336,17 @@ describe("arbor init", () => {
 
     // Once the file names it, every command would load it, and refuse.
     test("--adapter naming an adapter this Node can't run adds nothing, saying why", async () => {
-      const builtin = process.getBuiltinModule.bind(process);
-      const spy = vi
-        .spyOn(process, "getBuiltinModule")
-        .mockImplementation(((id: string) =>
-          id === "node:sqlite" ? undefined : builtin(id)) as never);
       const text =
         '{ "databases": { "HYPERDRIVE": { "adapter": "postgresql", "url": "postgres://x/y" } } }';
       const cwd = project({ "arbor.jsonc": text });
 
-      try {
-        expect(await init(cwd, { adapter: "sqlite" })).toEqual({
-          code: 1,
-          output:
-            "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite " +
-            `(this is Node ${process.versions.node})`,
-        });
-      } finally {
-        spy.mockRestore();
-      }
+      expect(
+        await withProcessVersions({ node: "22.22.0" }, () => init(cwd, { adapter: "sqlite" })),
+      ).toEqual({
+        code: 1,
+        output:
+          "The SQLite adapter needs Node 24.16 or later (26.1 on Node 26), for node:sqlite (this is Node 22.22.0)",
+      });
       expect(readFileSync(join(cwd, "arbor.jsonc"), "utf8")).toBe(text);
     });
 
