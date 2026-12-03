@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 const bun = new URL("../../tools/bun/node_modules/.bin/bun", import.meta.url).pathname;
 
 /** The pinned Bun, or an error saying how to install it. */
-export function pinnedBun(): string {
+function pinnedBun(): string {
   if (!existsSync(bun)) {
     throw new Error("The pinned Bun isn't installed: run `pnpm install` in tools/bun first.");
   }
