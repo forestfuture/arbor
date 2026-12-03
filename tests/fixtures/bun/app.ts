@@ -1,7 +1,8 @@
 // An app on the built package under Bun, for tests/bun/built-package.test.ts: its Models find their SQLite file from DATABASE_URL through the /sqlite entry's default driver, node:sqlite, and it prints what each step did as JSON.
 import { DatabaseSync } from "node:sqlite";
-import { batch, Model, RecordNotUnique } from "@forestfuture/arbor";
+import { batch, Model } from "@forestfuture/arbor";
 import { sqlite } from "@forestfuture/arbor/sqlite";
+import { isRefusedAsNotUnique } from "./refusals.ts";
 
 abstract class ApplicationRecord extends Model {
   static override schema = { adapter: sqlite({ binding: "DATABASE_URL" }), tables: {} };
@@ -12,16 +13,6 @@ class Product extends ApplicationRecord.define({
   title: { type: "string", null: false },
 }) {
   static override table = "products";
-}
-
-/** Whether `run` failed with RecordNotUnique: a unique key's failure, as the library reads it. */
-async function isRefusedAsNotUnique(run: () => Promise<unknown>): Promise<boolean> {
-  try {
-    await run();
-    return false;
-  } catch (error) {
-    return error instanceof RecordNotUnique;
-  }
 }
 
 /** What a create, a find, two batches and a unique key's failure did. */
