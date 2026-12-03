@@ -10,7 +10,7 @@ import {
   type Written,
 } from "@forestfuture/arbor/adapter";
 import type { Connections, ConnectionScope } from "./connections.ts";
-import { uniqueIndexOf, withIndexColumns, withoutValues } from "./errors.ts";
+import { failedOn, uniqueIndexOf, withIndexColumns, withoutValues } from "./errors.ts";
 import type { Queryable, QueryResult } from "./mysql2.ts";
 import { typeCast } from "./type-cast.ts";
 import { writerFor } from "./writers.ts";
@@ -46,9 +46,15 @@ function resultOf(result: QueryResult): StatementResult {
 /** A bound value as MySQL takes it: a datetime as zoneless UTC text, as a DATETIME column holds it. */
 const mysqlValue = boundValueAs(MysqlWriter.datetimeText);
 
-/** Sends `statement` on `connection`, its values escaped into its text. */
-async function sent(connection: Queryable, { sql, params }: Written): Promise<StatementResult> {
-  return resultOf(await queried(connection, sql, params.map(mysqlValue)));
+/** Sends `statement` on `connection`, its values escaped into its text. Its error keeps its table. */
+async function sent(connection: Queryable, statement: Written): Promise<StatementResult> {
+  const { sql, params } = statement;
+  try {
+    return resultOf(await queried(connection, sql, params.map(mysqlValue)));
+  } catch (error) {
+    const table = (statement as Partial<CompiledSql>).model?.table;
+    throw table === undefined ? error : failedOn(error, table);
+  }
 }
 
 /** The error a locked write that changed no row fails its batch with: one saying its marker (ADR-0024). */

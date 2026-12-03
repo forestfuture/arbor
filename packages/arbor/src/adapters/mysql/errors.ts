@@ -1,4 +1,4 @@
-// Reading MySQL's errors by their numbers (constraint failures and a missing table), once the values MySQL wrote in them are stripped; and the columns of the unique index a duplicate clashed on, which its error names only by the index.
+// Reading MySQL's and MariaDB's errors by their numbers (constraint failures and a missing table), once the values MySQL wrote in them are stripped; and the columns of the unique index a duplicate clashed on, which its error names only by the index.
 import type { ConstraintFailure } from "@forestfuture/arbor/adapter";
 
 /** The fields of a mysql2 error this adapter reads. */
@@ -34,14 +34,28 @@ export interface UniqueIndex {
 /** The columns read for a unique failure's index, kept with its error. */
 const indexColumns = new WeakMap<object, string[]>();
 
-/** The index a unique failure's message names, by its table: `… for key 'users.email'`. */
+/** The table of the statement each error failed, where its driver knows it. */
+const failedTables = new WeakMap<object, string>();
+
+/** `error`, kept with the table of the statement that failed with it. */
+export function failedOn(error: unknown, table: string): unknown {
+  if (isObject(error)) failedTables.set(error, table);
+  return error;
+}
+
+/**
+ * The index a unique failure's message names: by its table on MySQL (`… for key 'users.email'`),
+ * and alone on MariaDB (`… for key 'email'`), whose table is the failed statement's.
+ */
 export function uniqueIndexOf(error: unknown): UniqueIndex | undefined {
   const failed = fields(error);
   if (failed.errno !== 1062) return undefined;
   const key = /for key '([^']+)'$/.exec(text(failed.message) ?? "")?.[1];
-  const dot = key?.indexOf(".") ?? -1;
-  if (key === undefined || dot === -1) return undefined;
-  return { table: key.slice(0, dot), index: key.slice(dot + 1) };
+  if (key === undefined) return undefined;
+  const dot = key.indexOf(".");
+  if (dot !== -1) return { table: key.slice(0, dot), index: key.slice(dot + 1) };
+  const table = isObject(error) ? failedTables.get(error) : undefined;
+  return table === undefined ? undefined : { table, index: key };
 }
 
 /** Keeps `columns`, read for the index a unique failure names, with its error. */
@@ -51,13 +65,14 @@ export function withIndexColumns(error: unknown, columns: string[]): void {
 
 /**
  * The messages that repeat a value the statement sent, each with the part that holds it: a
- * duplicate's entry, and a value a column couldn't take. The value is the user's, so it's
- * filtered, scanned from its quotes to the text MySQL writes after it.
+ * duplicate's entry, and a value a column couldn't take, which MySQL names `'seats'` and MariaDB
+ * `` `db`.`tickets`.`seats` ``. The value is the user's, so it's filtered, scanned from its quotes
+ * to the text the server writes after it.
  */
 const valueMessages: readonly (readonly [number, string, string])[] = [
   [1062, "Duplicate entry '", "' for key '"],
-  [1292, "value: '", "' for column '"],
-  [1366, "value: '", "' for column '"],
+  [1292, "value: '", "' for column "],
+  [1366, "value: '", "' for column "],
 ];
 
 /** `message` with the value it repeats filtered, when it's one of `valueMessages`. */
