@@ -4,8 +4,11 @@ import type { VitestPluginContext } from "vite-plus/test/node";
 
 /** The projects that need one server, and the variable that names it. */
 export interface ServerProjects {
-  /** The environment variable holding the server's address, such as `DATABASE_URL`. */
-  variable: string;
+  /**
+   * The environment variable holding the server's address, such as `DATABASE_URL`, or the
+   * variables any one of which can (`["MYSQL_URL", "MARIADB_URL"]`).
+   */
+  variable: string | readonly string[];
   /** What the variable holds, for the notice: "a Postgres server's connection string". */
   server: string;
   projects: TestProjectInlineConfiguration[];
@@ -13,7 +16,12 @@ export interface ServerProjects {
 
 type Env = Record<string, string | undefined>;
 
-const isSet = (group: ServerProjects, env: Env) => (env[group.variable] ?? "") !== "";
+/** The group's variables, one or several. */
+const variablesOf = ({ variable }: ServerProjects) =>
+  typeof variable === "string" ? [variable] : variable;
+
+const isSet = (group: ServerProjects, env: Env) =>
+  variablesOf(group).some((variable) => (env[variable] ?? "") !== "");
 
 /**
  * The group's projects when its variable names a server. Otherwise a project of each name with no
@@ -62,7 +70,10 @@ export function leftOutLines(
       group.projects
         .map(nameOf)
         .filter((name) => isSelected(name, filters))
-        .map((name) => `${name} left out: set ${group.variable} to ${group.server} to run it.`),
+        .map(
+          (name) =>
+            `${name} left out: set ${variablesOf(group).join(" or ")} to ${group.server} to run it.`,
+        ),
     );
 }
 

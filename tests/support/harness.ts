@@ -9,7 +9,9 @@ const harnesses = {
   d1: async (schema: SchemaName) => (await import("./harnesses/d1.ts")).openD1Harness(schema),
   pg: async (schema: SchemaName) => (await import("./harnesses/pg.ts")).openPgHarness(schema),
   mysql: async (schema: SchemaName) =>
-    (await import("./harnesses/mysql.ts")).openMysqlHarness(schema),
+    (await import("./harnesses/mysql.ts")).openMysqlHarness(schema, "mysql"),
+  mariadb: async (schema: SchemaName) =>
+    (await import("./harnesses/mysql.ts")).openMysqlHarness(schema, "mariadb"),
   sqlite: async (schema: SchemaName) =>
     (await import("./harnesses/sqlite.ts")).openSqliteHarness(schema, "node:sqlite"),
   "better-sqlite3": async (schema: SchemaName) =>

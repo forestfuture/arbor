@@ -1,4 +1,4 @@
-// The conformance suite's MySQL harness: a database of its own per file, on the server MYSQL_URL names.
+// The conformance suite's MySQL and MariaDB harness: a database of its own per file, on the server MYSQL_URL or MARIADB_URL names.
 import { mysqlAdapter } from "../../../packages/arbor/src/adapters/mysql/adapter.ts";
 import { PoolConnections } from "../../../packages/arbor/src/adapters/mysql/connections.ts";
 import { MysqlDriver } from "../../../packages/arbor/src/adapters/mysql/driver.ts";
@@ -52,15 +52,21 @@ const rawTypeCast: TypeCast = (field, next) => {
   return text === null ? null : new Date(`${text.replace(" ", "T")}Z`).toISOString();
 };
 
-export async function openMysqlHarness(schema: SchemaName): Promise<Harness> {
-  const opened = await openMysqlDatabase(schemas[schema]);
+/** Each adapter name the harness opens, and the variable naming its server. */
+const servers = { mysql: "MYSQL_URL", mariadb: "MARIADB_URL" } as const;
+
+export async function openMysqlHarness(
+  schema: SchemaName,
+  adapter: keyof typeof servers,
+): Promise<Harness> {
+  const opened = await openMysqlDatabase(schemas[schema], servers[adapter]);
   const pool = opened.pool as unknown as Pool;
   // The test's own statements, on a connection of their own, where a key of 0 written by hand
   // stays 0, as on the other databases: MySQL's AUTO_INCREMENT would make a new key for it.
   const seeding = await createConnection({ uri: opened.url });
   await seeding.query("SET SESSION sql_mode = CONCAT(@@sql_mode, ',NO_AUTO_VALUE_ON_ZERO')");
   return {
-    adapter: "mysql",
+    adapter,
     // Typed here: tsrs drops the context of a destructured parameter with a default
     // (oxc-project/tsrs#1019). Drop the annotation once tsrs has microsoft/TypeScript#65556.
     connect({ onQuery, cache, driver }: ConnectOptions = {}) {

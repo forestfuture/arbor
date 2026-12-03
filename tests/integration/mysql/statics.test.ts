@@ -5,13 +5,13 @@ import { createPool } from "mysql2/promise";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite-plus/test";
 import { Model, NoDatabase, withDatabase } from "../../../packages/arbor/src/index.ts";
 import { connect, mysql } from "../../../packages/arbor/src/adapters/mysql/index.ts";
-import { openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
+import { openMysqlDatabase, serverUrl, type MysqlDatabase } from "../../support/mysql.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
 const scratch = scratchDirs();
 const fixture = new URL("../../fixtures/mysql/fixture.sql", import.meta.url);
 
-/** A binding of this file's own: the test environment's MYSQL_URL names the server, not a database. */
+/** A binding of this file's own: the test environment's MYSQL_URL or MARIADB_URL names the server, not a database. */
 const BINDING = "STATICS_MYSQL_URL";
 
 abstract class MysqlRecord extends Model {
@@ -88,7 +88,7 @@ describe("a Model's statics on Node, with MySQL", () => {
     vi.stubEnv(BINDING, database.url);
     const { sent, onQuery } = listened();
     await withDatabase(connect(database.url), () => User.create({ email: "own@example.com" }));
-    const other = createPool({ uri: process.env["MYSQL_URL"]! });
+    const other = createPool({ uri: serverUrl() });
 
     try {
       const count = await withDatabase(connect(other, { onQuery }), () =>
