@@ -1,4 +1,5 @@
-// Reads tables and their columns from Postgres's catalog, in the current schema; and a table's column names, found as a statement naming it finds it.
+// Reads tables, their columns and their indexes from Postgres's catalog, in the current schema; and a table's column names, found as a statement naming it finds it.
+import type { TableIndex } from "@forestfuture/arbor/cli";
 import { checkedNames, type CheckConstraint } from "./checks.ts";
 
 /** Sends one statement and returns its rows. */
@@ -110,6 +111,33 @@ export async function columnsByTable(query: Query): Promise<Map<string, Column[]
     const columns = byTable.get(column.table) ?? [];
     columns.push(column);
     byTable.set(column.table, columns);
+  }
+  return byTable;
+}
+
+/**
+ * Each index of the current schema's tables (#749): its columns, in order and without the ones
+ * it only includes, and whether it's unique. Not a key's, a partial one's, or one on an expression.
+ */
+const indexesQuery = `
+SELECT c.relname AS "table", i.relname AS "name", x.indisunique AS "unique",
+  ARRAY(SELECT a.attname::text FROM unnest(x.indkey::int2[]) WITH ORDINALITY AS k(attnum, n)
+    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum
+    WHERE k.n <= x.indnkeyatts ORDER BY k.n) AS "columns"
+FROM pg_index x
+JOIN pg_class c ON c.oid = x.indrelid
+JOIN pg_class i ON i.oid = x.indexrelid
+WHERE ${ownTables} AND NOT x.indisprimary AND x.indpred IS NULL AND x.indexprs IS NULL
+ORDER BY c.relname, i.relname COLLATE "C"`;
+
+/** Each table's indexes, by table, by their names. */
+export async function indexesByTable(query: Query): Promise<Map<string, TableIndex[]>> {
+  const byTable = new Map<string, TableIndex[]>();
+  for (const row of await query(indexesQuery)) {
+    const indexes = byTable.get(String(row.table)) ?? [];
+    const columns = (row.columns as unknown[]).map(String);
+    indexes.push({ name: String(row.name), columns, unique: row.unique === true });
+    byTable.set(String(row.table), indexes);
   }
   return byTable;
 }
