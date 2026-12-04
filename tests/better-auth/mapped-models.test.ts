@@ -151,6 +151,25 @@ const jane = {
 
 const sam = { ...jane, name: "Sam", email: "sam@example.com" };
 
+/** Sam's email, as Better Auth's `where` names it. */
+const bySam = [{ field: "email", value: sam.email }];
+
+/** The adapter over soft-deletable users, with Jane, and Sam soft-deleted. */
+async function withSamSoftDeleted() {
+  await database.runMigrations(softDeleting);
+  const adapter = arborAdapter({ models: { user: KeptUser }, database: db })(softDeleting);
+  await adapter.create({ model: "user", data: jane });
+  await adapter.create({ model: "user", data: sam });
+  await db.model(KeptUser).where({ email: sam.email }).updateAll({ deletedAt: new Date() });
+  return adapter;
+}
+
+/** The names in the users table, soft-deleted users' included, in order. */
+async function namesInUsers(): Promise<unknown[]> {
+  const rows = await database.harness.exec(`SELECT "name" FROM "users" ORDER BY "name"`);
+  return rows.map((row) => row.name);
+}
+
 describe("a mapped Model", () => {
   test("stores Better Auth's data in its own table and columns, a rename naming its attribute", async () => {
     await database.runMigrations({});
@@ -167,21 +186,39 @@ describe("a mapped Model", () => {
     ).toMatchObject({ email: "jane@example.com" });
   });
 
-  test("applies its default scope to every read and bulk write", async () => {
-    await database.runMigrations(softDeleting);
-    const adapter = arborAdapter({ models: { user: KeptUser }, database: db })(softDeleting);
-    await adapter.create({ model: "user", data: jane });
-    await adapter.create({ model: "user", data: sam });
-    await db.model(KeptUser).where({ email: sam.email }).updateAll({ deletedAt: new Date() });
-    const bySam = [{ field: "email", value: sam.email }];
+  test("leaves a row its default scope hides out of every read", async () => {
+    const adapter = await withSamSoftDeleted();
 
     expect(await adapter.findOne({ model: "user", where: bySam })).toBeNull();
     expect(await adapter.findMany({ model: "user" })).toMatchObject([{ email: jane.email }]);
     expect(await adapter.count({ model: "user" })).toBe(1);
-    expect(await adapter.update({ model: "user", where: bySam, update: { name: "S" } })).toBeNull();
-    expect(await adapter.updateMany({ model: "user", where: [], update: { name: "J" } })).toBe(1);
-    expect(await adapter.deleteMany({ model: "user", where: [] })).toBe(1);
-    expect(await database.harness.exec(`SELECT "name" FROM "users"`)).toEqual([{ name: "Sam" }]);
+  });
+
+  test("leaves a row its default scope hides out of update", async () => {
+    const adapter = await withSamSoftDeleted();
+
+    const updated = await adapter.update({ model: "user", where: bySam, update: { name: "S" } });
+
+    expect(updated).toBeNull();
+    expect(await namesInUsers()).toEqual(["Jane", "Sam"]);
+  });
+
+  test("leaves a row its default scope hides out of updateMany", async () => {
+    const adapter = await withSamSoftDeleted();
+
+    const count = await adapter.updateMany({ model: "user", where: [], update: { name: "Kim" } });
+
+    expect(count).toBe(1);
+    expect(await namesInUsers()).toEqual(["Kim", "Sam"]);
+  });
+
+  test("leaves a row its default scope hides out of deleteMany", async () => {
+    const adapter = await withSamSoftDeleted();
+
+    const count = await adapter.deleteMany({ model: "user", where: [] });
+
+    expect(count).toBe(1);
+    expect(await namesInUsers()).toEqual(["Sam"]);
   });
 
   test("keeps a user its default scope leaves out from signing in", async () => {
