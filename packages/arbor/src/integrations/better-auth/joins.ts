@@ -14,13 +14,13 @@ export type JoinedRows = (
 /** A value a join matches on: a key, or a field that references one. */
 type Key = string | number | bigint;
 
-/** Whether a row's value can be matched on: a key's, not none. */
+/** Whether a row's value can be matched on: a key's, not null or undefined. */
 function isKey(value: unknown): value is Key {
   const kind = typeof value;
   return kind === "string" || kind === "number" || kind === "bigint";
 }
 
-/** The keys a list of rows holds in `field`, once each, leaving out none. */
+/** The keys a list of rows holds in `field`, once each, leaving out null and undefined. */
 function keysOf(rows: readonly Row[], field: string): Key[] {
   const keys = new Map<string, Key>();
   for (const row of rows) {
