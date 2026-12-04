@@ -142,6 +142,7 @@ const predicateWriters: PredicateWriters = {
   in: (writer, { value, subquery }, out) =>
     `(${writer.expr(value, out)} IN (${writer.subquery(subquery, out)}))`,
   exists: (writer, { select }, out) => `EXISTS (${writeSelect(writer, select, out)})`,
+  textPattern: (writer, pattern, out) => writer.textPattern(pattern, out),
   raw: (writer, fragment, out) => `(${writer.expr(fragment, out)})`,
 };
 

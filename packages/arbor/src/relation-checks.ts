@@ -2,11 +2,12 @@
 import type { AttributeSet, Conflict } from "./insert-trees.ts";
 import type { Assignment } from "./compiler.ts";
 import { Comparison, comparisonParts } from "./comparisons.ts";
+import { TextMatch } from "./text-matches.ts";
 import { attributeName, withAttributeNames } from "./attribute-aliases.ts";
 import { attributeFor } from "./attribute.ts";
 import { refuseBareDates } from "./fragment-guard.ts";
 import { type AttributeType, columnOf } from "./metadata.ts";
-import type { AttributesOf, ModelClass } from "./model.ts";
+import type { AttributesOf, ModelClass, SpecsOf } from "./model.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import {
   JoinedOrder,
@@ -26,16 +27,30 @@ import {
 import { refuseNestedReference } from "./json-values.ts";
 
 /**
- * Attribute conditions for `where`/`findBy`: a value, an array meaning "any of these", or a
- * comparison (`gte(18)`, `between(a, b)`). `null` (alone or in an array) matches NULL, and is
- * only allowed for nullable attributes.
+ * Attribute conditions for `where`/`findBy`: a value, an array meaning "any of these", a
+ * comparison (`gte(18)`, `between(a, b)`), or, on an attribute stored as text, a text match
+ * (`contains("an")`). `null` (alone or in an array) matches NULL, and is only allowed for nullable
+ * attributes.
  */
 export type Conditions<M> = {
   [K in keyof AttributesOf<M>]?:
     | AttributesOf<M>[K]
     | readonly AttributesOf<M>[K][]
-    | ComparisonOf<NonNullable<AttributesOf<M>[K]>>;
+    | ComparisonOf<NonNullable<AttributesOf<M>[K]>>
+    | TextMatchOf<K extends keyof SpecsOf<M> ? SpecsOf<M>[K] : never>;
 };
+
+/** A text match, where the attribute's spec stores it as text: a string, or a custom type stored as one. */
+type TextMatchOf<S> = IsStoredAsText<S> extends true ? TextMatch : never;
+
+/** Whether an attribute's spec stores it as text: its type, or its custom type, is `"string"`. */
+type IsStoredAsText<S> = S extends "string"
+  ? true
+  : S extends { readonly storedAs: infer T }
+    ? IsStoredAsText<T>
+    : S extends { readonly type: infer T }
+      ? IsStoredAsText<T>
+      : false;
 
 /**
  * Values that can be compared: numbers, strings, dates, bytes (byte by byte), and a custom
@@ -129,6 +144,16 @@ function requireOrdered(type: AttributeType, name: string, method: string): void
   }
 }
 
+/** A text condition's attribute must be stored as text: a string, or a custom type stored as one. */
+function requireText(model: ModelClass, name: string, method: string): void {
+  const { storedType } = attributeFor(model, name);
+  if (storedType !== "string") {
+    throw new TypeError(
+      `${method}() can't match text in "${name}", a ${storedType} attribute; it needs one stored as text`,
+    );
+  }
+}
+
 /** `"desc"` or `{ direction: "desc", nulls: "last" }` for `attribute`, checked. */
 function attributeOrder(attribute: string, value: unknown, method: string): OrderTerm {
   const [direction, nulls] =
@@ -192,6 +217,7 @@ export function checkConditions(model: ModelClass, conditions: object, method: s
       if (type === "json") refuseNestedReference(each, `${method}() gives ${name}`);
     }
     if (value instanceof Comparison) requireOrdered(type, name, method);
+    if (value instanceof TextMatch) requireText(model, name, method);
   }
 }
 
@@ -199,6 +225,7 @@ export function checkConditions(model: ModelClass, conditions: object, method: s
 function conditionValues(value: unknown): readonly unknown[] {
   if (Array.isArray(value)) return value;
   if (value instanceof Comparison) return value[comparisonParts].values;
+  if (value instanceof TextMatch) return [];
   return [value];
 }
 

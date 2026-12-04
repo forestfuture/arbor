@@ -3,6 +3,7 @@ import type { StatementResult } from "../driver.ts";
 import { Filtered } from "../filtering.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { quoteIdentifier } from "./quote.ts";
+import { likeEscape, likePattern } from "./text-patterns.ts";
 import { writeDelete, writeUpdate, writeCounterValue } from "./update-writer.ts";
 import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
 import type {
@@ -21,6 +22,7 @@ import type {
   Returning,
   Select,
   SqlTree,
+  TextPattern,
   UpsertSet,
   ValueList,
 } from "./tree.ts";
@@ -192,6 +194,21 @@ export abstract class SqlWriter {
    */
   predicate(predicate: Predicate, out: Out): string {
     return writePredicate(this, predicate, out);
+  }
+
+  /**
+   * A text pattern (#745), case ignored: both sides lowercased with the database's `lower()`, and
+   * matched with `LIKE`.
+   */
+  textPattern(pattern: TextPattern, out: Out): string {
+    const column = this.expr(pattern.value, out);
+    const bound = this.bindText(likePattern(pattern), pattern.isFiltered, out);
+    return `lower(${column}) LIKE lower(${bound}) ESCAPE '${likeEscape}'`;
+  }
+
+  /** `text` bound, hidden from `onQuery` when it's a filtered attribute's: its placeholder. */
+  bindText(text: string, isFiltered: boolean, out: Out): string {
+    return this.#bind(isFiltered ? new Filtered(text) : text, out);
   }
 
   /** A value as text, for a mixed-type link (#596). */

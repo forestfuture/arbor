@@ -315,6 +315,7 @@ export type Predicate =
   | InList
   | In
   | Exists
+  | TextPattern
   | Raw;
 
 /** Every term holds; with none, every row does. */
@@ -367,6 +368,18 @@ export interface InList {
   readonly kind: "inList";
   readonly value: Expr;
   readonly list: ValueList;
+}
+
+/**
+ * `value`, text, holds `text` at `position` (#745), every character of it matched literally:
+ * written as each database matches a pattern. `isFiltered` hides the text from `onQuery`.
+ */
+export interface TextPattern {
+  readonly kind: "textPattern";
+  readonly value: Expr;
+  readonly text: string;
+  readonly position: "contains" | "startsWith" | "endsWith";
+  readonly isFiltered: boolean;
 }
 
 /** `value` is one of the values a subquery selects. */

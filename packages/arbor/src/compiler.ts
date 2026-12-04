@@ -2,12 +2,10 @@
 import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 import type { Model, ModelClass } from "./model.ts";
-import { Comparison } from "./comparisons.ts";
 import {
+  attributeConditionOf,
   columnHolds,
-  comparisonOf,
   conditionParam,
-  equalityOf,
   storedParam,
   valueListOf,
 } from "./condition-values.ts";
@@ -246,9 +244,7 @@ function conditionOf(context: Context, condition: Condition): Predicate {
       column: columnOf(source, name),
       attribute: attributeFor(source.model, name),
     };
-    return value instanceof Comparison
-      ? comparisonOf(compared, value)
-      : equalityOf(compared, value);
+    return attributeConditionOf(compared, value);
   });
   return { kind: "and", terms };
 }

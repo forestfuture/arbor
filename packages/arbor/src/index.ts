@@ -113,6 +113,7 @@ export type { ReturnedRow, Statement, WriteResult } from "./statement.ts";
 export type { TouchOptions } from "./touch.ts";
 export type { RecordStatement } from "./record-statement.ts";
 export { between, gt, gte, lt, lte, type Comparison } from "./comparisons.ts";
+export { contains, endsWith, startsWith, type TextMatch } from "./text-matches.ts";
 export {
   column,
   incoming,

@@ -1,5 +1,6 @@
 // QueryDescription, the immutable value a Relation describes, and combining (`or`, `merge`).
 import { Comparison } from "./comparisons.ts";
+import { TextMatch } from "./text-matches.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { ColumnReference, ColumnValue, SafeSql } from "./sql.ts";
@@ -338,9 +339,12 @@ function unioned(a: QueryDescription, b: QueryDescription): Partial<QueryDescrip
   };
 }
 
+/** Whether a condition's value matches a range or text, not one value: a comparison or a text match. */
+const isMatch = (value: unknown) => value instanceof Comparison || value instanceof TextMatch;
+
 /**
  * The single equality values of the conditions (a value or null), which a record built from a
- * Relation starts with. Arrays, comparisons, `whereNot`, `or`, fragments, the subqueries linking
+ * Relation starts with. Arrays, comparisons, text matches, `whereNot`, `or`, fragments, the subqueries linking
  * records to others', and a joined Model's conditions carry nothing over.
  */
 export function inheritedAttributes(conditions: readonly Condition[]): Record<string, unknown> {
@@ -356,7 +360,7 @@ export function inheritedAttributes(conditions: readonly Condition[]): Record<st
       continue;
     }
     for (const [name, value] of Object.entries(condition)) {
-      if (!Array.isArray(value) && !(value instanceof Comparison)) inherited[name] = value;
+      if (!Array.isArray(value) && !isMatch(value)) inherited[name] = value;
     }
   }
   return inherited;
