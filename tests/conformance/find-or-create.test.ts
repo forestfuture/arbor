@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-pl
 import {
   belongsTo,
   defineType,
+  contains,
   gte,
   hasMany,
   IncompatibleRelation,
@@ -633,6 +634,17 @@ describe("making records", () => {
       await expect(db().model(User)[method](attributes)).rejects.toThrow(
         new TypeError(
           `User.${method}(): "age" can't be a comparison, since it becomes the new record's value`,
+        ),
+      );
+      expect(events).toEqual([]);
+    });
+
+    test.each(methods)("%s refuses a text match before sending anything", async (method) => {
+      const attributes = { email: contains("example") } as never;
+
+      await expect(db().model(User)[method](attributes)).rejects.toThrow(
+        new TypeError(
+          `User.${method}(): "email" can't be a text match, since it becomes the new record's value`,
         ),
       );
       expect(events).toEqual([]);
