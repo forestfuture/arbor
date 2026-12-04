@@ -2,7 +2,7 @@
 import type { AttributeSet, Conflict } from "./insert-trees.ts";
 import type { Assignment } from "./compiler.ts";
 import { Comparison, comparisonParts } from "./comparisons.ts";
-import { TextMatch } from "./text-matches.ts";
+import { TextMatch, textMatchParts } from "./text-matches.ts";
 import { attributeName, withAttributeNames } from "./attribute-aliases.ts";
 import { attributeFor } from "./attribute.ts";
 import { refuseBareDates } from "./fragment-guard.ts";
@@ -211,8 +211,8 @@ export function checkConditions(model: ModelClass, conditions: object, method: s
   }
   for (const [name, value] of Object.entries(conditions)) {
     const { type } = columnOf(model, name);
-    rejectUndefined(value, name, method);
-    for (const each of conditionValues(value)) {
+    rejectUndefined(comparedValue(value), name, method);
+    for (const each of conditionValues(comparedValue(value))) {
       refuseReferenceValue(each, `${method}() gives ${name}`);
       if (type === "json") refuseNestedReference(each, `${method}() gives ${name}`);
     }
@@ -221,7 +221,14 @@ export function checkConditions(model: ModelClass, conditions: object, method: s
   }
 }
 
-/** A condition's values: a list's items, a comparison's values, or the value itself. */
+/** The value or list a condition compares: `eq`'s, when it ignores case, or the condition itself. */
+function comparedValue(value: unknown): unknown {
+  if (!(value instanceof TextMatch)) return value;
+  const parts = value[textMatchParts];
+  return parts.kind === "equality" ? parts.value : value;
+}
+
+/** A condition's values: a list's items, a comparison's values, none of a pattern's, or the value itself. */
 function conditionValues(value: unknown): readonly unknown[] {
   if (Array.isArray(value)) return value;
   if (value instanceof Comparison) return value[comparisonParts].values;
