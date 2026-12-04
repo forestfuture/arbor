@@ -1,13 +1,7 @@
 // `createSchema`, which `npx auth generate` calls (#749): a migration of the Better Auth tables, columns and indexes the project's migrated local database lacks, for `arbor migrate`, written through `@forestfuture/arbor/cli`, which is loaded only then.
 import type { DBAdapterSchemaCreation } from "better-auth/adapters";
-import {
-  creation,
-  creationOrder,
-  writingOf,
-  written,
-  type MigrationTable,
-  type Wanted,
-} from "./migration.ts";
+import { written, type MigrationTable, type Wanted } from "./migration.ts";
+import { missingFrom, type LocalTable } from "./missing.ts";
 import { bindingOf } from "./tables.ts";
 
 /**
@@ -23,7 +17,7 @@ const commandEntry = "@forestfuture/arbor/cli";
 interface LocalDatabase {
   binding: string;
   /** Its tables, by name. */
-  tables: ReadonlyMap<string, unknown>;
+  tables: ReadonlyMap<string, LocalTable>;
   /** A migration's SQL, in its adapter's dialect. */
   migration(
     change: Omit<MigrationTable, "keys">,
@@ -53,14 +47,6 @@ async function readLocal(binding: string | undefined): Promise<LocalDatabase> {
   return local;
 }
 
-/** The changes that make what the local database lacks: Better Auth's tables it doesn't have. */
-function missing(wanted: Wanted, local: LocalDatabase): MigrationTable[] {
-  const writing = writingOf(wanted);
-  return creationOrder(wanted.schema)
-    .filter((key) => !local.tables.has(writing.tables(key).model.table))
-    .map((key) => creation(key, writing));
-}
-
 /**
  * The migration `npx auth generate` writes for Better Auth's tables: what the project's local
  * database lacks (the one the mapped Models are built on, or else `arbor.jsonc`'s first), in a
@@ -69,8 +55,11 @@ function missing(wanted: Wanted, local: LocalDatabase): MigrationTable[] {
  */
 export async function createSchema(wanted: Wanted): Promise<DBAdapterSchemaCreation> {
   const local = await readLocal(bindingOf(wanted.models ?? {}));
-  const code = written(missing(wanted, local), (change) => local.migration(change));
+  const { changes, notes } = missingFrom(wanted, local.tables);
+  const code = written(changes, (change) => local.migration(change));
   const path = local.migrationPath("better_auth");
-  if (code !== "") console.log("Run `arbor migrate`");
+  if (code === "") return { code, path };
+  for (const note of notes) console.log(`Note: ${note}`);
+  console.log("Run `arbor migrate`");
   return { code, path };
 }

@@ -6,7 +6,9 @@ import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { Model } from "@forestfuture/arbor";
 import { arborAdapter } from "@forestfuture/arbor/better-auth";
 import { d1 } from "@forestfuture/arbor/d1";
+import { openLocalBinding } from "../../../packages/arbor/cli/adapters/d1/binding.ts";
 import { d1Config } from "../../support/d1-config.ts";
+import type { TestDatabase } from "../../support/d1.ts";
 import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
@@ -47,9 +49,7 @@ async function migratedProject(migrations: Record<string, string> = {}): Promise
   const files = Object.entries(migrations).map(([name, sql]) => [`migrations/${name}`, sql]);
   const cwd = project({
     "arbor.jsonc": d1Config("DB"),
-    "wrangler.jsonc": JSON.stringify({
-      d1_databases: [{ binding: "DB", database_name: "app", database_id: "local-app" }],
-    }),
+    "wrangler.jsonc": JSON.stringify({ d1_databases: [d1s.DB] }),
     ...Object.fromEntries(files),
   });
   mkdirSync(join(cwd, "migrations"), { recursive: true });
@@ -61,6 +61,39 @@ async function migratedProject(migrations: Record<string, string> = {}): Promise
 async function apply(cwd: string, { code, path }: { code: string; path: string }): Promise<void> {
   writeFileSync(join(cwd, path), code);
   await migrateLocalD1(cwd);
+}
+
+/** Each D1 the test projects bind, as their Wrangler configs declare it. */
+const d1s = {
+  DB: { binding: "DB", database_name: "app", database_id: "local-app" },
+  AUTH: {
+    binding: "AUTH",
+    database_name: "auth",
+    database_id: "local-auth",
+    migrations_dir: "auth-migrations",
+  },
+};
+
+/** The rows a statement on the project's local D1 bound as `binding` gives. */
+async function query(
+  cwd: string,
+  sql: string,
+  binding: keyof typeof d1s = "DB",
+): Promise<Record<string, unknown>[]> {
+  const chosen = {
+    binding,
+    entry: d1s[binding],
+    configFile: join(cwd, "wrangler.jsonc"),
+    migrationsDir: join(cwd, "migrations"),
+    migrationsTable: "d1_migrations",
+  };
+  const opened = await openLocalBinding(cwd, chosen);
+  if (typeof opened === "string") throw new Error(opened);
+  try {
+    return (await (opened.binding as TestDatabase).prepare(sql).all()).results;
+  } finally {
+    await opened.dispose();
+  }
 }
 
 /** What `createSchema` prints while it runs. */
@@ -82,6 +115,46 @@ describe("createSchema's migration", () => {
     expect(lines).toEqual(["Run `arbor migrate`"]);
     await apply(cwd, created);
     expect((await generate(cwd)).code).toBe("");
+  });
+});
+
+describe("createSchema's columns for a table the database has", () => {
+  const options = {
+    user: {
+      additionalFields: {
+        plan: { type: "string", required: true, defaultValue: "free" },
+        nickname: { type: "string", required: true },
+        bio: { type: "string", required: false },
+      },
+    },
+  } satisfies BetterAuthOptions;
+
+  test("are added: an optional field's can be null, and a required one takes its static default", async () => {
+    const cwd = await migratedProject({ "0001_create_better_auth.sql": guideMigration });
+    await query(cwd, "INSERT INTO users VALUES ('u1', 'Jane', 'jane@example.com', 0, NULL, 0, 0)");
+    printed();
+
+    await apply(cwd, await generate(cwd, options));
+
+    expect(await query(cwd, "SELECT plan, bio FROM users")).toEqual([{ plan: "free", bio: null }]);
+    expect((await generate(cwd, options)).code).toBe("");
+  });
+
+  test("of a required field without a static default can be null, which a note says", async () => {
+    const cwd = await migratedProject({ "0001_create_better_auth.sql": guideMigration });
+    const lines = printed();
+
+    await apply(cwd, await generate(cwd, options));
+
+    await query(
+      cwd,
+      "INSERT INTO users (id, name, email, email_verified, created_at, updated_at) VALUES ('u1', 'Jane', 'jane@example.com', 0, 0, 0)",
+    );
+    expect(await query(cwd, "SELECT nickname FROM users")).toEqual([{ nickname: null }]);
+    expect(lines).toEqual([
+      "Note: users.nickname can be null, since rows already in users have no value for it, though Better Auth requires one",
+      "Run `arbor migrate`",
+    ]);
   });
 });
 
@@ -111,24 +184,22 @@ class Member extends AuthRecord {
   static override table = "users";
 }
 
-/** A project with two D1s, DB and then AUTH, each with its own migrations folder, both migrated. */
-async function twoDatabases(): Promise<string> {
+/**
+ * A project with two D1s, DB and then AUTH, each with its own migrations folder, both migrated:
+ * AUTH with the migrations given, by file name.
+ */
+async function twoDatabases(authMigrations: Record<string, string> = {}): Promise<string> {
+  const files = Object.entries(authMigrations).map(([name, sql]) => [
+    `auth-migrations/${name}`,
+    sql,
+  ]);
   const cwd = project({
     "arbor.jsonc": d1Config("DB", "AUTH"),
-    "wrangler.jsonc": JSON.stringify({
-      d1_databases: [
-        { binding: "DB", database_name: "app", database_id: "local-app" },
-        {
-          binding: "AUTH",
-          database_name: "auth",
-          database_id: "local-auth",
-          migrations_dir: "auth-migrations",
-        },
-      ],
-    }),
+    "wrangler.jsonc": JSON.stringify({ d1_databases: [d1s.DB, d1s.AUTH] }),
+    ...Object.fromEntries(files),
   });
   mkdirSync(join(cwd, "migrations"));
-  mkdirSync(join(cwd, "auth-migrations"));
+  mkdirSync(join(cwd, "auth-migrations"), { recursive: true });
   await migrateLocalD1(cwd);
   return cwd;
 }
@@ -150,6 +221,20 @@ describe("the database createSchema compares with", () => {
     const created = await generate(cwd);
 
     expect(created.path).toMatch(/^migrations\/\d{14}_better_auth\.sql$/);
+  });
+});
+
+describe("createSchema with the app's Models", () => {
+  test("names a new field's column as Arbor names one, before the Model has an attribute for it", async () => {
+    const cwd = await twoDatabases({ "0001_create_better_auth.sql": guideMigration });
+    printed();
+    const options = {
+      user: { additionalFields: { displayName: { type: "string", required: false } } },
+    } satisfies BetterAuthOptions;
+
+    await apply(cwd, await generate(cwd, options, { models: { user: Member } }));
+
+    expect(await query(cwd, "SELECT display_name FROM users", "AUTH")).toEqual([]);
   });
 });
 

@@ -1,6 +1,7 @@
 // The SQL that makes Better Auth's tables (#747), under the names its Models give them, written by a database's migration code: what `runMigrations` applies in the adapter's tests, and the tables `npx auth generate` writes (#749).
 import type { BetterAuthOptions } from "better-auth";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
+import { Model } from "@forestfuture/arbor";
 import {
   attributeType,
   fieldNameOf,
@@ -16,7 +17,7 @@ import {
  * A column, as a database's migration code takes it (`ColumnArg` in `@forestfuture/arbor/cli`,
  * which code that runs on Workers can't import).
  */
-interface MigrationColumn {
+export interface MigrationColumn {
   name: string;
   type: "string" | "integer" | "boolean" | "datetime" | "json" | "references";
   notNull: boolean;
@@ -26,6 +27,8 @@ interface MigrationColumn {
   onDelete?: "cascade" | "set null" | "set default" | "restrict" | "no action";
   caseSensitive?: boolean;
   unlimited?: boolean;
+  /** A literal default, for a required column added to a table that has rows. */
+  default?: string | number | boolean;
 }
 
 /** A table to create, as a database's migration code takes it (its `MigrationChange`). */
@@ -62,10 +65,17 @@ export function writingOf({ schema, options, models = {} }: Wanted): Writing {
   return { schema, tables: servedTables(schema, options, models), options };
 }
 
-/** A field's column name, from the attribute its table's Model holds it in. */
-function columnOf(table: ServedTable, key: string, field: DBFieldAttribute): string {
+/**
+ * A field's column name, from the attribute its table's Model holds it in; or, when the app's
+ * Model has no attribute for it yet, the column Arbor names for one.
+ */
+export function columnOf(table: ServedTable, key: string, field: DBFieldAttribute): string {
   const attribute = table.attributeOf(fieldNameOf(key, field));
-  return table.model.attributeDefinitions.get(attribute)!.column;
+  const definition = table.model.attributeDefinitions.get(attribute);
+  return (
+    definition?.column ??
+    Model.define({ [attribute]: "string" }).attributeDefinitions.get(attribute)!.column
+  );
 }
 
 /** Whether one of a table's compound indexes, which need a column's length on MySQL, has a field. */
@@ -79,7 +89,12 @@ function isInCompoundIndex(writing: Writing, modelKey: string, key: string): boo
  * a field other than `id` holds that field's value, with no foreign key. A string no index needs
  * holds text of any length.
  */
-function column(key: string, field: DBFieldAttribute, owner: string, writing: Writing) {
+export function column(
+  key: string,
+  field: DBFieldAttribute,
+  owner: string,
+  writing: Writing,
+): MigrationColumn {
   const index = field.unique === true ? "unique" : field.index === true ? "index" : "none";
   const base = {
     name: columnOf(writing.tables(owner), key, field),
