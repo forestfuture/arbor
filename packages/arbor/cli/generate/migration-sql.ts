@@ -27,6 +27,8 @@ export interface MigrationDialect {
   caseSensitive?: string;
   /** A string column's type when it holds text of any length, where `string`'s has a limit. */
   unlimitedString?: string;
+  /** A default's SQL, from its literal, where a column's type needs more than the literal. */
+  defaultOf?: (literal: string, column: ColumnArg) => string;
   /** What follows a table's columns in `CREATE TABLE`, after its closing parenthesis. */
   tableOptions?: string;
   /**
@@ -61,6 +63,12 @@ export function quotedName(dialect: MigrationDialect, name: string): string {
 function literal(value: string | number | boolean): string {
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
   return typeof value === "number" ? String(value) : `'${value.replaceAll("'", "''")}'`;
+}
+
+/** A column's default as SQL: its literal, as its dialect writes one for the column's type. */
+function defaultSql(column: ColumnArg, dialect: MigrationDialect): string {
+  const sql = literal(column.default!);
+  return dialect.defaultOf?.(sql, column) ?? sql;
 }
 
 /** What a migration's SQL is written with. */
@@ -148,7 +156,7 @@ function definition(
   }
   const parts = [name, sizedType(column, dialect)];
   if (notNull) parts.push("NOT NULL");
-  if (column.default !== undefined) parts.push(`DEFAULT ${literal(column.default)}`);
+  if (column.default !== undefined) parts.push(`DEFAULT ${defaultSql(column, dialect)}`);
   const check = dialect.check?.(column, name);
   if (check !== undefined) parts.push(check);
   return parts.join(" ");
