@@ -89,7 +89,8 @@ async function answeringInvalid<T>(write: () => Promise<T>): Promise<T> {
 function joinedRowsOf(context: Context): JoinedRows {
   return async (target, field, values) => {
     const table = context.table(target);
-    const value = values as string[];
+    // A key list is Better Auth's `in` value: its type has no bigint, which no key read back holds.
+    const value = values as CleanedWhere["value"];
     const where = [{ field, value, operator: "in", connector: "AND", mode: "sensitive" } as const];
     const records = await matching(context, table, where).toArray();
     return records.map((record) => rowOf(record, table));
