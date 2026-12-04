@@ -16,7 +16,7 @@ import { disableTestsFor } from "./disabled-tests.ts";
 
 const database = await openBetterAuthDatabase();
 afterAll(() => database.harness.dispose());
-const db = database.harness.connect();
+const { db } = database;
 const disableTests = disableTestsFor(database.adapter);
 
 const { execute } = await testAdapter({

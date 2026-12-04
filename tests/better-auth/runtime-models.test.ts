@@ -7,7 +7,7 @@ import { openBetterAuthDatabase } from "../support/better-auth.ts";
 
 const database = await openBetterAuthDatabase();
 afterAll(() => database.harness.dispose());
-const db = database.harness.connect();
+const { db } = database;
 const { harness } = database;
 
 /** Better Auth's adapter for `options`, its tables freshly made. */
