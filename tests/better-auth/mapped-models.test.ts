@@ -248,6 +248,54 @@ function betterAuthOn(models: Record<string, typeof Model>, options: BetterAuthO
   });
 }
 
+/** A user whose key is an integer, which can't hold Better Auth's keys. */
+class Numbered extends Model.define({
+  id: { type: "integer" },
+  name: "string",
+  email: "string",
+  emailVerified: "boolean",
+  image: "string",
+  createdAt: "datetime",
+  updatedAt: "datetime",
+}) {
+  static override table = "users";
+}
+
+/** A user whose key is an attribute other than id. */
+class Coded extends Model.define({
+  code: { type: "string", null: false, generateId: true },
+  name: "string",
+  email: "string",
+  emailVerified: "boolean",
+  image: "string",
+  createdAt: "datetime",
+  updatedAt: "datetime",
+}) {
+  static override table = "users";
+  static override primaryKey = "code";
+}
+
+/** A user whose key is a UUID. */
+class Unique extends Model.define({
+  id: { type: "uuid", null: false, generateId: true },
+  name: "string",
+  email: "string",
+  emailVerified: "boolean",
+  image: "string",
+  createdAt: "datetime",
+  updatedAt: "datetime",
+}) {
+  static override table = "users";
+}
+
+const uuids = { advanced: { database: { generateId: "uuid" } } } satisfies BetterAuthOptions;
+const serial = { advanced: { database: { generateId: "serial" } } } satisfies BetterAuthOptions;
+
+/** How many users the adapter counts through `models`, which checks a mapped user Model first. */
+function countUsers(models: Record<string, typeof Model>, options: BetterAuthOptions = {}) {
+  return arborAdapter({ models, database: db })(options).count({ model: "user" });
+}
+
 describe("the first-use check", () => {
   test("names the table and every field its Model has no attribute of a fitting type for", async () => {
     class Thin extends Model.define({
@@ -271,64 +319,34 @@ describe("the first-use check", () => {
     );
   });
 
-  test("names a primary key that isn't id, or can't hold Better Auth's keys", async () => {
-    class Numbered extends Model.define({
-      id: { type: "integer" },
-      name: "string",
-      email: "string",
-      emailVerified: "boolean",
-      image: "string",
-      createdAt: "datetime",
-      updatedAt: "datetime",
-    }) {
-      static override table = "users";
-    }
-    class Coded extends Model.define({
-      code: { type: "string", null: false, generateId: true },
-      name: "string",
-      email: "string",
-      emailVerified: "boolean",
-      image: "string",
-      createdAt: "datetime",
-      updatedAt: "datetime",
-    }) {
-      static override table = "users";
-      static override primaryKey = "code";
-    }
+  test("names a key of a type that can't hold Better Auth's keys", async () => {
     await database.runMigrations({});
-    const count = (models: Record<string, typeof Model>) =>
-      arborAdapter({ models, database: db })({}).count({ model: "user" });
 
-    await expect(count({ user: Numbered })).rejects.toThrow(
+    await expect(countUsers({ user: Numbered })).rejects.toThrow(
       new InvalidModel(
         "Numbered can't serve Better Auth's user table: its key, id, is integer, not string",
       ),
     );
-    await expect(count({ user: Coded })).rejects.toThrow(
+  });
+
+  test("names a key that isn't the attribute for id", async () => {
+    await database.runMigrations({});
+
+    await expect(countUsers({ user: Coded })).rejects.toThrow(
       new InvalidModel("Coded can't serve Better Auth's user table: its key is code, not id"),
     );
   });
 
-  test("takes the key types Better Auth's generateId asks for", async () => {
-    class Unique extends Model.define({
-      id: { type: "uuid", null: false, generateId: true },
-      name: "string",
-      email: "string",
-      emailVerified: "boolean",
-      image: "string",
-      createdAt: "datetime",
-      updatedAt: "datetime",
-    }) {
-      static override table = "users";
-    }
-    const uuids = { advanced: { database: { generateId: "uuid" } } } satisfies BetterAuthOptions;
-    const serial = { advanced: { database: { generateId: "serial" } } } satisfies BetterAuthOptions;
+  test('takes a uuid key under Better Auth\'s generateId: "uuid"', async () => {
     await database.runMigrations(uuids);
-    const counting = (models: Record<string, typeof Model>, options: BetterAuthOptions) =>
-      arborAdapter({ models, database: db })(options).count({ model: "user" });
 
-    await expect(counting({ user: Unique }, uuids)).resolves.toBe(0);
-    await expect(counting({ user: Unique }, serial)).rejects.toThrow(
+    await expect(countUsers({ user: Unique }, uuids)).resolves.toBe(0);
+  });
+
+  test('names a uuid key under Better Auth\'s generateId: "serial"', async () => {
+    await database.runMigrations(serial);
+
+    await expect(countUsers({ user: Unique }, serial)).rejects.toThrow(
       new InvalidModel(
         "Unique can't serve Better Auth's user table: its key, id, is uuid, not integer",
       ),
@@ -457,14 +475,20 @@ describe("a refused write", () => {
     });
   });
 
-  test("passes an abort and a unique violation on unchanged", async () => {
+  test("from a callback's abort passes on as it is", async () => {
     await database.runMigrations({});
     const adapter = arborAdapter({ models: { user: Strict }, database: db })({});
-    await adapter.create({ model: "user", data: jane });
 
     await expect(
       adapter.create({ model: "user", data: { ...sam, name: "Nobody" } }),
     ).rejects.toThrow(RecordNotSaved);
+  });
+
+  test("from a unique index passes on as it is", async () => {
+    await database.runMigrations({});
+    const adapter = arborAdapter({ models: { user: Strict }, database: db })({});
+    await adapter.create({ model: "user", data: jane });
+
     await expect(adapter.create({ model: "user", data: jane })).rejects.toThrow(RecordNotUnique);
   });
 });
