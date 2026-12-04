@@ -239,19 +239,9 @@ export const auth = betterAuth({
 
 On Bun, answer Better Auth’s routes inside `withDatabase` on your SQLite file, as a Worker does on D1:
 
-```ts
-// src/server.ts
-import { withDatabase } from "@forestfuture/arbor";
-import { connect } from "@forestfuture/arbor/sqlite";
-import { auth } from "./auth";
+<include>/_excerpts/pages/better-auth/src/server.ts</include>
 
-const db = connect("storage/development.sqlite3");
-
-Bun.serve({
-  fetch: (request) => withDatabase(db, () => auth.handler(request)),
-});
-```
-
-- **Node works as Bun does.** Call `auth.handler` inside `withDatabase` from your server.
+- **Bun serves the file’s default export.** Run `bun src/server.ts`.
+- **Node works the same way.** Use a server that passes your handler a `Request`.
 - **A Worker defines `auth` once.** Your module’s `auth` serves every request, and each request’s queries go through the database its `withDatabase` names.
 - **A Worker’s bundle leaves out Arbor’s command.** The adapter loads it only when `npx auth generate` runs.
