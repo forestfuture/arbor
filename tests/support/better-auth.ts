@@ -1,10 +1,8 @@
 // Better Auth's adapter suite's database: the adapter its Vitest project names, opened empty, and `runMigrations`, which rebuilds Better Auth's tables from the SQL the /better-auth entry's migration writes.
 import type { BetterAuthOptions } from "better-auth";
 import { getAuthTables } from "better-auth/db";
-import {
-  betterAuthMigration,
-  type MigrationWriter,
-} from "../../packages/arbor/src/integrations/better-auth/migration.ts";
+import type { MigrationWriter } from "../../packages/arbor/src/integrations/better-auth/migration.ts";
+import { betterAuthMigration } from "../../packages/arbor/src/integrations/better-auth/missing.ts";
 import { Model } from "../../packages/arbor/src/index.ts";
 import type { AnyDatabase } from "../../packages/arbor/src/database.ts";
 import type { Driver } from "../../packages/arbor/src/driver.ts";
@@ -73,7 +71,10 @@ export async function openBetterAuthDatabase(): Promise<BetterAuthDatabase> {
         await send(`DROP TABLE IF EXISTS "${table}"`);
       }
       made.length = 0;
-      const { sql, tables } = betterAuthMigration(getAuthTables(options), options, write);
+      const { sql, tables } = betterAuthMigration(
+        { schema: getAuthTables(options), options },
+        write,
+      );
       for (const statement of sql.split(";\n").filter((each) => each.trim() !== "")) {
         await send(statement);
       }

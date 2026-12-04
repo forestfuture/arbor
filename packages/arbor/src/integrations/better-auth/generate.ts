@@ -1,7 +1,7 @@
 // `createSchema`, which `npx auth generate` calls (#749): a migration of the Better Auth tables, columns and indexes the project's migrated local database lacks, for `arbor migrate`, written through `@forestfuture/arbor/cli`, which is loaded only then.
 import type { DBAdapterSchemaCreation } from "better-auth/adapters";
-import { written, type MigrationTable, type Wanted } from "./migration.ts";
-import { missingFrom, type LocalTable } from "./missing.ts";
+import type { MigrationTable, Wanted } from "./migration.ts";
+import { betterAuthMigration, type LocalTable } from "./missing.ts";
 import { bindingOf } from "./tables.ts";
 
 /**
@@ -66,10 +66,9 @@ export async function createSchema(
     );
   }
   const local = await readLocal(bindingOf(wanted.models ?? {}));
-  const { changes, notes } = missingFrom(wanted, local.tables);
-  const code = written(changes, (change) => local.migration(change));
-  const path = local.migrationPath;
+  const write = (change: MigrationTable) => local.migration(change);
+  const { sql, notes } = betterAuthMigration(wanted, write, local.tables);
   for (const note of notes) console.log(`Note: ${note}`);
-  if (code !== "") console.log("Run `arbor migrate`");
-  return { code, path };
+  if (sql !== "") console.log("Run `arbor migrate`");
+  return { code: sql, path: local.migrationPath };
 }
