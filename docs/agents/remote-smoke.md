@@ -12,9 +12,9 @@ It runs only with `vp run test:remote`, which sets `D1_REMOTE_SMOKE=1`. A plain 
 
 1. **A dedicated test database**, used for nothing else:
    ```sh
-   pnpm dlx wrangler d1 create d1-record-smoke
+   pnpm dlx wrangler d1 create arbor-smoke
    ```
-   Note the `database_id` it prints. The suite connects by id; the name only labels it in the console smoke test's config (`d1-record-smoke` there has no effect).
+   Note the `database_id` it prints. The suite connects by id; the name only labels it in the console smoke test's config (`arbor-smoke` there has no effect).
 2. **Turn on read replication** for it, so the Session test proves read-your-writes: without replicas every read goes to the primary, and the test would pass whatever the library did. In the Cloudflare dashboard, open the database's **Settings** page and turn on **Read replication (Beta)**. (Or through the API: `PUT /accounts/{account_id}/d1/database/{database_id}` with `{"read_replication": {"mode": "auto"}}`.)
 3. **An API token** (Cloudflare dashboard → My Profile → API Tokens → Create Custom Token), scoped to the one account, with the permissions below (every token and secret the repository uses is listed in [cloudflare-tokens.md](cloudflare-tokens.md)):
    - Account → **D1** → Edit
@@ -28,12 +28,12 @@ It runs only with `vp run test:remote`, which sets `D1_REMOTE_SMOKE=1`. A plain 
 
 ## Postgres through Hyperdrive
 
-`tests/remote/hyperdrive.test.ts` runs the PostgreSQL adapter through a **real Hyperdrive** (#269), which local mode can't show, since it doesn't pool connections. It deploys a temporary Worker (`pg-record-smoke-<tag>`, from `tests/remote/hyperdrive/worker.ts`) bound to the Hyperdrive config, calls it, and deletes it. The Worker is public on `workers.dev` while the run lasts, so it answers only requests carrying the run's own random token, and a run killed before it deletes its Worker leaves one that does nothing. Each run deletes `pg-record-smoke-…` Workers older than an hour. It creates its own table with the same `smoke_<time>_<random>_` prefix through the connection string, and drops it, and tables older than an hour, when it finishes. It runs with `vp run test:remote`, and is skipped without the variables below.
+`tests/remote/hyperdrive.test.ts` runs the PostgreSQL adapter through a **real Hyperdrive** (#269), which local mode can't show, since it doesn't pool connections. It deploys a temporary Worker (`arbor-pg-smoke-<tag>`, from `tests/remote/hyperdrive/worker.ts`) bound to the Hyperdrive config, calls it, and deletes it. The Worker is public on `workers.dev` while the run lasts, so it answers only requests carrying the run's own random token, and a run killed before it deletes its Worker leaves one that does nothing. Each run deletes `arbor-pg-smoke-…` Workers older than an hour. It creates its own table with the same `smoke_<time>_<random>_` prefix through the connection string, and drops it, and tables older than an hour, when it finishes. It runs with `vp run test:remote`, and is skipped without the variables below.
 
 1. **A dedicated Postgres database** the Hyperdrive config can reach, used for nothing else, and its connection string.
 2. **A Hyperdrive config** for it:
    ```sh
-   pnpm dlx wrangler hyperdrive create pg-record-smoke --connection-string="postgres://…"
+   pnpm dlx wrangler hyperdrive create arbor-pg-smoke --connection-string="postgres://…"
    ```
    Note the `id` it prints.
 3. **The token** above, with Account → **Hyperdrive** → Read added (see [cloudflare-tokens.md](cloudflare-tokens.md)).
