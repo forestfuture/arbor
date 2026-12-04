@@ -32,6 +32,7 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
   - The adapters' drivers are optional peer dependencies, never bundled (`check:package` checks the build): `pg`, which only the `/postgresql` entry imports, `mysql2` at `^3.13` (#697), which only `/mysql` imports, and `better-sqlite3` at `^13` (#693), which `/sqlite` loads with `createRequire` only when a driver names it, saying to install it when it's missing (`npm install better-sqlite3`).
     A D1 app installs none of them.
     `/sqlite`'s default driver needs no package: it loads `node:sqlite` with `process.getBuiltinModule` when it first opens a file, and `check:package` checks its build imports none.
+    `check:package` also fails if `/better-auth`'s build loads a chunk beyond the core's or imports a package beyond Better Auth's entries (#751): its `createSchema` loads `/cli` only when it runs, by a name a bundler doesn't follow, so a Worker's bundle holds none of the command and no Node API of the entry's own.
     better-sqlite3's `allowBuilds` entry in `pnpm-workspace.yaml` is `false`: it ships a prebuilt binary for each platform, so the repo builds nothing.
     The plugin loads it when a command first needs it, and says to install it when it's missing (`npm install pg`).
   - (Postgres) The PostgreSQL adapter runs on Workers through Hyperdrive and on Node.
@@ -2330,6 +2331,7 @@ _Code:_ `arbor/src/integrations/better-auth/`.
 `models` maps Better Auth's model keys to the app's own Models, which serve those tables in place of runtime Models (#748).
 `better-auth` is an optional peer dependency, `>=1.7.28 <1.8.0`.
 Better Auth's own adapter test suites run against it on every database (`tests/better-auth/`), and `tests/better-auth/disabled-tests.ts` lists any of their tests that can't pass yet, each with its reason and issue.
+It runs on Workers, Node and Bun (#751): `test:workerd` signs a person up and in, and reads their session back from its cookie, through the packed entry in a Worker on D1 that defines `auth` at module scope with no `database` and answers Better Auth's routes inside `withDatabase`, and `test:bun` does the same under Bun on a SQLite file.
 
 - **Mapped Models (#748):** a key of `models`, plugin keys included, is Better Auth's model key; one Better Auth's schema doesn't have is a `TypeError` when Better Auth builds the adapter, listing the keys it has (`arborAdapter's models: Better Auth has no model key users. Its keys are user, session, account, verification.`).
   A mapped Model's own table and columns hold the data, and a field's name, or its `fields` rename, is its attribute's name; Better Auth's `modelName` doesn't change a mapped Model's table.
