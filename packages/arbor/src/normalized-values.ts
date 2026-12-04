@@ -1,7 +1,7 @@
 // Values normalized where a Relation takes them (#354): its conditions, as `where`, `whereNot`, `rewhere` and `inOrderOf` take them, and a bulk write's values; and keys copied from records, kept as they're stored (#588).
 import { attributeFor, type Attribute } from "./attribute.ts";
 import { Comparison, comparisonParts } from "./comparisons.ts";
-import { TextMatch } from "./text-matches.ts";
+import { TextMatch, textMatchParts } from "./text-matches.ts";
 import type { ModelClass } from "./model.ts";
 import { checkConditions, isEmptyConditions } from "./relation-checks.ts";
 import { SafeSql } from "./sql.ts";
@@ -67,11 +67,11 @@ function keysAsStored<T extends object>(model: ModelClass, conditions: T): T {
   return changed ? asStored(Object.fromEntries(entries) as T) : conditions;
 }
 
-/** One condition's value normalized: a list item by item, a comparison by its values. */
+/** One condition's value normalized: a list item by item, a comparison by its values, and `eq`'s value as a plain one. */
 function normalizedValue(attribute: Attribute, value: unknown): unknown {
   if (value === null) return null;
   if (Array.isArray(value)) return value.map((item) => normalizedValue(attribute, item));
-  if (value instanceof TextMatch) return value;
+  if (value instanceof TextMatch) return normalizedMatch(attribute, value);
   if (value instanceof Comparison) {
     const { operator, values } = value[comparisonParts];
     return new Comparison(
@@ -80,6 +80,13 @@ function normalizedValue(attribute: Attribute, value: unknown): unknown {
     );
   }
   return attribute.normalizedCondition(value);
+}
+
+/** A text match normalized: `eq`'s value or list as a plain one is, and a pattern's text as it is. */
+function normalizedMatch(attribute: Attribute, match: TextMatch): TextMatch {
+  const parts = match[textMatchParts];
+  if (parts.kind === "pattern") return match;
+  return new TextMatch({ kind: "equality", value: normalizedValue(attribute, parts.value) });
 }
 
 /**
