@@ -1,4 +1,4 @@
-// What an adapter imports from the core (`@forestfuture/arbor/adapter`): unstable until a third adapter has tested it (ADR-0016).
+// What an adapter, or an integration, imports from the core (`@forestfuture/arbor/adapter`): unstable until a third adapter has tested it (ADR-0016).
 export type { Adapter, ConstraintFailure, SchemaAdapter } from "./adapter.ts";
 export type { Attribute } from "./attribute.ts";
 export { hexOf } from "./binary-values.ts";
