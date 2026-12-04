@@ -395,7 +395,9 @@ export default defineConfig({
       },
       {
         // An integration, such as /better-auth (#747), follows an adapter's rules: it reaches the
-        // core only through its entries, and never imports an adapter or another integration.
+        // core only through its entries, and never imports an adapter or another integration. It
+        // never imports the command either: Better Auth's `createSchema` loads /cli with import()
+        // when `npx auth generate` calls it, from a name a bundler doesn't follow (#749).
         files: ["packages/arbor/src/integrations/**/*.ts"],
         rules: {
           "no-restricted-imports": [

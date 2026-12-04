@@ -1,4 +1,4 @@
-// A database's tables as the generated schema declares them, from columns an adapter's reader has converted: keys, attribute names and export names checked.
+// A database's tables as the generated schema declares them, from columns an adapter's reader has converted: keys, attribute names and export names checked; and each table's key type, for the references a migration adds.
 import type { GeneratedTable, Spec, TableIndex, TablesResult } from "../adapter.ts";
 import { byName } from "../project/migrations.ts";
 import { exportName } from "../project/names.ts";
@@ -136,4 +136,17 @@ export function generatedSchema<C extends ReadColumn>(
   if (errors.length > 0) return { ok: false, errors };
   const indexes = Object.fromEntries(sorted.map((table) => [table.name, table.indexes]));
   return { ok: true, tables, indexes, notes, textDates };
+}
+
+/**
+ * Each table's key column's type, for the columns that reference it: as the adapter read it, or
+ * else by its attribute's type.
+ */
+export function keyTypesOf(tables: readonly GeneratedTable[]): Map<string, string> {
+  return new Map(
+    tables.map((table) => {
+      const spec = table.attributes[table.primaryKey]!;
+      return [table.name, table.keyType ?? (spec.type === "integer" ? "INTEGER" : "TEXT")];
+    }),
+  );
 }
