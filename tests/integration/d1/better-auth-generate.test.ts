@@ -1,11 +1,12 @@
 // `npx auth generate` on Arbor (#749): the /better-auth adapter's `createSchema`, called as Better Auth's command calls it, writing a migration of what a project's migrated local D1 lacks.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { BetterAuthOptions } from "better-auth";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import type { Model } from "@forestfuture/arbor";
 import { arborAdapter } from "@forestfuture/arbor/better-auth";
 import { d1Config } from "../../support/d1-config.ts";
+import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
 const scratch = scratchDirs();
@@ -30,6 +31,58 @@ async function generate(
   vi.spyOn(process, "cwd").mockReturnValue(cwd);
   return arborAdapter({ models })(options).createSchema!(options, file);
 }
+
+/** The migration the guide shows for Better Auth's tables on D1. */
+const guideMigration = readFileSync(
+  new URL(
+    "../../../site/snippets/pages/better-auth/migrations/0001_create_better_auth.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
+/** A project with a D1 bound as DB, its local copy migrated with the migrations given, by file name. */
+async function migratedProject(migrations: Record<string, string> = {}): Promise<string> {
+  const files = Object.entries(migrations).map(([name, sql]) => [`migrations/${name}`, sql]);
+  const cwd = project({
+    "arbor.jsonc": d1Config("DB"),
+    "wrangler.jsonc": JSON.stringify({
+      d1_databases: [{ binding: "DB", database_name: "app", database_id: "local-app" }],
+    }),
+    ...Object.fromEntries(files),
+  });
+  mkdirSync(join(cwd, "migrations"), { recursive: true });
+  await migrateLocalD1(cwd);
+  return cwd;
+}
+
+/** Writes the migration where `createSchema` says, as Better Auth's command does, then applies it. */
+async function apply(cwd: string, { code, path }: { code: string; path: string }): Promise<void> {
+  writeFileSync(join(cwd, path), code);
+  await migrateLocalD1(cwd);
+}
+
+/** What `createSchema` prints while it runs. */
+function printed(): string[] {
+  const lines: string[] = [];
+  vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+  return lines;
+}
+
+describe("createSchema's migration", () => {
+  test("creates Better Auth's tables in a migration of their own, then has nothing more to write", async () => {
+    const cwd = await migratedProject();
+    const lines = printed();
+
+    const created = await generate(cwd);
+
+    expect(created.code).toBe(guideMigration);
+    expect(created.path).toMatch(/^migrations\/\d{14}_better_auth\.sql$/);
+    expect(lines).toEqual(["Run `arbor migrate`"]);
+    await apply(cwd, created);
+    expect((await generate(cwd)).code).toBe("");
+  });
+});
 
 describe("createSchema's refusals", () => {
   test("without arbor.jsonc, it refuses as arbor does", async () => {

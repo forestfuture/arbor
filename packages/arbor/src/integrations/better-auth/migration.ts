@@ -1,4 +1,4 @@
-// The SQL that makes Better Auth's tables (#747), under the names its Models give them, written by a database's migration code: what `runMigrations` applies in the adapter's tests, and what `npx auth generate` will write.
+// The SQL that makes Better Auth's tables (#747), under the names its Models give them, written by a database's migration code: what `runMigrations` applies in the adapter's tests, and the tables `npx auth generate` writes (#749).
 import type { BetterAuthOptions } from "better-auth";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
 import {
@@ -7,6 +7,7 @@ import {
   isKeyReference,
   isSerial,
   servedTables,
+  type ModelClass,
   type ServedTable,
   type ServedTables,
 } from "./tables.ts";
@@ -28,7 +29,7 @@ interface MigrationColumn {
 }
 
 /** A table to create, as a database's migration code takes it (its `MigrationChange`). */
-interface MigrationTable {
+export interface MigrationTable {
   name: string;
   table: string;
   columns: readonly MigrationColumn[];
@@ -42,11 +43,23 @@ export type MigrationWriter = (
   change: MigrationTable,
 ) => { ok: true; sql: string } | { ok: false; error: string };
 
+/** Better Auth's tables for a set of options, and the app's Models for some of them. */
+export interface Wanted {
+  schema: BetterAuthDBSchema;
+  options: BetterAuthOptions;
+  models?: Readonly<Record<string, ModelClass>>;
+}
+
 /** Better Auth's tables, and what serves them. */
-interface Writing {
+export interface Writing {
   schema: BetterAuthDBSchema;
   tables: ServedTables;
   options: BetterAuthOptions;
+}
+
+/** Better Auth's tables as they're written: each served by the app's Model, or one built for it. */
+export function writingOf({ schema, options, models = {} }: Wanted): Writing {
+  return { schema, tables: servedTables(schema, options, models), options };
 }
 
 /** A field's column name, from the attribute its table's Model holds it in. */
@@ -90,7 +103,7 @@ function column(key: string, field: DBFieldAttribute, owner: string, writing: Wr
 }
 
 /** The change that creates one of Better Auth's tables. */
-function creation(modelKey: string, writing: Writing): MigrationTable {
+export function creation(modelKey: string, writing: Writing): MigrationTable {
   const served = writing.tables(modelKey);
   const { fields, indexes = [] } = writing.schema[modelKey]!;
   const table = served.model.table;
@@ -113,7 +126,7 @@ function creation(modelKey: string, writing: Writing): MigrationTable {
  * The model keys of the tables to create, in Better Auth's order, each after the tables it
  * references; leaving out those it marks `disableMigrations`.
  */
-function creationOrder(schema: BetterAuthDBSchema): string[] {
+export function creationOrder(schema: BetterAuthDBSchema): string[] {
   const keys = Object.keys(schema)
     .filter((key) => schema[key]!.disableMigrations !== true)
     .sort((a, b) => (schema[a]!.order ?? Infinity) - (schema[b]!.order ?? Infinity));
@@ -131,6 +144,16 @@ function creationOrder(schema: BetterAuthDBSchema): string[] {
   return ordered;
 }
 
+/** The SQL of each change, as `write` writes it; or, thrown, why one can't be written. */
+export function written(changes: readonly MigrationTable[], write: MigrationWriter): string {
+  const sql = changes.map((change) => {
+    const result = write(change);
+    if (!result.ok) throw new Error(result.error);
+    return result.sql;
+  });
+  return sql.join("");
+}
+
 /**
  * The SQL that creates Better Auth's tables in an empty database, from `schema` (Better Auth's
  * tables for `options`), in the SQL `write` writes: each table named as the adapter's Model for
@@ -141,16 +164,7 @@ export function betterAuthMigration(
   options: BetterAuthOptions,
   write: MigrationWriter,
 ): { sql: string; tables: string[] } {
-  const writing: Writing = {
-    schema,
-    tables: servedTables(schema, options, {}),
-    options,
-  };
+  const writing = writingOf({ schema, options });
   const changes = creationOrder(schema).map((key) => creation(key, writing));
-  const sql = changes.map((change) => {
-    const result = write(change);
-    if (!result.ok) throw new Error(result.error);
-    return result.sql;
-  });
-  return { sql: sql.join(""), tables: changes.map((change) => change.table) };
+  return { sql: written(changes, write), tables: changes.map((change) => change.table) };
 }

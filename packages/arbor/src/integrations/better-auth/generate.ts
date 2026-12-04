@@ -1,6 +1,13 @@
 // `createSchema`, which `npx auth generate` calls (#749): a migration of the Better Auth tables, columns and indexes the project's migrated local database lacks, for `arbor migrate`, written through `@forestfuture/arbor/cli`, which is loaded only then.
 import type { DBAdapterSchemaCreation } from "better-auth/adapters";
-import type { BetterAuthDBSchema } from "better-auth/db";
+import {
+  creation,
+  creationOrder,
+  writingOf,
+  written,
+  type MigrationTable,
+  type Wanted,
+} from "./migration.ts";
 
 /**
  * The command's entry, named apart from its `import()`, so a bundler building a Worker doesn't
@@ -14,6 +21,14 @@ const commandEntry = "@forestfuture/arbor/cli";
  */
 interface LocalDatabase {
   binding: string;
+  /** Its tables, by name. */
+  tables: ReadonlyMap<string, unknown>;
+  /** A migration's SQL, in its adapter's dialect. */
+  migration(
+    change: Omit<MigrationTable, "keys">,
+  ): { ok: true; sql: string; notes?: string[] } | { ok: false; error: string };
+  /** The next migration's path from the project's folder, named after `name`. */
+  migrationPath(name: string): string;
 }
 
 /** What the command's entry gives `createSchema`. */
@@ -34,11 +49,23 @@ async function readLocal(): Promise<LocalDatabase> {
   return local;
 }
 
+/** The changes that make what the local database lacks: Better Auth's tables it doesn't have. */
+function missing(wanted: Wanted, local: LocalDatabase): MigrationTable[] {
+  const writing = writingOf(wanted);
+  return creationOrder(wanted.schema)
+    .filter((key) => !local.tables.has(writing.tables(key).model.table))
+    .map((key) => creation(key, writing));
+}
+
 /**
- * The migration `npx auth generate` writes for Better Auth's `tables`: what the project's local
- * database lacks, in a file in its migrations folder.
+ * The migration `npx auth generate` writes for Better Auth's tables: what the project's local
+ * database lacks, in a new file in its migrations folder, saying to run `arbor migrate`. Its
+ * `code` is empty when nothing is missing.
  */
-export async function createSchema(_tables: BetterAuthDBSchema): Promise<DBAdapterSchemaCreation> {
-  await readLocal();
-  return { code: "", path: "" };
+export async function createSchema(wanted: Wanted): Promise<DBAdapterSchemaCreation> {
+  const local = await readLocal();
+  const code = written(missing(wanted, local), (change) => local.migration(change));
+  const path = local.migrationPath("better_auth");
+  if (code !== "") console.log("Run `arbor migrate`");
+  return { code, path };
 }
