@@ -1,7 +1,6 @@
 // The check a mapped Model gets on first use (#748): an attribute of a type that fits for each of Better Auth's fields, and a key that holds Better Auth's IDs, or one error naming every misfit.
 import { InvalidModel, type AttributeType } from "@forestfuture/arbor";
 import type { BetterAuthOptions } from "better-auth";
-import type { BetterAuthDBSchema } from "better-auth/db";
 import {
   fieldNameOf,
   fittingTypes,
@@ -43,12 +42,8 @@ function keyMisfit(table: ServedTable, options: BetterAuthOptions): string | und
 }
 
 /** Every misfit of a mapped Model for its table: its key's, then each field's, in Better Auth's order. */
-function misfits(
-  table: ServedTable,
-  fields: BetterAuthDBSchema[string]["fields"],
-  options: BetterAuthOptions,
-): string[] {
-  const ofFields = Object.entries(fields)
+function misfits(table: ServedTable, options: BetterAuthOptions): string[] {
+  const ofFields = Object.entries(table.fields)
     // Better Auth adds the key to a table's fields once it has read one of its rows.
     .filter(([key]) => key !== "id")
     .map(([key, field]) =>
@@ -62,17 +57,12 @@ function misfits(
  * and every field it has no attribute of a fitting type for, and a key that can't hold Better
  * Auth's IDs. A Model that fails is checked again on its next use.
  */
-export function checkedOnFirstUse(
-  tables: ServedTables,
-  schema: BetterAuthDBSchema,
-  options: BetterAuthOptions,
-  models: Readonly<Record<string, ModelClass>>,
-): ServedTables {
+export function checkedOnFirstUse(tables: ServedTables, options: BetterAuthOptions): ServedTables {
   const checked = new Set<string>();
   return (modelKey) => {
     const table = tables(modelKey);
-    if (checked.has(modelKey) || !Object.hasOwn(models, modelKey)) return table;
-    const found = misfits(table, schema[modelKey]!.fields, options);
+    if (checked.has(modelKey) || !table.isMapped) return table;
+    const found = misfits(table, options);
     if (found.length > 0) {
       const name = table.model.name;
       throw new InvalidModel(

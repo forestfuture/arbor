@@ -42,7 +42,7 @@ export function arborAdapter({ models = {}, database }: ArborAdapterOptions = {}
         customIdGenerator: ({ model }) => tables!(model).model.generateId("id"),
       },
       adapter: ({ schema, options: current, getFieldName, getDefaultModelName }) => {
-        tables = checkedOnFirstUse(servedTables(schema, current, models), schema, current, models);
+        tables = checkedOnFirstUse(servedTables(schema, current, models), current);
         return operations(tables, database, {
           fieldName: (model, field) => getFieldName({ model, field }),
           modelKey: getDefaultModelName,
