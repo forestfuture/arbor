@@ -16,8 +16,15 @@ questions:
   - id: case-insensitive-email
     question: "How do I find a user by email, ignoring case?"
     expected:
-      - 'an sql tagged template with column("email"), comparing lower() of the column and of the value'
-      - "values in the template are bound, never written into the SQL"
+      - "eq with caseSensitive: false, such as findBy({ email: eq(email, { caseSensitive: false }) })"
+      - "both sides are lowercased with the database's lower(), which folds only ASCII letters on SQLite and D1"
+    routes: /conditions
+  - id: search-text
+    question: "How do I find users whose email contains some text a visitor typed, such as a search box's?"
+    expected:
+      - "where({ email: contains(text) }), with startsWith and endsWith for the start or end"
+      - "every character of the text matches itself, so % and _ need no escaping"
+      - "case is ignored unless { caseSensitive: true } is passed"
     routes: /conditions
   - id: many-to-many
     question: "How do I declare a many-to-many association between tags and articles?"

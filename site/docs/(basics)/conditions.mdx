@@ -2,24 +2,26 @@
 title: Conditions
 description: "Filter a query’s records by their attributes."
 seo:
-  description: "Filter Arbor queries with where, whereNot, or, comparisons like gte and between, sql fragments, rewhere, unscope, and excluding, on D1 or Postgres."
+  description: "Filter Arbor queries with where, whereNot, or, comparisons like gte and between, contains and eq for text, sql fragments, rewhere, and unscope."
 ---
 
 ## At a glance
 
-| To match                      | Write                                  | SQL                         |
-| ----------------------------- | -------------------------------------- | --------------------------- |
-| equal values                  | `where({ role: "admin" })`             | `role = ?`                  |
-| NULL                          | `where({ role: null })`                | `role IS NULL`              |
-| any value in a list           | `where({ role: ["admin", "editor"] })` | `role IN (…)`               |
-| anything but a value          | `whereNot({ role: "admin" })`          | `NOT (role = ?)`            |
-| either of two queries         | `where(a).or(User.where(b))`           | `(…) OR (…)`                |
-| a comparison                  | `where({ createdAt: gte(date) })`      | `created_at >= ?`           |
-| a range                       | `where({ createdAt: between(a, b) })`  | both ends included          |
-| anything else                 | ``where(sql`…`)``                      | your SQL, with values bound |
-| a replacement for a condition | `rewhere({ role: "admin" })`           | drops the old `role = ?`    |
-| fewer parts of a query        | `unscope("order")`, `only("where")`    | drops the parts named       |
-| all but some records          | `excluding(record)`                    | leaves those records out    |
+| To match                      | Write                                                   | SQL                         |
+| ----------------------------- | ------------------------------------------------------- | --------------------------- |
+| equal values                  | `where({ role: "admin" })`                              | `role = ?`                  |
+| NULL                          | `where({ role: null })`                                 | `role IS NULL`              |
+| any value in a list           | `where({ role: ["admin", "editor"] })`                  | `role IN (…)`               |
+| anything but a value          | `whereNot({ role: "admin" })`                           | `NOT (role = ?)`            |
+| either of two queries         | `where(a).or(User.where(b))`                            | `(…) OR (…)`                |
+| a comparison                  | `where({ createdAt: gte(date) })`                       | `created_at >= ?`           |
+| a range                       | `where({ createdAt: between(a, b) })`                   | both ends included          |
+| part of a text                | `where({ email: contains("jane") })`                    | `LIKE`, ignoring case       |
+| a value in any case           | `where({ email: eq(email, { caseSensitive: false }) })` | `=`, ignoring case          |
+| anything else                 | ``where(sql`…`)``                                       | your SQL, with values bound |
+| a replacement for a condition | `rewhere({ role: "admin" })`                            | drops the old `role = ?`    |
+| fewer parts of a query        | `unscope("order")`, `only("where")`                     | drops the parts named       |
+| all but some records          | `excluding(record)`                                     | leaves those records out    |
 
 ## The Model
 
@@ -73,6 +75,32 @@ Pass a comparison helper as a value:
 
 `gt`, `gte`, `lt`, `lte`, and `between` work on number, string, and datetime attributes, and dates compare by time. `between` includes both ends, unless you pass `{ excludeEnd: true }`.
 
+## Matching text
+
+Match part of a text attribute with `contains`, `startsWith`, or `endsWith`:
+
+<include>/_excerpts/pages/conditions/examples/matching-text.mdx</include>
+
+- They ignore case by default. Pass `{ caseSensitive: true }` to match as `=` does: exactly on SQLite, D1, and Postgres, and by the column’s collation on MySQL and MariaDB.
+- Every character matches itself, so `contains("50%")` finds only “50%”.
+- They work on string attributes, and on custom types stored as text.
+
+Compare a whole value in any case with `eq` and `{ caseSensitive: false }`:
+
+<include>/_excerpts/pages/conditions/examples/eq.mdx</include>
+
+`eq` takes a value or a list, as a plain value does. Without `caseSensitive: false`, `eq(value)` is the value itself.
+
+:::note
+Ignoring case lowercases both sides with the database’s `lower()`. On SQLite and D1, it lowercases only ASCII letters, so there “Émile” doesn’t match “émile”.
+:::
+
+Each database can use an index for some of these:
+
+- `contains` can’t use an ordinary index on any database.
+- `startsWith` with `{ caseSensitive: true }` can use the column’s index on SQLite, D1, MySQL, and MariaDB, and on Postgres only with the C collation or `text_pattern_ops`.
+- Ignoring case needs an index on `lower(column)`. On SQLite and D1, a `NOCASE` column’s index serves `startsWith` instead.
+
 ## Writing SQL fragments
 
 Write anything else as an `sql` tagged template, with `column()` for an attribute’s column:
@@ -118,6 +146,8 @@ Leave out records you already have with `excluding`:
 It takes records of the Relation’s Model, or arrays of them. A record that isn’t saved yet leaves nothing out.
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+`contains`, `startsWith`, and `endsWith` are Arel’s `matches`, with the text escaped as `sanitize_sql_like` does, and they ignore case by default as `matches` does. `eq` with `caseSensitive: false` keeps `where`’s case-sensitive default for a plain value.
 
 `rewhere`, `unscope`, `only`, and `excluding` work as Rails’ do, with the parts named as strings. `group` and `having` aren’t parts, since a grouped Relation is a type of its own. `invert_where` and `without` aren’t offered, and scopes cover `extending`.
 

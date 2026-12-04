@@ -1,4 +1,14 @@
-import { between, column, gte, lt, sql } from "@forestfuture/arbor";
+import {
+  between,
+  column,
+  contains,
+  endsWith,
+  eq,
+  gte,
+  lt,
+  sql,
+  startsWith,
+} from "@forestfuture/arbor";
 import { User } from "./src/models/user";
 
 export async function matching() {
@@ -38,8 +48,7 @@ export async function comparing() {
   // #endregion comparisons
 
   // #region sql
-  const email = "Jane@Example.com";
-  const user = await User.findBy(sql`lower(${column("email")}) = lower(${email})`);
+  const longEmails = await User.where(sql`length(${column("email")}) > ${40}`).toArray();
   // #endregion sql
 
   // #region value
@@ -48,7 +57,24 @@ export async function comparing() {
     sql`${createdAt} >= ${createdAt.value(new Date("2026-01-01"))}`,
   ).toArray();
   // #endregion value
-  return { user, newcomers };
+  return { longEmails, newcomers };
+}
+
+export async function matchingText() {
+  // #region matching-text
+  const janes = await User.where({ email: startsWith("jane") }).toArray(); // Jane@Example.com too
+
+  User.where({ email: contains("example") }); // anywhere in the email
+  User.where({ email: endsWith("@Example.com", { caseSensitive: true }) }); // exact case
+  User.whereNot({ email: contains("+") }); // every character matches itself
+  // #endregion matching-text
+
+  // #region eq
+  const jane = await User.findBy({ email: eq("JANE@example.com", { caseSensitive: false }) });
+
+  User.where({ role: eq(["Admin", "EDITOR"], { caseSensitive: false }) });
+  // #endregion eq
+  return { janes, jane };
 }
 
 export async function rewriting() {
