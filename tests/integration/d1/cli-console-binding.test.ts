@@ -84,7 +84,8 @@ describe("the console's local database binding", () => {
     mkdirSync(join(cwd, "node_modules/wrangler"), { recursive: true });
     writeFileSync(
       join(cwd, "node_modules/wrangler/package.json"),
-      '{ "name": "wrangler", "type": "module", "exports": "./index.js" }',
+      // CommonJS, as Wrangler's own entry is: required as an ES module, Node 22.12 warns on stderr.
+      '{ "name": "wrangler", "main": "./index.js" }',
     );
     writeFileSync(
       join(cwd, "node_modules/wrangler/index.js"),

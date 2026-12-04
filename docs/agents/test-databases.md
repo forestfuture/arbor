@@ -22,7 +22,7 @@ A project that needs a server runs only when its variable names one. When it's l
 conformance:pg left out: set DATABASE_URL to a Postgres server's connection string to run it.
 ```
 
-A run filtered with `--project` to other projects prints nothing. A run filtered to a left-out project prints its line, then ends with Vitest's `No test files found`. CI's test shards set `DATABASE_URL` and `MYSQL_URL`, and its `mariadb` job `MARIADB_URL`, so every database project runs there. A local pass with these lines didn't touch that database, and `vp run coverage` (so `vp run validate`) can fall short of the branch-coverage floor without Postgres, MySQL and MariaDB. The server-gated projects are listed in `vite.config.ts`, and `tests/support/left-out-projects.ts` prints the lines.
+A run filtered with `--project` to other projects prints nothing. A run filtered to a left-out project prints its line, then ends with Vitest's `No test files found`. CI's test shards set `DATABASE_URL` and `MYSQL_URL`, and its `mariadb` job `MARIADB_URL`, so every database project runs there. A local pass with these lines didn't touch that database, and `vp run coverage` falls short of the branch-coverage floor without Postgres and MySQL. So `vp run validate` first checks that the servers `DATABASE_URL` and `MYSQL_URL` name answer, and stops at once when either doesn't. It also notes when the local MySQL isn't the newest one CI runs. The server-gated projects are listed in `vite.config.ts`, and `tests/support/left-out-projects.ts` prints the lines.
 
 ## Postgres
 
