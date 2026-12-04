@@ -73,7 +73,7 @@ function matching(
  * record's full messages and the `RecordInvalid` as its cause. Every other error passes on as it
  * is: Better Auth reads a unique violation's driver error, and answers the rest itself.
  */
-async function validated<T>(write: () => Promise<T>): Promise<T> {
+async function answeringInvalid<T>(write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {
@@ -124,7 +124,7 @@ function writes(
     async create({ data, ...target }) {
       const table = context.table(target);
       const attributes = attributesOf(data, table);
-      const record = await validated(() => context.start(table).createOrThrow(attributes));
+      const record = await answeringInvalid(() => context.start(table).createOrThrow(attributes));
       return rowOf(record, table) as typeof data;
     },
     async update({ where, update, ...target }) {
@@ -132,7 +132,7 @@ function writes(
       const record = await matching(context, table, where).take();
       if (record === null) return null;
       const changes = attributesOf(update as Record<string, unknown>, table);
-      await validated(() => (record as unknown as Updatable).updateOrThrow(changes));
+      await answeringInvalid(() => (record as unknown as Updatable).updateOrThrow(changes));
       return rowOf(record, table) as never;
     },
     async updateMany({ where, update, ...target }) {
