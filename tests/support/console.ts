@@ -1,6 +1,12 @@
 import { PassThrough } from "node:stream";
 import { startSession, type SessionOptions } from "../../packages/arbor/cli/console/session.ts";
 
+/**
+ * Whether this Node runs a TypeScript file as it is (22.18 and later), as the tests that start the
+ * command's own `cli/bin.ts` need. CI's D1 job on the command's floor, 22.12, leaves them out.
+ */
+export const stripsTypes = Boolean(process.features.typescript);
+
 /** Polls until `done` is true; throws, naming what it waited for, after about `seconds`. */
 export async function waitFor(done: () => boolean, seconds = 10): Promise<void> {
   for (let waited = 0; !done(); waited++) {

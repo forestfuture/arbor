@@ -5,7 +5,7 @@ import { describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { openLocalBinding } from "../../../packages/arbor/cli/adapters/d1/binding.ts";
 import { runConsole } from "../../../packages/arbor/cli/console/command.ts";
 import { main } from "../../../packages/arbor/cli/main.ts";
-import { terminalStreams, waitFor } from "../../support/console.ts";
+import { stripsTypes, terminalStreams, waitFor } from "../../support/console.ts";
 import type { TestDatabase } from "../../support/d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 import { chosen, shop as makeShop } from "../../support/shop.ts";
@@ -116,53 +116,52 @@ describe("arbor console", () => {
   }, 90_000);
 
   // pgrep: not on Windows. SIGKILL can't be caught, and does leave workerd running.
-  describe.skipIf(process.platform === "win32").each(["SIGTERM", "SIGHUP"] as const)(
-    "when it is sent %s",
-    (signal) => {
-      /** The pids of a process's children (`workerd`, for the console), or none. */
-      function childrenOf(pid: number): number[] {
-        try {
-          return execFileSync("pgrep", ["-P", String(pid)], { encoding: "utf8" })
-            .split("\n")
-            .filter(Boolean)
-            .map(Number);
-        } catch {
-          return [];
-        }
+  describe
+    .skipIf(process.platform === "win32" || !stripsTypes)
+    .each(["SIGTERM", "SIGHUP"] as const)("when it is sent %s", (signal) => {
+    /** The pids of a process's children (`workerd`, for the console), or none. */
+    function childrenOf(pid: number): number[] {
+      try {
+        return execFileSync("pgrep", ["-P", String(pid)], { encoding: "utf8" })
+          .split("\n")
+          .filter(Boolean)
+          .map(Number);
+      } catch {
+        return [];
       }
-      const alive = (pid: number) => {
-        try {
-          process.kill(pid, 0);
-          return true;
-        } catch {
-          return false;
-        }
-      };
+    }
+    const alive = (pid: number) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
 
-      test("it stops the workerd it started, which would otherwise outlive it", async () => {
-        const cwd = await shop();
-        const bin = new URL("../../../packages/arbor/cli/bin.ts", import.meta.url).pathname;
-        const child = spawn(process.execPath, [bin, "console", "--no-history"], {
-          cwd,
-          stdio: ["pipe", "pipe", "inherit"],
-        });
-        let printed = "";
-        child.stdout.on("data", (chunk: Buffer) => (printed += chunk.toString()));
-        const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
-        await waitFor(() => printed.includes("Models: User"), 60);
-        const workers = childrenOf(child.pid!);
+    test("it stops the workerd it started, which would otherwise outlive it", async () => {
+      const cwd = await shop();
+      const bin = new URL("../../../packages/arbor/cli/bin.ts", import.meta.url).pathname;
+      const child = spawn(process.execPath, [bin, "console", "--no-history"], {
+        cwd,
+        stdio: ["pipe", "pipe", "inherit"],
+      });
+      let printed = "";
+      child.stdout.on("data", (chunk: Buffer) => (printed += chunk.toString()));
+      const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+      await waitFor(() => printed.includes("Models: User"), 60);
+      const workers = childrenOf(child.pid!);
 
-        child.kill(signal);
-        await exited;
-        await waitFor(() => workers.every((pid) => !alive(pid)), 10);
-        const survivors = workers.filter(alive);
-        for (const pid of survivors) process.kill(pid, "SIGKILL");
+      child.kill(signal);
+      await exited;
+      await waitFor(() => workers.every((pid) => !alive(pid)), 10);
+      const survivors = workers.filter(alive);
+      for (const pid of survivors) process.kill(pid, "SIGKILL");
 
-        expect(workers.length).toBeGreaterThan(0);
-        expect(survivors).toEqual([]);
-      }, 90_000);
-    },
-  );
+      expect(workers.length).toBeGreaterThan(0);
+      expect(survivors).toEqual([]);
+    }, 90_000);
+  });
 
   describe("reloading Models", () => {
     const edited = `

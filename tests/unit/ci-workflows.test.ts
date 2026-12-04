@@ -164,10 +164,10 @@ describe("CI's tests (#365)", () => {
   test("are merged by check, the required job, which holds the coverage floor", () => {
     const job = ci().get("check") ?? "";
 
-    expect(job).toMatch(/needs: \[lint, static, test, sqlite, mysql, mariadb\]/);
+    expect(job).toMatch(/needs: \[lint, static, test, sqlite, d1-node-floor, mysql, mariadb\]/);
     // A skipped required check counts as passing, so check runs and fails when a job it needs did.
     expect(job).toMatch(
-      /needs: \[lint, static, test, sqlite, mysql, mariadb\]\n(?:\s+#.*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}/,
+      /needs: \[lint, static, test, sqlite, d1-node-floor, mysql, mariadb\]\n(?:\s+#.*\n)*\s+if: \$\{\{ !cancelled\(\) \}\}/,
     );
     // The gate reads each job's result, and tests that it passed.
     for (const [name, variable] of [
@@ -175,6 +175,7 @@ describe("CI's tests (#365)", () => {
       ["static", "STATIC"],
       ["test", "TEST"],
       ["sqlite", "SQLITE"],
+      ["d1-node-floor", "D1_NODE_FLOOR"],
       ["mysql", "MYSQL"],
       ["mariadb", "MARIADB"],
     ]) {
@@ -220,6 +221,26 @@ describe("CI's SQLite job", () => {
     expect(runs).toEqual([
       "vp test --project conformance:sqlite --project conformance:better-sqlite3 --project integration:sqlite",
     ]);
+  });
+});
+
+// The oldest Node the arbor command runs on D1, beside the .node-version the shards run (#719).
+describe("CI's D1 Node floor job", () => {
+  const job = () =>
+    new Map(partsOf(join(github, "workflows/ci.yml")).jobs).get("d1-node-floor") ?? "";
+
+  test("runs Vite+ and the tests on Node 22.12.0, and checks it does", () => {
+    expect(job()).toMatch(
+      /uses: \.\/\.github\/actions\/setup-vp\n\s+with:\n\s+node-version: "22\.12\.0"/,
+    );
+    expect(job()).toMatch(/VP_NODE_VERSION: "22\.12\.0"/);
+    expect(job()).toContain("vp exec node --version");
+  });
+
+  test("runs the D1 projects, and only them", () => {
+    const runs = [...job().matchAll(/^\s+- run: (vp test.*)$/gm)].map(([, run]) => run);
+
+    expect(runs).toEqual(["vp test --project conformance:d1 --project integration:d1"]);
   });
 });
 
