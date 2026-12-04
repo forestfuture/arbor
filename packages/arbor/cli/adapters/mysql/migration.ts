@@ -65,6 +65,8 @@ const mysql: MigrationDialect = {
   caseSensitive: ` ${binaryCollation}`,
   // A string no index needs holds any length, as Better Auth's tokens can be.
   unlimitedString: "TEXT",
+  // TEXT takes a default only as an expression, in parentheses.
+  defaultOf: (literal, column) => (column.unlimited === true ? `(${literal})` : literal),
   tableOptions: " DEFAULT CHARSET=utf8mb4",
   // MariaDB ignores a REFERENCES in a column's definition.
   foreignKeyName,

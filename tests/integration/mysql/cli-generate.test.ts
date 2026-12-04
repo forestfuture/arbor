@@ -415,4 +415,22 @@ describe("the migration code, past arbor g's syntax, on /mysql", () => {
     const [rows] = await pool.query("SELECT value FROM tokens");
     expect(rows).toEqual([{ value }]);
   });
+
+  test("an unlimited string column added with a default gives it to the rows a table has", async () => {
+    const pool = await applied({
+      name: "CreatePeople",
+      columns: [],
+      keys: none,
+      options: { textId: true, timestamps: false },
+    });
+    await pool.query("INSERT INTO people (id) VALUES ('1')");
+    await applied({
+      name: "AddPlanToPeople",
+      columns: [column("plan", { unlimited: true, notNull: true, default: "free" })],
+      keys: none,
+      options: { timestamps: false },
+    });
+    const [rows] = await pool.query("SELECT plan FROM people");
+    expect(rows).toEqual([{ plan: "free" }]);
+  });
 });
