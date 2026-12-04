@@ -3,8 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { BetterAuthOptions } from "better-auth";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import type { Model } from "@forestfuture/arbor";
+import { Model } from "@forestfuture/arbor";
 import { arborAdapter } from "@forestfuture/arbor/better-auth";
+import { d1 } from "@forestfuture/arbor/d1";
 import { d1Config } from "../../support/d1-config.ts";
 import { migrateLocalD1 } from "../../support/local-d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
@@ -81,6 +82,74 @@ describe("createSchema's migration", () => {
     expect(lines).toEqual(["Run `arbor migrate`"]);
     await apply(cwd, created);
     expect((await generate(cwd)).code).toBe("");
+  });
+});
+
+/** The app's base class for the database bound as AUTH, holding its generated schema. */
+abstract class AuthRecord extends Model {
+  static override schema = {
+    adapter: d1({ binding: "AUTH" }),
+    tables: {
+      users: {
+        attributes: {
+          id: { type: "string", null: false, generateId: true },
+          name: { type: "string", null: false },
+          email: { type: "string", null: false },
+          emailVerified: { type: "boolean", null: false },
+          image: "string",
+          createdAt: { type: "datetime", null: false },
+          updatedAt: { type: "datetime", null: false },
+        },
+        primaryKey: "id",
+      },
+    },
+  } as const;
+}
+
+/** A user, on the database bound as AUTH. */
+class Member extends AuthRecord {
+  static override table = "users";
+}
+
+/** A project with two D1s, DB and then AUTH, each with its own migrations folder, both migrated. */
+async function twoDatabases(): Promise<string> {
+  const cwd = project({
+    "arbor.jsonc": d1Config("DB", "AUTH"),
+    "wrangler.jsonc": JSON.stringify({
+      d1_databases: [
+        { binding: "DB", database_name: "app", database_id: "local-app" },
+        {
+          binding: "AUTH",
+          database_name: "auth",
+          database_id: "local-auth",
+          migrations_dir: "auth-migrations",
+        },
+      ],
+    }),
+  });
+  mkdirSync(join(cwd, "migrations"));
+  mkdirSync(join(cwd, "auth-migrations"));
+  await migrateLocalD1(cwd);
+  return cwd;
+}
+
+describe("the database createSchema compares with", () => {
+  test("is the one the mapped Models' base class binds", async () => {
+    const cwd = await twoDatabases();
+    printed();
+
+    const created = await generate(cwd, {}, { models: { user: Member } });
+
+    expect(created.path).toMatch(/^auth-migrations\/\d{14}_better_auth\.sql$/);
+  });
+
+  test("is arbor.jsonc's first without mapped Models", async () => {
+    const cwd = await twoDatabases();
+    printed();
+
+    const created = await generate(cwd);
+
+    expect(created.path).toMatch(/^migrations\/\d{14}_better_auth\.sql$/);
   });
 });
 

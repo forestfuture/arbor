@@ -1,4 +1,4 @@
-// Better Auth's tables as Arbor Models (#747, #748): the app's Model mapped to a table, or one built at runtime on the mapped Models' base, named by Arbor's conventions; the attribute that holds each of Better Auth's fields, and the attribute types that fit it; and refusing a `models` key Better Auth doesn't have.
+// Better Auth's tables as Arbor Models (#747, #748): the app's Model mapped to a table, or one built at runtime on the mapped Models' base, named by Arbor's conventions, and the binding that base names (#749); the attribute that holds each of Better Auth's fields, and the attribute types that fit it; and refusing a `models` key Better Auth doesn't have.
 import { Model, type AttributeType } from "@forestfuture/arbor";
 import type { BetterAuthOptions } from "better-auth";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
@@ -187,6 +187,14 @@ function runtimeBase(models: Readonly<Record<string, ModelClass>>): ModelClass {
   const holders = new Set(Object.values(models).map(schemaHolder));
   const [holder] = holders;
   return holders.size === 1 && holder !== undefined ? holder : Model;
+}
+
+/**
+ * The Binding of the database the mapped Models are built on, which the base class holding their
+ * generated schema names; none when they don't share one.
+ */
+export function bindingOf(models: Readonly<Record<string, ModelClass>>): string | undefined {
+  return runtimeBase(models).schema?.adapter.binding;
 }
 
 /**
