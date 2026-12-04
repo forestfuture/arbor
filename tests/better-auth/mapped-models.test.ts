@@ -290,3 +290,61 @@ describe("the first-use check", () => {
     );
   });
 });
+
+/** What the callbacks of the users below saw, in order. */
+const seen: string[] = [];
+
+/** A user whose email is normalized, and whose callbacks set its image and note each write. */
+class Normalized extends Model.define({
+  id: { type: "string", null: false, generateId: true },
+  name: "string",
+  email: "string",
+  emailVerified: "boolean",
+  image: "string",
+  createdAt: "datetime",
+  updatedAt: "datetime",
+}) {
+  static override table = "users";
+  static {
+    this.normalizes("email", { with: (email) => email.trim().toLowerCase() });
+    this.beforeSave((user) => {
+      user.image ??= "avatar.png";
+    });
+    this.afterCreate((user) => void seen.push(`created ${user.email}`));
+    this.beforeDestroy((user) => void seen.push(`destroying ${user.email}`));
+  }
+}
+
+describe("a mapped Model's record writes", () => {
+  test("return the saved record's values, normalized and set by its callbacks", async () => {
+    await database.runMigrations({});
+    const adapter = arborAdapter({ models: { user: Normalized }, database: db })({});
+
+    const created = await adapter.create({
+      model: "user",
+      data: { ...jane, email: " Jane@Example.com " },
+    });
+    const updated = await adapter.update({
+      model: "user",
+      where: [{ field: "id", value: created.id }],
+      update: { email: " JANE@example.org" },
+    });
+
+    expect(created).toMatchObject({ email: "jane@example.com", image: "avatar.png" });
+    expect(updated).toMatchObject({ email: "jane@example.org", image: "avatar.png" });
+  });
+
+  test("run the Model's callbacks on Better Auth's create and delete", async () => {
+    await database.runMigrations({});
+    seen.length = 0;
+    const auth = betterAuthOn({ user: Normalized });
+    const adapter = arborAdapter({ models: { user: Normalized }, database: db })({});
+
+    await auth.api.signUpEmail({
+      body: { name: "Sam", email: "Sam@Example.com", password: "correct horse" },
+    });
+    await adapter.delete({ model: "user", where: [{ field: "email", value: sam.email }] });
+
+    expect(seen).toEqual(["created sam@example.com", "destroying sam@example.com"]);
+  });
+});
