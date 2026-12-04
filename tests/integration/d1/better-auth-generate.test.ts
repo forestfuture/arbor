@@ -328,11 +328,13 @@ describe("createSchema's refusals", () => {
     );
   });
 
-  test("refuses --output: the migration goes in the database's migrations folder", async () => {
-    const cwd = await migratedProject();
+  test("refuses --output, naming the migrations folder the migration goes in", async () => {
+    const cwd = await twoDatabases();
 
-    await expect(generate(cwd, {}, { file: "auth-schema.sql" })).rejects.toThrow(
-      "npx auth generate writes the migration to the database's migrations folder, so it takes no --output; run it without --output auth-schema.sql",
+    await expect(
+      generate(cwd, {}, { models: { user: Member }, file: "auth-schema.sql" }),
+    ).rejects.toThrow(
+      "npx auth generate writes the migration to auth-migrations/, so it takes no --output; run it without --output auth-schema.sql",
     );
   });
 

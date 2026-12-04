@@ -50,22 +50,29 @@ async function readLocal(binding: string | undefined): Promise<LocalDatabase> {
   return local;
 }
 
+/** The folder a path from the project's folder is in, as `migrations/`. */
+function folderOf(path: string): string {
+  const slash = path.lastIndexOf("/");
+  return slash === -1 ? "the project's folder" : path.slice(0, slash + 1);
+}
+
 /**
  * The migration `npx auth generate` writes for Better Auth's tables: what the project's local
  * database lacks (the one the mapped Models are built on, or else `arbor.jsonc`'s first), in a
  * new file in its migrations folder, saying to run `arbor migrate`. Its `code` is empty when
- * nothing is missing. `file`, from `--output`, is refused.
+ * nothing is missing. `file`, from `--output`, is refused, naming the folder.
  */
 export async function createSchema(
   wanted: Wanted,
   file: string | undefined,
 ): Promise<DBAdapterSchemaCreation> {
+  const local = await readLocal(bindingOf(wanted.models ?? {}));
   if (file !== undefined) {
+    const folder = folderOf(local.migrationPath);
     throw new Error(
-      `npx auth generate writes the migration to the database's migrations folder, so it takes no --output; run it without --output ${file}`,
+      `npx auth generate writes the migration to ${folder}, so it takes no --output; run it without --output ${file}`,
     );
   }
-  const local = await readLocal(bindingOf(wanted.models ?? {}));
   const write = (change: MigrationTable) => local.migration(change);
   const { sql, notes } = betterAuthMigration(wanted, write, local.tables);
   for (const note of notes) console.log(`Note: ${note}`);
