@@ -235,7 +235,7 @@ describe("text matches", () => {
     expect(samples.where({ label: contains("off") }).build().label).toBeNull();
   });
 
-  test("text that's null or undefined throws TypeError", () => {
+  test("text that's null, undefined, or not a string throws TypeError", () => {
     expect(() => contains(null as never)).toThrow(TypeError);
     expect(() => startsWith(undefined as never)).toThrow(TypeError);
     expect(() => endsWith(5 as never)).toThrow(TypeError);
