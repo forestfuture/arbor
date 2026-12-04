@@ -16,6 +16,7 @@ const projectFolders = [
   "tests/remote/",
   "tests/workerd/",
   "tests/bun/",
+  "tests/better-auth/",
 ];
 
 /** Every test file in the repository, committed or not, that git doesn't ignore. */
