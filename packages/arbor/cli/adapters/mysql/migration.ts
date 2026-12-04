@@ -63,6 +63,8 @@ const mysql: MigrationDialect = {
   // A foreign key's column needs its key's collation too.
   referenceTypes: { text: `VARCHAR(64) ${binaryCollation}`, integer: "BIGINT" },
   caseSensitive: ` ${binaryCollation}`,
+  // A string no index needs holds any length, as Better Auth's tokens can be.
+  unlimitedString: "TEXT",
   tableOptions: " DEFAULT CHARSET=utf8mb4",
   // MariaDB ignores a REFERENCES in a column's definition.
   foreignKeyName,
