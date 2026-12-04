@@ -1,6 +1,7 @@
 // The /better-auth entry's mapped Models: the app's own Models serving Better Auth's tables, with their names, scopes, validations and callbacks, and the check each gets on first use.
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
+import { twoFactor } from "better-auth/plugins";
 import { afterAll, describe, expect, test } from "vite-plus/test";
 import {
   abort,
@@ -93,7 +94,37 @@ describe("a runtime Model beside mapped ones", () => {
   });
 });
 
+/** A two-factor secret, which keeps the secrets it's saved with in the order they were saved. */
+class TwoFactor extends Model.define({
+  id: { type: "string", null: false, generateId: true },
+  secret: "string",
+  backupCodes: "string",
+  userId: "string",
+  verified: "boolean",
+  failedVerificationCount: "integer",
+  lockedUntil: "datetime",
+}) {
+  static saved: string[] = [];
+  static {
+    this.beforeSave((record) => void TwoFactor.saved.push(record.secret ?? ""));
+  }
+}
+
 describe("the models map", () => {
+  test("takes a plugin's key, its table written through the Model mapped to it", async () => {
+    const options = { plugins: [twoFactor()] } satisfies BetterAuthOptions;
+    await database.runMigrations(options);
+    const adapter = arborAdapter({ models: { twoFactor: TwoFactor }, database: db })(options);
+    const user = await adapter.create({ model: "user", data: jane });
+
+    await adapter.create({
+      model: "twoFactor",
+      data: { secret: "s1", backupCodes: "c1", userId: user.id },
+    });
+
+    expect(TwoFactor.saved).toEqual(["s1"]);
+  });
+
   test("refuses a key Better Auth has no table for, listing the keys it has", async () => {
     await database.runMigrations({});
     const adapter = arborAdapter({ models: { users: User }, database: db });
