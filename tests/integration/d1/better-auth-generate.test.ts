@@ -392,6 +392,21 @@ describe("createSchema", () => {
     );
   });
 
+  test("refuses a binding arbor.jsonc doesn't name, after noting the database it leaves out", async () => {
+    const cwd = project({
+      "arbor.jsonc": d1Config("DB"),
+      "wrangler.jsonc": JSON.stringify({ d1_databases: [d1s.DB, d1s.AUTH] }),
+    });
+    mkdirSync(join(cwd, "migrations"));
+    await migrateLocalD1(cwd);
+    const lines = printed();
+
+    await expect(generate(cwd, {}, { models: { user: Member } })).rejects.toThrow(/AUTH/);
+    expect(lines).toEqual([
+      "Note: wrangler.jsonc has the D1 database AUTH, which arbor.jsonc doesn't name; run `npx arbor init` to add it",
+    ]);
+  });
+
   test("refuses an adapter arbor can't load, as arbor does", async () => {
     const cwd = project({
       "arbor.jsonc": JSON.stringify({ databases: { DB: { adapter: "oracle" } } }),

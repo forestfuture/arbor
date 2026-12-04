@@ -2379,7 +2379,7 @@ Better Auth's own adapter test suites run against it on every database (`tests/b
   A column a table has whose type doesn't hold its field, the key's included, is left as it is, with a note (`users.age is string, where Better Auth needs integer, real or decimal; change it in a migration of your own`).
   A field a mapped Model has no attribute for yet gets the column Arbor names for one (`displayName` → `display_name`).
   The file is `<migrationsDir>/<timestamp>_better_auth.sql`, named as `arbor g` names one, and its `path` is relative to the working directory.
-  It prints each note (`Note: …`), the adapters' notes on the project's databases first, as every command prints them (`wrangler.jsonc has the D1 database AUTH, which arbor.jsonc doesn't name`), then, when it wrote anything, a line saying to run `arbor migrate`.
+  It prints each note (`Note: …`), the adapters' notes on the project's databases first, before any refusal, as every command prints them (`wrangler.jsonc has the D1 database AUTH, which arbor.jsonc doesn't name`), then, when it wrote anything, a line saying to run `arbor migrate`.
 
 ## Instrumentation
 
