@@ -82,7 +82,7 @@ function foreignKeys(dialect: MigrationDialect, table: string, columns: readonly
     .map((column) => foreignKey(dialect, table, column));
 }
 
-/** A key's type in upper case, as Postgres declares it in lower case (`uuid`), but not its collation's name. */
+/** A key's type in upper case, as an adapter may declare it in lower case (`uuid`), but not its collation's name. */
 function upperType(keyType: string): string {
   return keyType.replace(/^.*?(?= COLLATE |$)/i, (type) => type.toUpperCase());
 }
