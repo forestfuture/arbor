@@ -13,8 +13,18 @@ export interface MigrationDialect {
   types: Readonly<Record<Exclude<ColumnArg["type"], "references">, string>>;
   /** A type's SQL when its column gives no size, where that isn't the type's own. */
   unsized?: Partial<Readonly<Record<Exclude<ColumnArg["type"], "references">, string>>>;
-  /** The key column a new table gets: one made in code, or with `--id integer`, the database's. */
-  key: (integerId: boolean) => string;
+  /**
+   * The key column a new table gets: a UUID made in code, with `--id integer` the database's, or
+   * text made elsewhere, compared with regard to case.
+   */
+  key: (kind: KeyKind) => string;
+  /** The type of a reference to a text or an integer key, for a table the local database doesn't have yet. */
+  referenceTypes: Readonly<Record<Exclude<KeyKind, "uuid">, string>>;
+  /**
+   * What a string column compared with regard to case takes after its type, where the database's
+   * default collation ignores case.
+   */
+  caseSensitive?: string;
   /** What follows a table's columns in `CREATE TABLE`, after its closing parenthesis. */
   tableOptions?: string;
   /**
@@ -33,6 +43,9 @@ export interface MigrationDialect {
   /** The statements that drop a column (and what has to go first), each ending in `;\n`. */
   dropColumn: (table: string, column: string, arg: ColumnArg) => string;
 }
+
+/** A key's kind: a UUID made in code, an integer the database counts, or text made elsewhere. */
+export type KeyKind = "uuid" | "integer" | "text";
 
 type SqlResult = { ok: true; sql: string } | { ok: false; error: string };
 
@@ -54,10 +67,16 @@ interface Writing {
   keys: ReadonlyMap<string, string>;
 }
 
-/** A column's type, with a decimal's precision and scale: `NUMERIC(10, 2)` (#398). */
+/**
+ * A column's type, with a decimal's precision and scale: `NUMERIC(10, 2)` (#398); and a string's
+ * collation, when it's compared with regard to case.
+ */
 function sizedType(column: ColumnArg, dialect: MigrationDialect): string {
   const kind = column.type as Exclude<ColumnArg["type"], "references">;
   const type = dialect.types[kind];
+  if (column.caseSensitive === true && kind === "string") {
+    return `${dialect.unsized?.[kind] ?? type}${dialect.caseSensitive ?? ""}`;
+  }
   if (column.precision === undefined) return dialect.unsized?.[kind] ?? type;
   const size =
     column.scale === undefined ? `${column.precision}` : `${column.precision}, ${column.scale}`;
@@ -87,6 +106,23 @@ function upperType(keyType: string): string {
   return keyType.replace(/^.*?(?= COLLATE |$)/i, (type) => type.toUpperCase());
 }
 
+/**
+ * A reference's type: its table's key type, from the local database, or from the kind of key the
+ * reference says it has; else a guess.
+ */
+function referenceType(column: ColumnArg, { dialect, keys }: Writing): string {
+  const known = keys.get(column.references!);
+  if (known !== undefined) return known;
+  const kind = column.referencedKey;
+  return kind === undefined ? dialect.guessedKeyType : dialect.referenceTypes[kind];
+}
+
+/** The kind of key a new table gets, from its options. */
+function keyKind({ integerId, textId }: MigrationChange["options"]): KeyKind {
+  if (integerId === true) return "integer";
+  return textId === true ? "text" : "uuid";
+}
+
 /** A column's definition, as `CREATE TABLE` and `ADD COLUMN` write it. */
 function definition(
   table: string,
@@ -96,7 +132,7 @@ function definition(
 ): string {
   const name = quotedName(dialect, column.name);
   if (column.type === "references") {
-    const type = upperType(keys.get(column.references!) ?? dialect.guessedKeyType);
+    const type = upperType(referenceType(column, { dialect, keys }));
     const inline =
       dialect.foreignKeyName === undefined ? ` ${foreignKey(dialect, table, column)}` : "";
     return `${name} ${type}${notNull ? " NOT NULL" : ""}${inline}`;
@@ -133,7 +169,7 @@ function indexes(
 /** `CREATE TABLE`, with its key, columns, timestamps and indexes. */
 function createTable(table: string, change: MigrationChange, writing: Writing): string {
   const { dialect } = writing;
-  const lines = [dialect.key(change.options.integerId === true)];
+  const lines = [dialect.key(keyKind(change.options))];
   for (const column of change.columns) {
     lines.push(definition(table, column, writing, column.notNull));
   }
@@ -201,7 +237,12 @@ function referenceNotes(change: MigrationChange, dialect: MigrationDialect): str
   // A removed reference's type isn't written, so nothing was guessed.
   if (migrationPlan(change.name).kind === "remove") return [];
   return change.columns
-    .filter((column) => column.type === "references" && !change.keys.has(column.references!))
+    .filter(
+      (column) =>
+        column.type === "references" &&
+        !change.keys.has(column.references!) &&
+        column.referencedKey === undefined,
+    )
     .map(
       (column) =>
         `${column.references} isn't in the local database yet, so ${column.name} is ${dialect.guessedKeyType}`,

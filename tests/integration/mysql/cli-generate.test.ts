@@ -333,4 +333,73 @@ describe("the migration code, past arbor g's syntax, on /mysql", () => {
       await expect(pool.query("DELETE FROM teams WHERE id = 'a'")).rejects.toThrow(/foreign key/);
     },
   );
+
+  test("a text key holds a 43-character ID, and IDs differing only in case are two rows", async () => {
+    const pool = await applied({
+      name: "CreateTokens",
+      columns: [],
+      keys: none,
+      options: { textId: true, timestamps: false },
+    });
+    const long = "a".repeat(43);
+    await pool.query("INSERT INTO tokens (id) VALUES (?), (?), (?)", [long, "Ab", "ab"]);
+    const [rows] = await pool.query("SELECT id FROM tokens WHERE id = ? OR id = ?", ["ab", long]);
+    expect(rows).toEqual(expect.arrayContaining([{ id: "ab" }, { id: long }]));
+    expect(rows).toHaveLength(2);
+  });
+
+  test("a reference to a text key the same run makes takes the key's type, so its foreign key holds", async () => {
+    const pool = await applied(
+      {
+        name: "CreateUsers",
+        columns: [],
+        keys: none,
+        options: { textId: true, timestamps: false },
+      },
+      {
+        name: "CreateSessions",
+        columns: [{ ...reference("user", "cascade"), referencedKey: "text" }],
+        keys: none,
+        options: { textId: true, timestamps: false },
+      },
+    );
+    await pool.query("INSERT INTO users (id) VALUES ('Ab')");
+    await pool.query("INSERT INTO sessions (id, user_id) VALUES ('s', 'Ab')");
+    await expect(
+      pool.query("INSERT INTO sessions (id, user_id) VALUES ('t', 'ab')"),
+    ).rejects.toThrow(/foreign key/i);
+  });
+
+  test("a reference to an integer key the same run makes takes the key's type", async () => {
+    const pool = await applied(
+      {
+        name: "CreateOrders",
+        columns: [],
+        keys: none,
+        options: { integerId: true, timestamps: false },
+      },
+      {
+        name: "CreateLines",
+        columns: [{ ...reference("order", "cascade"), referencedKey: "integer" }],
+        keys: none,
+        options: { integerId: true, timestamps: false },
+      },
+    );
+    await pool.query("INSERT INTO orders (id) VALUES (7)");
+    await pool.query("INSERT INTO `lines` (order_id) VALUES (7)");
+    const [rows] = await pool.query("SELECT order_id FROM `lines`");
+    expect(rows).toEqual([{ order_id: 7 }]);
+  });
+
+  test("a case-sensitive string column's unique index takes values differing only in case", async () => {
+    const pool = await applied({
+      name: "CreateCodes",
+      columns: [column("code", { index: "unique", caseSensitive: true })],
+      keys: none,
+      options: { textId: true, timestamps: false },
+    });
+    await pool.query("INSERT INTO codes (id, code) VALUES ('1', 'Jane'), ('2', 'jane')");
+    const [rows] = await pool.query("SELECT code FROM codes WHERE code = 'jane'");
+    expect(rows).toEqual([{ code: "jane" }]);
+  });
 });

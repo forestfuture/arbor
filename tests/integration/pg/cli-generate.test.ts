@@ -199,4 +199,66 @@ describe("the migration code, past arbor g's syntax, on Postgres", () => {
       await expect(pool.query(deleteTeam)).rejects.toThrow(/foreign key/);
     },
   );
+
+  test("a text key holds IDs a UUID can't, and IDs differing only in case are two rows", async () => {
+    const pool = await applied({
+      name: "CreateTokens",
+      columns: [],
+      keys: none,
+      options: { textId: true, timestamps: false },
+    });
+    const long = "a".repeat(43);
+    await pool.query({
+      text: "INSERT INTO tokens (id) VALUES ($1), ($2), ($3)",
+      values: [long, "Ab", "ab"],
+    });
+    const { rows } = await pool.query({
+      text: "SELECT id FROM tokens WHERE id = $1",
+      values: ["ab"],
+    });
+    expect(rows).toEqual([{ id: "ab" }]);
+  });
+
+  test("a reference to a text key the same run makes takes the key's type, so its foreign key holds", async () => {
+    const pool = await applied(
+      {
+        name: "CreateUsers",
+        columns: [],
+        keys: none,
+        options: { textId: true, timestamps: false },
+      },
+      {
+        name: "CreateSessions",
+        columns: [{ ...reference("user", "cascade"), referencedKey: "text" }],
+        keys: none,
+        options: { textId: true, timestamps: false },
+      },
+    );
+    await pool.query({ text: "INSERT INTO users (id) VALUES ('Ab')" });
+    await pool.query({ text: "INSERT INTO sessions (id, user_id) VALUES ('s', 'Ab')" });
+    await expect(
+      pool.query({ text: "INSERT INTO sessions (id, user_id) VALUES ('t', 'ab')" }),
+    ).rejects.toThrow(/foreign key/);
+  });
+
+  test("a reference to an integer key the same run makes takes the key's type", async () => {
+    const pool = await applied(
+      {
+        name: "CreateOrders",
+        columns: [],
+        keys: none,
+        options: { integerId: true, timestamps: false },
+      },
+      {
+        name: "CreateLines",
+        columns: [{ ...reference("order", "cascade"), referencedKey: "integer" }],
+        keys: none,
+        options: { integerId: true, timestamps: false },
+      },
+    );
+    await pool.query({ text: "INSERT INTO orders (id) VALUES (7)" });
+    await pool.query({ text: "INSERT INTO lines (order_id) VALUES (7)" });
+    const { rows } = await pool.query({ text: "SELECT order_id FROM lines" });
+    expect(rows).toEqual([{ order_id: "7" }]);
+  });
 });

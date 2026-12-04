@@ -2,7 +2,12 @@
 export type * from "./adapter.ts";
 export type { ColumnArg } from "./generate/columns.ts";
 export { indexName, migrationPlan, type MigrationPlan } from "./generate/migration-plan.ts";
-export { migrationSql, quotedName, type MigrationDialect } from "./generate/migration-sql.ts";
+export {
+  migrationSql,
+  quotedName,
+  type KeyKind,
+  type MigrationDialect,
+} from "./generate/migration-sql.ts";
 export {
   migrationFiles,
   recordRefusal,
