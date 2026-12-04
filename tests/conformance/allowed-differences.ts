@@ -74,12 +74,17 @@ export const allowedDifferences: readonly AllowedDifference[] = [
     adapters: ["mysql", "mariadb"],
     reason:
       "MySQL and MariaDB compare text in the column's collation, and their defaults ignore " +
-      'case, so `where({ name: "jane" })` also finds "Jane". ' +
+      'case, so `where({ name: "jane" })` also finds "Jane", and so does ' +
+      '`startsWith("jane", { caseSensitive: true })`, which matches as `=` does. ' +
       "Postgres's usual collations and SQLite compare text exactly.",
     contract:
       "Condition values (`where`, `whereNot`, `findBy`, `exists`, lists and comparisons) are cast as assigned values are",
     tests: [],
-    avoidedBy: ["where, for a value of any shape > matches only rows holding the cast value"],
+    avoidedBy: [
+      "where, for a value of any shape > matches only rows holding the cast value",
+      "text matches > caseSensitive: true matches case exactly where the column compares text exactly",
+      "text matches > caseSensitive: true still matches every character literally",
+    ],
   },
   {
     id: "distinct-order",

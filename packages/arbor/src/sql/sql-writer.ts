@@ -197,13 +197,14 @@ export abstract class SqlWriter {
   }
 
   /**
-   * A text pattern (#745), case ignored: both sides lowercased with the database's `lower()`, and
-   * matched with `LIKE`.
+   * A text pattern (#745), matched with `LIKE`, which compares as `=` does on the column: case
+   * ignored by lowercasing both sides with the database's `lower()`.
    */
   textPattern(pattern: TextPattern, out: Out): string {
     const column = this.expr(pattern.value, out);
     const bound = this.bindText(likePattern(pattern), pattern.isFiltered, out);
-    return `lower(${column}) LIKE lower(${bound}) ESCAPE '${likeEscape}'`;
+    const like = `LIKE ${pattern.caseSensitive ? bound : `lower(${bound})`} ESCAPE '${likeEscape}'`;
+    return pattern.caseSensitive ? `${column} ${like}` : `lower(${column}) ${like}`;
   }
 
   /** `text` bound, hidden from `onQuery` when it's a filtered attribute's: its placeholder. */
