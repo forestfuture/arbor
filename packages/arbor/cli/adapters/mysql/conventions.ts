@@ -142,7 +142,7 @@ export function converter(mariadb: boolean): (column: Column) => Converted {
 
 /**
  * A key column's type, as a column that references it declares it: `BIGINT`, `CHAR(36)`,
- * `INT UNSIGNED`, with the key's collation where it isn't its table's
+ * `INT UNSIGNED`, with the key's collation where it isn't the one a new utf8mb4 column gets
  * (`VARCHAR(64) COLLATE utf8mb4_bin`), since a foreign key needs the two to compare alike.
  */
 export function keyTypeOf(column: Column): string {

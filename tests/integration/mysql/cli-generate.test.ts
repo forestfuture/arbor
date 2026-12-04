@@ -148,34 +148,40 @@ describe("the generators, on /mysql", () => {
     expect(keys).toEqual([{ name: "customer_id" }, { name: "order_id" }]);
   });
 
-  test("a reference to a key with a collation of its own carries it, so the database takes its foreign key", async () => {
-    const cwd = project();
-    mkdirSync(join(cwd, "migrations"), { recursive: true });
-    writeFileSync(
-      join(cwd, "migrations/20261108090000_create_users.sql"),
-      "CREATE TABLE `users` (`id` VARCHAR(64) COLLATE utf8mb4_bin PRIMARY KEY) DEFAULT CHARSET=utf8mb4;\n",
-    );
-    await migrate(cwd);
-
-    await generate(cwd, ["model", "Post", "user:references"], { timestamps: false });
-    writeFileSync(
-      join(cwd, "src/models/user.ts"),
-      'import { ApplicationRecord } from "./application-record";\n\nexport class User extends ApplicationRecord {}\n',
-    );
-    await migrate(cwd);
-
-    const insert = (table: string, values: string[]) =>
-      database.pool.query(
-        `INSERT INTO ${table} VALUES (${values.map(() => "?").join(", ")})`,
-        values,
+  test.each([
+    ["its column's", "(`id` VARCHAR(64) COLLATE utf8mb4_bin PRIMARY KEY) DEFAULT CHARSET=utf8mb4"],
+    ["its table's", "(`id` VARCHAR(64) PRIMARY KEY) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin"],
+  ])(
+    "a reference to a key with a collation of %s own carries it, so the database takes its foreign key",
+    async (_, users) => {
+      const cwd = project();
+      mkdirSync(join(cwd, "migrations"), { recursive: true });
+      writeFileSync(
+        join(cwd, "migrations/20261108090000_create_users.sql"),
+        `CREATE TABLE \`users\` ${users};\n`,
       );
-    await insert("users", ["Jane"]);
-    await insert("posts", ["00000000-0000-4000-8000-000000000001", "Jane"]);
-    // Compared as the key compares, a reference to another case isn't the same user.
-    await expect(insert("posts", ["00000000-0000-4000-8000-000000000002", "jane"])).rejects.toThrow(
-      /foreign key/,
-    );
-  });
+      await migrate(cwd);
+
+      await generate(cwd, ["model", "Post", "user:references"], { timestamps: false });
+      writeFileSync(
+        join(cwd, "src/models/user.ts"),
+        'import { ApplicationRecord } from "./application-record";\n\nexport class User extends ApplicationRecord {}\n',
+      );
+      await migrate(cwd);
+
+      const insert = (table: string, values: string[]) =>
+        database.pool.query(
+          `INSERT INTO ${table} VALUES (${values.map(() => "?").join(", ")})`,
+          values,
+        );
+      await insert("users", ["Jane"]);
+      await insert("posts", ["00000000-0000-4000-8000-000000000001", "Jane"]);
+      // Compared as the key compares, a reference to another case isn't the same user.
+      await expect(
+        insert("posts", ["00000000-0000-4000-8000-000000000002", "jane"]),
+      ).rejects.toThrow(/foreign key/);
+    },
+  );
 
   test("g migration adds and removes a reference, its foreign key with it", async () => {
     const cwd = project();

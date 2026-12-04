@@ -19,7 +19,10 @@ export interface Column {
   precision: number | null;
   scale: number | null;
   primaryKey: boolean;
-  /** Its collation, where it isn't its table's own: `utf8mb4_bin`; else null. */
+  /**
+   * Its collation, where it isn't the one a new utf8mb4 column gets on this server
+   * (`utf8mb4_bin`, from its own or its table's); else null.
+   */
   collation: string | null;
   /** The names one `CHECK (… IN …)` restricts it to (#64), if any. */
   restrictedTo?: string[];
@@ -37,7 +40,8 @@ SELECT c.TABLE_NAME AS \`table\`, c.COLUMN_NAME AS \`name\`, LOWER(c.DATA_TYPE) 
   CASE WHEN c.DATA_TYPE IN ('decimal', 'numeric') THEN c.NUMERIC_PRECISION END AS \`precision\`,
   CASE WHEN c.DATA_TYPE IN ('decimal', 'numeric') THEN c.NUMERIC_SCALE END AS scale,
   k.COLUMN_NAME IS NOT NULL AS primaryKey,
-  CASE WHEN c.COLLATION_NAME <> t.TABLE_COLLATION THEN c.COLLATION_NAME END AS collation
+  CASE WHEN c.COLLATION_NAME <> COLLATION(CONVERT('' USING utf8mb4)) THEN c.COLLATION_NAME END
+    AS collation
 FROM information_schema.TABLES t
 JOIN information_schema.COLUMNS c ON c.TABLE_SCHEMA = t.TABLE_SCHEMA AND c.TABLE_NAME = t.TABLE_NAME
 LEFT JOIN information_schema.KEY_COLUMN_USAGE k ON k.TABLE_SCHEMA = c.TABLE_SCHEMA
