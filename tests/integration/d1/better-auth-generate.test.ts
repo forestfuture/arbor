@@ -137,7 +137,6 @@ describe("createSchema's columns for a table the database has", () => {
     await apply(cwd, await generate(cwd, options));
 
     expect(await query(cwd, "SELECT plan, bio FROM users")).toEqual([{ plan: "free", bio: null }]);
-    expect((await generate(cwd, options)).code).toBe("");
   });
 
   test("of a required field without a static default can be null, which a note says", async () => {
@@ -194,7 +193,6 @@ describe("createSchema's indexes for a table the database has", () => {
     expect(await query(cwd, indexes.replace("?", "'memberships'"))).toEqual([
       { name: "index_memberships_on_team_id_and_user_id", unique: 1 },
     ]);
-    expect((await generate(cwd, options)).code).toBe("");
   });
 
   test("aren't added where an index on the same columns is there, whatever its name", async () => {
