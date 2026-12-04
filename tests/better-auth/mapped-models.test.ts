@@ -431,3 +431,25 @@ describe("a refused write", () => {
     await expect(adapter.create({ model: "user", data: jane })).rejects.toThrow(RecordNotUnique);
   });
 });
+
+describe("a mapped Model's keys", () => {
+  test("are made by its generateId, unless Better Auth's own generateId is set", async () => {
+    class Prefixed extends User {
+      static override generateId(): string {
+        return `user-${crypto.randomUUID()}`;
+      }
+    }
+    await database.runMigrations({});
+    const create = (options: BetterAuthOptions, data: typeof jane) =>
+      arborAdapter({ models: { user: Prefixed }, database: db })(options).create({
+        model: "user",
+        data,
+      });
+
+    const own = await create({}, jane);
+    const betterAuths = await create({ advanced: { database: { generateId: () => "ba-1" } } }, sam);
+
+    expect(own.id).toMatch(/^user-/);
+    expect(betterAuths.id).toBe("ba-1");
+  });
+});
