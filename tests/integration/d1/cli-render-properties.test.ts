@@ -5,7 +5,7 @@ import { renderSchema } from "../../../packages/arbor/cli/schema/render.ts";
 import { d1SchemaReader } from "../../support/d1-schema.ts";
 
 /** D1, as the generated schema imports it. */
-const d1 = { factory: "d1", from: "@forestfuture/d1-record" };
+const d1 = { factory: "d1", from: "@forestfuture/arbor/d1" };
 import { jsonValues } from "../../support/json-values.ts";
 import { SLOW_RUNS, SLOW_TIMEOUT } from "../../support/properties.ts";
 
