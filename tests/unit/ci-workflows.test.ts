@@ -219,7 +219,7 @@ describe("CI's SQLite job", () => {
     const runs = [...job().matchAll(/^\s+- run: (vp test.*)$/gm)].map(([, run]) => run);
 
     expect(runs).toEqual([
-      "vp test --project conformance:sqlite --project conformance:better-sqlite3 --project integration:sqlite",
+      "vp test --project conformance:sqlite --project conformance:better-sqlite3 --project integration:sqlite --project better-auth:sqlite --project better-auth:better-sqlite3",
     ]);
   });
 });
@@ -240,7 +240,9 @@ describe("CI's D1 Node floor job", () => {
   test("runs the D1 projects, and only them", () => {
     const runs = [...job().matchAll(/^\s+- run: (vp test.*)$/gm)].map(([, run]) => run);
 
-    expect(runs).toEqual(["vp test --project conformance:d1 --project integration:d1"]);
+    expect(runs).toEqual([
+      "vp test --project conformance:d1 --project integration:d1 --project better-auth:d1",
+    ]);
   });
 });
 
@@ -261,7 +263,9 @@ describe("CI's MySQL databases", () => {
       ([, run]) => run,
     );
 
-    expect(runs).toEqual(["vp test --project conformance:mysql --project integration:mysql"]);
+    expect(runs).toEqual([
+      "vp test --project conformance:mysql --project integration:mysql --project better-auth:mysql",
+    ]);
   });
 });
 
@@ -289,7 +293,7 @@ describe("CI's MariaDB databases", () => {
 
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatch(
-      /^vp test --project conformance:mariadb --project integration:mysql --coverage /,
+      /^vp test --project conformance:mariadb --project integration:mysql --project better-auth:mariadb --coverage /,
     );
     expect(runs[0]).toMatch(
       /--reporter=blob --outputFile\.blob=blob\/.+\.json --reporter=github-actions/,
