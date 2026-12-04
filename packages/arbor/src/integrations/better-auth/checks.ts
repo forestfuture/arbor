@@ -11,7 +11,7 @@ import {
 } from "./tables.ts";
 
 /** Types as a reader lists them: `integer, real or decimal`. */
-function listed(types: readonly AttributeType[]): string {
+export function listed(types: readonly AttributeType[]): string {
   return types.length === 1 ? types[0]! : `${types.slice(0, -1).join(", ")} or ${types.at(-1)}`;
 }
 

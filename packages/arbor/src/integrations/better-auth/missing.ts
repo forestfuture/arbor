@@ -1,5 +1,7 @@
-// What a project's local database lacks of Better Auth's tables, as `npx auth generate` finds it (#749): the tables it doesn't have, and the columns its tables don't, as the changes that add them, with a note for each column that can't be what Better Auth asks.
+// What a project's local database lacks of Better Auth's tables, as `npx auth generate` finds it (#749): the tables it doesn't have, and the columns its tables don't, as the changes that add them, with a note for each column that can't be what Better Auth asks and each column whose type doesn't fit.
+import type { AttributeType } from "@forestfuture/arbor";
 import type { DBFieldAttribute } from "better-auth/db";
+import { listed } from "./checks.ts";
 import {
   column,
   columnOf,
@@ -11,11 +13,12 @@ import {
   type Wanted,
   type Writing,
 } from "./migration.ts";
+import { fittingTypes, keyTypes, type ServedTable } from "./tables.ts";
 
 /** One of the local database's tables, as the command's entry reads it. */
 export interface LocalTable {
   /** Each column's attribute type, by the column's name. */
-  columns: ReadonlyMap<string, string>;
+  columns: ReadonlyMap<string, AttributeType>;
 }
 
 /** The changes that make what the local database lacks, and the notes on them. */
@@ -49,17 +52,44 @@ function added(key: string, owner: string, writing: Writing, found: Missing): Mi
   return { ...wanted, notNull: false };
 }
 
-/** The change that adds the columns a table the database has lacks, if it lacks any. */
+/** The column a table's key is in: its Model's, or `id`. */
+function keyColumnOf(served: ServedTable): string {
+  return served.model.attributeDefinitions.get(served.attributeOf("id"))?.column ?? "id";
+}
+
+/** A note on a column of `table` whose type isn't one of `types`, which is left as it is. */
+function misfitNote(
+  table: string,
+  column: string,
+  type: AttributeType | undefined,
+  types: readonly AttributeType[],
+): string[] {
+  if (type === undefined || types.includes(type)) return [];
+  const fix = "change it in a migration of your own";
+  return [`${table}.${column} is ${type}, where Better Auth needs ${listed(types)}; ${fix}`];
+}
+
+/**
+ * The change that adds the columns a table the database has lacks, if it lacks any, and a note on
+ * each column it has whose type doesn't fit, its key's included.
+ */
 function addition(owner: string, table: LocalTable, writing: Writing, found: Missing): void {
   const served = writing.tables(owner);
-  const { fields } = writing.schema[owner]!;
-  const columns = Object.entries(fields)
-    .filter(([key, field]) => !table.columns.has(columnOf(served, key, field)))
-    .map(([key]) => added(key, owner, writing, found));
+  const name = served.model.table;
+  const key = keyColumnOf(served);
+  found.notes.push(...misfitNote(name, key, table.columns.get(key), keyTypes(writing.options)));
+  const columns: MigrationColumn[] = [];
+  for (const [field, attributes] of Object.entries(served.fields)) {
+    const column = columnOf(served, field, attributes);
+    const type = table.columns.get(column);
+    if (type === undefined) columns.push(added(field, owner, writing, found));
+    const types = fittingTypes(attributes, writing.options);
+    found.notes.push(...misfitNote(name, column, type, types));
+  }
   if (columns.length === 0) return;
   found.changes.push({
     name: `AddColumnsTo${served.model.modelName}`,
-    table: served.model.table,
+    table: name,
     columns,
     keys: new Map(),
     indexes: [],

@@ -58,8 +58,7 @@ export async function createSchema(wanted: Wanted): Promise<DBAdapterSchemaCreat
   const { changes, notes } = missingFrom(wanted, local.tables);
   const code = written(changes, (change) => local.migration(change));
   const path = local.migrationPath("better_auth");
-  if (code === "") return { code, path };
   for (const note of notes) console.log(`Note: ${note}`);
-  console.log("Run `arbor migrate`");
+  if (code !== "") console.log("Run `arbor migrate`");
   return { code, path };
 }

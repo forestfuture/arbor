@@ -158,6 +158,39 @@ describe("createSchema's columns for a table the database has", () => {
   });
 });
 
+describe("createSchema's notes on columns that don't fit", () => {
+  test("say which column's type isn't one Better Auth's field needs, which is left as it is", async () => {
+    const cwd = await migratedProject({
+      "0001_create_better_auth.sql": guideMigration,
+      "0002_add_age_to_users.sql": "ALTER TABLE users ADD COLUMN age TEXT;",
+    });
+    const lines = printed();
+    const options = {
+      user: { additionalFields: { age: { type: "number", required: false } } },
+    } satisfies BetterAuthOptions;
+
+    expect((await generate(cwd, options)).code).toBe("");
+    expect(lines).toEqual([
+      "Note: users.age is string, where Better Auth needs integer, real or decimal; change it in a migration of your own",
+    ]);
+  });
+
+  test("say when a table's key can't hold Better Auth's IDs", async () => {
+    const cwd = await migratedProject({
+      "0001_create_users.sql": guideMigration.replace(
+        "id TEXT PRIMARY KEY NOT NULL",
+        "id INTEGER PRIMARY KEY",
+      ),
+    });
+    const lines = printed();
+
+    expect((await generate(cwd)).code).toBe("");
+    expect(lines).toEqual([
+      "Note: users.id is integer, where Better Auth needs string; change it in a migration of your own",
+    ]);
+  });
+});
+
 /** The app's base class for the database bound as AUTH, holding its generated schema. */
 abstract class AuthRecord extends Model {
   static override schema = {
