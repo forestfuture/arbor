@@ -8,6 +8,7 @@ import {
   type MigrationTable,
   type Wanted,
 } from "./migration.ts";
+import { bindingOf } from "./tables.ts";
 
 /**
  * The command's entry, named apart from its `import()`, so a bundler building a Worker doesn't
@@ -41,10 +42,13 @@ function workingDirectory(): string {
   return (globalThis as { process?: { cwd?(): string } }).process?.cwd?.() ?? ".";
 }
 
-/** The project's local database, read by the command's entry; or, thrown, why it can't be. */
-async function readLocal(): Promise<LocalDatabase> {
+/**
+ * The project's local database, the one bound as `binding` or else its first, read by the
+ * command's entry; or, thrown, why it can't be.
+ */
+async function readLocal(binding: string | undefined): Promise<LocalDatabase> {
   const { localDatabase } = (await import(/* @vite-ignore */ commandEntry)) as CommandEntry;
-  const local = await localDatabase(workingDirectory());
+  const local = await localDatabase(workingDirectory(), binding);
   if (typeof local === "string") throw new Error(local);
   return local;
 }
@@ -59,11 +63,12 @@ function missing(wanted: Wanted, local: LocalDatabase): MigrationTable[] {
 
 /**
  * The migration `npx auth generate` writes for Better Auth's tables: what the project's local
- * database lacks, in a new file in its migrations folder, saying to run `arbor migrate`. Its
- * `code` is empty when nothing is missing.
+ * database lacks (the one the mapped Models are built on, or else `arbor.jsonc`'s first), in a
+ * new file in its migrations folder, saying to run `arbor migrate`. Its `code` is empty when
+ * nothing is missing.
  */
 export async function createSchema(wanted: Wanted): Promise<DBAdapterSchemaCreation> {
-  const local = await readLocal();
+  const local = await readLocal(bindingOf(wanted.models ?? {}));
   const code = written(missing(wanted, local), (change) => local.migration(change));
   const path = local.migrationPath("better_auth");
   if (code !== "") console.log("Run `arbor migrate`");
