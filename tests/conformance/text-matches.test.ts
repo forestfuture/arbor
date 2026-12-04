@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import {
   column,
   contains,
+  defineType,
   endsWith,
   eq,
   Model,
@@ -29,6 +30,28 @@ class TrimmedSample extends Model.define({
   static {
     this.normalizes("label", { with: (label) => label.trim() });
   }
+}
+
+/** Words kept as text: `"Jane Doe"` is `["Jane", "Doe"]`. */
+const words = defineType({
+  storedAs: "string",
+  cast(input) {
+    if (Array.isArray(input) && input.every((each) => typeof each === "string")) {
+      return input as string[];
+    }
+    if (typeof input === "string") return input.split(" ");
+    throw new TypeError("not words");
+  },
+  serialize: (list) => list.join(" "),
+  deserialize: (text) => text.split(" "),
+});
+
+/** A sample whose label is a custom type stored as text. */
+class WordsSample extends Model.define({
+  id: { type: "integer", null: false },
+  label: words,
+}) {
+  static table = "samples";
 }
 
 /** Each sample's label, by id: wildcards of every database, an escape character, and NULL. */
@@ -228,6 +251,18 @@ describe("text matches", () => {
     expect(() => samples.where({ label: eq(column("label") as never, ignoringCase) })).toThrow(
       TypeError,
     );
+  });
+
+  test("a custom type stored as text matches its stored text", async () => {
+    const samples = harness.connect().model(WordsSample);
+
+    expect(await ids(samples.where({ label: contains("e d") }))).toEqual([10]);
+    expect(
+      await ids(samples.where({ label: startsWith("Jane", { caseSensitive: true }) })),
+    ).toEqual([10]);
+    expect(await ids(samples.where({ label: eq("JANE doe", { caseSensitive: false }) }))).toEqual([
+      10,
+    ]);
   });
 
   test("an attribute that isn't stored as text throws TypeError", () => {
