@@ -102,6 +102,28 @@ if (outside("mysql.mjs").join() !== "mysql2/promise") {
 if (outside("postgresql.mjs").join() !== "pg") {
   fail(`dist/postgresql.mjs reaches ${outside("postgresql.mjs").join(", ")}, not pg alone`);
 }
+// The Better Auth entry runs on Workers, Node and Bun (#751): it loads Better Auth and the core's
+// chunks, never a Node API or the command's code, which createSchema imports only when it runs, by
+// a name a bundler doesn't follow.
+/** The chunks a file loads, itself included, with those they load. */
+function chunksOf(file) {
+  const seen = new Set();
+  packagesOf(file, seen);
+  return seen;
+}
+const core = new Set([...chunksOf("index.mjs"), ...chunksOf("adapter.mjs")]);
+const beyondCore = [...chunksOf("better-auth.mjs")].filter(
+  (chunk) => chunk !== "better-auth.mjs" && !core.has(chunk),
+);
+if (beyondCore.length > 0) {
+  fail(`dist/better-auth.mjs loads ${beyondCore.join(", ")}, beyond the core's chunks`);
+}
+const beyondBetterAuth = outside("better-auth.mjs").filter(
+  (name) => !name.startsWith("better-auth/"),
+);
+if (beyondBetterAuth.length > 0) {
+  fail(`dist/better-auth.mjs reaches ${beyondBetterAuth.join(", ")}, beyond Better Auth`);
+}
 const manifest = JSON.parse(
   readFileSync(new URL("../packages/arbor/package.json", import.meta.url), "utf8"),
 );
@@ -115,6 +137,7 @@ for (const driver of ["pg", "better-sqlite3", "mysql2"]) {
 console.log(
   "The adapters bundle no driver: pg, mysql2 and better-sqlite3 are optional peers, and only the PostgreSQL and MySQL entries import theirs",
 );
+console.log("The Better Auth entry loads only Better Auth and the core's chunks");
 
 // An agent reads llms-full.txt as one file, away from the site, so a link to another page can't be
 // relative to its page (#133). Blume writes those links from the site's root (`/models`), and each
