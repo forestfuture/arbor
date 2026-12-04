@@ -52,11 +52,12 @@ async function attach(
 }
 
 /**
- * Serves `join`'s one-to-one joins on `rows`, one query per joined table, whatever the number of
- * rows. A one-to-many join isn't served: Better Auth's factory sees its key missing and queries
- * the joined table for each row itself, as a per-row `limit` would need.
+ * Serves `join`'s one-to-one joins on `rows`, attaching each joined row to its base row in place,
+ * with one query per joined table, whatever the number of rows. A one-to-many join isn't served:
+ * Better Auth's factory sees its key missing and queries the joined table for each row itself, as
+ * a per-row `limit` would need.
  */
-export async function withJoins(
+export async function attachJoins(
   rows: readonly Row[],
   join: JoinConfig | undefined,
   joinedRows: JoinedRows,
