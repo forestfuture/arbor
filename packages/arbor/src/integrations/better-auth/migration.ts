@@ -15,7 +15,7 @@ import {
  * A column, as a database's migration code takes it (`ColumnArg` in `@forestfuture/arbor/cli`,
  * which code that runs on Workers can't import).
  */
-export interface MigrationColumn {
+interface MigrationColumn {
   name: string;
   type: "string" | "integer" | "boolean" | "datetime" | "json" | "references";
   notNull: boolean;
@@ -27,7 +27,7 @@ export interface MigrationColumn {
 }
 
 /** A table to create, as a database's migration code takes it (its `MigrationChange`). */
-export interface MigrationTable {
+interface MigrationTable {
   name: string;
   table: string;
   columns: readonly MigrationColumn[];

@@ -5,6 +5,7 @@
   "keywords": [
     "active-record",
     "arbor",
+    "better-auth",
     "cloudflare",
     "d1",
     "database",
@@ -39,6 +40,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./adapter": "./src/for-adapters.ts",
+    "./better-auth": "./src/integrations/better-auth/index.ts",
     "./cli": "./cli/for-adapters.ts",
     "./d1": "./src/adapters/d1/index.ts",
     "./mysql": "./src/adapters/mysql/index.ts",
@@ -53,6 +55,7 @@
     "exports": {
       ".": "./dist/index.mjs",
       "./adapter": "./dist/adapter.mjs",
+      "./better-auth": "./dist/better-auth.mjs",
       "./cli": "./dist/cli.mjs",
       "./d1": "./dist/d1.mjs",
       "./mysql": "./dist/mysql.mjs",
@@ -77,12 +80,16 @@
   },
   "peerDependencies": {
     "@cloudflare/workers-types": ">=4",
+    "better-auth": ">=1.7.28 <1.8.0",
     "better-sqlite3": "^13",
     "mysql2": "^3.13",
     "pg": "^8.23.1"
   },
   "peerDependenciesMeta": {
     "@cloudflare/workers-types": {
+      "optional": true
+    },
+    "better-auth": {
       "optional": true
     },
     "better-sqlite3": {

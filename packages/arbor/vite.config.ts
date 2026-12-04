@@ -9,6 +9,7 @@ export default defineConfig({
     entry: {
       index: "src/index.ts",
       adapter: "src/for-adapters.ts",
+      "better-auth": "src/integrations/better-auth/index.ts",
       cli: "cli/for-adapters.ts",
       d1: "src/adapters/d1/index.ts",
       mysql: "src/adapters/mysql/index.ts",
@@ -19,8 +20,9 @@ export default defineConfig({
     target: "es2022",
     tsconfig: "tsconfig.build.json",
     // Provided by the Workers runtime, and loaded only when a Model queries its binding (#77); and
-    // the PostgreSQL adapter's drivers, the app's own, as optional peer dependencies.
-    external: ["cloudflare:workers", "pg"],
+    // the PostgreSQL adapter's drivers and Better Auth (its /better-auth entry, #747), the app's
+    // own, as optional peer dependencies.
+    external: ["cloudflare:workers", "pg", /^better-auth(\/|$)/],
     dts: { generator: "tsgo" },
     // In the repo, the package resolves to its source, so the command runs untranspiled with no
     // build; publishConfig points the published package at dist/.

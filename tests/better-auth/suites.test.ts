@@ -10,7 +10,7 @@ import {
   transactionsTestSuite,
   uuidTestSuite,
 } from "@better-auth/test-utils/adapter";
-import { arborAdapter } from "../../packages/arbor/src/integrations/better-auth/index.ts";
+import { arborAdapter } from "@forestfuture/arbor/better-auth";
 import { openBetterAuthDatabase } from "../support/better-auth.ts";
 import { disableTestsFor } from "./disabled-tests.ts";
 
