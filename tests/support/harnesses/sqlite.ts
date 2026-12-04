@@ -20,6 +20,7 @@ const fixture = [
 /** Each schema's SQLite migrations, applied in order. */
 const schemas: Record<SchemaName, readonly URL[]> = {
   fixture,
+  empty: [],
   "generated-ids": [sqlite("generated-ids")],
   paginated: [...fixture, sqlite("paginated")],
   uuids: [sqlite("uuids")],

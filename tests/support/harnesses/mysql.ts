@@ -18,6 +18,7 @@ const fixture = [mysql("fixture"), mysql("conformance")];
 /** Each schema's MySQL migrations, applied in order. */
 const schemas: Record<SchemaName, readonly URL[]> = {
   fixture,
+  empty: [],
   "generated-ids": [mysql("generated-ids")],
   paginated: [...fixture, mysql("paginated")],
   uuids: [mysql("uuids")],

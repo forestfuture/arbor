@@ -1,0 +1,161 @@
+// Better Auth's tables as Arbor Models (#747): a Model built at runtime for each table the app maps none to, named by Arbor's conventions, and the attribute that holds each of Better Auth's fields.
+import { Model, type AttributeType } from "@forestfuture/arbor";
+import type { BetterAuthOptions } from "better-auth";
+import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
+
+/** A Model class, as the adapter queries and builds it. */
+export type ModelClass = typeof Model;
+
+/** One of Better Auth's tables, as the adapter serves it. */
+export interface ServedTable {
+  /** Better Auth's key for it: `user`, a plugin's `twoFactor`. */
+  readonly modelKey: string;
+  readonly model: ModelClass;
+  /** The attribute holding a field, by the name Better Auth gives the adapter: its `fieldName`. */
+  attributeOf(field: string): string;
+  /** The name Better Auth reads a value by, for the attribute holding it. */
+  fieldOf(attribute: string): string;
+}
+
+/** Better Auth's tables by their model key, each served when it's first asked for. */
+export type ServedTables = (modelKey: string) => ServedTable;
+
+/** The names a record answers to besides its attributes, which an attribute's accessor would hide. */
+const recordMembers: ReadonlySet<string> = (() => {
+  const names = new Set<string>();
+  for (
+    let proto = Model.prototype;
+    proto !== Object.prototype;
+    proto = Object.getPrototypeOf(proto)
+  ) {
+    for (const name of Object.getOwnPropertyNames(proto)) names.add(name);
+  }
+  return names;
+})();
+
+/** Whether a field holds another table's key: a reference to its `id`. */
+export function isKeyReference(field: DBFieldAttribute): boolean {
+  return field.references?.field === "id";
+}
+
+/**
+ * The attribute type a field's type fits: arrays and JSON as `json`, a fixed list of strings as
+ * `string`, and a reference to a key under `"serial"` as the key's `integer`.
+ */
+export function attributeType(field: DBFieldAttribute, serial: boolean): AttributeType {
+  const { type } = field;
+  if (serial && isKeyReference(field)) return "integer";
+  if (Array.isArray(type)) return "string";
+  switch (type) {
+    case "string":
+      return "string";
+    case "number":
+      return "integer";
+    case "boolean":
+      return "boolean";
+    case "date":
+      return "datetime";
+    default:
+      return "json";
+  }
+}
+
+/** Whether Better Auth's options make every key an integer the database counts. */
+export function isSerial(options: BetterAuthOptions): boolean {
+  return options.advanced?.database?.generateId === "serial";
+}
+
+/** A field's name as Better Auth gives it to the adapter: its rename, or its key. */
+export function fieldNameOf(key: string, field: DBFieldAttribute): string {
+  return field.fieldName ?? key;
+}
+
+/**
+ * The attribute holding a field: its name, or for a name a record answers to (`save`), another
+ * over the column that name would have.
+ */
+function attributeSpec(
+  name: string,
+  field: DBFieldAttribute,
+  serial: boolean,
+): [string, Record<string, unknown>] {
+  const type = attributeType(field, serial);
+  if (!recordMembers.has(name)) return [name, { type, null: true }];
+  // A throwaway Model names the column as Arbor would have for the field's own name.
+  const column = Model.define({ [name]: type }).attributeDefinitions.get(name)!.column;
+  return [`${name}Field`, { type, null: true, column }];
+}
+
+/** A model key as a class name, which Arbor names the table from: `twoFactor` → `TwoFactor`. */
+function className(modelKey: string): string {
+  return modelKey.charAt(0).toUpperCase() + modelKey.slice(1);
+}
+
+/**
+ * A Model for one of Better Auth's tables, with no validations or callbacks of its own: a text
+ * key made by `generateId` (an integer the database counts under `"serial"`), and an attribute
+ * for each field. Its table is Better Auth's `modelName` where the app renamed it, else Arbor's
+ * name for the model key (`two_factors`).
+ */
+function runtimeModel(
+  modelKey: string,
+  table: BetterAuthDBSchema[string],
+  options: BetterAuthOptions,
+): { model: ModelClass; attributes: Map<string, string> } {
+  const attributes = new Map<string, string>([["id", "id"]]);
+  const specs: Record<string, unknown> = {
+    id: isSerial(options) ? { type: "integer" } : { type: "string", null: false, generateId: true },
+  };
+  for (const [key, field] of Object.entries(table.fields)) {
+    const name = fieldNameOf(key, field);
+    const [attribute, spec] = attributeSpec(name, field, isSerial(options));
+    attributes.set(name, attribute);
+    specs[attribute] = spec;
+  }
+  const Defined = Model.define(specs as never) as unknown as ModelClass;
+  const named = className(modelKey);
+  const renamed = table.modelName !== modelKey ? table.modelName : undefined;
+  const model = class extends Defined {
+    static override modelName = named;
+  } as ModelClass;
+  if (renamed !== undefined) model.table = renamed;
+  return { model, attributes };
+}
+
+/** A table served through a Model, its fields mapped to attributes. */
+function served(
+  modelKey: string,
+  model: ModelClass,
+  attributes: ReadonlyMap<string, string>,
+): ServedTable {
+  const fields = new Map([...attributes].map(([field, attribute]) => [attribute, field]));
+  return {
+    modelKey,
+    model,
+    attributeOf: (field) => attributes.get(field) ?? field,
+    fieldOf: (attribute) => fields.get(attribute) ?? attribute,
+  };
+}
+
+/**
+ * Better Auth's tables, each served by the Model `models` maps to its key, or by a Model built
+ * at runtime from its schema. Built again for each set of options Better Auth calls the adapter
+ * with, so a Model follows the options' tables and fields.
+ */
+export function servedTables(
+  schema: BetterAuthDBSchema,
+  options: BetterAuthOptions,
+  models: Readonly<Record<string, ModelClass>>,
+): ServedTables {
+  const tables = new Map<string, ServedTable>();
+  return (modelKey) => {
+    let table = tables.get(modelKey);
+    if (table === undefined) {
+      const mapped = Object.hasOwn(models, modelKey) ? models[modelKey] : undefined;
+      const { model, attributes } = runtimeModel(modelKey, schema[modelKey]!, options);
+      table = served(modelKey, mapped ?? model, attributes);
+      tables.set(modelKey, table);
+    }
+    return table;
+  };
+}

@@ -21,8 +21,11 @@ const harnesses = {
 /** The adapters the conformance suite runs against, each through its own harness. */
 export type AdapterName = keyof typeof harnesses;
 
-/** A schema the suite's tests ask for by name; each harness has its own SQL for it. */
-export type SchemaName = "fixture" | "generated-ids" | "paginated" | "uuids";
+/**
+ * A schema the suite's tests ask for by name; each harness has its own SQL for it. `empty` has
+ * no tables, for tests that make their own, as Better Auth's adapter suite does.
+ */
+export type SchemaName = "empty" | "fixture" | "generated-ids" | "paginated" | "uuids";
 
 /** How a test opens a Database on a harness. */
 export interface ConnectOptions {
