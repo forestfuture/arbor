@@ -2327,6 +2327,7 @@ _Guide:_ [better-auth](<../site/docs/(how-to)/better-auth.mdx>).
 _Code:_ `arbor/src/integrations/better-auth/`.
 
 `@forestfuture/arbor/better-auth` exports `arborAdapter({ models, database })`, a Better Auth database adapter built with Better Auth's `createAdapterFactory` (#747).
+`models` maps Better Auth's model keys to the app's own Models, which serve those tables in place of runtime Models; checking a mapped Model, and the guide's part on it, come with #748.
 `better-auth` is an optional peer dependency, `>=1.7.28 <1.8.0`.
 Better Auth's own adapter test suites run against it on every database (`tests/better-auth/`), and `tests/better-auth/disabled-tests.ts` lists any of their tests that can't pass yet, each with its reason and issue.
 
@@ -2338,7 +2339,7 @@ Better Auth's own adapter test suites run against it on every database (`tests/b
   A field's type gives its attribute's: `string` and a fixed list of strings → `string`, `number` → `integer`, `boolean` → `boolean`, `date` → `datetime`, `json` and arrays → `json`.
   Every attribute but the key allows `null`, and Better Auth checks what it requires.
 - **Keys:** a runtime Model's key is `{ type: "string", null: false, generateId: true }`, and Better Auth's `customIdGenerator` calls the Model's `static generateId`, a UUID by default.
-  Better Auth's own `advanced.database.generateId` wins when it's set.
+  Better Auth's own `advanced.database.generateId` wins when it's `"uuid"` or a function; with `false`, Better Auth gives no key, and the Model's `generateId` makes one.
   Under `generateId: "serial"`, the key is an integer the database counts, and a field referencing a key is an integer too.
 - **Database:** with `database`, every query goes through it (`database.model(Model)`); without it, through the Model's own database, the request's `withDatabase`.
 - **Operations:** `create` is `createOrThrow`, and returns the saved record's values.
@@ -2353,7 +2354,7 @@ Better Auth's own adapter test suites run against it on every database (`tests/b
   `contains`, `starts_with` and `ends_with` are Arbor's text matches, case-sensitive unless their `mode` is `insensitive`; an `insensitive` `eq`, `ne`, `in` or `not_in` on text is `eq(value, { caseSensitive: false })`.
   An `eq` with an array on a `json` attribute matches the array as one value.
   The `AND` clauses each narrow the query, and the `OR` clauses are one group ANDed onto them: `(and) AND (or1 OR or2)`.
-- **Transactions:** the adapter declares `transaction: false`, so Better Auth runs each flow's writes one by one, as it does on D1, and runs the hooks it queues for after a transaction right after each write.
+- **Transactions:** the adapter declares `transaction: false`, so Better Auth runs each flow's writes one by one, as it does on D1, and runs the hooks it queues for after a transaction once the flow ends, even when the flow fails, logging a hook's error then.
   A flow that fails partway keeps the writes before the failure.
   SCIM and the SSO plugin's `resolveUser` and `guardProviderMutation` need a transaction, and Better Auth reports them unsupported.
 - **Flags:** `supportsBooleans`, `supportsDates`, `supportsJSON`, `supportsArrays` and `supportsNumericIds` are `true`, and `supportsUUIDs` is `false`; there's no `provider`.

@@ -1,8 +1,8 @@
 ---
 title: Use Better Auth
-description: "Store Better Auth’s users, sessions and accounts in your Arbor database."
+description: "Store Better Auth’s users, sessions, and accounts in your Arbor database."
 seo:
-  description: "Use Better Auth with Arbor on D1, Postgres, SQLite, and MySQL: the arborAdapter from @forestfuture/arbor/better-auth, its tables, its Models and its writes without a transaction."
+  description: "Use Better Auth with Arbor on D1, Postgres, SQLite, and MySQL: the arborAdapter from @forestfuture/arbor/better-auth, its tables, its Models, and its writes without a transaction."
 ---
 
 ## At a glance
@@ -49,7 +49,7 @@ To send every query through one database without `withDatabase`, pass it as `dat
 
 ## Making the tables
 
-Better Auth needs a table for each of its models. Create them with a migration of your own, and apply it with `arbor migrate`. These are the tables for email and password sign-in:
+Create Better Auth’s tables with a migration of your own, applied with `arbor migrate`. For email and password sign-in, it’s this:
 
 <CodeGroup>
 
@@ -65,7 +65,7 @@ Better Auth needs a table for each of its models. Create them with a migration o
 
 ## Serving tables without a Model
 
-Each of Better Auth’s tables is served by a Model the adapter builds from Better Auth’s schema. Arbor’s conventions name it:
+Each of Better Auth’s tables is named by Arbor’s conventions:
 
 | Better Auth’s                                 | Is stored in                     |
 | --------------------------------------------- | -------------------------------- |
@@ -79,26 +79,26 @@ The renames in Better Auth’s options are names, not columns. Arbor writes them
 
 <include>/_excerpts/pages/better-auth/examples/renamed.mdx</include>
 
-- **Each key is a UUID** that the Model’s `generateId` makes. Better Auth’s own `advanced.database.generateId` wins when you set it.
+- **Each key is a UUID** that the Model’s `generateId` makes. Better Auth’s own `advanced.database.generateId` wins when it’s `"uuid"` or a function. With `false`, the Model still makes a UUID.
 - **Under `generateId: "serial"`,** each key is an integer the database counts, and each column that references one is an integer too.
-- **These Models have no validations or callbacks.** Better Auth’s writes go through them as records, so a value is stored as Arbor would store it.
-- **The Models are built again** each time Better Auth builds its adapter, so they follow its options.
+- **No validations or callbacks run** on Better Auth’s writes. Each value is stored as Arbor stores an attribute’s.
+- **Changing Better Auth’s options** changes the names it uses, once Better Auth starts again.
 
 ## Running without transactions
 
-Arbor has no interactive transactions, so Better Auth runs its flows without one, as it does on D1. Each write lands on its own. A flow that fails partway keeps the writes before the failure:
+Better Auth runs each flow’s writes one by one, since Arbor has no interactive transactions. A flow that fails partway keeps the writes before the failure:
 
-| Flow                                                       | Writes, in order                                | Left behind by a failure                   |
-| ---------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
-| Sign-up with email and password                            | the user, its account, its session              | a user who can’t sign in                   |
-| Sign-in with a new social account                          | the user, its account                           | a user with no account                     |
-| Linking a social account                                   | the account, then the user’s verified email     | a linked account, the email unverified     |
-| Resetting a password, with `revokeSessionsOnPasswordReset` | removing the user’s sessions, then the password | signed-out sessions, the old password kept |
-| Deleting a user                                            | its sessions, its accounts, then the user       | a user with no sessions or accounts        |
+| Flow                              | Writes, in order                                                                                                 | Left behind by a failure                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Sign-up with email and password   | the user, its account, its session                                                                               | a user who can’t sign in                                    |
+| Sign-in with a new social account | the user, its account                                                                                            | a user with no account                                      |
+| Linking a social account          | the account, then the user’s verified email                                                                      | a linked account, the email unverified                      |
+| Resetting a password              | spending the reset token, removing the user’s sessions (with `revokeSessionsOnPasswordReset`), then the password | a spent token, the old password kept; ask for another reset |
+| Deleting a user                   | its sessions, its accounts, then the user                                                                        | a user with no sessions or accounts                         |
 
 To recover from a half-finished sign-up, delete the user. Its sessions and accounts go with it through `ON DELETE CASCADE`, and the person can sign up again. A failed write reaches Better Auth unchanged, and it answers with its own error.
 
-- **Hooks run after each write.** Better Auth runs a hook queued for after the transaction right away. When the flow fails later, its hooks have run anyway, since the writes before the failure were kept.
+- **Hooks run when the flow ends, even when it fails.** A hook Better Auth queues for after a transaction runs once the flow’s writes are done. When the flow fails partway, its hooks still run, since the writes before the failure were kept, and an error in one is logged.
 - **Some features need a transaction.** SCIM and the SSO plugin’s `resolveUser` and `guardProviderMutation` don’t work, as Better Auth reports when you use them.
 
 ## Not built yet
