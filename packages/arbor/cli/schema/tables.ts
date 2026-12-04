@@ -21,8 +21,8 @@ export interface ReadTable<C extends ReadColumn> {
   columns: readonly C[];
   /** Its key column's type, as the database declares it, for the columns that reference it. */
   keyType?: string;
-  /** Its indexes, when the reader reads them: none otherwise. */
-  indexes?: readonly TableIndex[];
+  /** Its indexes, which the result carries beside the tables, out of the generated schema. */
+  indexes: readonly TableIndex[];
 }
 
 /** How an adapter reads its columns: each one converted, and what to say of a table without a key. */
@@ -134,6 +134,6 @@ export function generatedSchema<C extends ReadColumn>(
   }
   const { errors, notes, textDates } = found;
   if (errors.length > 0) return { ok: false, errors };
-  const indexes = Object.fromEntries(sorted.map((table) => [table.name, table.indexes ?? []]));
+  const indexes = Object.fromEntries(sorted.map((table) => [table.name, table.indexes]));
   return { ok: true, tables, indexes, notes, textDates };
 }
