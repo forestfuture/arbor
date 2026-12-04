@@ -1,7 +1,7 @@
-// Each published tarball holds exactly its files: the core with its entries, the `arbor`
-// command, the D1 and PostgreSQL adapters, its docs for agents, its config's JSON Schema and its
-// manifest. Run with `vp run check:package`, after
-// `vp run build` and `vp run docs:build` (as CI does): it packs what's built, skipping `prepack`.
+// Each published tarball holds exactly its files, and each entry loads only what it may: the
+// adapters no driver they don't name, the Better Auth entry no command code or Node API, and
+// llms-full.txt no relative link. Run with `vp run check:package`, after `vp run build` and
+// `vp run docs:build` (as CI does): it packs what's built, skipping `prepack`.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 
