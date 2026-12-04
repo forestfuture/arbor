@@ -2,24 +2,27 @@
 title: Use Better Auth
 description: "Store Better Auth’s users, sessions, and accounts in your Arbor database."
 seo:
-  description: "Use Better Auth with Arbor on D1, Postgres, SQLite, and MySQL: the arborAdapter from @forestfuture/arbor/better-auth, its tables, its Models, and its writes without a transaction."
+  description: "Use Better Auth with Arbor on D1, Postgres, SQLite, and MySQL: arborAdapter from @forestfuture/arbor/better-auth, your own Models, its tables, and its keys."
 ---
 
 ## At a glance
 
-| To                                      | Write                                                        |
-| --------------------------------------- | ------------------------------------------------------------ |
-| store Better Auth’s data through Arbor  | `betterAuth({ database: arborAdapter() })`                   |
-| answer Better Auth’s routes in a Worker | `withDatabase(connect(env.DB), () => auth.handler(request))` |
-| send every query through one database   | `arborAdapter({ database: connect(env.DB) })`                |
-| rename a table or a column              | Better Auth’s `modelName` and `fields`, under Arbor’s names  |
-| make Better Auth’s tables               | a migration with the SQL below, applied with `arbor migrate` |
+| To                                       | Write                                                        |
+| ---------------------------------------- | ------------------------------------------------------------ |
+| store Better Auth’s data through Arbor   | `betterAuth({ database: arborAdapter() })`                   |
+| store Better Auth’s users through `User` | `arborAdapter({ models: { user: User } })`                   |
+| answer Better Auth’s routes in a Worker  | `withDatabase(connect(env.DB), () => auth.handler(request))` |
+| send every query through one database    | `arborAdapter({ database: connect(env.DB) })`                |
+| rename a table or a column               | Better Auth’s `modelName` and `fields`, under Arbor’s names  |
+| make Better Auth’s tables                | a migration with the SQL below, applied with `arbor migrate` |
+| tell a person why sign-up failed         | a validation on your Model, answered with a 422              |
 
 `arborAdapter` takes:
 
-| Option     | Type       | Default                                                 |
-| ---------- | ---------- | ------------------------------------------------------- |
-| `database` | `Database` | each query’s own database: the request’s `withDatabase` |
+| Option     | Type                                    | Default                                                 |
+| ---------- | --------------------------------------- | ------------------------------------------------------- |
+| `models`   | your Models, by Better Auth’s model key | a Model the adapter builds for each table               |
+| `database` | `Database`                              | each query’s own database: the request’s `withDatabase` |
 
 ## Setting up
 
@@ -47,6 +50,55 @@ To send every query through one database without `withDatabase`, pass it as `dat
 
 <include>/_excerpts/pages/better-auth/examples/database.mdx</include>
 
+## Using your own Models
+
+Pass your Models to `arborAdapter` by Better Auth’s model key, and Better Auth’s writes go through them:
+
+<CodeGroup>
+
+<include meta="auth.ts">/_excerpts/pages/better-auth/examples/models.ts</include>
+
+<include meta="user.ts">/_excerpts/pages/better-auth/src/models/user.ts</include>
+
+</CodeGroup>
+
+Sign-up then runs your `User`’s validations, normalizations, and callbacks, and its default scope keeps a user it leaves out from signing in.
+
+- **Map only the tables you need.** A plugin’s table goes in the same map, under its key (`twoFactor: TwoFactor`). A key Better Auth doesn’t have throws and lists the keys it has, so a typo such as `users` fails at once.
+- **Your Model’s table and columns hold the data.** Better Auth’s `fields` renames name its attributes, so `fields: { email: "emailAddress" }` reads and writes `User.emailAddress`. Its `modelName` doesn’t move a mapped table.
+- **Bulk writes skip callbacks.** Better Auth spends tokens and counts requests with `updateMany` and `deleteMany`, which run as one statement each.
+
+Each Model is checked when it’s first used. It needs an attribute for each of Better Auth’s fields, of a type that holds it, and one `InvalidModel` names everything missing or mismatched:
+
+| Better Auth’s type             | Your attribute’s type           |
+| ------------------------------ | ------------------------------- |
+| `string`, a list of strings    | `string`                        |
+| `number`                       | `integer`, `real`, or `decimal` |
+| `boolean`                      | `boolean`                       |
+| `date`                         | `datetime`                      |
+| `json`, `string[]`, `number[]` | `json`                          |
+| a reference to a table’s key   | the key’s type, below           |
+
+## Serving tables without a Model
+
+Each table you leave out of `models` is served by a Model the adapter builds from Better Auth’s schema, named by Arbor’s conventions:
+
+| Better Auth’s                                 | Is stored in                     |
+| --------------------------------------------- | -------------------------------- |
+| model `user`, plugin model `twoFactor`        | the table `users`, `two_factors` |
+| field `emailVerified`                         | the column `email_verified`      |
+| `modelName: "members"`                        | the table `members`              |
+| `fields: { email: "emailAddress" }`           | the column `email_address`       |
+| a field named like a record’s method (`save`) | the column of its name (`save`)  |
+
+The renames in Better Auth’s options are names, not columns. Arbor writes them as it writes any attribute:
+
+<include>/_excerpts/pages/better-auth/examples/renamed.mdx</include>
+
+- **It’s built on your base class** when every Model in `models` extends the one holding your generated schema, such as `ApplicationRecord`. Then it uses your database, your shared callbacks, and your `generateId`. Otherwise it extends `Model`, and needs `database` or `withDatabase`.
+- **It has no validations or callbacks of its own.** Each value is stored as Arbor stores an attribute’s.
+- **Changing Better Auth’s options** changes the names it uses, once Better Auth starts again.
+
 ## Making the tables
 
 Create Better Auth’s tables with a migration of your own, applied with `arbor migrate`. For email and password sign-in, it’s this:
@@ -63,26 +115,41 @@ Create Better Auth’s tables with a migration of your own, applied with `arbor 
 - **A plugin’s tables** follow the same names. A `twoFactor` table is `two_factors`, and its `backupCodes` field is `backup_codes`.
 - **Run `arbor schema` afterwards** to see the tables in your generated schema.
 
-## Serving tables without a Model
+## Making keys
 
-Each of Better Auth’s tables is named by Arbor’s conventions:
+Each key is made by the `generateId` of its table’s Model, a UUID by default. Override it on your base class, and one function makes every key, Better Auth’s included.
 
-| Better Auth’s                                 | Is stored in                     |
-| --------------------------------------------- | -------------------------------- |
-| model `user`, plugin model `twoFactor`        | the table `users`, `two_factors` |
-| field `emailVerified`                         | the column `email_verified`      |
-| `modelName: "members"`                        | the table `members`              |
-| `fields: { email: "emailAddress" }`           | the column `email_address`       |
-| a field named like a record’s method (`save`) | the column of its name (`save`)  |
+- **Better Auth’s own `advanced.database.generateId`** wins when it’s `"uuid"` or a function. With `false`, Better Auth gives no key, and the Model’s `generateId` makes one.
+- **Keys Better Auth makes itself,** such as a verification’s, are kept as they are.
+- **Your Model’s key is `id`, a `string`,** since Better Auth’s keys aren’t UUIDs. Under `generateId: "uuid"` it may be a `uuid`. Under `"serial"` it’s an integer the database counts, and so is each column that references one.
 
-The renames in Better Auth’s options are names, not columns. Arbor writes them as it writes any attribute:
+## Handling refused writes
 
-<include>/_excerpts/pages/better-auth/examples/renamed.mdx</include>
+A validation your Model fails reaches the person as a 422 with its messages:
 
-- **Each key is a UUID** that the Model’s `generateId` makes. Better Auth’s own `advanced.database.generateId` wins when it’s `"uuid"` or a function. With `false`, the Model still makes a UUID.
-- **Under `generateId: "serial"`,** each key is an integer the database counts, and each column that references one is an integer too.
-- **No validations or callbacks run** on Better Auth’s writes. Each value is stored as Arbor stores an attribute’s.
-- **Changing Better Auth’s options** changes the names it uses, once Better Auth starts again.
+```ts
+// src/models/user.ts
+import { ApplicationRecord } from "./application-record";
+
+export class User extends ApplicationRecord {
+  static {
+    this.validates("name", { length: { minimum: 3 } });
+  }
+}
+```
+
+Signing up as “Al” is answered with this body:
+
+```json
+{ "code": "VALIDATION_ERROR", "message": "Name is too short (minimum is 3 characters)" }
+```
+
+- **A callback’s `abort()`** reaches Better Auth as it is. Better Auth logs it, and answers sign-up with “Failed to create user” and other routes with a 500. To tell the person why, add a validation, or throw Better Auth’s `APIError` from the callback.
+- **A database constraint,** such as a duplicate key, reaches Better Auth as it is, so it can recognize a duplicate it expects.
+
+:::warning[Leave uniqueness to the database here]
+Better Auth makes a verification’s key and a device authorization’s codes knowing that a duplicate insert fails, and reads the database’s refusal. A `uniqueness` validation on one of them turns that refusal into a 422 Better Auth doesn’t recognize.
+:::
 
 ## Running without transactions
 
@@ -105,7 +172,6 @@ To recover from a half-finished sign-up, delete the user. Its sessions and accou
 
 These features aren’t in the adapter yet:
 
-- **Your own Models** ([#748](https://github.com/forestfuture/arbor/issues/748)): `arborAdapter({ models: { user: User } })`, so your validations and callbacks run on sign-up.
 - **`npx auth generate`** ([#749](https://github.com/forestfuture/arbor/issues/749)): a migration holding only the tables and columns you don’t have yet.
 - **Joins** ([#750](https://github.com/forestfuture/arbor/issues/750)): one query per joined table, in place of Better Auth’s fallback.
 - **Bun, and Workers without a `database`** ([#751](https://github.com/forestfuture/arbor/issues/751)): tested on each runtime.

@@ -3,6 +3,7 @@ import { arborAdapter } from "@forestfuture/arbor/better-auth";
 import { connect } from "@forestfuture/arbor/d1";
 import { betterAuth } from "better-auth";
 import { auth } from "./src/auth";
+import { User } from "./src/models/user";
 
 // #region worker
 // src/worker.ts: Better Auth answers its own routes, its queries going through the request's database.
@@ -33,3 +34,11 @@ export const renamed = betterAuth({
   user: { modelName: "members", fields: { email: "emailAddress" } },
 });
 // #endregion renamed
+
+// #region models
+// src/auth.ts: Better Auth's users through your User Model, and its other tables through Models the adapter builds.
+export const mapped = betterAuth({
+  database: arborAdapter({ models: { user: User } }),
+  emailAndPassword: { enabled: true },
+});
+// #endregion models

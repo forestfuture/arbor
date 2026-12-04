@@ -29,7 +29,7 @@ A **Model** whose attributes are declared in its class, with `Model.define({...}
 _Avoid_: Manual model, defined model
 
 **Runtime Model**:
-A **Hand-declared Model** the `/better-auth` entry builds with `Model.define` from Better Auth's schema, for a table of Better Auth's the app maps no **Model** to. Its **Model name** comes from Better Auth's model key (`twoFactor` → `TwoFactor`, table `two_factors`), and it has no validations or callbacks of its own.
+A **Hand-declared Model** the `/better-auth` entry builds with `define` from Better Auth's schema, for a table of Better Auth's the app maps no **Model** to. It's built on the app's base class when every mapped **Model** shares it, else on `Model`. Its **Model name** comes from Better Auth's model key (`twoFactor` → `TwoFactor`, table `two_factors`), and it has no validations or callbacks of its own.
 _Avoid_: Dynamic model, auth model
 
 **Generated schema**:

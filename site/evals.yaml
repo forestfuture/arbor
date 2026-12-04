@@ -509,3 +509,16 @@ questions:
       - "a failed sign-up can leave a user with no account; delete the user, and its sessions and accounts go with it"
       - "SCIM and SSO's resolveUser and guardProviderMutation don't work"
     routes: /better-auth
+  - id: better-auth-own-models
+    question: "How do I make Better Auth run my User model's validations when someone signs up with Arbor?"
+    expected:
+      - "pass the Model by Better Auth's model key: arborAdapter({ models: { user: User } })"
+      - "the Model needs an attribute for each of Better Auth's fields, and a string key named id; it's checked on first use"
+      - "a failed validation answers sign-up with a 422 whose message is the validation's"
+    routes: /better-auth
+  - id: better-auth-uniqueness
+    question: "Should I add a uniqueness validation to the Model I map to Better Auth's verification table?"
+    expected:
+      - "no: Better Auth relies on the duplicate insert failing, and reads the database's refusal"
+      - "a uniqueness validation would turn the refusal into a 422 Better Auth doesn't recognize"
+    routes: /better-auth
