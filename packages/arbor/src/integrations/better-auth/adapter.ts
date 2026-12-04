@@ -2,6 +2,7 @@
 import type { AnyDatabase } from "@forestfuture/arbor/adapter";
 import type { BetterAuthOptions } from "better-auth";
 import { createAdapterFactory } from "better-auth/adapters";
+import { checkedOnFirstUse } from "./checks.ts";
 import { operations } from "./operations.ts";
 import { servedTables, type ModelClass, type ServedTables } from "./tables.ts";
 
@@ -41,7 +42,7 @@ export function arborAdapter({ models = {}, database }: ArborAdapterOptions = {}
         customIdGenerator: ({ model }) => tables!(model).model.generateId("id"),
       },
       adapter: ({ schema, options: current, getFieldName, getDefaultModelName }) => {
-        tables = servedTables(schema, current, models);
+        tables = checkedOnFirstUse(servedTables(schema, current, models), schema, current, models);
         return operations(tables, database, {
           fieldName: (model, field) => getFieldName({ model, field }),
           modelKey: getDefaultModelName,

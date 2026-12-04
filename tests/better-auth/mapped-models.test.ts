@@ -1,7 +1,7 @@
 // The /better-auth entry's mapped Models: the app's own Models serving Better Auth's tables, with their names, scopes, validations and callbacks, and the check each gets on first use.
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { afterAll, describe, expect, test } from "vite-plus/test";
-import { Model } from "@forestfuture/arbor";
+import { InvalidModel, Model } from "@forestfuture/arbor";
 import { arborAdapter } from "@forestfuture/arbor/better-auth";
 import { d1 } from "@forestfuture/arbor/d1";
 import { openBetterAuthDatabase } from "../support/better-auth.ts";
@@ -202,3 +202,91 @@ function betterAuthOn(models: Record<string, typeof Model>, options: BetterAuthO
     logger: { disabled: true },
   });
 }
+
+describe("the first-use check", () => {
+  test("names the table and every field its Model has no attribute of a fitting type for", async () => {
+    class Thin extends Model.define({
+      id: { type: "string", null: false, generateId: true },
+      name: "integer",
+      email: "string",
+      createdAt: "datetime",
+      updatedAt: "json",
+    }) {
+      static override table = "users";
+    }
+    await database.runMigrations({});
+    const adapter = arborAdapter({ models: { user: Thin }, database: db })({});
+
+    await expect(adapter.count({ model: "user" })).rejects.toThrow(
+      new InvalidModel(
+        "Thin can't serve Better Auth's user table: name is integer, not string; " +
+          "no attribute emailVerified (boolean); no attribute image (string); " +
+          "updatedAt is json, not datetime",
+      ),
+    );
+  });
+
+  test("names a primary key that isn't id, or can't hold Better Auth's keys", async () => {
+    class Numbered extends Model.define({
+      id: { type: "integer" },
+      name: "string",
+      email: "string",
+      emailVerified: "boolean",
+      image: "string",
+      createdAt: "datetime",
+      updatedAt: "datetime",
+    }) {
+      static override table = "users";
+    }
+    class Coded extends Model.define({
+      code: { type: "string", null: false, generateId: true },
+      name: "string",
+      email: "string",
+      emailVerified: "boolean",
+      image: "string",
+      createdAt: "datetime",
+      updatedAt: "datetime",
+    }) {
+      static override table = "users";
+      static override primaryKey = "code";
+    }
+    await database.runMigrations({});
+    const count = (models: Record<string, typeof Model>) =>
+      arborAdapter({ models, database: db })({}).count({ model: "user" });
+
+    await expect(count({ user: Numbered })).rejects.toThrow(
+      new InvalidModel(
+        "Numbered can't serve Better Auth's user table: its key, id, is integer, not string",
+      ),
+    );
+    await expect(count({ user: Coded })).rejects.toThrow(
+      new InvalidModel("Coded can't serve Better Auth's user table: its key is code, not id"),
+    );
+  });
+
+  test("takes the key types Better Auth's generateId asks for", async () => {
+    class Unique extends Model.define({
+      id: { type: "uuid", null: false, generateId: true },
+      name: "string",
+      email: "string",
+      emailVerified: "boolean",
+      image: "string",
+      createdAt: "datetime",
+      updatedAt: "datetime",
+    }) {
+      static override table = "users";
+    }
+    const uuids = { advanced: { database: { generateId: "uuid" } } } satisfies BetterAuthOptions;
+    const serial = { advanced: { database: { generateId: "serial" } } } satisfies BetterAuthOptions;
+    await database.runMigrations(uuids);
+    const counting = (models: Record<string, typeof Model>, options: BetterAuthOptions) =>
+      arborAdapter({ models, database: db })(options).count({ model: "user" });
+
+    await expect(counting({ user: Unique }, uuids)).resolves.toBe(0);
+    await expect(counting({ user: Unique }, serial)).rejects.toThrow(
+      new InvalidModel(
+        "Unique can't serve Better Auth's user table: its key, id, is uuid, not integer",
+      ),
+    );
+  });
+});
