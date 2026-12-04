@@ -14,7 +14,7 @@ seo:
 | answer Better Auth’s routes in a Worker    | `withDatabase(connect(env.DB), () => auth.handler(request))` |
 | send every query through one database      | `arborAdapter({ database: connect(env.DB) })`                |
 | rename a table or a column without a Model | Better Auth’s `modelName` and `fields`, under Arbor’s names  |
-| make Better Auth’s tables                  | a migration with the SQL below, applied with `arbor migrate` |
+| make Better Auth’s tables                  | `npx auth generate`, then `arbor migrate`                    |
 | tell a person why sign-up failed           | a validation on your Model, answered with a 422              |
 
 `arborAdapter` takes:
@@ -103,9 +103,9 @@ The renames in Better Auth’s options are names, not columns. Arbor writes them
 - **It has no validations or callbacks of its own.** Each value is stored as Arbor stores an attribute’s.
 - **Changing Better Auth’s options** changes the names it uses, once Better Auth starts again.
 
-## Making the tables
+## Generating the migration
 
-Create Better Auth’s tables with a migration of your own, applied with `arbor migrate`. For email and password sign-in, it’s this:
+Run `npx auth generate` to write Better Auth’s tables to a migration, then apply it with `arbor migrate`. For email and password sign-in, it writes this:
 
 <CodeGroup>
 
@@ -115,9 +115,36 @@ Create Better Auth’s tables with a migration of your own, applied with `arbor 
 
 </CodeGroup>
 
+- **It writes only what your database lacks.** Missing tables, columns, and indexes go in a new `<timestamp>_better_auth.sql` in your migrations folder. Nothing there is dropped or changed, and with nothing missing, nothing is written.
+- **It compares with your local database,** the one `arbor migrate` migrates, so apply your own migrations first. That’s the database your base class’s schema names, or else the first in `arbor.jsonc`.
 - **On MySQL and MariaDB,** a key is `VARCHAR(64) COLLATE utf8mb4_bin`, and so is each column that references one. Better Auth’s other strings are `COLLATE utf8mb4_bin` too, so a token matches only itself. A string with no index is `TEXT`, so a long OAuth token fits, and an indexed one is `VARCHAR(255)`.
-- **A plugin’s tables** follow the same names. A `twoFactor` table is `two_factors`, and its `backupCodes` field is `backup_codes`.
-- **Run `arbor schema` afterwards** to see the tables in your generated schema.
+
+## Adding a plugin later
+
+Add the plugin to Better Auth’s options, then generate and apply the migration again:
+
+```sh
+npx auth generate
+npx arbor migrate
+```
+
+- **The new migration holds** the plugin’s tables and the columns it adds to yours. A `twoFactor` table is `two_factors`, and its `backupCodes` field is `backup_codes`.
+- **A required column added to a table you have** gets its `defaultValue` in your existing rows, when that’s a string, number, or boolean (`NOT NULL DEFAULT false`).
+- **Anything it can’t do as Better Auth asks** gets a note, as [Reading the notes](#reading-the-notes) shows.
+
+## Reading the notes
+
+`npx auth generate` prints a note for each column it couldn’t make as Better Auth asks, before it tells you to run `arbor migrate`:
+
+```text
+Note: users.nickname can be null, since rows already in users have no value for it, though Better Auth requires one
+Note: users.age is string, where Better Auth needs integer, real or decimal; change it in a migration of your own
+Run `arbor migrate`
+```
+
+- **A required column without a `defaultValue`** can be null, since your existing rows have no value for it. Fill them in, then make it `NOT NULL` in a migration of your own.
+- **A column whose type doesn’t fit** is left as it is. Change its type in a migration of your own.
+- **A table’s key** is checked too. Its type must hold Better Auth’s IDs, as [Making keys](#making-keys) says.
 
 ## Making keys
 
@@ -189,6 +216,5 @@ To recover from a half-finished sign-up, delete the user. Its sessions and accou
 
 These features aren’t in the adapter yet:
 
-- **`npx auth generate`** ([#749](https://github.com/forestfuture/arbor/issues/749)): a migration holding only the tables and columns you don’t have yet.
 - **Joins** ([#750](https://github.com/forestfuture/arbor/issues/750)): one query per joined table, in place of Better Auth’s fallback.
 - **Bun, and Workers without a `database`** ([#751](https://github.com/forestfuture/arbor/issues/751)): tested on each runtime.
