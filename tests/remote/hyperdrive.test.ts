@@ -41,7 +41,7 @@ async function dropStale(pool: Pool): Promise<void> {
 
 const account = process.env["CLOUDFLARE_ACCOUNT_ID"];
 
-/** Workers of runs killed before they deleted theirs, older than an hour: `pg-record-smoke-<tag>`. */
+/** Workers of runs killed before they deleted theirs, older than an hour: `arbor-pg-smoke-<tag>`. */
 async function deleteStaleWorkers(): Promise<void> {
   const response = await fetch(
     `https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts`,
@@ -50,7 +50,7 @@ async function deleteStaleWorkers(): Promise<void> {
   const { result } = (await response.json()) as { result: { id: string; created_on: string }[] };
   const before = Date.now() - 60 * 60 * 1000;
   for (const { id, created_on: created } of result) {
-    if (!id.startsWith("pg-record-smoke-") || Date.parse(created) >= before) continue;
+    if (!id.startsWith("arbor-pg-smoke-") || Date.parse(created) >= before) continue;
     execFileSync(wrangler, ["delete", "--name", id, "--force"], { stdio: "ignore" });
   }
 }
@@ -61,8 +61,8 @@ describe.runIf(configured)(
   () => {
     const tag = Math.random().toString(36).slice(2, 6);
     const prefix = `smoke_${Date.now().toString(36)}_${tag}_`;
-    const name = `pg-record-smoke-${tag}`;
-    const directory = mkdtempSync(join(tmpdir(), "pg-record-smoke-"));
+    const name = `arbor-pg-smoke-${tag}`;
+    const directory = mkdtempSync(join(tmpdir(), "arbor-pg-smoke-"));
     // The Worker is public while the run lasts: it answers only requests with this run's token.
     const token = randomUUID();
     let pool: Pool;

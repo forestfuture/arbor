@@ -72,7 +72,7 @@ describe.skipIf(!configured)("the console on a remote D1", () => {
     const remote = await remoteDatabase();
     try {
       const cwd = project(`${remote.prefix}users`, {
-        database_name: "d1-record-smoke",
+        database_name: "arbor-smoke",
         database_id: smokeId,
       });
 
@@ -82,7 +82,7 @@ describe.skipIf(!configured)("the console on a remote D1", () => {
         "(await User.find(1)).email",
       );
 
-      expect(printed[0]).toMatch(/^Remote database DB \(d1-record-smoke, id /);
+      expect(printed[0]).toMatch(/^Remote database DB \(arbor-smoke, id /);
       expect(results[1]).toBe("#=> 'console@example.com'");
       expect(code).toBe(0);
     } finally {
@@ -95,7 +95,7 @@ describe.skipIf(!configured)("the console on a remote D1", () => {
     try {
       // The database_id is one that doesn't exist: only the preview id can have been opened.
       const cwd = project(`${remote.prefix}users`, {
-        database_name: "d1-record-smoke",
+        database_name: "arbor-smoke",
         database_id: "00000000-0000-4000-8000-000000000000",
         preview_database_id: smokeId,
       });
@@ -115,7 +115,7 @@ describe.skipIf(!configured)("the console on a remote D1", () => {
     const remote = await remoteDatabase();
     try {
       const cwd = project(`${remote.prefix}users`, {
-        database_name: "d1-record-smoke",
+        database_name: "arbor-smoke",
         database_id: smokeId,
       });
       const config = join(cwd, "wrangler.jsonc");
@@ -123,7 +123,7 @@ describe.skipIf(!configured)("the console on a remote D1", () => {
         config,
         JSON.stringify({
           account_id: process.env["CLOUDFLARE_ACCOUNT_ID"],
-          d1_databases: [{ binding: "DB", database_name: "d1-record-smoke", database_id: smokeId }],
+          d1_databases: [{ binding: "DB", database_name: "arbor-smoke", database_id: smokeId }],
         }),
       );
 
@@ -140,7 +140,7 @@ describe.skipIf(!configured)("the console on a remote D1", () => {
     const token = process.env["CLOUDFLARE_API_TOKEN"];
     process.env["CLOUDFLARE_API_TOKEN"] = "not-a-token";
     try {
-      const cwd = project("users", { database_name: "d1-record-smoke", database_id: smokeId });
+      const cwd = project("users", { database_name: "arbor-smoke", database_id: smokeId });
       const printed: string[] = [];
 
       const code = await runConsole(
