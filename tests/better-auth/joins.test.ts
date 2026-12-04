@@ -88,6 +88,24 @@ describe("a one-to-one join", () => {
   });
 });
 
+describe("a joined Model's default scope", () => {
+  test("joins a row it hides as null", async () => {
+    await usersWithSessions("jane", "sam");
+    await db.model(KeptUser).where({ name: "sam" }).updateAll({ deletedAt: new Date() });
+
+    const sessions = await adapter.findMany<{ token: string; user: { name: string } | null }>({
+      model: "session",
+      sortBy: { field: "token", direction: "asc" },
+      join: { user: true },
+    });
+
+    expect(sessions.map(({ token, user }) => [token, user?.name ?? null])).toEqual([
+      ["jane-token", "jane"],
+      ["sam-token", null],
+    ]);
+  });
+});
+
 describe("a one-to-many join", () => {
   test("on a list is left to Better Auth: one query, then one for each row", async () => {
     await usersWithSessions("jane", "sam", "kim");
