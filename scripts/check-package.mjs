@@ -78,16 +78,25 @@ for (const [file, text] of Object.entries(built)) {
   if (/better_sqlite3\.node/.test(text)) fail(`${file} bundles better-sqlite3`);
   if (/class PoolConnection extends/.test(text)) fail(`${file} bundles mysql2`);
 }
-/** The packages a file imports by name, with those of every chunk it imports, and theirs. */
-function packagesOf(file, seen = new Set()) {
-  if (seen.has(file)) return new Set();
-  seen.add(file);
+/** What a built file imports, by the names it writes: `./chunk.mjs` or a package. */
+function importsOf(file) {
   const statements =
     /^(?:import|export)\b[^;"]*?(?:\bfrom\s*)?"([^"]+)"|\bimport\(\s*"([^"]+)"\s*\)/gm;
-  const names = [...built[file].matchAll(statements)].map(([, from, loaded]) => from ?? loaded);
-  const chunks = names.filter((name) => name.startsWith("./")).map((name) => name.slice(2));
-  const packages = names.filter((name) => !name.startsWith("."));
-  return new Set([...packages, ...chunks.flatMap((chunk) => [...packagesOf(chunk, seen)])]);
+  return [...built[file].matchAll(statements)].map(([, from, loaded]) => from ?? loaded);
+}
+/** The chunks a file loads, itself included, with those they load. */
+function chunksOf(file, seen = new Set()) {
+  if (seen.has(file)) return seen;
+  seen.add(file);
+  for (const name of importsOf(file)) {
+    if (name.startsWith("./")) chunksOf(name.slice(2), seen);
+  }
+  return seen;
+}
+/** The packages a file imports by name, with those of every chunk it loads. */
+function packagesOf(file) {
+  const names = [...chunksOf(file)].flatMap(importsOf);
+  return new Set(names.filter((name) => !name.startsWith(".")));
 }
 const outside = (file) => [...packagesOf(file)].filter((name) => name !== "cloudflare:workers");
 if (outside("d1.mjs").length > 0) fail(`dist/d1.mjs reaches ${outside("d1.mjs").join(", ")}`);
@@ -105,12 +114,6 @@ if (outside("postgresql.mjs").join() !== "pg") {
 // The Better Auth entry runs on Workers, Node and Bun (#751): it loads Better Auth and the core's
 // chunks, never a Node API or the command's code, which createSchema imports only when it runs, by
 // a name a bundler doesn't follow.
-/** The chunks a file loads, itself included, with those they load. */
-function chunksOf(file) {
-  const seen = new Set();
-  packagesOf(file, seen);
-  return seen;
-}
 const core = new Set([...chunksOf("index.mjs"), ...chunksOf("adapter.mjs")]);
 const beyondCore = [...chunksOf("better-auth.mjs")].filter(
   (chunk) => chunk !== "better-auth.mjs" && !core.has(chunk),
