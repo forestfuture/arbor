@@ -58,9 +58,15 @@ const schema = {
   tables: { users: { attributes: users, primaryKey: "id" } },
 } as const;
 
-/** The app's base class, holding its generated schema, and making every key. */
+/** The app's base class, holding its generated schema, making every key, and noting each Model it creates a record of. */
 abstract class ApplicationRecord extends Model {
   static override schema = schema;
+  static created: string[] = [];
+  static {
+    this.afterCreate((record) => {
+      ApplicationRecord.created.push((record.constructor as typeof Model).modelName);
+    });
+  }
   static override generateId(): string {
     return `app-${crypto.randomUUID()}`;
   }
@@ -82,6 +88,15 @@ describe("a runtime Model beside mapped ones", () => {
     const created = await adapter.create({ model: "verification", data: verification });
 
     expect(created.id).toMatch(/^app-/);
+  });
+
+  test("runs the base class's callbacks", async () => {
+    await database.runMigrations({});
+    const adapter = arborAdapter({ models: { user: Member }, database: db })({});
+
+    await adapter.create({ model: "verification", data: verification });
+
+    expect(ApplicationRecord.created).toContain("Verification");
   });
 
   test("extends Model when the mapped Models are on different bases", async () => {
