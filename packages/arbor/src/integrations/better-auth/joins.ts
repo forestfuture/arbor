@@ -4,15 +4,15 @@ import type { JoinConfig, ModelTarget } from "better-auth/adapters";
 /** A row, keyed by the names Better Auth reads its values by. */
 export type Row = Record<string, unknown>;
 
+/** A value a join matches on: a key, or a field that references one. */
+type Key = string | number | bigint;
+
 /** The rows of a joined table whose `field` holds one of `values`, through its Model's default scope. */
 export type JoinedRows = (
   target: ModelTarget,
   field: string,
-  values: readonly unknown[],
+  values: readonly Key[],
 ) => Promise<Row[]>;
-
-/** A value a join matches on: a key, or a field that references one. */
-type Key = string | number | bigint;
 
 /** Whether a row's value can be matched on: a key's, not null or undefined. */
 function isKey(value: unknown): value is Key {
