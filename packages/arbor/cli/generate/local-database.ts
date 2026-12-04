@@ -17,6 +17,7 @@ import {
   type DatabaseSnapshot,
   type ProjectSnapshot,
 } from "../project/snapshot.ts";
+import { pendingRefusal } from "../schema/applied.ts";
 import { keyTypesOf } from "../schema/tables.ts";
 import { migrationFileName } from "./migration-file.ts";
 
@@ -101,5 +102,5 @@ export async function localDatabase(
   }
   const result = await db.target.adapter.readSchema(cwd, chosenOf(db));
   if (!result.ok) return result.errors.join("\n");
-  return localOf(project, db, result);
+  return pendingRefusal(db, result.applied) ?? localOf(project, db, result);
 }
