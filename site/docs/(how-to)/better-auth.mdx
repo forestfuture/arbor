@@ -7,15 +7,15 @@ seo:
 
 ## At a glance
 
-| To                                          | Write                                                        |
-| ------------------------------------------- | ------------------------------------------------------------ |
-| store Better Auth’s data through Arbor      | `betterAuth({ database: arborAdapter() })`                   |
-| store Better Auth’s users through `User`    | `arborAdapter({ models: { user: User } })`                   |
-| answer Better Auth’s routes in a Worker     | `withDatabase(connect(env.DB), () => auth.handler(request))` |
-| send every query through one database       | `arborAdapter({ database: connect(env.DB) })`                |
-| rename a table without a Model, or a column | Better Auth’s `modelName` and `fields`, under Arbor’s names  |
-| make Better Auth’s tables                   | a migration with the SQL below, applied with `arbor migrate` |
-| tell a person why sign-up failed            | a validation on your Model, answered with a 422              |
+| To                                         | Write                                                        |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| store Better Auth’s data through Arbor     | `betterAuth({ database: arborAdapter() })`                   |
+| store Better Auth’s users through `User`   | `arborAdapter({ models: { user: User } })`                   |
+| answer Better Auth’s routes in a Worker    | `withDatabase(connect(env.DB), () => auth.handler(request))` |
+| send every query through one database      | `arborAdapter({ database: connect(env.DB) })`                |
+| rename a table or a column without a Model | Better Auth’s `modelName` and `fields`, under Arbor’s names  |
+| make Better Auth’s tables                  | a migration with the SQL below, applied with `arbor migrate` |
+| tell a person why sign-up failed           | a validation on your Model, answered with a 422              |
 
 `arborAdapter` takes:
 
@@ -69,7 +69,7 @@ Pass your Models to `arborAdapter` by Better Auth’s model key, and Better Auth
 
 ## Checking your Models
 
-Each Model in `models` is checked when it’s first used, for an attribute of one of these types for each of Better Auth’s fields:
+Each Model in `models` is checked when it’s first used. It needs a key named `id` of a type from [Making keys](#making-keys), and an attribute of one of these types for each of Better Auth’s fields:
 
 | Better Auth’s type                       | Your attribute’s type                             |
 | ---------------------------------------- | ------------------------------------------------- |
@@ -99,7 +99,7 @@ The renames in Better Auth’s options are names, not columns. Arbor writes them
 
 <include>/_excerpts/pages/better-auth/examples/renamed.mdx</include>
 
-- **It’s built on your base class** when every Model in `models` extends the one holding your generated schema, such as `ApplicationRecord`. Then it uses your database, your shared callbacks, and your `generateId`. Otherwise it extends `Model`, and needs `database` or `withDatabase`.
+- **It’s built on your base class** when you map at least one Model and every one extends the class holding your generated schema, such as `ApplicationRecord`. Then it uses your database, your shared callbacks, and your `generateId`. Otherwise it extends `Model`, and needs `database` or `withDatabase`.
 - **It has no validations or callbacks of its own.** Each value is stored as Arbor stores an attribute’s.
 - **Changing Better Auth’s options** changes the names it uses, once Better Auth starts again.
 
@@ -135,8 +135,7 @@ export abstract class ApplicationRecord extends Model {
 }
 ```
 
-- **A table without a Model** uses your base class’s `generateId` when every Model in `models` extends that class. Otherwise its keys are UUIDs.
-
+- **A table without a Model** uses your base class’s `generateId` when you map at least one Model and every one extends that class. Otherwise its keys are UUIDs.
 - **Better Auth’s own `advanced.database.generateId`** wins when it’s `"uuid"` or a function. With `false`, Better Auth gives no key, and the Model’s `generateId` makes one.
 - **Keys Better Auth makes itself,** such as a verification’s, are kept as they are.
 - **Your Model’s key is a `string` attribute named `id`.** Better Auth’s own keys aren’t UUIDs. Under `generateId: "uuid"` it may be a `uuid`. Under `"serial"` it’s an integer the database counts, and so is each column that references one.
