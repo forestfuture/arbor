@@ -93,6 +93,30 @@ describe("createSchema's refusals", () => {
     );
   });
 
+  test("refuses a database that hasn't been migrated, as arbor schema does", async () => {
+    const cwd = project({
+      "arbor.jsonc": d1Config("DB"),
+      "wrangler.jsonc": JSON.stringify({ d1_databases: [{ binding: "DB" }] }),
+      "migrations/0001_create_posts.sql": "CREATE TABLE posts (id INTEGER PRIMARY KEY);",
+    });
+
+    await expect(generate(cwd)).rejects.toThrow(
+      "DB has no local database in .wrangler/state: run `arbor migrate` first",
+    );
+  });
+
+  test("refuses while migrations are pending, as arbor schema does", async () => {
+    const cwd = await migratedProject();
+    writeFileSync(
+      join(cwd, "migrations/0001_create_posts.sql"),
+      "CREATE TABLE posts (id INTEGER PRIMARY KEY);",
+    );
+
+    await expect(generate(cwd)).rejects.toThrow(
+      "DB has pending migrations: 0001_create_posts.sql. Run `arbor migrate` first",
+    );
+  });
+
   test("with an adapter arbor can't load, it refuses as arbor does", async () => {
     const cwd = project({
       "arbor.jsonc": JSON.stringify({ databases: { DB: { adapter: "oracle" } } }),
