@@ -93,10 +93,11 @@ describe("a runtime Model beside mapped ones", () => {
   test("runs the base class's callbacks", async () => {
     await database.runMigrations({});
     const adapter = arborAdapter({ models: { user: Member }, database: db })({});
+    ApplicationRecord.created = [];
 
     await adapter.create({ model: "verification", data: verification });
 
-    expect(ApplicationRecord.created).toContain("Verification");
+    expect(ApplicationRecord.created).toEqual(["Verification"]);
   });
 
   test("extends Model when the mapped Models are on different bases", async () => {
