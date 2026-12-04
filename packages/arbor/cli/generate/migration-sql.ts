@@ -1,7 +1,7 @@
 // A generated migration's SQL, from what its name says to do and its columns, in a dialect each adapter's plugin supplies.
 import type { MigrationChange, MigrationResult } from "../adapter.ts";
 import type { ColumnArg } from "./columns.ts";
-import { indexName, migrationPlan } from "./migration-plan.ts";
+import { indexName, migrationPlan, type MigrationPlan } from "./migration-plan.ts";
 
 /** What a migration's SQL takes from its database: its names, types and keys, and what it can't do. */
 export interface MigrationDialect {
@@ -218,6 +218,15 @@ function addColumns(table: string, change: MigrationChange, writing: Writing): S
   return { ok: true, sql: added + indexes(dialect, table, columns, change.indexes) };
 }
 
+/**
+ * Whether an `Add…To…` or `Remove…From…` migration has nothing to do: no columns, and for
+ * `Add…To…` no indexes either.
+ */
+function hasNothingToDo(change: MigrationChange, kind: MigrationPlan["kind"]): boolean {
+  if (kind === "create" || change.columns.length > 0) return false;
+  return kind !== "add" || (change.indexes ?? []).length === 0;
+}
+
 /** The SQL for the migration the change names, or why it can't be written. */
 function migrationFor(change: MigrationChange, writing: Writing): SqlResult {
   const { name, columns } = change;
@@ -234,7 +243,7 @@ function migrationFor(change: MigrationChange, writing: Writing): SqlResult {
         }
       : { ok: true, sql: "-- Write the migration's SQL here.\n" };
   }
-  if (columns.length === 0 && plan.kind !== "create") {
+  if (hasNothingToDo(change, plan.kind)) {
     return { ok: false, error: `${name}: name the columns to ${plan.kind} (sku:string)` };
   }
   if (plan.kind === "create") return { ok: true, sql: createTable(plan.table, change, writing) };

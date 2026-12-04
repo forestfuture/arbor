@@ -1,7 +1,7 @@
 // `npx auth generate` on Arbor (#749): the /better-auth adapter's `createSchema`, called as Better Auth's command calls it, writing a migration of what a project's migrated local D1 lacks.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { BetterAuthOptions } from "better-auth";
+import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { Model } from "@forestfuture/arbor";
 import { arborAdapter } from "@forestfuture/arbor/better-auth";
@@ -155,6 +155,54 @@ describe("createSchema's columns for a table the database has", () => {
       "Note: users.nickname can be null, since rows already in users have no value for it, though Better Auth requires one",
       "Run `arbor migrate`",
     ]);
+  });
+});
+
+/** A plugin with a table of its own, which has an index on two columns. */
+const memberships = {
+  id: "memberships",
+  schema: {
+    membership: {
+      fields: {
+        teamId: { type: "string", required: true },
+        userId: { type: "string", required: true, references: { model: "user", field: "id" } },
+      },
+      indexes: [{ fields: ["teamId", "userId"], unique: true }],
+    },
+  },
+} satisfies BetterAuthPlugin;
+
+describe("createSchema's indexes for a table the database has", () => {
+  test("are added where the table has no index on the same columns, compound ones included", async () => {
+    const cwd = await migratedProject({ "0001_create_better_auth.sql": guideMigration });
+    printed();
+    const options = { plugins: [memberships] } satisfies BetterAuthOptions;
+    await apply(cwd, await generate(cwd, options));
+    writeFileSync(
+      join(cwd, "migrations/0002_drop_indexes.sql"),
+      "DROP INDEX index_sessions_on_user_id;\nDROP INDEX index_memberships_on_team_id_and_user_id;\n",
+    );
+    await migrateLocalD1(cwd);
+
+    await apply(cwd, await generate(cwd, options));
+
+    const indexes = "SELECT name, \"unique\" FROM pragma_index_list(?) WHERE origin = 'c'";
+    expect(await query(cwd, indexes.replace("?", "'sessions'"))).toContainEqual({
+      name: "index_sessions_on_user_id",
+      unique: 0,
+    });
+    expect(await query(cwd, indexes.replace("?", "'memberships'"))).toEqual([
+      { name: "index_memberships_on_team_id_and_user_id", unique: 1 },
+    ]);
+    expect((await generate(cwd, options)).code).toBe("");
+  });
+
+  test("aren't added where an index on the same columns is there, whatever its name", async () => {
+    const renamed = guideMigration.replace("index_sessions_on_user_id", "sessions_user");
+    const cwd = await migratedProject({ "0001_create_better_auth.sql": renamed });
+    printed();
+
+    expect((await generate(cwd)).code).toBe("");
   });
 });
 

@@ -1,14 +1,16 @@
-// What a project's local database lacks of Better Auth's tables, as `npx auth generate` finds it (#749): the tables it doesn't have, and the columns its tables don't, as the changes that add them, with a note for each column that can't be what Better Auth asks and each column whose type doesn't fit.
+// What a project's local database lacks of Better Auth's tables, as `npx auth generate` finds it (#749): the tables it doesn't have, and the columns and indexes its tables don't, as the changes that add them, with a note for each column that can't be what Better Auth asks and each column whose type doesn't fit.
 import type { AttributeType } from "@forestfuture/arbor";
 import type { DBFieldAttribute } from "better-auth/db";
 import { listed } from "./checks.ts";
 import {
   column,
   columnOf,
+  compoundIndexes,
   creation,
   creationOrder,
   writingOf,
   type MigrationColumn,
+  type MigrationIndex,
   type MigrationTable,
   type Wanted,
   type Writing,
@@ -19,6 +21,8 @@ import { fittingTypes, keyTypes, type ServedTable } from "./tables.ts";
 export interface LocalTable {
   /** Each column's attribute type, by the column's name. */
   columns: ReadonlyMap<string, AttributeType>;
+  /** Its indexes' columns, each index's in order. */
+  indexes: readonly { columns: readonly string[] }[];
 }
 
 /** The changes that make what the local database lacks, and the notes on them. */
@@ -70,29 +74,80 @@ function misfitNote(
 }
 
 /**
- * The change that adds the columns a table the database has lacks, if it lacks any, and a note on
- * each column it has whose type doesn't fit, its key's included.
+ * The columns a table the database has lacks, each to add, and a note on each column it has whose
+ * type doesn't fit.
+ */
+function addedColumns(
+  owner: string,
+  table: LocalTable,
+  writing: Writing,
+  found: Missing,
+): MigrationColumn[] {
+  const served = writing.tables(owner);
+  const columns: MigrationColumn[] = [];
+  for (const [key, field] of Object.entries(served.fields)) {
+    const name = columnOf(served, key, field);
+    const type = table.columns.get(name);
+    if (type === undefined) columns.push(added(key, owner, writing, found));
+    const types = fittingTypes(field, writing.options);
+    found.notes.push(...misfitNote(served.model.table, name, type, types));
+  }
+  return columns;
+}
+
+/** Whether `indexes` has one on the same columns, in the same order. */
+function hasIndexOn(
+  indexes: readonly { columns: readonly string[] }[],
+  columns: readonly string[],
+) {
+  const key = columns.join("\0");
+  return indexes.some((index) => index.columns.join("\0") === key);
+}
+
+/**
+ * The indexes Better Auth wants on a table the database has, where it has none on the same
+ * columns: a field's, unless its column is added (which brings it), and each on several columns.
+ */
+function addedIndexes(
+  owner: string,
+  table: LocalTable,
+  writing: Writing,
+  columns: readonly MigrationColumn[],
+): MigrationIndex[] {
+  const served = writing.tables(owner);
+  const isAdded = new Set(columns.map((each) => each.name));
+  const ofFields = Object.entries(served.fields)
+    .filter(([, field]) => field.unique === true || field.index === true)
+    .map(([key, field]) => ({
+      columns: [columnOf(served, key, field)],
+      unique: field.unique === true,
+    }))
+    .filter((index) => !isAdded.has(index.columns[0]!));
+  const wanted: MigrationIndex[] = [];
+  for (const index of [...ofFields, ...compoundIndexes(owner, writing)]) {
+    if (!hasIndexOn([...table.indexes, ...wanted], index.columns)) wanted.push(index);
+  }
+  return wanted;
+}
+
+/**
+ * The change that adds the columns and indexes a table the database has lacks, if it lacks any,
+ * with a note on each column it has whose type doesn't fit, its key's included.
  */
 function addition(owner: string, table: LocalTable, writing: Writing, found: Missing): void {
   const served = writing.tables(owner);
   const name = served.model.table;
   const key = keyColumnOf(served);
   found.notes.push(...misfitNote(name, key, table.columns.get(key), keyTypes(writing.options)));
-  const columns: MigrationColumn[] = [];
-  for (const [field, attributes] of Object.entries(served.fields)) {
-    const column = columnOf(served, field, attributes);
-    const type = table.columns.get(column);
-    if (type === undefined) columns.push(added(field, owner, writing, found));
-    const types = fittingTypes(attributes, writing.options);
-    found.notes.push(...misfitNote(name, column, type, types));
-  }
-  if (columns.length === 0) return;
+  const columns = addedColumns(owner, table, writing, found);
+  const indexes = addedIndexes(owner, table, writing, columns);
+  if (columns.length === 0 && indexes.length === 0) return;
   found.changes.push({
     name: `AddColumnsTo${served.model.modelName}`,
     table: name,
     columns,
     keys: new Map(),
-    indexes: [],
+    indexes,
     options: { integerId: false, textId: false, timestamps: false },
   });
 }
