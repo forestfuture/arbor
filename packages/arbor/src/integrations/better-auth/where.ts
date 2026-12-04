@@ -61,7 +61,7 @@ function conditionOf(clause: CleanedWhere, table: ServedTable, attribute: string
       return value === null ? "none" : { value: comparisons[operator](value), negated: false };
     default: {
       const caseSensitive = clause.mode !== "insensitive";
-      return { value: patterns[operator](String(value), { caseSensitive }), negated: false };
+      return { value: patterns[operator](value as string, { caseSensitive }), negated: false };
     }
   }
 }
@@ -89,7 +89,10 @@ export function withWhere(
   const clauses = where ?? [];
   const and = clauses.filter((clause) => clause.connector !== "OR");
   const or = clauses.filter((clause) => clause.connector === "OR");
-  const narrowedByAnd = and.reduce((each, clause) => narrowed(each, clause, table), query);
+  const narrowedByAnd = and.reduce(
+    (narrowedSoFar, clause) => narrowed(narrowedSoFar, clause, table),
+    query,
+  );
   if (or.length === 0) return narrowedByAnd;
   const either = or
     .map((clause) => narrowed(start(), clause, table))
