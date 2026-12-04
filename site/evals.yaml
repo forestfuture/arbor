@@ -495,3 +495,17 @@ questions:
       - "the request cache answered the read: Arbor can't see SQL sent on the binding directly"
       - "call db.clearRequestCache() after the raw write, or turn the cache off with cache: { request: false }"
     routes: /connecting
+  - id: better-auth-setup
+    question: "How do I use Better Auth with Arbor on D1?"
+    expected:
+      - "pass arborAdapter() from @forestfuture/arbor/better-auth to betterAuth as its database"
+      - "answer its routes inside withDatabase(connect(env.DB), () => auth.handler(request)), or pass arborAdapter({ database })"
+      - "make its tables with a migration and apply it with arbor migrate"
+    routes: /better-auth
+  - id: better-auth-transactions
+    question: "Does Better Auth run its sign-up in a transaction on Arbor, and what happens if it fails halfway?"
+    expected:
+      - "no: Arbor has no interactive transactions, so each write lands on its own"
+      - "a failed sign-up can leave a user with no account; delete the user, and its sessions and accounts go with it"
+      - "SCIM and SSO's resolveUser and guardProviderMutation don't work"
+    routes: /better-auth

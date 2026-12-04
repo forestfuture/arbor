@@ -37,6 +37,7 @@ export const standalonePages = [
   "scopes",
   "joins",
   "raw-statements",
+  "better-auth",
 ];
 
 /** A page's project folder. */

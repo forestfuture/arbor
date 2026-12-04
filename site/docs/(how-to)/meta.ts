@@ -8,6 +8,7 @@ export default defineMeta({
     "change-a-table",
     "adopt-a-database",
     "shared-behavior",
+    "better-auth",
     "custom-types",
     "untrusted-input",
     "logging",
