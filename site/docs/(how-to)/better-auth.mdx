@@ -116,7 +116,7 @@ Run `npx auth generate` to write Better Auth’s tables to a migration, then app
 </CodeGroup>
 
 - **It writes only what your database lacks.** Missing tables, columns, and indexes go in a new `<timestamp>_better_auth.sql` in your migrations folder. Nothing there is dropped or changed, and with nothing missing, nothing is written.
-- **It compares with your local database,** the one `arbor migrate` migrates, so apply your own migrations first. That’s the database your base class’s schema names, or else the first in `arbor.jsonc`.
+- **It compares with your local database.** That’s the database your base class’s schema names, or else the first in `arbor.jsonc`. Apply your own migrations to it with `arbor migrate` first.
 - **On MySQL and MariaDB,** a key is `VARCHAR(64) COLLATE utf8mb4_bin`, and so is each column that references one. Better Auth’s other strings are `COLLATE utf8mb4_bin` too, so a token matches only itself. A string with no index is `TEXT`, so a long OAuth token fits, and an indexed one is `VARCHAR(255)`.
 
 ## Adding a plugin later
