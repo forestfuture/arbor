@@ -20,7 +20,7 @@ export interface Column {
   scale: number | null;
   primaryKey: boolean;
   /**
-   * Its collation, where it isn't the one a new utf8mb4 column gets on this server
+   * Its collation, where it isn't the one a column of a new utf8mb4 table gets on this server
    * (`utf8mb4_bin`, from its own or its table's); else null.
    */
   collation: string | null;
