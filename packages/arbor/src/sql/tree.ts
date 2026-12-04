@@ -372,13 +372,16 @@ export interface InList {
 
 /**
  * `value`, text, holds `text` at `position` (#745), every character of it matched literally:
- * written as each database matches a pattern. `isFiltered` hides the text from `onQuery`.
+ * written as each database matches a pattern. Without `caseSensitive`, case is ignored, both sides
+ * lowercased as the database's `lower()` does; with it, the match is as `=`'s on the column.
+ * `isFiltered` hides the text from `onQuery`.
  */
 export interface TextPattern {
   readonly kind: "textPattern";
   readonly value: Expr;
   readonly text: string;
   readonly position: "contains" | "startsWith" | "endsWith";
+  readonly caseSensitive: boolean;
   readonly isFiltered: boolean;
 }
 

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { contains, endsWith, Model, startsWith } from "../../packages/arbor/src/index.ts";
+import { User } from "../fixtures/models/user.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
 class Sample extends Model.define({
@@ -21,6 +22,8 @@ const labels = [
   [7, "glob*?[x]"],
   [8, "globbing"],
   [9, null],
+  [10, "Jane Doe"],
+  [11, "a]b"],
 ] as const;
 
 describe("text matches", () => {
@@ -32,6 +35,7 @@ describe("text matches", () => {
     harness = await openHarness();
     const samples = harness.connect().model(Sample);
     for (const [id, label] of labels) await samples.insert({ id, label });
+    await harness.connect().model(User).insert({ id: 1, email: "Jane@Example.com" });
   });
   afterAll(() => harness.dispose());
 
@@ -40,7 +44,7 @@ describe("text matches", () => {
 
     expect(await ids(samples.where({ label: contains("off") }))).toEqual([1, 2]);
     expect(await ids(samples.where({ label: startsWith("glob") }))).toEqual([7, 8]);
-    expect(await ids(samples.where({ label: endsWith("b") }))).toEqual([3, 4, 5]);
+    expect(await ids(samples.where({ label: endsWith("b") }))).toEqual([3, 4, 5, 11]);
   });
 
   test("every character matches itself, a database's wildcards and escapes included", async () => {
@@ -56,16 +60,65 @@ describe("text matches", () => {
     expect(await ids(samples.where({ label: startsWith("glob*") }))).toEqual([7]);
   });
 
+  test("they ignore case by default", async () => {
+    const samples = harness.connect().model(Sample);
+
+    expect(await ids(samples.where({ label: contains("jane") }))).toEqual([10]);
+    expect(await ids(samples.where({ label: startsWith("JANE") }))).toEqual([10]);
+    expect(await ids(samples.where({ label: endsWith("dOE") }))).toEqual([10]);
+    expect(await ids(samples.where({ label: contains("jane", { caseSensitive: false }) }))).toEqual(
+      [10],
+    );
+  });
+
+  test("caseSensitive: true matches case exactly where the column compares text exactly", async () => {
+    const samples = harness.connect().model(Sample);
+    const exactly = { caseSensitive: true };
+
+    expect(await ids(samples.where({ label: contains("jane", exactly) }))).toEqual([]);
+    expect(await ids(samples.where({ label: contains("Jane", exactly) }))).toEqual([10]);
+    expect(await ids(samples.where({ label: startsWith("jane", exactly) }))).toEqual([]);
+    expect(await ids(samples.where({ label: endsWith("Doe", exactly) }))).toEqual([10]);
+    expect(await ids(samples.whereNot({ label: contains("Doe", exactly) }))).not.toContain(10);
+  });
+
+  test("caseSensitive: true still matches every character literally", async () => {
+    const samples = harness.connect().model(Sample);
+    const exactly = { caseSensitive: true };
+
+    expect(await ids(samples.where({ label: contains("%", exactly) }))).toEqual([1]);
+    expect(await ids(samples.where({ label: contains("a_", exactly) }))).toEqual([3]);
+    expect(await ids(samples.where({ label: contains("!", exactly) }))).toEqual([5]);
+    expect(await ids(samples.where({ label: contains("\\", exactly) }))).toEqual([6]);
+    expect(await ids(samples.where({ label: contains("*?[", exactly) }))).toEqual([7]);
+    expect(await ids(samples.where({ label: endsWith("[x]", exactly) }))).toEqual([7]);
+    expect(await ids(samples.where({ label: startsWith("glob*", exactly) }))).toEqual([7]);
+    expect(await ids(samples.where({ label: contains("]", exactly) }))).toEqual([7, 11]);
+    expect(await ids(samples.where({ label: contains("", exactly) }))).toHaveLength(10);
+  });
+
+  test("caseSensitive: true matches as = does on the column, its collation's way", async () => {
+    const users = harness.connect().model(User);
+    const exactly = { caseSensitive: true };
+
+    const equal = await users.exists({ email: "jane@example.com" });
+    expect(await users.exists({ email: startsWith("jane", exactly) })).toBe(equal);
+    expect(await users.exists({ email: endsWith("example.com", exactly) })).toBe(equal);
+    expect(await users.exists({ email: startsWith("Jane", exactly) })).toBe(true);
+  });
+
   test('contains("") matches every row whose value isn\'t NULL', async () => {
     const samples = harness.connect().model(Sample);
 
-    expect(await ids(samples.where({ label: contains("") }))).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(await ids(samples.where({ label: contains("") }))).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 10, 11,
+    ]);
   });
 
   test("whereNot negates them, leaving out rows where the attribute is NULL", async () => {
     const samples = harness.connect().model(Sample);
 
-    expect(await ids(samples.whereNot({ label: contains("b") }))).toEqual([1, 2, 6]);
+    expect(await ids(samples.whereNot({ label: contains("b") }))).toEqual([1, 2, 6, 10]);
   });
 
   test("a record built from the Relation doesn't take a text match's text", () => {

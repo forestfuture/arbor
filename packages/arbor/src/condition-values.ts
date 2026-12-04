@@ -26,8 +26,8 @@ export function attributeConditionOf(compared: Compared, value: unknown): Predic
 
 /** `attr` holds the text where the condition says, the text bound as it's given. */
 function textMatchOf({ column, attribute }: Compared, match: TextMatch): Predicate {
-  const { position, text } = match[textMatchParts];
-  return { kind: "textPattern", value: column, text, position, isFiltered: attribute.isFiltered };
+  const { isFiltered } = attribute;
+  return { kind: "textPattern", value: column, ...match[textMatchParts], isFiltered };
 }
 
 /** `attr >= value`, `attr BETWEEN low AND high`, …, with the values converted like the attribute's. */
