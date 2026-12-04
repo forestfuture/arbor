@@ -1,5 +1,5 @@
 // Reads a migrated SQLite database's tables and columns with `PRAGMA`, by the conventions, for each SQLite adapter's plugin.
-import type { TablesResult } from "../adapter.ts";
+import type { TableIndex, TablesResult } from "../adapter.ts";
 import { generatedSchema } from "../schema/tables.ts";
 import { checkedNames } from "./checks.ts";
 import { convert, type Column } from "./conventions.ts";
@@ -85,7 +85,27 @@ async function columnsOf(query: SqliteQuery, table: string, definition: string):
 }
 
 /**
- * A migrated SQLite database's tables, by Arbor's conventions (#66), read column by column.
+ * A table's indexes, by name: each one's columns in order, and whether it's unique (#749). Not its
+ * key's, a partial one's, or one on an expression, which don't cover a column's every value.
+ */
+async function indexesOf(query: SqliteQuery, table: string): Promise<TableIndex[]> {
+  const list = await query(
+    'SELECT name, "unique", origin, partial FROM pragma_index_list(?) ORDER BY name',
+    table,
+  );
+  const indexes: TableIndex[] = [];
+  for (const index of list.filter((each) => each.origin !== "pk" && Number(each.partial) === 0)) {
+    const columns = await query("SELECT name FROM pragma_index_info(?) ORDER BY seqno", index.name);
+    if (columns.some((column) => column.name === null)) continue;
+    const names = columns.map((column) => String(column.name));
+    indexes.push({ name: String(index.name), columns: names, unique: Number(index.unique) === 1 });
+  }
+  return indexes;
+}
+
+/**
+ * A migrated SQLite database's tables, by Arbor's conventions (#66), read column by column, with
+ * their indexes.
  * Tables are in alphabetical order and columns in the table's order, so the result only changes
  * with the schema. SQLite's own tables, the adapter's, the migrations' record and views are left
  * out.
@@ -96,7 +116,8 @@ export async function sqliteSchema(
 ): Promise<TablesResult> {
   const tables = [];
   for (const [name, definition] of ownTables(await definitions(query), options)) {
-    tables.push({ name, columns: await columnsOf(query, name, definition) });
+    const columns = await columnsOf(query, name, definition);
+    tables.push({ name, columns, indexes: await indexesOf(query, name) });
   }
   return generatedSchema(tables, { convert, missingKey: options.missingKey });
 }

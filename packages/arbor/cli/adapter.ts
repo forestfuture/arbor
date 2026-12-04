@@ -84,9 +84,29 @@ export interface GeneratedTable {
   keyType?: string;
 }
 
+/**
+ * An index a table has, read so a command can tell whether one it wants is there (#749); the
+ * generated schema leaves indexes out.
+ */
+export interface TableIndex {
+  name: string;
+  /** Its columns, in the index's order. */
+  columns: readonly string[];
+  unique: boolean;
+}
+
+/** Each table's indexes, by the table's name. */
+export type TableIndexes = Readonly<Record<string, readonly TableIndex[]>>;
+
 /** A database's tables, as an adapter's reader converts them, with notes for a person, or why they can't be. */
 export type TablesResult =
-  | { ok: true; tables: GeneratedTable[]; notes: string[]; textDates: string[] }
+  | {
+      ok: true;
+      tables: GeneratedTable[];
+      indexes: TableIndexes;
+      notes: string[];
+      textDates: string[];
+    }
   | { ok: false; errors: string[] };
 
 /**
@@ -95,7 +115,14 @@ export type TablesResult =
  * those could be read.
  */
 export type SchemaResult =
-  | { ok: true; tables: GeneratedTable[]; notes: string[]; textDates: string[]; applied: string[] }
+  | {
+      ok: true;
+      tables: GeneratedTable[];
+      indexes: TableIndexes;
+      notes: string[];
+      textDates: string[];
+      applied: string[];
+    }
   | { ok: false; errors: string[]; applied?: string[] };
 
 /** What `g model` and `g migration` ask an adapter for: a migration's SQL. */

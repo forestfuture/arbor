@@ -594,3 +594,31 @@ describe("a migrated D1's tables, read as table schemas", () => {
     });
   });
 });
+
+describe("a migrated D1's indexes, read for comparison (#749)", () => {
+  test("each index has its columns in order and whether it's unique, by its name", async () => {
+    const { indexes } = await tables(`CREATE TABLE sessions (
+        id TEXT PRIMARY KEY, token TEXT UNIQUE, user_id TEXT, expires_at DATETIME
+      );
+      CREATE INDEX index_sessions_on_user_id ON sessions (user_id);
+      CREATE UNIQUE INDEX by_user_and_expiry ON sessions (user_id, expires_at);`);
+
+    expect(indexes).toEqual({
+      sessions: [
+        { name: "by_user_and_expiry", columns: ["user_id", "expires_at"], unique: true },
+        { name: "index_sessions_on_user_id", columns: ["user_id"], unique: false },
+        { name: "sqlite_autoindex_sessions_2", columns: ["token"], unique: true },
+      ],
+    });
+  });
+
+  test("a partial index, or one on an expression, isn't read", async () => {
+    const { indexes } = await tables(`CREATE TABLE sessions (
+        id TEXT PRIMARY KEY, token TEXT, expires_at DATETIME
+      );
+      CREATE INDEX live_tokens ON sessions (token) WHERE expires_at IS NOT NULL;
+      CREATE INDEX lowered_tokens ON sessions (lower(token));`);
+
+    expect(indexes).toEqual({ sessions: [] });
+  });
+});
