@@ -61,7 +61,7 @@ export interface RemoteDatabase {
  * run's tables. `dispose()` drops them again and closes the proxy.
  */
 export async function remoteDatabase(): Promise<RemoteDatabase> {
-  const directory = mkdtempSync(join(tmpdir(), "arbor-smoke-"));
+  const directory = mkdtempSync(join(tmpdir(), "arbor-d1-smoke-"));
   const removeDirectory = () => rmSync(directory, { recursive: true, force: true });
   let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: TestDatabase }>>> | undefined;
   try {
@@ -100,12 +100,12 @@ function writeConfig(directory: string): string {
   writeFileSync(
     configPath,
     JSON.stringify({
-      name: "arbor-smoke",
+      name: "arbor-d1-smoke",
       compatibility_date: "2026-09-01",
       d1_databases: [
         {
           binding: "DB",
-          database_name: "arbor-smoke",
+          database_name: "arbor-d1-smoke",
           database_id: process.env["D1_SMOKE_DATABASE_ID"],
           remote: true,
         },
