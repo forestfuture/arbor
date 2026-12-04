@@ -328,6 +328,14 @@ describe("createSchema's refusals", () => {
     );
   });
 
+  test("refuses --output: the migration goes in the database's migrations folder", async () => {
+    const cwd = await migratedProject();
+
+    await expect(generate(cwd, {}, { file: "auth-schema.sql" })).rejects.toThrow(
+      "npx auth generate writes the migration to the database's migrations folder, so it takes no --output; run it without --output auth-schema.sql",
+    );
+  });
+
   test("refuses a database that hasn't been migrated, as arbor schema does", async () => {
     const cwd = project({
       "arbor.jsonc": d1Config("DB"),

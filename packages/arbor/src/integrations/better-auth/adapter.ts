@@ -50,7 +50,8 @@ export function arborAdapter({ models = {}, database }: ArborAdapterOptions = {}
         });
         return {
           ...served,
-          createSchema: ({ tables: schema }) => createSchema({ schema, options: current, models }),
+          createSchema: ({ tables: schema, file }) =>
+            createSchema({ schema, options: current, models }, file),
         };
       },
     })(options);
