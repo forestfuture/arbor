@@ -1,7 +1,8 @@
-// Better Auth's adapter operations on Arbor's Models (#747): `create`, `update` and `delete` through records, the bulk writes as one statement each, and the reads; each table through its served Model.
-import type { Model } from "@forestfuture/arbor";
+// Better Auth's adapter operations on Arbor's Models (#747, #748): `create`, `update` and `delete` through records, a refused validation as Better Auth's 422, the bulk writes as one statement each, and the reads; each table through its served Model.
+import { RecordInvalid, type Model } from "@forestfuture/arbor";
 import type { AnyDatabase } from "@forestfuture/arbor/adapter";
 import type { CleanedWhere, CustomAdapter } from "better-auth/adapters";
+import { APIError } from "better-auth/api";
 import type { ModelClass, ServedTable, ServedTables } from "./tables.ts";
 import { withWhere, type Query } from "./where.ts";
 
@@ -67,6 +68,22 @@ function matching(
   return withWhere(context.start(table), where, table, () => context.start(table)) as Rows;
 }
 
+/**
+ * A record write whose refused validation reaches the person as Better Auth's 422, with the
+ * record's full messages and the `RecordInvalid` as its cause. Every other error passes on as it
+ * is: Better Auth reads a unique violation's driver error, and answers the rest itself.
+ */
+async function validated<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (!(error instanceof RecordInvalid)) throw error;
+    const message = error.record.errors.fullMessages().join(", ");
+    const code = "VALIDATION_ERROR";
+    throw APIError.from("UNPROCESSABLE_ENTITY", { code, message }, { cause: error });
+  }
+}
+
 /** The reads: `findOne`, `findMany` and `count`. */
 function reads(context: Context): Pick<CustomAdapter, "findOne" | "findMany" | "count"> {
   const selecting = (rows: Rows, table: ServedTable, select: readonly string[] | undefined) =>
@@ -97,7 +114,8 @@ function reads(context: Context): Pick<CustomAdapter, "findOne" | "findMany" | "
 
 /**
  * The writes: `create`, `update` and `delete` through a record, so its Model's validations and
- * callbacks run; `updateMany` and `deleteMany` as one statement each, counting the rows matched.
+ * callbacks run, a refused validation reaching the person as a 422; `updateMany` and `deleteMany`
+ * as one statement each, counting the rows matched.
  */
 function writes(
   context: Context,
@@ -105,7 +123,8 @@ function writes(
   return {
     async create({ data, ...target }) {
       const table = context.table(target);
-      const record = await context.start(table).createOrThrow(attributesOf(data, table));
+      const attributes = attributesOf(data, table);
+      const record = await validated(() => context.start(table).createOrThrow(attributes));
       return rowOf(record, table) as typeof data;
     },
     async update({ where, update, ...target }) {
@@ -113,7 +132,7 @@ function writes(
       const record = await matching(context, table, where).take();
       if (record === null) return null;
       const changes = attributesOf(update as Record<string, unknown>, table);
-      await (record as unknown as Updatable).updateOrThrow(changes);
+      await validated(() => (record as unknown as Updatable).updateOrThrow(changes));
       return rowOf(record, table) as never;
     },
     async updateMany({ where, update, ...target }) {

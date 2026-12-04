@@ -1,7 +1,15 @@
 // The /better-auth entry's mapped Models: the app's own Models serving Better Auth's tables, with their names, scopes, validations and callbacks, and the check each gets on first use.
 import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { APIError } from "better-auth/api";
 import { afterAll, describe, expect, test } from "vite-plus/test";
-import { InvalidModel, Model } from "@forestfuture/arbor";
+import {
+  abort,
+  InvalidModel,
+  Model,
+  RecordInvalid,
+  RecordNotSaved,
+  RecordNotUnique,
+} from "@forestfuture/arbor";
 import { arborAdapter } from "@forestfuture/arbor/better-auth";
 import { d1 } from "@forestfuture/arbor/d1";
 import { openBetterAuthDatabase } from "../support/better-auth.ts";
@@ -346,5 +354,80 @@ describe("a mapped Model's record writes", () => {
     await adapter.delete({ model: "user", where: [{ field: "email", value: sam.email }] });
 
     expect(seen).toEqual(["created sam@example.com", "destroying sam@example.com"]);
+  });
+});
+
+/** A user whose name must be three characters or more, and whose callbacks can refuse a save. */
+class Strict extends Model.define({
+  id: { type: "string", null: false, generateId: true },
+  name: "string",
+  email: "string",
+  emailVerified: "boolean",
+  image: "string",
+  createdAt: "datetime",
+  updatedAt: "datetime",
+}) {
+  static override table = "users";
+  static {
+    this.validates("name", { length: { minimum: 3 } });
+    this.validates("image", { absence: true });
+    this.beforeSave((user) => {
+      if (user.name === "Nobody") throw abort("no one by that name");
+    });
+  }
+}
+
+describe("a refused write", () => {
+  test("reaches the person signing up as a 422 with the validation's messages", async () => {
+    await database.runMigrations({});
+    const auth = betterAuthOn({ user: Strict });
+
+    await expect(
+      auth.api.signUpEmail({
+        body: { name: "Al", email: "al@example.com", password: "correct horse" },
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      body: { code: "VALIDATION_ERROR", message: "Name is too short (minimum is 3 characters)" },
+    });
+  });
+
+  test("is an APIError holding the RecordInvalid, on create and on update", async () => {
+    await database.runMigrations({});
+    const adapter = arborAdapter({ models: { user: Strict }, database: db })({});
+    const user = await adapter.create({ model: "user", data: jane });
+
+    const refusals = await Promise.all([
+      adapter
+        .create({ model: "user", data: { ...sam, name: "Al", image: "a.png" } })
+        .catch((e) => e),
+      adapter
+        .update({ model: "user", where: [{ field: "id", value: user.id }], update: { name: "J" } })
+        .catch((e) => e),
+    ]);
+
+    const fullMessages = [
+      "Name is too short (minimum is 3 characters), Image must be blank",
+      "Name is too short (minimum is 3 characters)",
+    ];
+    refusals.forEach((refusal, index) => {
+      expect(refusal).toBeInstanceOf(APIError);
+      expect(refusal).toMatchObject({
+        statusCode: 422,
+        body: { code: "VALIDATION_ERROR", message: fullMessages[index] },
+      });
+      expect(refusal.cause).toBeInstanceOf(RecordInvalid);
+    });
+  });
+
+  test("passes an abort and a unique violation on unchanged", async () => {
+    await database.runMigrations({});
+    const adapter = arborAdapter({ models: { user: Strict }, database: db })({});
+    await adapter.create({ model: "user", data: jane });
+
+    await expect(
+      adapter.create({ model: "user", data: { ...sam, name: "Nobody" } }),
+    ).rejects.toThrow(RecordNotSaved);
+    await expect(adapter.create({ model: "user", data: jane })).rejects.toThrow(RecordNotUnique);
   });
 });
