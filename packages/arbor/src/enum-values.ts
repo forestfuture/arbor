@@ -33,15 +33,27 @@ export function enumEntries(values: EnumValues): [string, string | number][] {
 }
 
 /**
- * The name of `values` that `value` gives in any case (#745): the first whose name, or the text
- * it's stored as, equals `value` ignoring case; `value` itself when none does.
+ * The name of `values` that `value` gives in any case (#745): as a plain condition casts it, a
+ * name it equals, then a stored text it equals; failing those, a name it equals ignoring case,
+ * then a stored text it equals ignoring case; `value` itself when none does. Case is folded in
+ * JavaScript, so every Unicode letter folds, on every database.
  */
 export function enumNameIgnoringCase(values: EnumValues, value: unknown): unknown {
   if (typeof value !== "string") return value;
+  const entries = enumEntries(values);
   const folded = value.toLowerCase();
   const isFolded = (text: string | number) => String(text).toLowerCase() === folded;
-  const entry = enumEntries(values).find(([name, stored]) => isFolded(name) || isFolded(stored));
-  return entry === undefined ? value : entry[0];
+  const finders: ((entry: [string, string | number]) => boolean)[] = [
+    ([name]) => name === value,
+    ([, stored]) => stored === value,
+    ([name]) => isFolded(name),
+    ([, stored]) => isFolded(stored),
+  ];
+  for (const finder of finders) {
+    const entry = entries.find(finder);
+    if (entry !== undefined) return entry[0];
+  }
+  return value;
 }
 
 /** The names as a message lists them: `"draft", "published"`. */

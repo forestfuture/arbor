@@ -70,6 +70,14 @@ class MappedSample extends Model.define({
   static table = "samples";
 }
 
+/** A sample whose label is an enum whose names are each other's stored text. */
+class CrossedSample extends Model.define({
+  id: { type: "integer", null: false },
+  label: { type: "string", enum: { a_b: "axb", axb: "a_b" } },
+}) {
+  static table = "samples";
+}
+
 /** Each sample's label, by id: wildcards of every database, an escape character, and NULL. */
 const labels = [
   [1, "50% off"],
@@ -198,6 +206,16 @@ describe("text matches", () => {
     ]);
     expect(await ids(mapped.where({ label: eq("other", ignoringCase) }))).toEqual([]);
     expect(await ids(listed.where({ label: "AXB" as never }))).toEqual([]);
+  });
+
+  test("eq with caseSensitive: false prefers an enum's name to its stored text, as a plain value does", async () => {
+    const crossed = harness.connect().model(CrossedSample);
+    const ignoringCase = { caseSensitive: false } as const;
+
+    expect(await ids(crossed.where({ label: "axb" }))).toEqual([3]);
+    expect(await ids(crossed.where({ label: eq("axb", ignoringCase) }))).toEqual([3]);
+    expect(await ids(crossed.where({ label: eq("AXB", ignoringCase) }))).toEqual([3]);
+    expect(await ids(crossed.where({ label: eq("A_B", ignoringCase) }))).toEqual([4]);
   });
 
   test("eq with caseSensitive: false takes a list, bound as one value, NULL included", async () => {
