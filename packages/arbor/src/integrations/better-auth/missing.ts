@@ -8,6 +8,7 @@ import {
   compoundIndexes,
   creation,
   creationOrder,
+  fieldIndex,
   writingOf,
   type MigrationColumn,
   type MigrationIndex,
@@ -116,14 +117,14 @@ function addedIndexes(
   columns: readonly MigrationColumn[],
 ): MigrationIndex[] {
   const served = writing.tables(owner);
-  const isAdded = new Set(columns.map((each) => each.name));
+  const addedNames = new Set(columns.map((each) => each.name));
   const ofFields = Object.entries(served.fields)
-    .filter(([, field]) => field.unique === true || field.index === true)
+    .filter(([, field]) => fieldIndex(field) !== "none")
     .map(([key, field]) => ({
       columns: [columnOf(served, key, field)],
-      unique: field.unique === true,
+      unique: fieldIndex(field) === "unique",
     }))
-    .filter((index) => !isAdded.has(index.columns[0]!));
+    .filter((index) => !addedNames.has(index.columns[0]!));
   const wanted: MigrationIndex[] = [];
   for (const index of [...ofFields, ...compoundIndexes(owner, writing)]) {
     if (!hasIndexOn([...table.indexes, ...wanted], index.columns)) wanted.push(index);
