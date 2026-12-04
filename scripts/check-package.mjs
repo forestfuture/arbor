@@ -15,6 +15,8 @@ const expected = {
     "dist/<chunk>.mjs",
     "dist/adapter.d.mts",
     "dist/adapter.mjs",
+    "dist/better-auth.d.mts",
+    "dist/better-auth.mjs",
     "dist/cli.d.mts",
     "dist/cli.mjs",
     "dist/command.d.mts",
