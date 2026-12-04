@@ -2327,18 +2327,24 @@ _Guide:_ [better-auth](<../site/docs/(how-to)/better-auth.mdx>).
 _Code:_ `arbor/src/integrations/better-auth/`.
 
 `@forestfuture/arbor/better-auth` exports `arborAdapter({ models, database })`, a Better Auth database adapter built with Better Auth's `createAdapterFactory` (#747).
-`models` maps Better Auth's model keys to the app's own Models, which serve those tables in place of runtime Models; checking a mapped Model, and the guide's part on it, come with #748.
+`models` maps Better Auth's model keys to the app's own Models, which serve those tables in place of runtime Models (#748).
 `better-auth` is an optional peer dependency, `>=1.7.28 <1.8.0`.
 Better Auth's own adapter test suites run against it on every database (`tests/better-auth/`), and `tests/better-auth/disabled-tests.ts` lists any of their tests that can't pass yet, each with its reason and issue.
 
-- **Runtime Models:** each of Better Auth's tables is served by a Model built with `Model.define` from Better Auth's schema, with no validations or callbacks of its own.
+- **Mapped Models (#748):** a key of `models`, plugin keys included, is Better Auth's model key; one Better Auth's schema doesn't have is a `TypeError` when Better Auth builds the adapter, listing the keys it has (`arborAdapter's models: Better Auth has no model key users. Its keys are user, session, account, verification.`).
+  A mapped Model's own table and columns hold the data, and a field's name, or its `fields` rename, is its attribute's name; Better Auth's `modelName` doesn't change a mapped Model's table.
+  Its default scope applies to every read and bulk write, since the adapter starts from the Model as it is, never `unscoped()`.
+  When the adapter first serves a mapped Model, it checks that the Model has an attribute with a column for every field Better Auth gives the table, of a type that holds it: `string` and a fixed list of strings → `string`, `number` → `integer`, `real` or `decimal`, `boolean` → `boolean`, `date` → `datetime`, `json` and arrays → `json`, and a reference to a key → the key's type; and that its primary key is the attribute for `id`, of type `string`, or `uuid` under `generateId: "uuid"`, or `integer` under `"serial"`.
+  One `InvalidModel` names the Model, Better Auth's table and every misfit (`Thin can't serve Better Auth's user table: name is integer, not string; no attribute emailVerified (boolean)`), and a Model that fails is checked again on its next use.
+- **Runtime Models:** each of Better Auth's tables the app maps no Model to is served by a Model built with `define` from Better Auth's schema, with no validations or callbacks of its own.
+  It's built on the base class holding the generated schema every mapped Model is built on, so it shares their database, their base's callbacks and its `generateId`; with nothing mapped, or mapped Models not all built on one such base, it's built on `Model`.
   The Models are built again each time Better Auth calls the adapter's factory, so they follow its options.
   A model key names the Model's class (`twoFactor` → `TwoFactor`), so its table is Arbor's name for it (`two_factors`); a `modelName` that differs from the model key is the table instead (`members`).
   A field's name, or its `fields` rename, is its attribute's name, and its column is Arbor's name for that (`emailAddress` → `email_address`).
   A field named like a record's method or property (`save`) is held in another attribute (`saveField`) over the column its own name would have (`save`).
   A field's type gives its attribute's: `string` and a fixed list of strings → `string`, `number` → `integer`, `boolean` → `boolean`, `date` → `datetime`, `json` and arrays → `json`.
   Every attribute but the key allows `null`, and Better Auth checks what it requires.
-- **Keys:** a runtime Model's key is `{ type: "string", null: false, generateId: true }`, and Better Auth's `customIdGenerator` calls the Model's `static generateId`, a UUID by default.
+- **Keys:** a runtime Model's key is `{ type: "string", null: false, generateId: true }`, and Better Auth's `customIdGenerator` calls the `static generateId` of the table's Model, mapped or runtime, a UUID by default.
   Better Auth's own `advanced.database.generateId` wins when it's `"uuid"` or a function; with `false`, Better Auth gives no key, and the Model's `generateId` makes one.
   Under `generateId: "serial"`, the key is an integer the database counts, and a field referencing a key is an integer too.
 - **Database:** with `database`, every query goes through it (`database.model(Model)`); without it, through the Model's own database, the request's `withDatabase`.
@@ -2348,7 +2354,8 @@ Better Auth's own adapter test suites run against it on every database (`tests/b
   `findOne` is `take()`, and `findMany` is `limit`, `offset`, `order` and `select`, then `toArray()`; `count` is `count()`.
   `updateMany` is `updateAll` and `deleteMany` is `deleteAll`, one statement each, returning the rows matched.
   `consumeOne` and `incrementOne` are left to the factory's fallbacks, which run over `updateMany` and `deleteMany`.
-  Every error passes on unchanged.
+  A `RecordInvalid` from `create` or `update` becomes Better Auth's `APIError("UNPROCESSABLE_ENTITY", { code: "VALIDATION_ERROR", message })`, its message the record's `errors.fullMessages()` joined with `, `, and the `RecordInvalid` its `cause`, so sign-up answers a 422 with the Model's messages.
+  Every other error passes on unchanged: `RecordNotSaved` and `RecordNotDestroyed` from a callback's abort, every `ConstraintViolation` (whose `cause` keeps the driver's error, which Better Auth's `isUniqueViolation` reads), and the rest.
 - **Where:** `eq` and `in` are object conditions, and `ne` and `not_in` the same through `whereNot`, so `eq null` and `ne null` are `IS NULL` and `IS NOT NULL`.
   `lt`, `lte`, `gt` and `gte` are Arbor's comparisons, and one with `null` matches nothing (`none()`).
   `contains`, `starts_with` and `ends_with` are Arbor's text matches, case-sensitive unless their `mode` is `insensitive`; an `insensitive` `eq`, `ne`, `in` or `not_in` on text is `eq(value, { caseSensitive: false })`.
