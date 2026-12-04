@@ -1,7 +1,7 @@
 // Better Auth's adapter operations on Arbor's Models (#747, #748): `create`, `update` and `delete` through records, a refused validation as Better Auth's 422, the bulk writes as one statement each, and the reads, with their one-to-one joins (#750); each table through its served Model.
 import { RecordInvalid, type Model } from "@forestfuture/arbor";
 import type { AnyDatabase } from "@forestfuture/arbor/adapter";
-import type { CleanedWhere, CustomAdapter } from "better-auth/adapters";
+import type { CleanedWhere, CustomAdapter, ModelTarget } from "better-auth/adapters";
 import { APIError } from "better-auth/api";
 import { attachJoins, type JoinedRows, type Row } from "./joins.ts";
 import type { ModelClass, ServedTable, ServedTables } from "./tables.ts";
@@ -53,7 +53,7 @@ function attributesOf(data: Record<string, unknown>, table: ServedTable): Record
 /** What every operation works with: each table's Model and rows, by Better Auth's model key. */
 interface Context {
   /** The table Better Auth names, by its `modelKey` or else its name. */
-  table(target: { model: string; modelKey?: string | undefined }): ServedTable;
+  table(target: ModelTarget): ServedTable;
   /** A query over a table's rows, through the database every query goes through. */
   start(table: ServedTable): Rows;
   /** A field name from Better Auth's `select` or `sortBy`, as its attribute. */
