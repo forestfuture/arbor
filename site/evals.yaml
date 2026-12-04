@@ -536,3 +536,9 @@ questions:
       - "a list with a one-to-one join is then two queries: the rows, then the joined rows in one query"
       - "a one-to-many join, such as a user's accounts, still takes one query per row"
     routes: /better-auth
+  - id: better-auth-bun
+    question: "How do I serve Better Auth's routes from a Bun server with Arbor on SQLite?"
+    expected:
+      - "answer them inside withDatabase on the SQLite database: withDatabase(connect(path), () => auth.handler(request)), with connect from @forestfuture/arbor/sqlite"
+      - "auth can be defined once at module scope, with no database passed to arborAdapter"
+    routes: /better-auth
