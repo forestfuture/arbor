@@ -9,6 +9,7 @@ import { withWhere, type Query } from "./where.ts";
 
 /** The parts of a Relation the operations use, beyond narrowing it. */
 interface Rows extends Query {
+  where(conditions: Record<string, unknown>): Rows;
   order(spec: Record<string, "asc" | "desc">): Rows;
   limit(count: number): Rows;
   offset(count: number): Rows;
@@ -93,7 +94,7 @@ function joinedRowsOf(context: Context): JoinedRows {
   return async (target, field, values) => {
     const table = context.table(target);
     const keys = asStored({ [table.attributeOf(field)]: [...values] });
-    const records = await (context.start(table).where(keys) as Rows).toArray();
+    const records = await context.start(table).where(keys).toArray();
     return records.map((record) => rowOf(record, table));
   };
 }
