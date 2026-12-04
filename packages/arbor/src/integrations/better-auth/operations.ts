@@ -2,7 +2,7 @@
 import type { Model } from "@forestfuture/arbor";
 import type { AnyDatabase } from "@forestfuture/arbor/adapter";
 import type { CleanedWhere, CustomAdapter } from "better-auth/adapters";
-import type { ServedTable, ServedTables } from "./tables.ts";
+import type { ModelClass, ServedTable, ServedTables } from "./tables.ts";
 import { withWhere, type Query } from "./where.ts";
 
 /** The parts of a Relation the operations use, beyond narrowing it. */
@@ -131,6 +131,18 @@ function writes(
 }
 
 /**
+ * A query over a Model's rows: through `database` when one is given, else through the Model's
+ * own database. The Model is built at runtime, so its rows are typed as the operations use them.
+ */
+function rowsOf(model: ModelClass, database: AnyDatabase | undefined): Rows {
+  const relation: unknown =
+    database === undefined
+      ? (model as unknown as { all(): unknown }).all()
+      : database.model(model as never);
+  return relation as Rows;
+}
+
+/**
  * The adapter's operations, each on the table Better Auth names by its model key. With `database`,
  * every query goes through it; without, through the Model's own database: the request's
  * `withDatabase`, or else its binding.
@@ -142,10 +154,7 @@ export function operations(
 ): CustomAdapter {
   const context: Context = {
     table: ({ model, modelKey }) => tables(modelKey ?? naming.modelKey(model)),
-    start: ({ model }) =>
-      (database === undefined
-        ? (model as unknown as { all(): unknown }).all()
-        : database.model(model as never)) as unknown as Rows,
+    start: ({ model }) => rowsOf(model, database),
     attributeFor: (table, field) => table.attributeOf(naming.fieldName(table.modelKey, field)),
   };
   return { ...reads(context), ...writes(context) };

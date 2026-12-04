@@ -334,7 +334,7 @@ describe("the migration code, past arbor g's syntax, on /mysql", () => {
     },
   );
 
-  test("a text key holds a 43-character ID, and IDs differing only in case are two rows", async () => {
+  test("a text key tells apart IDs differing only in case", async () => {
     const pool = await applied({
       name: "CreateTokens",
       columns: [],
