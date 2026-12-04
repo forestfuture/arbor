@@ -19,8 +19,8 @@ async function visit() {
   const file = process.env["DATABASE_URL"]!;
   new DatabaseSync(file).exec(readFileSync(process.env["MIGRATION"]!, "utf8"));
   const db = connect(file);
-  const answered = await signUpSignInRead((path, init) =>
-    withDatabase(db, () => auth.handler(new Request(new URL(path, origin), init))),
+  const answered = await signUpSignInRead((path, parts) =>
+    withDatabase(db, () => auth.handler(new Request(new URL(path, origin), parts))),
   );
   return { bun: process.versions["bun"], ...answered };
 }
