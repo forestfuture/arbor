@@ -7,15 +7,15 @@ seo:
 
 ## At a glance
 
-| To                                       | Write                                                        |
-| ---------------------------------------- | ------------------------------------------------------------ |
-| store Better Auth’s data through Arbor   | `betterAuth({ database: arborAdapter() })`                   |
-| store Better Auth’s users through `User` | `arborAdapter({ models: { user: User } })`                   |
-| answer Better Auth’s routes in a Worker  | `withDatabase(connect(env.DB), () => auth.handler(request))` |
-| send every query through one database    | `arborAdapter({ database: connect(env.DB) })`                |
-| rename a table or a column               | Better Auth’s `modelName` and `fields`, under Arbor’s names  |
-| make Better Auth’s tables                | a migration with the SQL below, applied with `arbor migrate` |
-| tell a person why sign-up failed         | a validation on your Model, answered with a 422              |
+| To                                          | Write                                                        |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| store Better Auth’s data through Arbor      | `betterAuth({ database: arborAdapter() })`                   |
+| store Better Auth’s users through `User`    | `arborAdapter({ models: { user: User } })`                   |
+| answer Better Auth’s routes in a Worker     | `withDatabase(connect(env.DB), () => auth.handler(request))` |
+| send every query through one database       | `arborAdapter({ database: connect(env.DB) })`                |
+| rename a table without a Model, or a column | Better Auth’s `modelName` and `fields`, under Arbor’s names  |
+| make Better Auth’s tables                   | a migration with the SQL below, applied with `arbor migrate` |
+| tell a person why sign-up failed            | a validation on your Model, answered with a 422              |
 
 `arborAdapter` takes:
 
@@ -62,22 +62,26 @@ Pass your Models to `arborAdapter` by Better Auth’s model key, and Better Auth
 
 </CodeGroup>
 
-Sign-up then runs your `User`’s validations, normalizations, and callbacks, and its default scope keeps a user it leaves out from signing in.
-
+- **Sign-up runs your Model.** Its validations, normalizations, and callbacks run, and its default scope keeps a user it leaves out from signing in.
 - **Map only the tables you need.** A plugin’s table goes in the same map, under its key (`twoFactor: TwoFactor`). A key Better Auth doesn’t have throws and lists the keys it has, so a typo such as `users` fails at once.
 - **Your Model’s table and columns hold the data.** Better Auth’s `fields` renames name its attributes, so `fields: { email: "emailAddress" }` reads and writes `User.emailAddress`. Its `modelName` doesn’t move a mapped table.
 - **Bulk writes skip callbacks.** Better Auth spends tokens and counts requests with `updateMany` and `deleteMany`, which run as one statement each.
 
-Each Model is checked when it’s first used. It needs an attribute for each of Better Auth’s fields, of a type that holds it, and one `InvalidModel` names everything missing or mismatched:
+## Checking your Models
 
-| Better Auth’s type             | Your attribute’s type           |
-| ------------------------------ | ------------------------------- |
-| `string`, a list of strings    | `string`                        |
-| `number`                       | `integer`, `real`, or `decimal` |
-| `boolean`                      | `boolean`                       |
-| `date`                         | `datetime`                      |
-| `json`, `string[]`, `number[]` | `json`                          |
-| a reference to a table’s key   | the key’s type, below           |
+Each Model in `models` is checked when it’s first used, for an attribute of one of these types for each of Better Auth’s fields:
+
+| Better Auth’s type                       | Your attribute’s type                             |
+| ---------------------------------------- | ------------------------------------------------- |
+| `string`, one of a fixed list of strings | `string`                                          |
+| `number`                                 | `integer`, `real`, or `decimal`                   |
+| `boolean`                                | `boolean`                                         |
+| `date`                                   | `datetime`                                        |
+| `json`, `string[]`, `number[]`           | `json`                                            |
+| a reference to a table’s key             | the key’s type, as in [Making keys](#making-keys) |
+
+- **A Model that doesn’t fit** throws one `InvalidModel` naming its table and every misfit: `User can't serve Better Auth's user table: emailVerified is string, not boolean`.
+- **A Model that fits** isn’t checked again.
 
 ## Serving tables without a Model
 
@@ -117,11 +121,25 @@ Create Better Auth’s tables with a migration of your own, applied with `arbor 
 
 ## Making keys
 
-Each key is made by the `generateId` of its table’s Model, a UUID by default. Override it on your base class, and one function makes every key, Better Auth’s included.
+Each key is made by the `generateId` of its table’s Model, a UUID by default. To make Better Auth’s keys with your own function, override it on your base class:
+
+```ts
+// src/models/application-record.ts
+import { Model } from "@forestfuture/arbor";
+import { uuidv7 } from "uuidv7";
+import { schema } from "../db/schema";
+
+export abstract class ApplicationRecord extends Model {
+  static override schema = schema;
+  static override generateId = () => uuidv7();
+}
+```
+
+- **A table without a Model** uses your base class’s `generateId` when every Model in `models` extends that class. Otherwise its keys are UUIDs.
 
 - **Better Auth’s own `advanced.database.generateId`** wins when it’s `"uuid"` or a function. With `false`, Better Auth gives no key, and the Model’s `generateId` makes one.
 - **Keys Better Auth makes itself,** such as a verification’s, are kept as they are.
-- **Your Model’s key is `id`, a `string`,** since Better Auth’s keys aren’t UUIDs. Under `generateId: "uuid"` it may be a `uuid`. Under `"serial"` it’s an integer the database counts, and so is each column that references one.
+- **Your Model’s key is a `string` attribute named `id`.** Better Auth’s own keys aren’t UUIDs. Under `generateId: "uuid"` it may be a `uuid`. Under `"serial"` it’s an integer the database counts, and so is each column that references one.
 
 ## Handling refused writes
 
