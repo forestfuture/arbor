@@ -91,6 +91,11 @@ export function fieldNameOf(key: string, field: DBFieldAttribute): string {
   return field.fieldName ?? key;
 }
 
+/** The column Arbor names for an attribute, as a throwaway Model with it names it. */
+export function arborColumnOf(attribute: string): string {
+  return Model.define({ [attribute]: "string" }).attributeDefinitions.get(attribute)!.column;
+}
+
 /**
  * The attribute holding a field: its name, or for a name a record answers to (`save`), another
  * over the column that name would have.
@@ -102,9 +107,7 @@ function attributeSpec(
 ): [string, Record<string, unknown>] {
   const type = attributeType(field, options);
   if (!recordMembers.has(name)) return [name, { type, null: true }];
-  // A throwaway Model names the column as Arbor would have for the field's own name.
-  const column = Model.define({ [name]: type }).attributeDefinitions.get(name)!.column;
-  return [`${name}Field`, { type, null: true, column }];
+  return [`${name}Field`, { type, null: true, column: arborColumnOf(name) }];
 }
 
 /** A model key as a class name, which Arbor names the table from: `twoFactor` → `TwoFactor`. */

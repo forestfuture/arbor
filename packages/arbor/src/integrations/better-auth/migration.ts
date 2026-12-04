@@ -1,8 +1,8 @@
 // Better Auth's tables as a database's migration code takes them (#747), under the names its Models give them: each table to create, in the order they reference each other, with its columns and indexes.
 import type { BetterAuthOptions } from "better-auth";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
-import { Model } from "@forestfuture/arbor";
 import {
+  arborColumnOf,
   attributeType,
   fieldNameOf,
   isKeyReference,
@@ -72,10 +72,7 @@ export function writingOf({ schema, options, models = {} }: Wanted): Writing {
 export function columnOf(table: ServedTable, key: string, field: DBFieldAttribute): string {
   const attribute = table.attributeOf(fieldNameOf(key, field));
   const definition = table.model.attributeDefinitions.get(attribute);
-  return (
-    definition?.column ??
-    Model.define({ [attribute]: "string" }).attributeDefinitions.get(attribute)!.column
-  );
+  return definition?.column ?? arborColumnOf(attribute);
 }
 
 /** Whether one of a table's compound indexes, which need a column's length on MySQL, has a field. */
