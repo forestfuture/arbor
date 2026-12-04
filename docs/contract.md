@@ -24,7 +24,7 @@ _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*
 - One package, `@forestfuture/arbor` (`packages/arbor`, ADR-0019), in a pnpm workspace with the site; scoped, published with `access: public`, ESM-only, target ES2022, `.d.ts` emitted, attw `esm-only` profile and publint on every `vp pack`.
   MIT license.
   One build, so every entry shares the core's modules (one copy of each class).
-  - Its entries: `.`, the core; `/d1`, `/postgresql`, `/sqlite` (#692) and `/mysql` (#697), the adapters (#301); and two unstable entries for an adapter outside the package: `/adapter`, and `/cli` for its plugin for the command.
+  - Its entries: `.`, the core; `/d1`, `/postgresql`, `/sqlite` (#692) and `/mysql` (#697), the adapters (#301); and two unstable entries for an adapter outside the package: `/adapter`, which an integration such as `/better-auth` imports too, and `/cli` for its plugin for the command.
     It ships the `arbor` command, the agent skill, `llms-full.txt`, and `config-schema.json`, and depends on `jiti` alone, which only the command loads.
   - Each adapter's runtime is in `src/adapters/<name>/` and its plugin in `cli/adapters/<name>/`.
     An adapter reaches the core only through the core's public entries, by their names, and never another adapter; the core imports no adapter, but the command's registry loads each plugin with `import()` (`arbor/cli/project/adapters.ts`).
