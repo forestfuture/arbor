@@ -48,7 +48,10 @@ export function arborAdapter({ models = {}, database }: ArborAdapterOptions = {}
           fieldName: (model, field) => getFieldName({ model, field }),
           modelKey: getDefaultModelName,
         });
-        return { ...served, createSchema: ({ tables: wanted }) => createSchema(wanted) };
+        return {
+          ...served,
+          createSchema: ({ tables: schema }) => createSchema({ schema, options: current, models }),
+        };
       },
     })(options);
   };
