@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
   migrationSql,
   quotedName,
+  type KeyKind,
   type MigrationChange,
   type MigrationDialect,
   type MigrationResult,
@@ -21,6 +22,19 @@ function foreignKeyName(table: string, column: string): string {
   if (name.length <= longestName) return name;
   return `fk_${createHash("sha256").update(`${table}.${column}`).digest("hex").slice(0, 20)}`;
 }
+
+/**
+ * The collation that compares text byte by byte, so with regard to case, where utf8mb4's default
+ * ignores it: for text keys made elsewhere, and the columns that reference them.
+ */
+const binaryCollation = "COLLATE utf8mb4_bin";
+
+/** Each kind of key's column. 64 characters hold Better Auth's 43-character IDs, with room for a prefix. */
+const keys: Readonly<Record<KeyKind, string>> = {
+  uuid: "`id` CHAR(36) PRIMARY KEY",
+  integer: "`id` BIGINT AUTO_INCREMENT PRIMARY KEY",
+  text: `\`id\` VARCHAR(64) ${binaryCollation} PRIMARY KEY`,
+};
 
 /** MySQL's and MariaDB's SQL for a generated migration. */
 const mysql: MigrationDialect = {
@@ -43,9 +57,12 @@ const mysql: MigrationDialect = {
   },
   // A bare DECIMAL is DECIMAL(10, 0), which rounds every value to a whole number.
   unsized: { decimal: "DECIMAL(65, 30)" },
-  // A UUID made in code, as `generateId` makes it (ADR-0013), or one the database counts.
-  key: (integerId) =>
-    integerId ? "`id` BIGINT AUTO_INCREMENT PRIMARY KEY" : "`id` CHAR(36) PRIMARY KEY",
+  // A UUID made in code, as `generateId` makes it (ADR-0013), one the database counts, or text
+  // made elsewhere.
+  key: (kind) => keys[kind],
+  // A foreign key's column needs its key's collation too.
+  referenceTypes: { text: `VARCHAR(64) ${binaryCollation}`, integer: "BIGINT" },
+  caseSensitive: ` ${binaryCollation}`,
   tableOptions: " DEFAULT CHARSET=utf8mb4",
   // MariaDB ignores a REFERENCES in a column's definition.
   foreignKeyName,

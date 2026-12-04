@@ -113,8 +113,12 @@ export interface MigrationChange {
    * an index (`index_memberships_on_team_id_and_user_id`). `arbor g`'s syntax gives none.
    */
   indexes?: readonly { columns: readonly string[]; unique: boolean }[];
-  /** `--id integer`, and `--no-timestamps` as `timestamps: false`. */
-  options: { integerId?: boolean; timestamps?: boolean };
+  /**
+   * `--id integer`, and `--no-timestamps` as `timestamps: false`. `textId` gives a new table a
+   * text key made elsewhere and compared with regard to case, such as Better Auth's IDs; `arbor
+   * g`'s syntax gives none.
+   */
+  options: { integerId?: boolean; textId?: boolean; timestamps?: boolean };
 }
 
 /** A migration's SQL, or why it can't be written. */

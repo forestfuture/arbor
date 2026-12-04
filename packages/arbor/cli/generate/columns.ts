@@ -33,7 +33,18 @@ export interface ColumnArg {
   references?: string;
   association?: string;
   /** For `references`: what deleting the row it points at does. `arbor g`'s syntax gives none. */
-  onDelete?: "cascade" | "set null" | "restrict" | "no action";
+  onDelete?: "cascade" | "set null" | "set default" | "restrict" | "no action";
+  /**
+   * For `references` to a table the local database doesn't have yet, such as one the same run
+   * creates: the kind of key it has, which gives the reference its type. `arbor g`'s syntax gives
+   * none, so such a reference's type is a guess.
+   */
+  referencedKey?: "text" | "integer";
+  /**
+   * For `string`: compared with regard to case even where the database's default collation
+   * ignores it, as on MySQL and MariaDB. `arbor g`'s syntax gives none.
+   */
+  caseSensitive?: boolean;
 }
 
 const types: readonly ColumnType[] = [

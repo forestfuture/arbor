@@ -35,8 +35,9 @@ const sqlite: MigrationDialect = {
     json: "TEXT",
     binary: "BLOB",
   },
-  // A TEXT key is made in code (ADR-0013); an INTEGER PRIMARY KEY is SQLite's rowid.
-  key: (integerId) => (integerId ? "id INTEGER PRIMARY KEY" : "id TEXT PRIMARY KEY NOT NULL"),
+  // A TEXT key is made in code (ADR-0013), or elsewhere; an INTEGER PRIMARY KEY is SQLite's rowid.
+  key: (kind) => (kind === "integer" ? "id INTEGER PRIMARY KEY" : "id TEXT PRIMARY KEY NOT NULL"),
+  referenceTypes: { text: "TEXT", integer: "INTEGER" },
   timestampType: "DATETIME",
   guessedKeyType: "TEXT",
   check: (column, name) => (column.type === "json" ? `CHECK (json_valid(${name}))` : undefined),
