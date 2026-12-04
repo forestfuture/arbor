@@ -1,12 +1,12 @@
 // Better Auth's one-to-one joins (#750): after the base rows load, one query per joined table for the rows their keys name, each attached to its base row, or `null`; a one-to-many join left out, so Better Auth's factory runs its own queries.
-import type { JoinConfig } from "better-auth/adapters";
+import type { JoinConfig, ModelTarget } from "better-auth/adapters";
 
 /** A row, keyed by the names Better Auth reads its values by. */
 export type Row = Record<string, unknown>;
 
 /** The rows of a joined table whose `field` holds one of `values`, through its Model's default scope. */
 export type JoinedRows = (
-  target: { model: string; modelKey?: string | undefined },
+  target: ModelTarget,
   field: string,
   values: readonly unknown[],
 ) => Promise<Row[]>;
