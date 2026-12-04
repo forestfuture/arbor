@@ -1,4 +1,4 @@
-// Reads a migrated MySQL or MariaDB database's tables and columns, from its `url`, and the migrations it has applied.
+// Reads a migrated MySQL or MariaDB database's tables, their columns and indexes, from its `url`, and the migrations it has applied.
 import {
   appliedFiles,
   generatedSchema,
@@ -6,7 +6,7 @@ import {
   type ChosenDatabase,
   type SchemaResult,
 } from "@forestfuture/arbor/cli";
-import { columnNames, columnsByTable } from "./catalog.ts";
+import { columnNames, columnsByTable, indexesByTable } from "./catalog.ts";
 import { connected, isMariadb, queryOn, type Query } from "./client.ts";
 import { converter, keyTypeOf } from "./conventions.ts";
 import { target } from "./targets.ts";
@@ -32,17 +32,19 @@ async function appliedVersions(query: Query, table: string): Promise<string[] | 
 }
 
 /**
- * A migrated database's tables, read from its information_schema, and the versions it has
- * applied. Views and the migrations table are left out.
+ * A migrated database's tables, read from its information_schema, with their indexes, and the
+ * versions it has applied. Views and the migrations table are left out.
  */
 export async function schemaOn(query: Query, table: string): Promise<SchemaResult> {
   const mariadb = await isMariadb(query);
   const byTable = await columnsByTable(query, mariadb);
+  const indexes = await indexesByTable(query);
   const tables = [...byTable]
     .filter(([name]) => name !== table)
     .map(([name, columns]) => {
       const key = columns.find((column) => column.primaryKey);
-      return { name, columns, ...(key !== undefined && { keyType: keyTypeOf(key) }) };
+      const keyType = key === undefined ? {} : { keyType: keyTypeOf(key) };
+      return { name, columns, indexes: indexes.get(name) ?? [], ...keyType };
     });
   const applied = await appliedVersions(query, table);
   if (typeof applied === "string") return { ok: false, errors: [applied] };

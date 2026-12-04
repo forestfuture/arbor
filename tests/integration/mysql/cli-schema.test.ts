@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import type { SchemaResult } from "../../../packages/arbor/cli/for-adapters.ts";
 import { schemaOn } from "../../../packages/arbor/cli/adapters/mysql/schema.ts";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
-import { openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
+import { integrationServer, openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
 import { writeMysqlProject } from "../../support/mysql-project.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
@@ -215,6 +215,39 @@ describe("a migrated MySQL database's tables", () => {
 });
 
 // `arbor schema` reads the database the entry's url names, never its remoteUrl (#700).
+describe("a migrated MySQL database's indexes, read for comparison (#749)", () => {
+  test("each index has its columns in order and whether it's unique, by its name", async () => {
+    const { indexes } = await tablesOf(
+      `CREATE TABLE sessions (
+        id VARCHAR(64) PRIMARY KEY, token VARCHAR(255) UNIQUE, user_id VARCHAR(64), expires_at DATETIME(6)
+      )`,
+      "CREATE INDEX index_sessions_on_user_id ON sessions (user_id)",
+      "CREATE UNIQUE INDEX by_user_and_expiry ON sessions (user_id, expires_at)",
+    );
+
+    expect(indexes).toEqual({
+      sessions: [
+        { name: "by_user_and_expiry", columns: ["user_id", "expires_at"], unique: true },
+        { name: "index_sessions_on_user_id", columns: ["user_id"], unique: false },
+        { name: "token", columns: ["token"], unique: true },
+      ],
+    });
+  });
+
+  // MariaDB has no index on an expression.
+  test.skipIf(integrationServer() === "MARIADB_URL")(
+    "an index on an expression isn't read",
+    async () => {
+      const { indexes } = await tablesOf(
+        "CREATE TABLE sessions (id VARCHAR(64) PRIMARY KEY, token VARCHAR(255))",
+        "CREATE INDEX lowered_tokens ON sessions ((lower(token)))",
+      );
+
+      expect(indexes).toEqual({ sessions: [] });
+    },
+  );
+});
+
 describe("arbor schema, on /mysql", () => {
   let database: MysqlDatabase;
   beforeAll(async () => {
