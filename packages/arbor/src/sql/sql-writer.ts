@@ -173,6 +173,8 @@ export abstract class SqlWriter {
       case "counter":
       case "removedCount":
         return writeCounterValue(this, expr, out);
+      case "lowered":
+        return `lower(${this.expr(expr.value, out)})`;
       default:
         return writeReadValue(this, expr, out);
     }

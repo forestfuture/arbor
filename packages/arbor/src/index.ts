@@ -116,9 +116,11 @@ export { between, gt, gte, lt, lte, type Comparison } from "./comparisons.ts";
 export {
   contains,
   endsWith,
+  eq,
   startsWith,
   type CaseOptions,
   type TextMatch,
+  type TextValue,
 } from "./text-matches.ts";
 export {
   column,

@@ -121,10 +121,12 @@ export class MysqlWriter extends SqlWriter {
     };
   }
 
+  /** A list compared ignoring case has its cells each lowercased (#745). */
   inList({ value, list }: InList, out: Out): string {
     const written = this.expr(value, out);
     const cells = this.#listTable(list, { ordered: false }, out);
-    return `${written} IN (SELECT ${this.cellValue("cell", list.storedType)} FROM ${cells})`;
+    const cell = this.cellValue("cell", list.storedType);
+    return `${written} IN (SELECT ${list.foldsCase === true ? `lower(${cell})` : cell} FROM ${cells})`;
   }
 
   /** `<=>` matches a NULL in the list too; the first place a value has is its own. */

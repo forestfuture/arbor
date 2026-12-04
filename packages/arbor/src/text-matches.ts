@@ -1,4 +1,4 @@
-// Text conditions for `where` (#745): `contains`, `startsWith` and `endsWith`, matching their text literally, ignoring case unless asked not to.
+// Text conditions for `where` (#745): `contains`, `startsWith` and `endsWith`, matching their text literally, ignoring case unless asked not to; and `eq`, ignoring case when asked to.
 
 /** @internal The library's key for reading a TextMatch's parts. */
 export const textMatchParts = Symbol("textMatchParts");
@@ -6,12 +6,19 @@ export const textMatchParts = Symbol("textMatchParts");
 /** Where a pattern condition's text goes in the value: anywhere, first or last. */
 export type TextPosition = "contains" | "startsWith" | "endsWith";
 
-/** What a TextMatch matches: its text, at its position, with regard to case or not. */
-export interface TextMatchParts {
+/** What a TextMatch matches: a pattern's text, at its position, with regard to case or not. */
+export interface PatternParts {
+  readonly kind: "pattern";
   readonly position: TextPosition;
   readonly text: string;
   readonly caseSensitive: boolean;
 }
+
+/** What a TextMatch matches: a pattern, or `eq`'s value or list, its case ignored. */
+export type TextMatchParts = PatternParts | { readonly kind: "equality"; readonly value: unknown };
+
+/** What `eq` can compare ignoring case: text, NULL, or a list of them. */
+export type TextValue = string | null | readonly (string | null)[];
 
 /** Whether a text condition ignores case. */
 export interface CaseOptions {
@@ -36,7 +43,7 @@ export class TextMatch {
     this.#parts = parts;
   }
 
-  /** @internal What the compiler needs: the text, where it goes, and whether case counts. */
+  /** @internal What the compiler needs: a pattern's parts, or the value compared ignoring case. */
   get [textMatchParts](): TextMatchParts {
     return this.#parts;
   }
@@ -47,7 +54,8 @@ function pattern(position: TextPosition, text: string, options: CaseOptions): Te
   if (typeof text !== "string") {
     throw new TypeError(`${position}() needs text, not ${text === null ? "null" : typeof text}`);
   }
-  return new TextMatch({ position, text, caseSensitive: options.caseSensitive === true });
+  const caseSensitive = options.caseSensitive === true;
+  return new TextMatch({ kind: "pattern", position, text, caseSensitive });
 }
 
 /**
@@ -66,4 +74,20 @@ export function startsWith(text: string, options: CaseOptions = {}): TextMatch {
 /** The attribute ends with `text`, matched literally, ignoring case unless `caseSensitive` is `true`. */
 export function endsWith(text: string, options: CaseOptions = {}): TextMatch {
   return pattern("endsWith", text, options);
+}
+
+/**
+ * Equality, as a plain value in `where` is: `where({ email: eq(email) })` is
+ * `where({ email })`, and `eq` gives back its value. With `caseSensitive: false`, the attribute,
+ * stored as text, matches the value or any value of a list whatever its case: both sides are
+ * lowercased with the database's `lower()`, and a list is bound as one value.
+ */
+export function eq<T>(value: T, options?: { caseSensitive?: true }): T;
+export function eq(value: TextValue, options: { caseSensitive: false }): TextMatch;
+export function eq<T extends TextValue>(value: T, options: CaseOptions): T | TextMatch;
+export function eq(value: unknown, options: CaseOptions = {}): unknown {
+  if (value === undefined) {
+    throw new TypeError("eq() needs a value, not undefined; use eq(null) to match NULL");
+  }
+  return options.caseSensitive === false ? new TextMatch({ kind: "equality", value }) : value;
 }

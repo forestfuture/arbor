@@ -24,10 +24,16 @@ export function attributeConditionOf(compared: Compared, value: unknown): Predic
   return equalityOf(compared, value);
 }
 
-/** `attr` holds the text where the condition says, the text bound as it's given. */
-function textMatchOf({ column, attribute }: Compared, match: TextMatch): Predicate {
-  const { isFiltered } = attribute;
-  return { kind: "textPattern", value: column, ...match[textMatchParts], isFiltered };
+/**
+ * `attr` holds a pattern's text where it says, the text bound as it's given; or it equals a value,
+ * or one of a list's, ignoring case.
+ */
+function textMatchOf(compared: Compared, match: TextMatch): Predicate {
+  const parts = match[textMatchParts];
+  if (parts.kind === "equality") return equalityOf(compared, parts.value, { foldsCase: true });
+  const { position, text, caseSensitive } = parts;
+  const { isFiltered } = compared.attribute;
+  return { kind: "textPattern", value: compared.column, position, text, caseSensitive, isFiltered };
 }
 
 /** `attr >= value`, `attr BETWEEN low AND high`, …, with the values converted like the attribute's. */
@@ -86,13 +92,21 @@ export function conditionParam(attribute: Attribute, cell: unknown): Param {
   return attribute.storedType === "json" ? { ...bound, isJson: true } : bound;
 }
 
-/** `attr = value`, with NULL and arrays (IN) handled the way the contract specifies. */
-function equalityOf({ column, attribute }: Compared, value: unknown): Predicate {
+/**
+ * `attr = value`, with NULL and arrays (IN) handled the way the contract specifies; with
+ * `foldsCase`, both sides lowercased, a list's cells too.
+ */
+function equalityOf(
+  { column, attribute }: Compared,
+  value: unknown,
+  { foldsCase = false } = {},
+): Predicate {
+  const side = (expr: Expr): Expr => (foldsCase ? { kind: "lowered", value: expr } : expr);
   if (value === null) return { kind: "isNull", value: column };
   if (!Array.isArray(value)) {
     const stored = attribute.conditionCell(value);
     if (stored === noMatch) return NOTHING;
-    return compare("=", column, conditionParam(attribute, stored));
+    return compare("=", side(column), side(conditionParam(attribute, stored)));
   }
   const present = value
     .filter((item) => item !== null)
@@ -100,7 +114,12 @@ function equalityOf({ column, attribute }: Compared, value: unknown): Predicate 
     .filter((item) => item !== noMatch);
   const terms: Predicate[] = [];
   if (present.length > 0) {
-    terms.push({ kind: "inList", value: column, list: valueListOf(attribute, present) });
+    const list = valueListOf(attribute, present);
+    terms.push({
+      kind: "inList",
+      value: side(column),
+      list: foldsCase ? { ...list, foldsCase } : list,
+    });
   }
   if (value.includes(null)) terms.push({ kind: "isNull", value: column });
   return terms.length > 0 ? { kind: "or", terms } : NOTHING;

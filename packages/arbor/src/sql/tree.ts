@@ -29,7 +29,8 @@ export type Expr =
   | Literal
   | Subquery
   | Counter
-  | RemovedCount;
+  | RemovedCount
+  | Lowered;
 
 /**
  * A value bound apart from the SQL, already stored as its column holds it (and maybe `Filtered`).
@@ -40,6 +41,12 @@ export interface Param {
   readonly kind: "param";
   readonly value: unknown;
   readonly isJson?: boolean;
+}
+
+/** `value` lowercased by the database's `lower()`: a side of an equality ignoring case (#745). */
+export interface Lowered {
+  readonly kind: "lowered";
+  readonly value: Expr;
 }
 
 /** A column, of `table` when it's qualified (an upsert's clashing row), or bare. */
@@ -418,6 +425,8 @@ export interface ValueList {
   readonly isFiltered: boolean;
   /** The type its column holds the cells as, which a database reading them into a typed column names (#697). */
   readonly storedType: AttributeType;
+  /** Each cell is lowercased by the database's `lower()` as it's read: a list compared ignoring case (#745). */
+  readonly foldsCase?: boolean;
 }
 
 /** An order's term: a value, ascending or descending, with its NULLs first or last if given. */
