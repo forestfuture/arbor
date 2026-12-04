@@ -143,35 +143,43 @@ describe("the migration code, past arbor g's syntax, on Postgres", () => {
     await insert("b", "jane");
     await expect(insert("a", "jane")).rejects.toThrow(/index_memberships_on_team_and_person/);
   });
-  test("a reference's ON DELETE: cascade removes the row, set null clears it, restrict and no action refuse", async () => {
-    const child = (table: string, onDelete: NonNullable<ColumnArg["onDelete"]>) => ({
-      name: `Create${table}`,
-      columns: [reference("team", onDelete)],
-      keys: new Map([["teams", "UUID"]]),
-      options: { timestamps: false },
-    });
+  const team = "00000000-0000-4000-8000-000000000001";
+  const member = "00000000-0000-4000-8000-000000000002";
+  const deleteTeam = { text: "DELETE FROM teams WHERE id = $1", values: [team] };
+
+  /** A team and a member of it, whose reference does `onDelete` when the team is deleted. */
+  async function teamWithMember(onDelete: ColumnArg["onDelete"]) {
     const pool = await applied(
       { name: "CreateTeams", columns: [], keys: none, options: { timestamps: false } },
-      child("Members", "cascade"),
-      child("Notes", "set null"),
-      child("Invites", "restrict"),
-      child("Requests", "no action"),
+      {
+        name: "CreateMembers",
+        columns: [reference("team", onDelete)],
+        keys: new Map([["teams", "UUID"]]),
+        options: { timestamps: false },
+      },
     );
-    const run = (text: string, ...values: string[]) => pool.query({ text, values });
-    const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-    for (const n of [1, 2, 3]) await run("INSERT INTO teams (id) VALUES ($1)", id(n));
-    await run("INSERT INTO members (id, team_id) VALUES ($1, $2)", id(4), id(1));
-    await run("INSERT INTO notes (id, team_id) VALUES ($1, $2)", id(5), id(1));
-    await run("INSERT INTO invites (id, team_id) VALUES ($1, $2)", id(6), id(2));
-    await run("INSERT INTO requests (id, team_id) VALUES ($1, $2)", id(7), id(3));
-    await run("DELETE FROM teams WHERE id = $1", id(1));
-    await expect(run("DELETE FROM teams WHERE id = $1", id(2))).rejects.toThrow(/foreign key/);
-    await expect(run("DELETE FROM teams WHERE id = $1", id(3))).rejects.toThrow(/foreign key/);
-    const rows = async (table: string) =>
-      (await pool.query({ text: `SELECT id, team_id FROM ${table}` })).rows;
-    expect([await rows("members"), await rows("notes")]).toEqual([
-      [],
-      [{ id: id(5), team_id: null }],
-    ]);
+    await pool.query({ text: "INSERT INTO teams (id) VALUES ($1)", values: [team] });
+    await pool.query({
+      text: "INSERT INTO members (id, team_id) VALUES ($1, $2)",
+      values: [member, team],
+    });
+    return pool;
+  }
+
+  test.each([
+    { onDelete: "cascade", does: "removes the row", left: [] },
+    { onDelete: "set null", does: "clears the reference", left: [{ id: member, team_id: null }] },
+  ] as const)("a reference's ON DELETE $onDelete $does", async ({ onDelete, left }) => {
+    const pool = await teamWithMember(onDelete);
+    await pool.query(deleteTeam);
+    expect((await pool.query({ text: "SELECT id, team_id FROM members" })).rows).toEqual(left);
   });
+
+  test.each(["restrict", "no action"] as const)(
+    "a reference's ON DELETE %s refuses to delete the row it points at",
+    async (onDelete) => {
+      const pool = await teamWithMember(onDelete);
+      await expect(pool.query(deleteTeam)).rejects.toThrow(/foreign key/);
+    },
+  );
 });

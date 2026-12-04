@@ -492,38 +492,47 @@ describe("the migration code, past arbor g's syntax, on D1", { timeout: 30_000 }
       await dispose();
     }
   });
-  test("a reference's ON DELETE: cascade removes the row, set null clears it, restrict and no action refuse", async () => {
-    const child = (table: string, onDelete: NonNullable<ColumnArg["onDelete"]>) => ({
-      name: `Create${table}`,
-      columns: [reference("team", onDelete)],
-      keys: new Map([["teams", "TEXT"]]),
-      options: { timestamps: false },
-    });
-    const { binding, dispose } = await appliedToD1(
+  /** A team and a member of it, whose reference does `onDelete` when the team is deleted. */
+  async function teamWithMember(onDelete: ColumnArg["onDelete"]) {
+    const fresh = await appliedToD1(
       { name: "CreateTeams", columns: [], keys: none, options: { timestamps: false } },
-      child("Members", "cascade"),
-      child("Notes", "set null"),
-      child("Invites", "restrict"),
-      child("Requests", "no action"),
+      {
+        name: "CreateMembers",
+        columns: [reference("team", onDelete)],
+        keys: new Map([["teams", "TEXT"]]),
+        options: { timestamps: false },
+      },
     );
-    const run = (sql: string) => binding.prepare(sql).run();
+    await fresh.binding.prepare("INSERT INTO teams (id) VALUES ('a')").run();
+    await fresh.binding.prepare("INSERT INTO members (id, team_id) VALUES ('m', 'a')").run();
+    return fresh;
+  }
+
+  test.each([
+    { onDelete: "cascade", does: "removes the row", left: [] },
+    { onDelete: "set null", does: "clears the reference", left: [{ id: "m", team_id: null }] },
+  ] as const)("a reference's ON DELETE $onDelete $does", async ({ onDelete, left }) => {
+    const { binding, dispose } = await teamWithMember(onDelete);
     try {
-      await run("INSERT INTO teams (id) VALUES ('a'), ('b'), ('c')");
-      await run("INSERT INTO members (id, team_id) VALUES ('m', 'a')");
-      await run("INSERT INTO notes (id, team_id) VALUES ('n', 'a')");
-      await run("INSERT INTO invites (id, team_id) VALUES ('i', 'b')");
-      await run("INSERT INTO requests (id, team_id) VALUES ('r', 'c')");
-      await run("DELETE FROM teams WHERE id = 'a'");
-      await expect(run("DELETE FROM teams WHERE id = 'b'")).rejects.toThrow(/FOREIGN KEY/);
-      await expect(run("DELETE FROM teams WHERE id = 'c'")).rejects.toThrow(/FOREIGN KEY/);
-      const rows = async (table: string) =>
-        (await binding.prepare(`SELECT id, team_id FROM ${table}`).all()).results;
-      expect([await rows("members"), await rows("notes")]).toEqual([
-        [],
-        [{ id: "n", team_id: null }],
-      ]);
+      await binding.prepare("DELETE FROM teams WHERE id = 'a'").run();
+      const { results } = await binding.prepare("SELECT id, team_id FROM members").all();
+      expect(results).toEqual(left);
     } finally {
       await dispose();
     }
   });
+
+  test.each(["restrict", "no action"] as const)(
+    "a reference's ON DELETE %s refuses to delete the row it points at",
+    async (onDelete) => {
+      const { binding, dispose } = await teamWithMember(onDelete);
+      try {
+        await expect(binding.prepare("DELETE FROM teams WHERE id = 'a'").run()).rejects.toThrow(
+          /FOREIGN KEY/,
+        );
+      } finally {
+        await dispose();
+      }
+    },
+  );
 });
