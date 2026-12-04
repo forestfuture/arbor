@@ -1,8 +1,9 @@
-// Better Auth's adapter operations on Arbor's Models (#747, #748): `create`, `update` and `delete` through records, a refused validation as Better Auth's 422, the bulk writes as one statement each, and the reads; each table through its served Model.
+// Better Auth's adapter operations on Arbor's Models (#747, #748): `create`, `update` and `delete` through records, a refused validation as Better Auth's 422, the bulk writes as one statement each, and the reads, with their one-to-one joins (#750); each table through its served Model.
 import { RecordInvalid, type Model } from "@forestfuture/arbor";
 import type { AnyDatabase } from "@forestfuture/arbor/adapter";
 import type { CleanedWhere, CustomAdapter } from "better-auth/adapters";
 import { APIError } from "better-auth/api";
+import { withJoins, type JoinedRows } from "./joins.ts";
 import type { ModelClass, ServedTable, ServedTables } from "./tables.ts";
 import { withWhere, type Query } from "./where.ts";
 
@@ -84,27 +85,43 @@ async function answeringInvalid<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The reads: `findOne`, `findMany` and `count`. */
+/** A joined table's rows whose field holds one of the base rows' keys, as Better Auth reads them. */
+function joinedRowsOf(context: Context): JoinedRows {
+  return async (target, field, values) => {
+    const table = context.table(target);
+    const value = values as string[];
+    const where = [{ field, value, operator: "in", connector: "AND", mode: "sensitive" } as const];
+    const records = await matching(context, table, where).toArray();
+    return records.map((record) => rowOf(record, table));
+  };
+}
+
+/** The reads: `findOne`, `findMany` and `count`, serving their one-to-one joins. */
 function reads(context: Context): Pick<CustomAdapter, "findOne" | "findMany" | "count"> {
   const selecting = (rows: Rows, table: ServedTable, select: readonly string[] | undefined) =>
     select === undefined
       ? rows
       : rows.select(...select.map((field) => context.attributeFor(table, field)));
+  const joinedRows = joinedRowsOf(context);
   return {
-    async findOne({ where, select, ...target }) {
+    async findOne({ where, select, join, ...target }) {
       const table = context.table(target);
       const record = await selecting(matching(context, table, where), table, select).take();
-      return record === null ? null : (rowOf(record, table) as never);
+      if (record === null) return null;
+      const row = rowOf(record, table);
+      await withJoins([row], join, joinedRows);
+      return row as never;
     },
-    async findMany({ where, limit, offset, sortBy, select, ...target }) {
+    async findMany({ where, limit, offset, sortBy, select, join, ...target }) {
       const table = context.table(target);
       let rows = selecting(matching(context, table, where), table, select).limit(limit);
       if (offset !== undefined) rows = rows.offset(offset);
       if (sortBy !== undefined) {
         rows = rows.order({ [context.attributeFor(table, sortBy.field)]: sortBy.direction });
       }
-      const records = await rows.toArray();
-      return records.map((record) => rowOf(record, table) as never);
+      const found = (await rows.toArray()).map((record) => rowOf(record, table));
+      await withJoins(found, join, joinedRows);
+      return found as never[];
     },
     async count({ where, ...target }) {
       return matching(context, context.table(target), where).count();
