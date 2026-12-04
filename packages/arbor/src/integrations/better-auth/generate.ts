@@ -24,15 +24,13 @@ interface LocalDatabase {
   ): { ok: true; sql: string; notes?: string[] } | { ok: false; error: string };
   /** The migration's path from the project's folder: the next in its migrations folder. */
   migrationPath: string;
-  /** What the project's adapters note about its databases. */
-  notes: string[];
 }
 
 /** What the command's entry gives `createSchema`. */
 interface CommandEntry {
   localDatabase: (
     cwd: string,
-    options: { binding?: string; migration: string },
+    options: { binding?: string; migration: string; note?: (note: string) => void },
   ) => Promise<LocalDatabase | string>;
 }
 
@@ -41,13 +39,23 @@ function workingDirectory(): string {
   return (globalThis as { process?: { cwd?(): string } }).process?.cwd?.() ?? ".";
 }
 
+/** Prints a note for the person running `npx auth generate`, as `arbor` prints one. */
+function printNote(note: string): void {
+  console.log(`Note: ${note}`);
+}
+
 /**
  * The project's local database, the one bound as `binding` or else its first, read by the
- * command's entry; or, thrown, why it can't be.
+ * command's entry, having printed what the project's adapters note about its databases; or,
+ * thrown, why it can't be.
  */
 async function readLocal(binding: string | undefined): Promise<LocalDatabase> {
   const { localDatabase } = (await import(/* @vite-ignore */ commandEntry)) as CommandEntry;
-  const local = await localDatabase(workingDirectory(), { binding, migration: "better_auth" });
+  const local = await localDatabase(workingDirectory(), {
+    binding,
+    migration: "better_auth",
+    note: printNote,
+  });
   if (typeof local === "string") throw new Error(local);
   return local;
 }
@@ -77,7 +85,7 @@ export async function createSchema(
   }
   const write = (change: MigrationTable) => local.migration(change);
   const { sql, notes } = betterAuthMigration(wanted, write, local.tables);
-  for (const note of [...local.notes, ...notes]) console.log(`Note: ${note}`);
+  notes.forEach(printNote);
   if (sql !== "") console.log("Run `arbor migrate`");
   return { code: sql, path: local.migrationPath };
 }
