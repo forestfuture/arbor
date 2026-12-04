@@ -19,6 +19,8 @@ export interface Column {
   precision: number | null;
   scale: number | null;
   primaryKey: boolean;
+  /** Its collation, where it isn't its table's own: `utf8mb4_bin`; else null. */
+  collation: string | null;
   /** The names one `CHECK (… IN …)` restricts it to (#64), if any. */
   restrictedTo?: string[];
   /** Whether a CHECK holds it to valid JSON (`json_valid`), as MariaDB's JSON columns are. */
@@ -34,7 +36,8 @@ SELECT c.TABLE_NAME AS \`table\`, c.COLUMN_NAME AS \`name\`, LOWER(c.DATA_TYPE) 
   c.EXTRA AS extra,
   CASE WHEN c.DATA_TYPE IN ('decimal', 'numeric') THEN c.NUMERIC_PRECISION END AS \`precision\`,
   CASE WHEN c.DATA_TYPE IN ('decimal', 'numeric') THEN c.NUMERIC_SCALE END AS scale,
-  k.COLUMN_NAME IS NOT NULL AS primaryKey
+  k.COLUMN_NAME IS NOT NULL AS primaryKey,
+  CASE WHEN c.COLLATION_NAME <> t.TABLE_COLLATION THEN c.COLLATION_NAME END AS collation
 FROM information_schema.TABLES t
 JOIN information_schema.COLUMNS c ON c.TABLE_SCHEMA = t.TABLE_SCHEMA AND c.TABLE_NAME = t.TABLE_NAME
 LEFT JOIN information_schema.KEY_COLUMN_USAGE k ON k.TABLE_SCHEMA = c.TABLE_SCHEMA
@@ -78,6 +81,7 @@ interface ColumnRow {
   precision: number | string | null;
   scale: number | string | null;
   primaryKey: number;
+  collation: string | null;
 }
 
 /** A row as a column: its flags as booleans, its digits as numbers. */

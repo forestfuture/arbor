@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import {
@@ -22,7 +22,11 @@ import { scratchDirs } from "../../support/scratch.ts";
 const scratch = scratchDirs();
 
 /** Runs a generator (`g model …` or `g migration …`), collecting what it prints. */
-async function generate(cwd: string, args: string[], options: { integerId?: boolean } = {}) {
+async function generate(
+  cwd: string,
+  args: string[],
+  options: { integerId?: boolean; timestamps?: boolean } = {},
+) {
   const [kind, name, ...columns] = args as ["model" | "migration", string, ...string[]];
   const output: string[] = [];
   const code = await runGenerate({ cwd, kind, name, columns, ...options }, (line) =>
@@ -142,6 +146,35 @@ describe("the generators, on /mysql", () => {
          AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY COLUMN_NAME`,
     );
     expect(keys).toEqual([{ name: "customer_id" }, { name: "order_id" }]);
+  });
+
+  test("a reference to a key with a collation of its own carries it, so the database takes its foreign key", async () => {
+    const cwd = project();
+    mkdirSync(join(cwd, "migrations"), { recursive: true });
+    writeFileSync(
+      join(cwd, "migrations/20261108090000_create_users.sql"),
+      "CREATE TABLE `users` (`id` VARCHAR(64) COLLATE utf8mb4_bin PRIMARY KEY) DEFAULT CHARSET=utf8mb4;\n",
+    );
+    await migrate(cwd);
+
+    await generate(cwd, ["model", "Post", "user:references"], { timestamps: false });
+    writeFileSync(
+      join(cwd, "src/models/user.ts"),
+      'import { ApplicationRecord } from "./application-record";\n\nexport class User extends ApplicationRecord {}\n',
+    );
+    await migrate(cwd);
+
+    const insert = (table: string, values: string[]) =>
+      database.pool.query(
+        `INSERT INTO ${table} VALUES (${values.map(() => "?").join(", ")})`,
+        values,
+      );
+    await insert("users", ["Jane"]);
+    await insert("posts", ["00000000-0000-4000-8000-000000000001", "Jane"]);
+    // Compared as the key compares, a reference to another case isn't the same user.
+    await expect(insert("posts", ["00000000-0000-4000-8000-000000000002", "jane"])).rejects.toThrow(
+      /foreign key/,
+    );
   });
 
   test("g migration adds and removes a reference, its foreign key with it", async () => {
