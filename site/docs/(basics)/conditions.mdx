@@ -89,10 +89,10 @@ Compare a whole value in any case with `eq` and `{ caseSensitive: false }`:
 
 <include>/_excerpts/pages/conditions/examples/eq.mdx</include>
 
-`eq` takes a value or a list, as a plain value does. On an enum attribute, it finds a value by its name in any case, so `eq("LIVE", { caseSensitive: false })` finds `live`. Without `caseSensitive: false`, `eq(value)` is the value itself.
+`eq` takes a value or a list, as a plain value does. On an enum attribute, it finds a value by its name or stored text in any case, so `eq("LIVE", { caseSensitive: false })` finds `live`. Without `caseSensitive: false`, `eq(value)` is the value itself.
 
 :::note
-Ignoring case lowercases both sides with the database’s `lower()`. On SQLite and D1, it lowercases only ASCII letters, so there “Émile” doesn’t match “émile”.
+Ignoring case lowercases both sides with the database’s `lower()`. On SQLite and D1, it lowercases only ASCII letters, so there “Émile” doesn’t match “émile”. An enum’s names and stored text are matched before the query, so an enum value is found in any case on every database.
 :::
 
 :::note[Indexes]
