@@ -92,7 +92,7 @@ function className(modelKey: string): string {
 }
 
 /**
- * A Model for one of Better Auth's tables, with no validations or callbacks of its own: a text
+ * A Model for one of Better Auth's tables, on `base`, with no validations or callbacks of its own: a text
  * key made by `generateId` (an integer the database counts under `"serial"`), and an attribute
  * for each field. Its table is Better Auth's `modelName` where the app renamed it, else Arbor's
  * name for the model key (`two_factors`).
@@ -101,6 +101,7 @@ function runtimeModel(
   modelKey: string,
   table: BetterAuthDBSchema[string],
   options: BetterAuthOptions,
+  base: ModelClass,
 ): { model: ModelClass; attributes: Map<string, string> } {
   const attributes = new Map<string, string>([["id", "id"]]);
   const specs: Record<string, unknown> = {
@@ -112,7 +113,7 @@ function runtimeModel(
     attributes.set(name, attribute);
     specs[attribute] = spec;
   }
-  const Defined = Model.define(specs as never) as unknown as ModelClass;
+  const Defined = base.define(specs as never) as unknown as ModelClass;
   const named = className(modelKey);
   const renamed = table.modelName !== modelKey ? table.modelName : undefined;
   const model = class extends Defined {
@@ -153,6 +154,24 @@ function rejectUnknownKeys(
   );
 }
 
+/** The class holding the generated schema a Model is built on, if it's built on one. */
+function schemaHolder(model: ModelClass): ModelClass | undefined {
+  for (let each = model; each !== Model; each = Object.getPrototypeOf(each) as ModelClass) {
+    if (Object.hasOwn(each, "schema")) return each;
+  }
+  return undefined;
+}
+
+/**
+ * The class a runtime Model extends: the one holding the generated schema every mapped Model is
+ * built on, so it shares their database and their base's callbacks and `generateId`; else `Model`.
+ */
+function runtimeBase(models: Readonly<Record<string, ModelClass>>): ModelClass {
+  const holders = new Set(Object.values(models).map(schemaHolder));
+  const [holder] = holders;
+  return holders.size === 1 && holder !== undefined ? holder : Model;
+}
+
 /**
  * Better Auth's tables, each served by the Model `models` maps to its key, or by a Model built
  * at runtime from its schema. Built again for each set of options Better Auth calls the adapter
@@ -164,12 +183,13 @@ export function servedTables(
   models: Readonly<Record<string, ModelClass>>,
 ): ServedTables {
   rejectUnknownKeys(schema, models);
+  const base = runtimeBase(models);
   const tables = new Map<string, ServedTable>();
   return (modelKey) => {
     let table = tables.get(modelKey);
     if (table === undefined) {
       const mapped = Object.hasOwn(models, modelKey) ? models[modelKey] : undefined;
-      const { model, attributes } = runtimeModel(modelKey, schema[modelKey]!, options);
+      const { model, attributes } = runtimeModel(modelKey, schema[modelKey]!, options, base);
       table = served(modelKey, mapped ?? model, attributes);
       tables.set(modelKey, table);
     }
