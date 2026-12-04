@@ -87,3 +87,21 @@ describe("a one-to-one join", () => {
     ]);
   });
 });
+
+describe("a one-to-many join", () => {
+  test("on a list is left to Better Auth: one query, then one for each row", async () => {
+    await usersWithSessions("jane", "sam", "kim");
+
+    const users = await adapter.findMany<{ session: unknown[] }>({
+      model: "user",
+      join: { session: true },
+    });
+
+    expect(sent).toHaveLength(1 + 3);
+    expect(users.map((user) => user.session)).toEqual([
+      [expect.anything()],
+      [expect.anything()],
+      [expect.anything()],
+    ]);
+  });
+});

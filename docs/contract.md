@@ -2362,6 +2362,7 @@ Better Auth's own adapter test suites run against it on every database (`tests/b
   An `eq` with an array on a `json` attribute matches the array as one value.
   The `AND` clauses each narrow the query, and the `OR` clauses are one group ANDed onto them: `(and) AND (or1 OR or2)`.
 - **Joins (#750):** with Better Auth's `advanced.database.joins` on, `findOne` and `findMany` serve a one-to-one join with one query per joined table, whatever the number of rows: after the base rows load, the joined Model's rows whose `on.to` holds one of their `on.from` values (Better Auth's `in`), each attached to its base row under the join's name, or `null` when none matches.
+  A one-to-many join isn't served: its name is left out of the row, so Better Auth's factory reads the joined rows for each row itself, as a per-row `limit` needs.
 - **Transactions:** the adapter declares `transaction: false`, so Better Auth runs each flow's writes one by one, as it does on D1, and runs the hooks it queues for after a transaction once the flow ends, even when the flow fails, logging a hook's error then.
   A flow that fails partway keeps the writes before the failure.
   SCIM and the SSO plugin's `resolveUser` and `guardProviderMutation` need a transaction, and Better Auth reports them unsupported.
