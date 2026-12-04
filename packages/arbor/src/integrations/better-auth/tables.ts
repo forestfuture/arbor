@@ -138,6 +138,22 @@ function served(
 }
 
 /**
+ * A key of `models` that isn't one of Better Auth's model keys, refused: a typo such as `users`,
+ * or a plugin's key with the plugin off.
+ */
+function rejectUnknownKeys(
+  schema: BetterAuthDBSchema,
+  models: Readonly<Record<string, ModelClass>>,
+): void {
+  const unknown = Object.keys(models).filter((key) => !Object.hasOwn(schema, key));
+  if (unknown.length === 0) return;
+  throw new TypeError(
+    `arborAdapter's models: Better Auth has no model key ${unknown.join(", ")}. ` +
+      `Its keys are ${Object.keys(schema).join(", ")}.`,
+  );
+}
+
+/**
  * Better Auth's tables, each served by the Model `models` maps to its key, or by a Model built
  * at runtime from its schema. Built again for each set of options Better Auth calls the adapter
  * with, so a Model follows the options' tables and fields.
@@ -147,6 +163,7 @@ export function servedTables(
   options: BetterAuthOptions,
   models: Readonly<Record<string, ModelClass>>,
 ): ServedTables {
+  rejectUnknownKeys(schema, models);
   const tables = new Map<string, ServedTable>();
   return (modelKey) => {
     let table = tables.get(modelKey);
