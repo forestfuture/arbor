@@ -1,4 +1,4 @@
-// The SQL that makes Better Auth's tables (#747), under the names its Models give them, written by a database's migration code: what `runMigrations` applies in the adapter's tests, and the tables `npx auth generate` writes (#749).
+// Better Auth's tables as a database's migration code takes them (#747), under the names its Models give them: each table to create, in the order they reference each other, with its columns and indexes.
 import type { BetterAuthOptions } from "better-auth";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
 import { Model } from "@forestfuture/arbor";
@@ -168,29 +168,4 @@ export function creationOrder(schema: BetterAuthDBSchema): string[] {
   };
   keys.forEach(visit);
   return ordered;
-}
-
-/** The SQL of each change, as `write` writes it; or, thrown, why one can't be written. */
-export function written(changes: readonly MigrationTable[], write: MigrationWriter): string {
-  const sql = changes.map((change) => {
-    const result = write(change);
-    if (!result.ok) throw new Error(result.error);
-    return result.sql;
-  });
-  return sql.join("");
-}
-
-/**
- * The SQL that creates Better Auth's tables in an empty database, from `schema` (Better Auth's
- * tables for `options`), in the SQL `write` writes: each table named as the adapter's Model for
- * it names it, a text key (an integer under `"serial"`), and its fields' columns and indexes.
- */
-export function betterAuthMigration(
-  schema: BetterAuthDBSchema,
-  options: BetterAuthOptions,
-  write: MigrationWriter,
-): { sql: string; tables: string[] } {
-  const writing = writingOf({ schema, options });
-  const changes = creationOrder(schema).map((key) => creation(key, writing));
-  return { sql: written(changes, write), tables: changes.map((change) => change.table) };
 }

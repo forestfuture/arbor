@@ -1,4 +1,4 @@
-// What a project's local database lacks of Better Auth's tables, as `npx auth generate` finds it (#749): the tables it doesn't have, and the columns and indexes its tables don't, as the changes that add them, with a note for each column that can't be what Better Auth asks and each column whose type doesn't fit.
+// What a database lacks of Better Auth's tables (#749): the tables it doesn't have, and the columns and indexes its tables don't, as the changes that add them, with a note for each column that can't be what Better Auth asks and each column whose type doesn't fit; and the migration's SQL, which `npx auth generate` writes and the adapter's tests apply to an empty database (#747).
 import type { AttributeType } from "@forestfuture/arbor";
 import type { DBFieldAttribute } from "better-auth/db";
 import { listed } from "./checks.ts";
@@ -12,6 +12,7 @@ import {
   type MigrationColumn,
   type MigrationIndex,
   type MigrationTable,
+  type MigrationWriter,
   type Wanted,
   type Writing,
 } from "./migration.ts";
@@ -165,4 +166,30 @@ export function missingFrom(wanted: Wanted, tables: ReadonlyMap<string, LocalTab
     else addition(key, table, writing, found);
   }
   return found;
+}
+
+/** The SQL of each change, as `write` writes it; or, thrown, why one can't be written. */
+function written(changes: readonly MigrationTable[], write: MigrationWriter): string {
+  const sql = changes.map((change) => {
+    const result = write(change);
+    if (!result.ok) throw new Error(result.error);
+    return result.sql;
+  });
+  return sql.join("");
+}
+
+/**
+ * The migration that makes what a database's `tables` lack of Better Auth's (all of them, in an
+ * empty database), in the SQL `write` writes: each table named as the adapter's Model for it
+ * names it, a text key (an integer under `"serial"`), and its fields' columns and indexes. With
+ * the tables it creates or adds to, and its notes.
+ */
+export function betterAuthMigration(
+  wanted: Wanted,
+  write: MigrationWriter,
+  tables: ReadonlyMap<string, LocalTable> = new Map(),
+): { sql: string; tables: string[]; notes: string[] } {
+  const { changes, notes } = missingFrom(wanted, tables);
+  const changed = changes.map((change) => change.table);
+  return { sql: written(changes, write), tables: changed, notes };
 }
