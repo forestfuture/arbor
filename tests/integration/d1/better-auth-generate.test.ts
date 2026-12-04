@@ -303,6 +303,22 @@ describe("the database createSchema compares with", () => {
 
     expect(created.path).toMatch(/^migrations\/\d{14}_better_auth\.sql$/);
   });
+
+  test("is read as arbor reads it, noting each database arbor.jsonc doesn't name", async () => {
+    const cwd = project({
+      "arbor.jsonc": d1Config("DB"),
+      "wrangler.jsonc": JSON.stringify({ d1_databases: [d1s.DB, d1s.AUTH] }),
+    });
+    mkdirSync(join(cwd, "migrations"));
+    await migrateLocalD1(cwd);
+    const lines = printed();
+
+    await generate(cwd);
+
+    expect(lines[0]).toBe(
+      "Note: wrangler.jsonc has the D1 database AUTH, which arbor.jsonc doesn't name; run `npx arbor init` to add it",
+    );
+  });
 });
 
 describe("createSchema with the app's Models", () => {

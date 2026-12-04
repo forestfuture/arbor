@@ -2369,7 +2369,7 @@ Better Auth's own adapter test suites run against it on every database (`tests/b
   A reference to a field other than `id` holds that field's value, with no foreign key.
   Tables marked `disableMigrations` are left out, and each table comes after the tables it references.
   (MySQL) A key is `VARCHAR(64) COLLATE utf8mb4_bin`, and so is a reference to one, and every string column is `COLLATE utf8mb4_bin`.
-  (MySQL) A string field with no index, its own or a compound one, is `TEXT`, so a long OAuth token fits; an indexed one is `VARCHAR(255)`, as an index needs a length.
+  (MySQL) A string field with no index, its own or a compound one, is `TEXT`, so a long OAuth token fits, and its default is written as an expression, `DEFAULT ('free')`, as MySQL takes one on `TEXT`; an indexed one is `VARCHAR(255)`, as an index needs a length.
   The test suites' `runMigrations` applies it.
 - **Generating the migration (#749):** the adapter's `createSchema`, which `npx auth generate` calls, writes one migration for `arbor migrate` and no Model files.
   It loads `/cli` with `import()` only then, from a name a bundler doesn't follow, and reads the project's local database through `/cli`'s `localDatabase`: `arbor.jsonc` found from the working directory, and the database whose binding the mapped Models' base class names in its generated schema, or else the first.
@@ -2379,7 +2379,7 @@ Better Auth's own adapter test suites run against it on every database (`tests/b
   A column a table has whose type doesn't hold its field, the key's included, is left as it is, with a note (`users.age is string, where Better Auth needs integer, real or decimal; change it in a migration of your own`).
   A field a mapped Model has no attribute for yet gets the column Arbor names for one (`displayName` → `display_name`).
   The file is `<migrationsDir>/<timestamp>_better_auth.sql`, named as `arbor g` names one, and its `path` is relative to the working directory.
-  It prints each note (`Note: …`), then, when it wrote anything, a line saying to run `arbor migrate`.
+  It prints each note (`Note: …`), the adapters' notes on the project's databases first, as every command prints them (`wrangler.jsonc has the D1 database AUTH, which arbor.jsonc doesn't name`), then, when it wrote anything, a line saying to run `arbor migrate`.
 
 ## Instrumentation
 
