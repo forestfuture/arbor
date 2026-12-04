@@ -133,25 +133,30 @@ function addedIndexes(
 }
 
 /**
- * The change that adds the columns and indexes a table the database has lacks, if it lacks any,
- * with a note on each column it has whose type doesn't fit, its key's included.
+ * The change that adds the columns and indexes a table the database has lacks, if it lacks any;
+ * noting each column it has whose type doesn't fit, its key's included.
  */
-function addition(owner: string, table: LocalTable, writing: Writing, found: Missing): void {
+function addition(
+  owner: string,
+  table: LocalTable,
+  writing: Writing,
+  found: Missing,
+): MigrationTable | undefined {
   const served = writing.tables(owner);
   const name = served.model.table;
   const key = keyColumnOf(served);
   found.notes.push(...misfitNote(name, key, table.columns.get(key), keyTypes(writing.options)));
   const columns = addedColumns(owner, table, writing, found);
   const indexes = addedIndexes(owner, table, writing, columns);
-  if (columns.length === 0 && indexes.length === 0) return;
-  found.changes.push({
+  if (columns.length === 0 && indexes.length === 0) return undefined;
+  return {
     name: `AddColumnsTo${served.model.modelName}`,
     table: name,
     columns,
     keys: new Map(),
     indexes,
     options: { integerId: false, textId: false, timestamps: false },
-  });
+  };
 }
 
 /**
@@ -163,8 +168,9 @@ export function missingFrom(wanted: Wanted, tables: ReadonlyMap<string, LocalTab
   const found: Missing = { changes: [], notes: [] };
   for (const key of creationOrder(wanted.schema)) {
     const table = tables.get(writing.tables(key).model.table);
-    if (table === undefined) found.changes.push(creation(key, writing));
-    else addition(key, table, writing, found);
+    const change =
+      table === undefined ? creation(key, writing) : addition(key, table, writing, found);
+    if (change !== undefined) found.changes.push(change);
   }
   return found;
 }
