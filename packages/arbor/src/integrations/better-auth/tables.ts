@@ -1,4 +1,4 @@
-// Better Auth's tables as Arbor Models (#747): a Model built at runtime for each table the app maps none to, named by Arbor's conventions, and the attribute that holds each of Better Auth's fields.
+// Better Auth's tables as Arbor Models (#747, #748): the app's Model mapped to a table, or one built at runtime on the mapped Models' base, named by Arbor's conventions; the attribute that holds each of Better Auth's fields; and refusing a `models` key Better Auth doesn't have.
 import { Model, type AttributeType } from "@forestfuture/arbor";
 import type { BetterAuthOptions } from "better-auth";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
