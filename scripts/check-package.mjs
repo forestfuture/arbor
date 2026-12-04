@@ -1,7 +1,8 @@
-// Each published tarball holds exactly its files, and each entry loads only what it may: the
-// adapters no driver they don't name, the Better Auth entry no command code or Node API, and
-// llms-full.txt no relative link. Run with `vp run check:package`, after `vp run build` and
-// `vp run docs:build` (as CI does): it packs what's built, skipping `prepack`.
+// Each published tarball holds exactly its files; each entry's build imports only what it may (an
+// adapter only its own driver, the Better Auth entry only Better Auth and the core's chunks); the
+// drivers are optional peers; and llms-full.txt names each page's source and links none
+// relatively. Run with `vp run check:package`, after `vp run build` and `vp run docs:build` (as
+// CI does): it packs what's built, skipping `prepack`.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 
