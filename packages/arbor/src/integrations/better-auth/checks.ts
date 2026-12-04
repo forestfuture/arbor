@@ -1,46 +1,18 @@
 // The check a mapped Model gets on first use (#748): an attribute of a type that fits for each of Better Auth's fields, and a key that holds Better Auth's IDs, or one error naming every misfit.
 import { InvalidModel, type AttributeType } from "@forestfuture/arbor";
 import type { BetterAuthOptions } from "better-auth";
-import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
+import type { BetterAuthDBSchema } from "better-auth/db";
 import {
   fieldNameOf,
-  isKeyReference,
+  fittingTypes,
+  keyTypes,
   type ModelClass,
   type ServedTable,
   type ServedTables,
 } from "./tables.ts";
 
-/**
- * The types a key can hold Better Auth's IDs in: an integer under `"serial"`, text or a UUID
- * under `"uuid"`, and text otherwise, since Better Auth's own IDs aren't UUIDs.
- */
-function keyTypes(options: BetterAuthOptions): readonly AttributeType[] {
-  const strategy = options.advanced?.database?.generateId;
-  if (strategy === "serial") return ["integer"];
-  return strategy === "uuid" ? ["string", "uuid"] : ["string"];
-}
-
-/** The attribute types that hold a field's values: a reference to a key, as the key does. */
-function fittingTypes(field: DBFieldAttribute, options: BetterAuthOptions) {
-  const { type } = field;
-  if (isKeyReference(field)) return keyTypes(options);
-  if (Array.isArray(type)) return ["string"];
-  switch (type) {
-    case "string":
-      return ["string"];
-    case "number":
-      return ["integer", "real", "decimal"];
-    case "boolean":
-      return ["boolean"];
-    case "date":
-      return ["datetime"];
-    default:
-      return ["json"];
-  }
-}
-
 /** Types as a reader lists them: `integer, real or decimal`. */
-function listed(types: readonly string[]): string {
+function listed(types: readonly AttributeType[]): string {
   return types.length === 1 ? types[0]! : `${types.slice(0, -1).join(", ")} or ${types.at(-1)}`;
 }
 
@@ -51,7 +23,7 @@ function listed(types: readonly string[]): string {
 function misfit(
   model: ModelClass,
   attribute: string,
-  types: readonly string[],
+  types: readonly AttributeType[],
   named = attribute,
 ): string | undefined {
   const definition = model.attributeDefinitions.get(attribute);

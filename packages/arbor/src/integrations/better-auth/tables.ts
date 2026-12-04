@@ -39,25 +39,43 @@ export function isKeyReference(field: DBFieldAttribute): boolean {
 }
 
 /**
- * The attribute type a field's type fits: arrays and JSON as `json`, a fixed list of strings as
- * `string`, and a reference to a key under `"serial"` as the key's `integer`.
+ * The attribute types that hold a key: an integer the database counts under `"serial"`, text or a
+ * UUID under `"uuid"`, and text otherwise, since Better Auth's own keys aren't UUIDs.
  */
-export function attributeType(field: DBFieldAttribute, serial: boolean): AttributeType {
+export function keyTypes(options: BetterAuthOptions): readonly AttributeType[] {
+  const strategy = options.advanced?.database?.generateId;
+  if (strategy === "serial") return ["integer"];
+  return strategy === "uuid" ? ["string", "uuid"] : ["string"];
+}
+
+/**
+ * The attribute types that hold a field's values, a runtime Model's first: arrays and JSON as
+ * `json`, a fixed list of strings as `string`, and a reference to a key as the key's.
+ */
+export function fittingTypes(
+  field: DBFieldAttribute,
+  options: BetterAuthOptions,
+): readonly AttributeType[] {
   const { type } = field;
-  if (serial && isKeyReference(field)) return "integer";
-  if (Array.isArray(type)) return "string";
+  if (isKeyReference(field)) return keyTypes(options);
+  if (Array.isArray(type)) return ["string"];
   switch (type) {
     case "string":
-      return "string";
+      return ["string"];
     case "number":
-      return "integer";
+      return ["integer", "real", "decimal"];
     case "boolean":
-      return "boolean";
+      return ["boolean"];
     case "date":
-      return "datetime";
+      return ["datetime"];
     default:
-      return "json";
+      return ["json"];
   }
+}
+
+/** The type of a runtime Model's attribute for a field: the first that holds its values. */
+export function attributeType(field: DBFieldAttribute, options: BetterAuthOptions): AttributeType {
+  return fittingTypes(field, options)[0]!;
 }
 
 /** Whether Better Auth's options make every key an integer the database counts. */
@@ -77,9 +95,9 @@ export function fieldNameOf(key: string, field: DBFieldAttribute): string {
 function attributeSpec(
   name: string,
   field: DBFieldAttribute,
-  serial: boolean,
+  options: BetterAuthOptions,
 ): [string, Record<string, unknown>] {
-  const type = attributeType(field, serial);
+  const type = attributeType(field, options);
   if (!recordMembers.has(name)) return [name, { type, null: true }];
   // A throwaway Model names the column as Arbor would have for the field's own name.
   const column = Model.define({ [name]: type }).attributeDefinitions.get(name)!.column;
@@ -109,7 +127,7 @@ function runtimeModel(
   };
   for (const [key, field] of Object.entries(table.fields)) {
     const name = fieldNameOf(key, field);
-    const [attribute, spec] = attributeSpec(name, field, isSerial(options));
+    const [attribute, spec] = attributeSpec(name, field, options);
     attributes.set(name, attribute);
     specs[attribute] = spec;
   }
