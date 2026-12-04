@@ -31,6 +31,7 @@ const labels = [
   [9, null],
   [10, "Jane Doe"],
   [11, "a]b"],
+  [12, "Émile"],
 ] as const;
 
 describe("text matches", () => {
@@ -101,7 +102,7 @@ describe("text matches", () => {
     expect(await ids(samples.where({ label: endsWith("[x]", exactly) }))).toEqual([7]);
     expect(await ids(samples.where({ label: startsWith("glob*", exactly) }))).toEqual([7]);
     expect(await ids(samples.where({ label: contains("]", exactly) }))).toEqual([7, 11]);
-    expect(await ids(samples.where({ label: contains("", exactly) }))).toHaveLength(10);
+    expect(await ids(samples.where({ label: contains("", exactly) }))).toHaveLength(11);
   });
 
   test("caseSensitive: true matches as = does on the column, its collation's way", async () => {
@@ -144,7 +145,7 @@ describe("text matches", () => {
     expect(await ids(samples.where({ label: eq(["Jane Doe"], { caseSensitive: true }) }))).toEqual([
       10,
     ]);
-    expect(await ids(samples.where({ quantity: eq(null) }))).toHaveLength(11);
+    expect(await ids(samples.where({ quantity: eq(null) }))).toHaveLength(12);
   });
 
   test("eq needs a value: undefined throws TypeError", () => {
@@ -152,18 +153,36 @@ describe("text matches", () => {
     expect(() => eq(undefined as never, { caseSensitive: false })).toThrow(TypeError);
   });
 
+  test("ignoring case folds ASCII letters", async () => {
+    const samples = harness.connect().model(Sample);
+    const ignoringCase = { caseSensitive: false };
+
+    expect(await ids(samples.where({ label: contains("MILE") }))).toEqual([12]);
+    expect(await ids(samples.where({ label: eq("ÉMILE", ignoringCase) }))).toEqual([12]);
+    expect(await ids(samples.where({ label: eq(["ÉMILE"], ignoringCase) }))).toEqual([12]);
+  });
+
+  test("ignoring case keeps the case of letters beyond ASCII", async () => {
+    const samples = harness.connect().model(Sample);
+    const ignoringCase = { caseSensitive: false };
+
+    expect(await ids(samples.where({ label: startsWith("émile") }))).toEqual([]);
+    expect(await ids(samples.where({ label: eq("émile", ignoringCase) }))).toEqual([]);
+    expect(await ids(samples.where({ label: eq(["émile"], ignoringCase) }))).toEqual([]);
+  });
+
   test('contains("") matches every row whose value isn\'t NULL', async () => {
     const samples = harness.connect().model(Sample);
 
     expect(await ids(samples.where({ label: contains("") }))).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 10, 11,
+      1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12,
     ]);
   });
 
   test("whereNot negates them, leaving out rows where the attribute is NULL", async () => {
     const samples = harness.connect().model(Sample);
 
-    expect(await ids(samples.whereNot({ label: contains("b") }))).toEqual([1, 2, 6, 10]);
+    expect(await ids(samples.whereNot({ label: contains("b") }))).toEqual([1, 2, 6, 10, 12]);
   });
 
   test("a record built from the Relation doesn't take a text match's text", () => {

@@ -87,6 +87,18 @@ export const allowedDifferences: readonly AllowedDifference[] = [
     ],
   },
   {
+    id: "case-folding",
+    adapters: ["pg", "mysql", "mariadb"],
+    reason:
+      "Ignoring case lowercases both sides with the database's `lower()`. Postgres's and " +
+      'MySQL\'s fold every letter Unicode has, so `contains("émile")` finds "Émile". ' +
+      'SQLite\'s folds ASCII letters only, as its `LIKE` does, so there "É" and "é" differ.',
+    contract:
+      "Ignoring case lowercases both sides with the database's `lower()`, and each database's writer chooses its form",
+    tests: ["text matches > ignoring case keeps the case of letters beyond ASCII"],
+    avoidedBy: ["text matches > ignoring case folds ASCII letters"],
+  },
+  {
     id: "distinct-order",
     adapters: ["pg", "mysql", "mariadb"],
     reason:

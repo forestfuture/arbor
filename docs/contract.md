@@ -1895,6 +1895,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   They ignore case by default, as Rails' `matches` does, so `contains("jane")` finds "Jane" on every database.
   `{ caseSensitive: true }` matches as `=` does on the column: exactly on SQLite, D1 and Postgres, where SQLite's form is `GLOB`, since its `LIKE` ignores ASCII case; and by the column's collation on MySQL and MariaDB, whose defaults ignore case (the `text-equality` allowed difference).
   Ignoring case lowercases both sides with the database's `lower()`, and each database's writer chooses its form: `lower("x") LIKE lower(?)` on Postgres, MySQL and MariaDB, and `"x" LIKE ?` on SQLite and D1, whose `LIKE` folds case as its `lower()` does.
+  `lower()` folds every letter Unicode has on Postgres, MySQL and MariaDB, and ASCII letters only on SQLite and D1, where "Émile" doesn't match "émile" (the `case-folding` allowed difference).
   They take an attribute stored as text, a `string` one or a custom type stored as one: on any other, `where` throws `TypeError`, and it's a type error.
   Text that's `null`, `undefined` or not a string throws `TypeError`.
   `whereNot` negates them and, as for every condition, leaves out rows where the attribute is NULL.
