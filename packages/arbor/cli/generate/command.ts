@@ -19,7 +19,7 @@ import {
 } from "../project/snapshot.ts";
 import { defaultModels, isOneModelsFile } from "../project/targets.ts";
 import { chooseDatabase, loadForCommand } from "../project/databases.ts";
-import type { GeneratedTable } from "../adapter.ts";
+import { keyTypesOf } from "../schema/tables.ts";
 import { baseWrites, schemaRefusal } from "../schema/writes.ts";
 import { parseColumns, type ColumnArg } from "./columns.ts";
 import { appendModel, modelFileName, modelSource, type ModelToWrite } from "./model-file.ts";
@@ -112,19 +112,6 @@ function patternRefusal({ project, db }: Request, path: string): string | undefi
     `${shown(project.cwd, path)} wouldn't match ${target.adapter.patternSetting ?? "the pattern"} ` +
     `(${pattern}) in ${shown(project.cwd, target.configFile)}, so it wouldn't be applied; write ` +
     "the migration with your migration tool instead"
-  );
-}
-
-/**
- * Each table's key column's type, for the columns that reference it: as the adapter read it, or
- * else by its attribute's type.
- */
-function keyTypesOf(tables: readonly GeneratedTable[]): Map<string, string> {
-  return new Map(
-    tables.map((table) => {
-      const spec = table.attributes[table.primaryKey]!;
-      return [table.name, table.keyType ?? (spec.type === "integer" ? "INTEGER" : "TEXT")];
-    }),
   );
 }
 

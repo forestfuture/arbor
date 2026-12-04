@@ -3,6 +3,7 @@ import type { AnyDatabase } from "@forestfuture/arbor/adapter";
 import type { BetterAuthOptions } from "better-auth";
 import { createAdapterFactory } from "better-auth/adapters";
 import { checkedOnFirstUse } from "./checks.ts";
+import { createSchema } from "./generate.ts";
 import { operations } from "./operations.ts";
 import { servedTables, type ModelClass, type ServedTables } from "./tables.ts";
 
@@ -43,10 +44,11 @@ export function arborAdapter({ models = {}, database }: ArborAdapterOptions = {}
       },
       adapter: ({ schema, options: current, getFieldName, getDefaultModelName }) => {
         tables = checkedOnFirstUse(servedTables(schema, current, models), current);
-        return operations(tables, database, {
+        const served = operations(tables, database, {
           fieldName: (model, field) => getFieldName({ model, field }),
           modelKey: getDefaultModelName,
         });
+        return { ...served, createSchema: ({ tables: wanted }) => createSchema(wanted) };
       },
     })(options);
   };
