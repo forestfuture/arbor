@@ -244,7 +244,7 @@ function reference(name: string, onDelete: ColumnArg["onDelete"]): ColumnArg {
   return column(`${name}_id`, { type: "references", references, association: name, onDelete });
 }
 
-// What the Better Auth entry's migration needs from the migration code (#746), on MySQL and MariaDB.
+// Indexes on several columns and a reference's ON DELETE, which `arbor g`'s syntax doesn't give, on MySQL and MariaDB (#746).
 describe("the migration code, past arbor g's syntax, on /mysql", () => {
   const none = new Map<string, string>();
   let database: MysqlDatabase;
