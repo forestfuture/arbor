@@ -17,7 +17,7 @@ const scratch = scratchDirs();
 
 /** Sends the flow's requests to the Worker that `mf` runs, on the app's origin. */
 function sendingTo(mf: Miniflare): Send {
-  return (path, init) => mf.dispatchFetch(new URL(path, origin), init);
+  return (path, parts) => mf.dispatchFetch(new URL(path, origin), parts);
 }
 
 describe("the built /better-auth entry in workerd", () => {
