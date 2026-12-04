@@ -18,6 +18,9 @@
         // The Worker tests/workerd/mysql.test.ts copies beside the packed package for Wrangler to
         // bundle, not imported.
         "tests/fixtures/workerd/mysql/worker.ts",
+        // The Worker tests/workerd/better-auth.test.ts copies beside the packed package for Wrangler
+        // to bundle, not imported.
+        "tests/fixtures/workerd/better-auth/worker.ts",
         // The apps, and the module they share, that tests/bun/*.test.ts copy beside the packed package for Bun to run.
         "tests/fixtures/bun/*.ts",
       ],

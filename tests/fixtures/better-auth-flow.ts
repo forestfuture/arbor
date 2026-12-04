@@ -1,7 +1,7 @@
 // A person's first visit through Better Auth's routes, for the packed /better-auth entry's runtime tests (#751): sign up, sign in, then read the session back from its cookie. It imports nothing, so a Bun app can copy it in.
 
 /** A request's method, headers and body, as plain values that every runtime's fetch takes. */
-export interface RequestParts {
+interface RequestParts {
   method?: string;
   headers: Record<string, string>;
   body?: string;
