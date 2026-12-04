@@ -214,7 +214,6 @@ describe("a migrated MySQL database's tables", () => {
   });
 });
 
-// `arbor schema` reads the database the entry's url names, never its remoteUrl (#700).
 describe("a migrated MySQL database's indexes, read for comparison (#749)", () => {
   test("each index has its columns in order and whether it's unique, by its name", async () => {
     const { indexes } = await tablesOf(
@@ -248,6 +247,7 @@ describe("a migrated MySQL database's indexes, read for comparison (#749)", () =
   );
 });
 
+// `arbor schema` reads the database the entry's url names, never its remoteUrl (#700).
 describe("arbor schema, on /mysql", () => {
   let database: MysqlDatabase;
   beforeAll(async () => {
