@@ -14,13 +14,13 @@ Both workflows also need these secrets, which aren't tokens:
 | GitHub secret            | Value                                                                                                            |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | `CLOUDFLARE_ACCOUNT_ID`  | The account ID, from the account's Workers & Pages overview page                                                 |
-| `D1_SMOKE_DATABASE_ID`   | The `arbor-smoke` database's ID (see [remote-smoke.md](remote-smoke.md))                                         |
+| `D1_SMOKE_DATABASE_ID`   | The `arbor-d1-smoke` database's ID (see [remote-smoke.md](remote-smoke.md))                                      |
 | `PG_SMOKE_HYPERDRIVE_ID` | The `arbor-pg-smoke` Hyperdrive config's ID (see [remote-smoke.md](remote-smoke.md#postgres-through-hyperdrive)) |
 | `PG_SMOKE_DATABASE_URL`  | The connection string of the Postgres database that config reaches                                               |
 
 ## Why each permission
 
-- **D1 → Edit**: the smoke suite creates, writes and reads its tables in `arbor-smoke`.
+- **D1 → Edit**: the smoke suite creates, writes and reads its tables in `arbor-d1-smoke`.
 - **Workers Scripts → Edit**:
   - Smoke token: Wrangler's remote bindings run through a temporary preview Worker, so the account also needs a `workers.dev` subdomain. The Hyperdrive smoke deploys its own `arbor-pg-smoke-…` Worker on it, lists the account's Workers to delete stale ones, and deletes its own.
   - Docs token: it creates and updates four Workers and uploads their files: `arbor-docs`, the guide (`site/wrangler.jsonc`), `forestfuture-docs`, the library list at `docs.forestfuture.dev` (`site/host/wrangler.jsonc`), and two that redirect the guide's old hosts with the same `site/redirect/worker.ts`: `d1-record-docs` (`site/redirect/wrangler.jsonc`) and `active-record-docs` (`site/redirect/active-record.wrangler.jsonc`). Each served the guide once, until #270 and #558, so keeping its name let the redirect replace it, route and all.
