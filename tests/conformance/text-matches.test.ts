@@ -18,6 +18,18 @@ class Sample extends Model.define({
   static table = "samples";
 }
 
+/** A sample whose label is trimmed where it's assigned or queried. */
+class TrimmedSample extends Model.define({
+  id: { type: "integer", null: false },
+  label: "string",
+}) {
+  static table = "samples";
+
+  static {
+    this.normalizes("label", { with: (label) => label.trim() });
+  }
+}
+
 /** Each sample's label, by id: wildcards of every database, an escape character, and NULL. */
 const labels = [
   [1, "50% off"],
@@ -123,6 +135,14 @@ describe("text matches", () => {
     expect(await ids(samples.where({ label: eq("JANE", ignoringCase) }))).toEqual([]);
     expect(await ids(samples.where({ label: eq(null, ignoringCase) }))).toEqual([9]);
     expect(await ids(samples.whereNot({ label: eq("AXB", ignoringCase) }))).not.toContain(4);
+  });
+
+  test("eq with caseSensitive: false normalizes its value as a plain value is", async () => {
+    const samples = harness.connect().model(TrimmedSample);
+    const ignoringCase = { caseSensitive: false };
+
+    expect(await ids(samples.where({ label: eq("  JANE DOE ", ignoringCase) }))).toEqual([10]);
+    expect(await ids(samples.where({ label: eq([" axb "], ignoringCase) }))).toEqual([4]);
   });
 
   test("eq with caseSensitive: false takes a list, bound as one value, NULL included", async () => {
