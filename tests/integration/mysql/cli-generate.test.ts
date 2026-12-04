@@ -196,6 +196,12 @@ function column(name: string, more: Partial<ColumnArg> = {}): ColumnArg {
   return { name, type: "string", notNull: false, index: "none", ...more };
 }
 
+/** A nullable reference to `<name>s`, with what deleting its row does. */
+function reference(name: string, onDelete: ColumnArg["onDelete"]): ColumnArg {
+  const references = `${name}s`;
+  return column(`${name}_id`, { type: "references", references, association: name, onDelete });
+}
+
 // What the Better Auth entry's migration needs from the migration code (#746), on MySQL and MariaDB.
 describe("the migration code, past arbor g's syntax, on /mysql", () => {
   const none = new Map<string, string>();
@@ -234,5 +240,34 @@ describe("the migration code, past arbor g's syntax, on /mysql", () => {
     await insert("a", "sam");
     await insert("b", "jane");
     await expect(insert("a", "jane")).rejects.toThrow(/index_memberships_on_team_and_person/);
+  });
+  test("a reference's ON DELETE: cascade removes the row, set null clears it, restrict and no action refuse", async () => {
+    const child = (table: string, onDelete: NonNullable<ColumnArg["onDelete"]>) => ({
+      name: `Create${table}`,
+      columns: [reference("team", onDelete)],
+      keys: new Map([["teams", "CHAR(36)"]]),
+      options: { timestamps: false },
+    });
+    const pool = await applied(
+      { name: "CreateTeams", columns: [], keys: none, options: { timestamps: false } },
+      child("Members", "cascade"),
+      child("Notes", "set null"),
+      child("Invites", "restrict"),
+      child("Requests", "no action"),
+    );
+    const run = (sql: string, ...values: string[]) => pool.query(sql, values);
+    await run("INSERT INTO teams (id) VALUES ('a'), ('b'), ('c')");
+    await run("INSERT INTO members (id, team_id) VALUES ('m', 'a')");
+    await run("INSERT INTO notes (id, team_id) VALUES ('n', 'a')");
+    await run("INSERT INTO invites (id, team_id) VALUES ('i', 'b')");
+    await run("INSERT INTO requests (id, team_id) VALUES ('r', 'c')");
+    await run("DELETE FROM teams WHERE id = 'a'");
+    await expect(run("DELETE FROM teams WHERE id = 'b'")).rejects.toThrow(/foreign key/);
+    await expect(run("DELETE FROM teams WHERE id = 'c'")).rejects.toThrow(/foreign key/);
+    const rows = async (table: string) => (await pool.query(`SELECT id, team_id FROM ${table}`))[0];
+    expect([await rows("members"), await rows("notes")]).toEqual([
+      [],
+      [{ id: "n", team_id: null }],
+    ]);
   });
 });

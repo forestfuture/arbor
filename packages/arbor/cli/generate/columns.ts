@@ -32,6 +32,8 @@ export interface ColumnArg {
   /** For `references`: the table it points at, and the `belongsTo` it suggests. */
   references?: string;
   association?: string;
+  /** For `references`: what deleting the row it points at does. `arbor g`'s syntax gives none. */
+  onDelete?: "cascade" | "set null" | "restrict" | "no action";
 }
 
 const types: readonly ColumnType[] = [
