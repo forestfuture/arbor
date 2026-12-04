@@ -242,6 +242,6 @@ On Bun, answer Better Auth’s routes inside `withDatabase` on your SQLite file,
 <include>/_excerpts/pages/better-auth/src/server.ts</include>
 
 - **Bun serves the file’s default export.** Run `bun src/server.ts`.
-- **Node works the same way.** Use a server that passes your handler a `Request`.
+- **On Node, call this `fetch` from your server.** Use one that passes it a `Request`, since Node doesn’t serve a default export.
 - **A Worker defines `auth` once.** Your module’s `auth` serves every request, and each request’s queries go through the database its `withDatabase` names.
 - **A Worker’s bundle leaves out Arbor’s command.** The adapter loads it only when `npx auth generate` runs.
