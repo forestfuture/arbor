@@ -24,7 +24,7 @@ Both workflows also need these secrets, which aren't tokens:
 - **Workers Scripts → Edit**:
   - Smoke token: Wrangler's remote bindings run through a temporary preview Worker, so the account also needs a `workers.dev` subdomain. The Hyperdrive smoke deploys its own `arbor-pg-smoke-…` Worker on it, lists the account's Workers to delete stale ones, and deletes its own.
   - Docs token: it creates and updates four Workers and uploads their files: `arbor-docs`, the guide (`site/wrangler.jsonc`), `forestfuture-docs`, the library list at `docs.forestfuture.dev` (`site/host/wrangler.jsonc`), and two that redirect the guide's old hosts with the same `site/redirect/worker.ts`: `d1-record-docs` (`site/redirect/wrangler.jsonc`) and `active-record-docs` (`site/redirect/active-record.wrangler.jsonc`). Each served the guide once, until #270 and #558, so keeping its name let the redirect replace it, route and all.
-- **Hyperdrive → Read**: the Hyperdrive smoke binds its Worker to the existing `arbor-pg-smoke` config, and changes no config. If Wrangler refuses the deploy for want of a permission, raise it to Edit and say so here.
+- **Hyperdrive → Read**: the Hyperdrive smoke binds its Worker to the `arbor-pg-smoke` config, and changes no config. If Wrangler refuses the deploy for want of a permission, raise it to Edit and say so here.
 - **Workers Routes → Edit**: attaches `arbor.forestfuture.dev/*` to the guide's Worker, `docs.forestfuture.dev/*` to the library list's, and `d1-record.forestfuture.dev/*` and `active-record.forestfuture.dev/*` to the redirects'.
 - **Zone → Read**: the route names its zone by name (`forestfuture.dev`), and Wrangler looks up the zone's ID.
 
