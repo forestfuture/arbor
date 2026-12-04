@@ -15,6 +15,11 @@ const migration = new URL(
 );
 const scratch = scratchDirs();
 
+/** Sends the flow's requests to the Worker that `mf` runs, on the app's origin. */
+function sendingTo(mf: Miniflare): Send {
+  return (path, init) => mf.dispatchFetch(new URL(path, origin), init);
+}
+
 describe("the built /better-auth entry in workerd", () => {
   let mf: Miniflare;
   let visit: Visit;
@@ -33,8 +38,7 @@ describe("the built /better-auth entry in workerd", () => {
     const db = await mf.getD1Database("DB");
     const statements = readFileSync(migration, "utf8").split(/;\s*/).filter(Boolean);
     await db.batch(statements.map((statement) => db.prepare(statement)));
-    const send = ((path, init) => mf.dispatchFetch(new URL(path, origin), init as never)) as Send;
-    visit = await signUpSignInRead(send);
+    visit = await signUpSignInRead(sendingTo(mf));
   }, 120_000);
   afterAll(async () => {
     await mf?.dispose();
