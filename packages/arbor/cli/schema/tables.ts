@@ -1,5 +1,5 @@
 // A database's tables as the generated schema declares them, from columns an adapter's reader has converted: keys, attribute names and export names checked.
-import type { GeneratedTable, Spec, TablesResult } from "../adapter.ts";
+import type { GeneratedTable, Spec, TableIndex, TablesResult } from "../adapter.ts";
 import { byName } from "../project/migrations.ts";
 import { exportName } from "../project/names.ts";
 
@@ -21,6 +21,8 @@ export interface ReadTable<C extends ReadColumn> {
   columns: readonly C[];
   /** Its key column's type, as the database declares it, for the columns that reference it. */
   keyType?: string;
+  /** Its indexes, when the reader reads them: none otherwise. */
+  indexes?: readonly TableIndex[];
 }
 
 /** How an adapter reads its columns: each one converted, and what to say of a table without a key. */
@@ -115,7 +117,7 @@ function exportCollisions(names: readonly string[]): string[] {
 
 /**
  * The generated schema's tables, from the tables an adapter read, in alphabetical order (so the
- * result only changes with the schema), or every error that stops them.
+ * result only changes with the schema), and their indexes; or every error that stops them.
  */
 export function generatedSchema<C extends ReadColumn>(
   read: readonly ReadTable<C>[],
@@ -131,5 +133,7 @@ export function generatedSchema<C extends ReadColumn>(
     if (result.table !== undefined) tables.push(result.table);
   }
   const { errors, notes, textDates } = found;
-  return errors.length > 0 ? { ok: false, errors } : { ok: true, tables, notes, textDates };
+  if (errors.length > 0) return { ok: false, errors };
+  const indexes = Object.fromEntries(sorted.map((table) => [table.name, table.indexes ?? []]));
+  return { ok: true, tables, indexes, notes, textDates };
 }

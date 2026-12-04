@@ -38,6 +38,7 @@ const usersTable: GeneratedTable = {
 const migrated: SchemaResult = {
   ok: true,
   tables: [usersTable],
+  indexes: { users: [] },
   notes: [],
   textDates: [],
   applied: ["0001_users.sql"],
