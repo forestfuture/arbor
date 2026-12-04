@@ -17,6 +17,7 @@ seo:
 | make Better Auth’s tables                  | `npx auth generate`, then `arbor migrate`                    |
 | tell a person why sign-up failed           | a validation on your Model, answered with a 422              |
 | batch a list’s one-to-one joins            | `advanced: { database: { joins: true } }`                    |
+| answer Better Auth’s routes on Bun         | `withDatabase(connect(path), () => auth.handler(request))`   |
 
 `arborAdapter` takes:
 
@@ -234,8 +235,23 @@ export const auth = betterAuth({
 - **Better Auth reads a one-to-many join itself.** A user’s accounts take one query for each user on a list, as they do with joins off.
 - **Your joined Model’s default scope applies.** A row it hides joins as `null`.
 
-## Not built yet
+## Running on Workers and Bun
 
-These features aren’t in the adapter yet:
+On Bun, answer Better Auth’s routes inside `withDatabase` on your SQLite file, as a Worker does on D1:
 
-- **Bun, and Workers without a `database`** ([#751](https://github.com/forestfuture/arbor/issues/751)): tested on each runtime.
+```ts
+// src/server.ts
+import { withDatabase } from "@forestfuture/arbor";
+import { connect } from "@forestfuture/arbor/sqlite";
+import { auth } from "./auth";
+
+const db = connect("storage/development.sqlite3");
+
+Bun.serve({
+  fetch: (request) => withDatabase(db, () => auth.handler(request)),
+});
+```
+
+- **Node works as Bun does.** Call `auth.handler` inside `withDatabase` from your server.
+- **A Worker defines `auth` once.** Your module’s `auth` serves every request, and each request’s queries go through the database its `withDatabase` names.
+- **A Worker’s bundle leaves out Arbor’s command.** The adapter loads it only when `npx auth generate` runs.
