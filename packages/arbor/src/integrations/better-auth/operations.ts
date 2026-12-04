@@ -3,7 +3,7 @@ import { RecordInvalid, type Model } from "@forestfuture/arbor";
 import type { AnyDatabase } from "@forestfuture/arbor/adapter";
 import type { CleanedWhere, CustomAdapter } from "better-auth/adapters";
 import { APIError } from "better-auth/api";
-import { withJoins, type JoinedRows } from "./joins.ts";
+import { attachJoins, type JoinedRows } from "./joins.ts";
 import type { ModelClass, ServedTable, ServedTables } from "./tables.ts";
 import { withWhere, type Query } from "./where.ts";
 
@@ -109,7 +109,7 @@ function reads(context: Context): Pick<CustomAdapter, "findOne" | "findMany" | "
       const record = await selecting(matching(context, table, where), table, select).take();
       if (record === null) return null;
       const row = rowOf(record, table);
-      await withJoins([row], join, joinedRows);
+      await attachJoins([row], join, joinedRows);
       return row as never;
     },
     async findMany({ where, limit, offset, sortBy, select, join, ...target }) {
@@ -120,7 +120,7 @@ function reads(context: Context): Pick<CustomAdapter, "findOne" | "findMany" | "
         rows = rows.order({ [context.attributeFor(table, sortBy.field)]: sortBy.direction });
       }
       const found = (await rows.toArray()).map((record) => rowOf(record, table));
-      await withJoins(found, join, joinedRows);
+      await attachJoins(found, join, joinedRows);
       return found as never[];
     },
     async count({ where, ...target }) {
