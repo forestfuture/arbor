@@ -16,6 +16,7 @@ const fixture = [postgres("fixture"), postgres("conformance")];
 /** Each schema's Postgres migrations, applied in order. */
 const schemas: Record<SchemaName, readonly URL[]> = {
   fixture,
+  empty: [],
   "generated-ids": [postgres("generated-ids")],
   paginated: [...fixture, postgres("paginated")],
   uuids: [postgres("uuids")],

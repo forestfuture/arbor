@@ -25,7 +25,7 @@ export async function createTestDatabase(schema: URL | readonly URL[] = fixtureS
     .map((statement) => statement.trim())
     .filter(Boolean)
     .map((statement) => db.prepare(statement));
-  await db.batch(statements);
+  if (statements.length > 0) await db.batch(statements);
   return { db, dispose: () => mf.dispose() };
 }
 
