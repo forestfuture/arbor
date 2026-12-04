@@ -11,6 +11,10 @@ export interface ServedTable {
   /** Better Auth's key for it: `user`, a plugin's `twoFactor`. */
   readonly modelKey: string;
   readonly model: ModelClass;
+  /** Whether `model` is the app's own, from `models`, rather than built at runtime. */
+  readonly isMapped: boolean;
+  /** Better Auth's fields for it, by their key. */
+  readonly fields: BetterAuthDBSchema[string]["fields"];
   /** The attribute holding a field, by the name Better Auth gives the adapter: its `fieldName`. */
   attributeOf(field: string): string;
   /** The name Better Auth reads a value by, for the attribute holding it. */
@@ -141,16 +145,12 @@ function runtimeModel(
   return { model, attributes };
 }
 
-/** A table served through a Model, its fields mapped to attributes. */
-function served(
-  modelKey: string,
-  model: ModelClass,
+/** A table's fields and the attributes holding them, each found from the other. */
+function namesOf(
   attributes: ReadonlyMap<string, string>,
-): ServedTable {
+): Pick<ServedTable, "attributeOf" | "fieldOf"> {
   const fields = new Map([...attributes].map(([field, attribute]) => [attribute, field]));
   return {
-    modelKey,
-    model,
     attributeOf: (field) => attributes.get(field) ?? field,
     fieldOf: (attribute) => fields.get(attribute) ?? attribute,
   };
@@ -207,8 +207,10 @@ export function servedTables(
     let table = tables.get(modelKey);
     if (table === undefined) {
       const mapped = Object.hasOwn(models, modelKey) ? models[modelKey] : undefined;
+      const { fields } = schema[modelKey]!;
       const { model, attributes } = runtimeModel(modelKey, schema[modelKey]!, options, base);
-      table = served(modelKey, mapped ?? model, attributes);
+      const isMapped = mapped !== undefined;
+      table = { modelKey, model: mapped ?? model, isMapped, fields, ...namesOf(attributes) };
       tables.set(modelKey, table);
     }
     return table;
