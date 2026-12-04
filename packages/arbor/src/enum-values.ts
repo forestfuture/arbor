@@ -32,6 +32,18 @@ export function enumEntries(values: EnumValues): [string, string | number][] {
     : Object.entries(values as Record<string, string | number>);
 }
 
+/**
+ * The name of `values` that `value` gives in any case (#745): the first whose name, or the text
+ * it's stored as, equals `value` ignoring case; `value` itself when none does.
+ */
+export function enumNameIgnoringCase(values: EnumValues, value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const folded = value.toLowerCase();
+  const isFolded = (text: string | number) => String(text).toLowerCase() === folded;
+  const entry = enumEntries(values).find(([name, stored]) => isFolded(name) || isFolded(stored));
+  return entry === undefined ? value : entry[0];
+}
+
 /** The names as a message lists them: `"draft", "published"`. */
 export function listedNames(values: EnumValues): string {
   return enumEntries(values)

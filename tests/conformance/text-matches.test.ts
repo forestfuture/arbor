@@ -54,6 +54,22 @@ class WordsSample extends Model.define({
   static table = "samples";
 }
 
+/** A sample whose label is an enum of names stored as themselves. */
+class ListedSample extends Model.define({
+  id: { type: "integer", null: false },
+  label: { type: "string", enum: ["axb", "a_b"] },
+}) {
+  static table = "samples";
+}
+
+/** A sample whose label is an enum of names, each stored as other text. */
+class MappedSample extends Model.define({
+  id: { type: "integer", null: false },
+  label: { type: "string", enum: { jane: "Jane Doe", glob: "globbing" } },
+}) {
+  static table = "samples";
+}
+
 /** Each sample's label, by id: wildcards of every database, an escape character, and NULL. */
 const labels = [
   [1, "50% off"],
@@ -167,6 +183,21 @@ describe("text matches", () => {
 
     expect(await ids(samples.where({ label: eq("  JANE DOE ", ignoringCase) }))).toEqual([10]);
     expect(await ids(samples.where({ label: eq([" axb "], ignoringCase) }))).toEqual([4]);
+  });
+
+  test("eq with caseSensitive: false finds an enum's value by its name or stored text in any case", async () => {
+    const listed = harness.connect().model(ListedSample);
+    const mapped = harness.connect().model(MappedSample);
+    const ignoringCase = { caseSensitive: false } as const;
+
+    expect(await ids(listed.where({ label: eq("AXB", ignoringCase) }))).toEqual([4]);
+    expect(await ids(listed.where({ label: eq(["A_B", "Axb"], ignoringCase) }))).toEqual([3, 4]);
+    expect(await ids(mapped.where({ label: eq("JANE", ignoringCase) }))).toEqual([10]);
+    expect(await ids(mapped.where({ label: eq(["jane doe", "Glob"], ignoringCase) }))).toEqual([
+      8, 10,
+    ]);
+    expect(await ids(mapped.where({ label: eq("other", ignoringCase) }))).toEqual([]);
+    expect(await ids(listed.where({ label: "AXB" as never }))).toEqual([]);
   });
 
   test("eq with caseSensitive: false takes a list, bound as one value, NULL included", async () => {
