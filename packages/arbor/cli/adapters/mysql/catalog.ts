@@ -1,4 +1,5 @@
-// Reads the current database's tables and their columns from MySQL's and MariaDB's information_schema, with their checks; and a table's column names.
+// Reads the current database's tables, their columns and their indexes from MySQL's and MariaDB's information_schema, with their checks; and a table's column names.
+import type { TableIndex } from "@forestfuture/arbor/cli";
 import { readChecks, type TableChecks } from "./checks.ts";
 import type { Query } from "./client.ts";
 
@@ -125,4 +126,42 @@ export async function columnNames(query: Query, table: string): Promise<string[]
     [table],
   );
   return rows.map((row) => String(row["name"]));
+}
+
+/** Each part of each index of the current database's tables, but a key's, in order. */
+const indexPartsQuery = `SELECT TABLE_NAME AS \`table\`, INDEX_NAME AS name, NON_UNIQUE AS nonUnique,
+  COLUMN_NAME AS \`column\`
+FROM information_schema.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE() AND INDEX_NAME <> 'PRIMARY'
+ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX`;
+
+/** One part of an index: a column, or none for an expression. */
+interface IndexPart {
+  table: string;
+  name: string;
+  nonUnique: number | string;
+  column: string | null;
+}
+
+/** An index from its parts, in order; none when one is an expression. */
+function indexOf(parts: readonly IndexPart[]): TableIndex[] {
+  if (parts.some((part) => part.column === null)) return [];
+  const { name, nonUnique } = parts[0]!;
+  return [{ name, columns: parts.map((part) => part.column!), unique: Number(nonUnique) === 0 }];
+}
+
+/**
+ * Each table's indexes, by table, by their names (#749): each one's columns in order, and whether
+ * it's unique. A key's, and one on an expression, are left out.
+ */
+export async function indexesByTable(query: Query): Promise<Map<string, TableIndex[]>> {
+  const byTable = new Map<string, Map<string, IndexPart[]>>();
+  for (const part of (await query(indexPartsQuery)) as unknown as IndexPart[]) {
+    const indexes = byTable.get(part.table) ?? new Map<string, IndexPart[]>();
+    indexes.set(part.name, [...(indexes.get(part.name) ?? []), part]);
+    byTable.set(part.table, indexes);
+  }
+  return new Map(
+    [...byTable].map(([table, indexes]) => [table, [...indexes.values()].flatMap(indexOf)]),
+  );
 }
