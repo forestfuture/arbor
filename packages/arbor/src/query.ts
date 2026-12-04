@@ -339,8 +339,8 @@ function unioned(a: QueryDescription, b: QueryDescription): Partial<QueryDescrip
   };
 }
 
-/** Whether a condition's value matches a range or text, not one value: a comparison or a text match. */
-const isMatch = (value: unknown) => value instanceof Comparison || value instanceof TextMatch;
+/** Whether a condition's value is a comparison or a text match, which match more than one value. */
+const isRangeOrText = (value: unknown) => value instanceof Comparison || value instanceof TextMatch;
 
 /**
  * The single equality values of the conditions (a value or null), which a record built from a
@@ -360,7 +360,7 @@ export function inheritedAttributes(conditions: readonly Condition[]): Record<st
       continue;
     }
     for (const [name, value] of Object.entries(condition)) {
-      if (!Array.isArray(value) && !isMatch(value)) inherited[name] = value;
+      if (!Array.isArray(value) && !isRangeOrText(value)) inherited[name] = value;
     }
   }
   return inherited;
