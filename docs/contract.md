@@ -1903,7 +1903,9 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
 - `eq(value)` is equality as a plain value in `where` is, and gives back its value, so it works on every attribute.
   `eq(value, { caseSensitive: false })` matches an attribute stored as text whatever its case, both sides lowercased with the database's `lower()`: `lower("x") = lower(?)`.
   It takes a value, `null`, or a list, as a plain value does: the list is bound as one value, each cell lowercased as the database reads it, so D1's limit of 100 bound values holds, and a `null` in it matches NULL.
-  On an enum attribute, a value names the enum's value whose name, or stored text, it equals ignoring case, so `eq("LIVE", { caseSensitive: false })` finds `live`, where `where({ status: "LIVE" })` finds nothing. An exact name, then an exact stored text, wins as it does for a plain value; then a name, then a stored text, ignoring case. The enum is folded in JavaScript, so its values are found in any case on every database, letters beyond ASCII included.
+  On an enum attribute, a value names the enum's value whose name, or stored text, it equals ignoring case, so `eq("LIVE", { caseSensitive: false })` finds `live`, where `where({ status: "LIVE" })` finds nothing.
+  An exact name, then an exact stored text, wins as it does for a plain value; then a name, then a stored text, ignoring case.
+  The enum is folded in JavaScript, so its values are found in any case on every database, letters beyond ASCII included.
   Its default, `caseSensitive: true`, differs from the pattern conditions', as Rails' `where` does from its `matches`.
   On any attribute not stored as text, `caseSensitive: false` throws `TypeError` and is a type error; `eq(undefined)` throws `TypeError`.
 - `whereNot` wraps the whole condition: `whereNot({ a, b })` → `NOT ("a" = ? AND "b" = ?)`.
