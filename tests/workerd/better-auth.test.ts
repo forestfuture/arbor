@@ -44,11 +44,11 @@ describe("the built /better-auth entry in workerd", () => {
     expect(visit.signedUp).toBe(200);
   });
 
-  test("signs them in", () => {
+  test("signs a person in once they have signed up", () => {
     expect(visit.signedIn).toBe(200);
   });
 
-  test("reads their session back from its cookie", () => {
+  test("reads a signed-in person's session back from its cookie", () => {
     expect(visit.sessionEmail).toBe("jane@example.com");
   });
 });
