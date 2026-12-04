@@ -7,6 +7,11 @@ import { leftOutNotice, whenSet, type ServerProjects } from "./tests/support/lef
 // with coverage, past Vitest's 5 s default now and then (#416). An app loads it built.
 const commandTestTimeout = 15_000;
 
+// Better Auth's adapter test suite (#747) drops and recreates its tables before many of its tests,
+// and its auth-flow tests hash passwords, each slower than Vitest's 5 s default on a loaded machine.
+const betterAuthTestTimeout = 30_000;
+const betterAuthHookTimeout = 60_000;
+
 // The same suite on Postgres (#269), and the Postgres adapter's own tests: the server DATABASE_URL
 // names, as CI provides. Without it, they're left out, and the run says so (#695).
 const postgres: ServerProjects = {
@@ -20,6 +25,17 @@ const postgres: ServerProjects = {
         include: ["tests/conformance/**/*.test.ts"],
         setupFiles: ["tests/support/conformance-setup.ts"],
         provide: { adapter: "pg" },
+      },
+    },
+    // Better Auth's adapter test suite through /better-auth on Postgres (#747).
+    {
+      extends: true,
+      test: {
+        name: "better-auth:pg",
+        include: ["tests/better-auth/**/*.test.ts"],
+        provide: { adapter: "pg" },
+        testTimeout: betterAuthTestTimeout,
+        hookTimeout: betterAuthHookTimeout,
       },
     },
     {
@@ -49,6 +65,16 @@ const mysql: ServerProjects = {
         provide: { adapter: "mysql" },
       },
     },
+    {
+      extends: true,
+      test: {
+        name: "better-auth:mysql",
+        include: ["tests/better-auth/**/*.test.ts"],
+        provide: { adapter: "mysql" },
+        testTimeout: betterAuthTestTimeout,
+        hookTimeout: betterAuthHookTimeout,
+      },
+    },
   ],
 };
 
@@ -64,6 +90,16 @@ const mariadb: ServerProjects = {
         include: ["tests/conformance/**/*.test.ts"],
         setupFiles: ["tests/support/conformance-setup.ts"],
         provide: { adapter: "mariadb" },
+      },
+    },
+    {
+      extends: true,
+      test: {
+        name: "better-auth:mariadb",
+        include: ["tests/better-auth/**/*.test.ts"],
+        provide: { adapter: "mariadb" },
+        testTimeout: betterAuthTestTimeout,
+        hookTimeout: betterAuthHookTimeout,
       },
     },
   ],
@@ -157,6 +193,38 @@ export default defineConfig({
           include: ["tests/conformance/**/*.test.ts"],
           setupFiles: ["tests/support/conformance-setup.ts"],
           provide: { adapter: "better-sqlite3" },
+        },
+      },
+      // Better Auth's adapter test suite through /better-auth (#747), once per local database, each
+      // picking its adapter as the conformance suite does.
+      {
+        extends: true,
+        test: {
+          name: "better-auth:d1",
+          include: ["tests/better-auth/**/*.test.ts"],
+          provide: { adapter: "d1" },
+          testTimeout: betterAuthTestTimeout,
+          hookTimeout: betterAuthHookTimeout,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "better-auth:sqlite",
+          include: ["tests/better-auth/**/*.test.ts"],
+          provide: { adapter: "sqlite" },
+          testTimeout: betterAuthTestTimeout,
+          hookTimeout: betterAuthHookTimeout,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "better-auth:better-sqlite3",
+          include: ["tests/better-auth/**/*.test.ts"],
+          provide: { adapter: "better-sqlite3" },
+          testTimeout: betterAuthTestTimeout,
+          hookTimeout: betterAuthHookTimeout,
         },
       },
       {

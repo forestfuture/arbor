@@ -71,6 +71,7 @@
     "jiti": "^2.7.0"
   },
   "devDependencies": {
+    "better-auth": "1.7.28",
     "mysql2": "^3.24.6",
     "pg": "^8.23.1"
   },
