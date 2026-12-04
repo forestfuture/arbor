@@ -22,13 +22,16 @@ interface LocalDatabase {
   migration(
     change: Omit<MigrationTable, "keys">,
   ): { ok: true; sql: string; notes?: string[] } | { ok: false; error: string };
-  /** The next migration's path from the project's folder, named after `name`. */
-  migrationPath(name: string): string;
+  /** The migration's path from the project's folder: the next in its migrations folder. */
+  migrationPath: string;
 }
 
 /** What the command's entry gives `createSchema`. */
 interface CommandEntry {
-  localDatabase: (cwd: string, binding?: string) => Promise<LocalDatabase | string>;
+  localDatabase: (
+    cwd: string,
+    options: { binding?: string; migration: string },
+  ) => Promise<LocalDatabase | string>;
 }
 
 /** The folder `npx auth generate` runs in, whose `arbor.jsonc` names the project's databases. */
@@ -42,7 +45,7 @@ function workingDirectory(): string {
  */
 async function readLocal(binding: string | undefined): Promise<LocalDatabase> {
   const { localDatabase } = (await import(/* @vite-ignore */ commandEntry)) as CommandEntry;
-  const local = await localDatabase(workingDirectory(), binding);
+  const local = await localDatabase(workingDirectory(), { binding, migration: "better_auth" });
   if (typeof local === "string") throw new Error(local);
   return local;
 }
@@ -65,7 +68,7 @@ export async function createSchema(
   const local = await readLocal(bindingOf(wanted.models ?? {}));
   const { changes, notes } = missingFrom(wanted, local.tables);
   const code = written(changes, (change) => local.migration(change));
-  const path = local.migrationPath("better_auth");
+  const path = local.migrationPath;
   for (const note of notes) console.log(`Note: ${note}`);
   if (code !== "") console.log("Run `arbor migrate`");
   return { code, path };
