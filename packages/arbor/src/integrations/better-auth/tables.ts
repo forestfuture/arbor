@@ -47,9 +47,8 @@ export function isKeyReference(field: DBFieldAttribute): boolean {
  * UUID under `"uuid"`, and text otherwise, since Better Auth's own keys aren't UUIDs.
  */
 export function keyTypes(options: BetterAuthOptions): readonly AttributeType[] {
-  const strategy = options.advanced?.database?.generateId;
-  if (strategy === "serial") return ["integer"];
-  return strategy === "uuid" ? ["string", "uuid"] : ["string"];
+  if (isSerial(options)) return ["integer"];
+  return options.advanced?.database?.generateId === "uuid" ? ["string", "uuid"] : ["string"];
 }
 
 /**
