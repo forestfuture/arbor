@@ -3,7 +3,7 @@ import { RecordInvalid, type Model } from "@forestfuture/arbor";
 import type { AnyDatabase } from "@forestfuture/arbor/adapter";
 import type { CleanedWhere, CustomAdapter } from "better-auth/adapters";
 import { APIError } from "better-auth/api";
-import { attachJoins, type JoinedRows } from "./joins.ts";
+import { attachJoins, type JoinedRows, type Row } from "./joins.ts";
 import type { ModelClass, ServedTable, ServedTables } from "./tables.ts";
 import { withWhere, type Query } from "./where.ts";
 
@@ -26,9 +26,9 @@ interface Updatable {
   updateOrThrow(attributes: Record<string, unknown>): Promise<unknown>;
 }
 
-/** A record's values, keyed by the names Better Auth reads them by. */
-function rowOf(record: Model, table: ServedTable): Record<string, unknown> {
-  const row: Record<string, unknown> = {};
+/** A record's values, as Better Auth reads them. */
+function rowOf(record: Model, table: ServedTable): Row {
+  const row: Row = {};
   for (const [attribute, value] of Object.entries(record.attributes())) {
     row[table.fieldOf(attribute)] = value;
   }
