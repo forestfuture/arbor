@@ -32,13 +32,13 @@ export interface CaseOptions {
 
 /**
  * A condition on an attribute stored as text: `where({ name: contains("an") })`. Made by
- * `contains`, `startsWith` and `endsWith`; a class, so it's never mistaken for an attribute's
- * value.
+ * `contains`, `startsWith`, `endsWith`, and `eq` with `caseSensitive: false`; a class, so it's
+ * never mistaken for an attribute's value.
  */
 export class TextMatch {
   readonly #parts: TextMatchParts;
 
-  /** @internal Use `contains`, `startsWith` or `endsWith`. */
+  /** @internal Use `contains`, `startsWith`, `endsWith` or `eq`. */
   constructor(parts: TextMatchParts) {
     this.#parts = parts;
   }
