@@ -24,6 +24,8 @@ npm install @forestfuture/arbor
 | `@forestfuture/arbor/sqlite`     | The SQLite adapter, for a file on Node.js or Bun                                                     |
 | `@forestfuture/arbor/mysql`      | The MySQL adapter, for MySQL or MariaDB through Hyperdrive or on Node or Bun, with your own `mysql2` |
 
+`@forestfuture/arbor/better-auth` is a [Better Auth](https://www.better-auth.com) database adapter on Arbor’s Models, for every database above. See [Use Better Auth](https://arbor.forestfuture.dev/better-auth).
+
 An app moves from D1 to Postgres with its Models and code unchanged. See [Moving to Postgres](https://arbor.forestfuture.dev/move-to-postgres).
 
 Coming from an earlier release? See [Upgrading](https://arbor.forestfuture.dev/upgrading).
@@ -158,6 +160,7 @@ await batch((b) => [
 - **Bulk writes**: `insert`, `insertAll`, `upsert`, `updateAll`, `deleteAll`, `deleteBy`, and `batch((b) => [...])` mixing those with records’ saves and destroys.
 - **Read replicas**: a request run in `withSession(request, env.DB, fn)` sends every query through one D1 Session, so it reads its own writes, and the Session’s bookmark goes to the user’s next request in a cookie or a header.
 - **Request cache**: inside `withDatabase`, a read already sent is answered from memory, with no round trip, until a write clears it.
+- **Better Auth**: `betterAuth({ database: arborAdapter() })` stores Better Auth’s users, sessions and accounts in your database, in tables named by Arbor’s conventions, on D1, Postgres, SQLite, MySQL, and MariaDB.
 - **Observability**: `connect(env.DB, { onQuery })` sees every statement with its SQL, bound values, timing, and D1’s `meta`. `toSql()` shows a query’s SQL and values without sending it.
 
 ## Honest about D1

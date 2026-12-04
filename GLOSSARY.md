@@ -28,6 +28,10 @@ _Avoid_: Plain model, schema model
 A **Model** whose attributes are declared in its class, with `Model.define({...})` or `ApplicationRecord.define({...})`, for a table no migration makes.
 _Avoid_: Manual model, defined model
 
+**Runtime Model**:
+A **Hand-declared Model** the `/better-auth` entry builds with `Model.define` from Better Auth's schema, for a table of Better Auth's the app maps no **Model** to. Its **Model name** comes from Better Auth's model key (`twoFactor` → `TwoFactor`, table `two_factors`), and it has no validations or callbacks of its own.
+_Avoid_: Dynamic model, auth model
+
 **Generated schema**:
 The file `arbor schema` and `arbor migrate` write from a project's migrated local databases and Model files, with each **Adapter** reading its own database: each table's attributes, its **Adapter** and **Binding** (`adapter: d1({ binding: "DB" })`), the **Generated Model**s, and type declarations adding each one's attributes to its class. It's a document like Rails' `schema.rb`, committed and never edited by hand; the app's **Base class** holds it.
 _Avoid_: Schema dump, types file
