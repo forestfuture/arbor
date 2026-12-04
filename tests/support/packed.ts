@@ -1,16 +1,17 @@
 // The built package as an app installs it: its packed tarball, unpacked into a folder outside the repo, for the tests that run the published files (workerd, Bun).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, realpathSync, symlinkSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { scratchDirs } from "./scratch.ts";
 
 const pkg = new URL("../../packages/arbor/", import.meta.url).pathname;
 
-/** The folder of `name`, an optional peer dependency the package's own devDependencies install. */
+/**
+ * The folder of `name`, an optional peer dependency the package's own devDependencies install:
+ * its link in the package's node_modules, since a package's exports may not name its manifest.
+ */
 function peerFolder(name: string): string {
-  const manifest = createRequire(join(pkg, "package.json")).resolve(`${name}/package.json`);
-  return realpathSync(join(manifest, ".."));
+  return realpathSync(join(pkg, "node_modules", name));
 }
 
 /**
