@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import {
+  column,
   contains,
   endsWith,
   eq,
@@ -215,6 +216,18 @@ describe("text matches", () => {
     expect(() => contains(null as never)).toThrow(TypeError);
     expect(() => startsWith(undefined as never)).toThrow(TypeError);
     expect(() => endsWith(5 as never)).toThrow(TypeError);
+  });
+
+  test("eq's value is checked as a plain value is: undefined and column() throw TypeError", () => {
+    const samples = harness.connect().model(Sample);
+    const ignoringCase = { caseSensitive: false };
+
+    expect(() => samples.where({ label: eq(["a", undefined as never], ignoringCase) })).toThrow(
+      TypeError,
+    );
+    expect(() => samples.where({ label: eq(column("label") as never, ignoringCase) })).toThrow(
+      TypeError,
+    );
   });
 
   test("an attribute that isn't stored as text throws TypeError", () => {
