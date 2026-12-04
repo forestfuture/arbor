@@ -1,6 +1,7 @@
 // The /better-auth entry's runtime Models: the tables and columns they store Better Auth's data in, named by Arbor's conventions, and the keys they make.
 import type { BetterAuthOptions } from "better-auth";
 import { afterAll, describe, expect, test } from "vite-plus/test";
+import { withDatabase } from "@forestfuture/arbor";
 import { arborAdapter } from "@forestfuture/arbor/better-auth";
 import { openBetterAuthDatabase } from "../support/better-auth.ts";
 
@@ -72,5 +73,31 @@ describe("a runtime Model", () => {
     const created = await adapter.create({ model: "user", data: jane });
 
     expect(created.id).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[\da-f]{4}-[\da-f]{12}$/);
+  });
+});
+
+describe("arborAdapter without a database", () => {
+  test("queries the database withDatabase gives", async () => {
+    await database.runMigrations({});
+    const adapter = arborAdapter()({});
+
+    await withDatabase(db, () => adapter.create({ model: "user", data: jane }));
+
+    expect(await harness.exec(`SELECT "email" FROM "users"`)).toEqual([
+      { email: "jane@example.com" },
+    ]);
+  });
+});
+
+describe("a text match", () => {
+  test("refuses null text, as Arbor's conditions do", async () => {
+    const adapter = await adapterFor();
+
+    await expect(
+      adapter.findMany({
+        model: "user",
+        where: [{ field: "email", operator: "contains", value: null }],
+      }),
+    ).rejects.toThrow(TypeError);
   });
 });
