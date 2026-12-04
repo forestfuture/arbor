@@ -66,7 +66,9 @@ function sizedType(column: ColumnArg, dialect: MigrationDialect): string {
 
 /** A reference's foreign key, as its column's `REFERENCES` or a constraint of its own. */
 function foreignKey(dialect: MigrationDialect, table: string, column: ColumnArg): string {
-  const target = `REFERENCES ${quotedName(dialect, column.references!)} (${quotedName(dialect, "id")})`;
+  const onDelete =
+    column.onDelete === undefined ? "" : ` ON DELETE ${column.onDelete.toUpperCase()}`;
+  const target = `REFERENCES ${quotedName(dialect, column.references!)} (${quotedName(dialect, "id")})${onDelete}`;
   if (dialect.foreignKeyName === undefined) return target;
   const name = quotedName(dialect, dialect.foreignKeyName(table, column.name));
   return `CONSTRAINT ${name} FOREIGN KEY (${quotedName(dialect, column.name)}) ${target}`;
