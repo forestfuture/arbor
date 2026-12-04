@@ -1,4 +1,4 @@
-// Reads a migrated Postgres database's tables and columns, from its `url`, and the migrations it has applied.
+// Reads a migrated Postgres database's tables, their columns and indexes, from its `url`, and the migrations it has applied.
 import {
   appliedFiles,
   generatedSchema,
@@ -6,7 +6,7 @@ import {
   type ChosenDatabase,
   type SchemaResult,
 } from "@forestfuture/arbor/cli";
-import { columnNames, columnsByTable, literal, type Query } from "./catalog.ts";
+import { columnNames, columnsByTable, indexesByTable, literal, type Query } from "./catalog.ts";
 import { connected } from "./client.ts";
 import { convert } from "./conventions.ts";
 import { target } from "./targets.ts";
@@ -30,17 +30,19 @@ async function appliedVersions(query: Query, table: string): Promise<string[] | 
 }
 
 /**
- * A migrated database's tables, read from its catalog in the current schema, and the versions it
- * has applied. Views, other schemas and the migrations table are left out.
+ * A migrated database's tables, read from its catalog in the current schema, with their indexes,
+ * and the versions it has applied. Views, other schemas and the migrations table are left out.
  */
 export async function schemaOn(query: Query, table: string): Promise<SchemaResult> {
   const byTable = await columnsByTable(query);
+  const indexes = await indexesByTable(query);
   const tables = [...byTable]
     .filter(([name]) => name !== table)
     .map(([name, columns]) => ({
       name,
       columns,
       keyType: columns.find((column) => column.primaryKey)?.declared,
+      indexes: indexes.get(name) ?? [],
     }));
   const applied = await appliedVersions(query, table);
   if (typeof applied === "string") return { ok: false, errors: [applied] };
