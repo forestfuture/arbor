@@ -82,6 +82,11 @@ function foreignKeys(dialect: MigrationDialect, table: string, columns: readonly
     .map((column) => foreignKey(dialect, table, column));
 }
 
+/** A key's type in upper case, as Postgres declares it in lower case (`uuid`), but not its collation's name. */
+function upperType(keyType: string): string {
+  return keyType.replace(/^.*?(?= COLLATE |$)/i, (type) => type.toUpperCase());
+}
+
 /** A column's definition, as `CREATE TABLE` and `ADD COLUMN` write it. */
 function definition(
   table: string,
@@ -91,7 +96,7 @@ function definition(
 ): string {
   const name = quotedName(dialect, column.name);
   if (column.type === "references") {
-    const type = (keys.get(column.references!) ?? dialect.guessedKeyType).toUpperCase();
+    const type = upperType(keys.get(column.references!) ?? dialect.guessedKeyType);
     const inline =
       dialect.foreignKeyName === undefined ? ` ${foreignKey(dialect, table, column)}` : "";
     return `${name} ${type}${notNull ? " NOT NULL" : ""}${inline}`;

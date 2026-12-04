@@ -163,6 +163,9 @@ describe("the generators, on /mysql", () => {
       await migrate(cwd);
 
       await generate(cwd, ["model", "Post", "user:references"], { timestamps: false });
+      expect(read(cwd, "migrations/20261108090503_create_posts.sql")).toContain(
+        "  `user_id` VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,\n",
+      );
       writeFileSync(
         join(cwd, "src/models/user.ts"),
         'import { ApplicationRecord } from "./application-record";\n\nexport class User extends ApplicationRecord {}\n',
