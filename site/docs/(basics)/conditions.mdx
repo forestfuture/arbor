@@ -81,7 +81,7 @@ Match part of a text attribute with `contains`, `startsWith`, or `endsWith`:
 
 <include>/_excerpts/pages/conditions/examples/matching-text.mdx</include>
 
-- They ignore case by default. Pass `{ caseSensitive: true }` to match as `=` does: exactly on SQLite, D1, and Postgres, and by the column’s collation on MySQL and MariaDB.
+- They ignore case by default. Pass `{ caseSensitive: true }` to match as `=` does on the column. That’s exact on SQLite, D1, and Postgres, and follows the column’s collation on MySQL and MariaDB.
 - Every character matches itself, so `contains("50%")` finds only “50%”.
 - They work on string attributes, and on custom types stored as text.
 
@@ -95,11 +95,9 @@ Compare a whole value in any case with `eq` and `{ caseSensitive: false }`:
 Ignoring case lowercases both sides with the database’s `lower()`. On SQLite and D1, it lowercases only ASCII letters, so there “Émile” doesn’t match “émile”.
 :::
 
-Each database can use an index for some of these:
-
-- `contains` can’t use an ordinary index on any database.
-- `startsWith` with `{ caseSensitive: true }` can use the column’s index on SQLite, D1, MySQL, and MariaDB, and on Postgres only with the C collation or `text_pattern_ops`.
-- Ignoring case needs an index on `lower(column)`. On SQLite and D1, a `NOCASE` column’s index serves `startsWith` instead.
+:::note[Indexes]
+`contains` can’t use an ordinary index on any database. `startsWith` with `{ caseSensitive: true }` can use the column’s index on SQLite, D1, MySQL, and MariaDB, and on Postgres only with the C collation or `text_pattern_ops`. Ignoring case needs an index on `lower(column)`, built with `text_pattern_ops` on Postgres for `startsWith`. On SQLite and D1, a `NOCASE` column’s own index serves `startsWith` instead.
+:::
 
 ## Writing SQL fragments
 
