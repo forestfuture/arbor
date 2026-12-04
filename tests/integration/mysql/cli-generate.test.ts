@@ -283,6 +283,24 @@ describe("the migration code, past arbor g's syntax, on /mysql", () => {
     await insert("b", "jane");
     await expect(insert("a", "jane")).rejects.toThrow(/index_memberships_on_team_and_person/);
   });
+
+  test("an Add…To… migration writes a compound index on the columns it adds", async () => {
+    const pool = await applied(
+      { name: "CreatePeople", columns: [], keys: none, options: { timestamps: false } },
+      {
+        name: "AddTeamToPeople",
+        columns: [column("team"), column("role")],
+        indexes: [{ columns: ["team", "role"], unique: false }],
+        keys: none,
+        options: {},
+      },
+    );
+    const [rows] = await pool.query(
+      `SELECT DISTINCT INDEX_NAME AS name FROM information_schema.STATISTICS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'people' AND INDEX_NAME <> 'PRIMARY'`,
+    );
+    expect(rows).toEqual([{ name: "index_people_on_team_and_role" }]);
+  });
   /** A team and a member of it, whose reference does `onDelete` when the team is deleted. */
   async function teamWithMember(onDelete: ColumnArg["onDelete"]) {
     const pool = await applied(
