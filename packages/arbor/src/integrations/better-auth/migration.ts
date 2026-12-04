@@ -46,6 +46,7 @@ export type MigrationWriter = (
 interface Writing {
   schema: BetterAuthDBSchema;
   tables: ServedTables;
+  options: BetterAuthOptions;
   serial: boolean;
 }
 
@@ -83,7 +84,7 @@ function column(key: string, field: DBFieldAttribute, owner: string, writing: Wr
       onDelete: references.onDelete ?? "cascade",
     } satisfies MigrationColumn;
   }
-  const type = attributeType(field, writing.serial) as MigrationColumn["type"];
+  const type = attributeType(field, writing.options) as MigrationColumn["type"];
   const isString = type === "string";
   const unlimited = isString && index === "none" && !isInCompoundIndex(writing, owner, key);
   return { ...base, type, caseSensitive: isString, unlimited } satisfies MigrationColumn;
@@ -143,6 +144,7 @@ export function betterAuthMigration(
   const writing: Writing = {
     schema,
     tables: servedTables(schema, options, {}),
+    options,
     serial: isSerial(options),
   };
   const changes = creationOrder(schema).map((key) => creation(key, writing));
