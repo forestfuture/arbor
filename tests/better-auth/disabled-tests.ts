@@ -2,13 +2,13 @@
 import type { AdapterName } from "../support/harness.ts";
 
 /** A disabled test: why it can't pass, and the issue that tracks it. */
-export interface DisabledTest {
+interface DisabledTest {
   reason: string;
   issue: string;
 }
 
 /** Disabled tests by their name in Better Auth's suite, on each database. */
-export const disabledTests: Record<AdapterName, Readonly<Record<string, DisabledTest>>> = {
+const disabledTests: Record<AdapterName, Readonly<Record<string, DisabledTest>>> = {
   d1: {},
   sqlite: {},
   "better-sqlite3": {},

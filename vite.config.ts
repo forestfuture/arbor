@@ -334,6 +334,7 @@ export default defineConfig({
       {
         // The core knows a database only through an Adapter, so it never imports one (ADR-0016):
         // the command loads its adapters' plugins by name, with import() (cli/project/adapters.ts).
+        // Nor does it import an integration, such as /better-auth, which builds on it (#747).
         files: ["packages/arbor/**/*.ts"],
         rules: {
           "no-restricted-imports": [
@@ -349,6 +350,10 @@ export default defineConfig({
                     "@forestfuture/arbor/sqlite",
                   ],
                   message: "The core reaches a database through its Adapter: see src/adapter.ts.",
+                },
+                {
+                  group: ["**/integrations/**", "@forestfuture/arbor/better-auth"],
+                  message: "An integration builds on the core, and the core never imports one.",
                 },
               ],
             },
@@ -382,6 +387,36 @@ export default defineConfig({
                     "@forestfuture/arbor/sqlite",
                   ],
                   message: "An adapter never imports another adapter.",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        // An integration, such as /better-auth (#747), follows an adapter's rules: it reaches the
+        // core only through its entries, and never imports an adapter or another integration.
+        files: ["packages/arbor/src/integrations/**/*.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  group: ["../*", "../**", "**/arbor/src/**", "**/arbor/cli/**"],
+                  message: "Import the core from @forestfuture/arbor, or its /adapter entry.",
+                },
+                {
+                  group: [
+                    "@forestfuture/arbor/better-auth",
+                    "@forestfuture/arbor/cli",
+                    "@forestfuture/arbor/d1",
+                    "@forestfuture/arbor/mysql",
+                    "@forestfuture/arbor/postgresql",
+                    "@forestfuture/arbor/sqlite",
+                  ],
+                  message:
+                    "An integration never imports an adapter, another integration or the command.",
                 },
               ],
             },

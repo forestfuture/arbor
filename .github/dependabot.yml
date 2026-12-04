@@ -40,6 +40,12 @@ updates:
       # The types follow the Node the repo runs (.node-version), so only its minors and patches.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # The /better-auth entry's peer range stops before Better Auth's next minor (#747): a minor
+      # can change the adapter API, so it's bumped by hand with the range and a changeset.
+      - dependency-name: "better-auth"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "@better-auth/test-utils"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   # The Wrangler that CI's docs-deploy job runs (#243), with a lockfile of its own and outside the
   # workspace, so the job holding the docs token never installs the site's dependencies.
