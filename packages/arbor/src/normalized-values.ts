@@ -10,9 +10,10 @@ import { SafeSql } from "./sql.ts";
 const storedConditions = new WeakSet<object>();
 
 /**
- * @internal Marks conditions on keys copied from records (an association's link, a lookup by a
- * loaded record's key), so `where` keeps them as they are: normalizing a stored key could find
- * another record's row (#354).
+ * Marks conditions on keys copied from records (an association's link, a lookup by a loaded
+ * record's key), so `where` keeps them as they are: normalizing a stored key could find another
+ * record's row (#354). The unstable `/adapter` entry exports it for an integration's lookups by
+ * keys it read back (#750).
  */
 export function asStored<T extends object>(conditions: T): T {
   storedConditions.add(conditions);

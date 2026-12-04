@@ -1,6 +1,6 @@
 // Better Auth's adapter operations on Arbor's Models (#747, #748): `create`, `update` and `delete` through records, a refused validation as Better Auth's 422, the bulk writes as one statement each, and the reads, with their one-to-one joins (#750); each table through its served Model.
 import { RecordInvalid, type Model } from "@forestfuture/arbor";
-import type { AnyDatabase } from "@forestfuture/arbor/adapter";
+import { asStored, type AnyDatabase } from "@forestfuture/arbor/adapter";
 import type { CleanedWhere, CustomAdapter, ModelTarget } from "better-auth/adapters";
 import { APIError } from "better-auth/api";
 import { attachJoins, type JoinedRows, type Row } from "./joins.ts";
@@ -85,14 +85,15 @@ async function answeringInvalid<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
-/** A joined table's rows whose field holds one of the base rows' keys, as Better Auth reads them. */
+/**
+ * A joined table's rows whose field holds one of the base rows' keys, as Better Auth reads them.
+ * The keys were read back from rows, so they're looked up as stored, not normalized again.
+ */
 function joinedRowsOf(context: Context): JoinedRows {
   return async (target, field, values) => {
     const table = context.table(target);
-    // A key list is Better Auth's `in` value: its type has no bigint, which no key read back holds.
-    const value = values as CleanedWhere["value"];
-    const where = [{ field, value, operator: "in", connector: "AND", mode: "sensitive" } as const];
-    const records = await matching(context, table, where).toArray();
+    const keys = asStored({ [table.attributeOf(field)]: [...values] });
+    const records = await (context.start(table).where(keys) as Rows).toArray();
     return records.map((record) => rowOf(record, table));
   };
 }

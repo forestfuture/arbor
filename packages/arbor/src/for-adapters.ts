@@ -25,4 +25,5 @@ export {
   type QueryListener,
 } from "./executor.ts";
 export { boundValue, boundValueAs } from "./filtering.ts";
+export { asStored } from "./normalized-values.ts";
 export { type BindingPlace, DatabaseLookup } from "./database-lookup.ts";
