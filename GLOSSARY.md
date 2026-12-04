@@ -28,6 +28,10 @@ _Avoid_: Plain model, schema model
 A **Model** whose attributes are declared in its class, with `Model.define({...})` or `ApplicationRecord.define({...})`, for a table no migration makes.
 _Avoid_: Manual model, defined model
 
+**Mapped Model**:
+One of the app's own **Model**s that the `/better-auth` entry serves a table of Better Auth's through, given in `arborAdapter`'s `models` by Better Auth's model key (`user: User`). Better Auth's writes run its validations, normalizations and callbacks, and its default scope applies to every read. On first use it's checked for an attribute of a fitting type for each of Better Auth's fields, and a key that holds Better Auth's IDs.
+_Avoid_: Auth model, bound model
+
 **Runtime Model**:
 A **Hand-declared Model** the `/better-auth` entry builds with `define` from Better Auth's schema, for a table of Better Auth's the app maps no **Model** to. It's built on the app's base class when every mapped **Model** shares it, else on `Model`. Its **Model name** comes from Better Auth's model key (`twoFactor` → `TwoFactor`, table `two_factors`), and it has no validations or callbacks of its own.
 _Avoid_: Dynamic model, auth model
