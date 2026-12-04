@@ -47,7 +47,6 @@ interface Writing {
   schema: BetterAuthDBSchema;
   tables: ServedTables;
   options: BetterAuthOptions;
-  serial: boolean;
 }
 
 /** A field's column name, from the attribute its table's Model holds it in. */
@@ -80,7 +79,7 @@ function column(key: string, field: DBFieldAttribute, owner: string, writing: Wr
       ...base,
       type: "references",
       references: writing.tables(references.model).model.table,
-      referencedKey: writing.serial ? "integer" : "text",
+      referencedKey: isSerial(writing.options) ? "integer" : "text",
       onDelete: references.onDelete ?? "cascade",
     } satisfies MigrationColumn;
   }
@@ -96,6 +95,7 @@ function creation(modelKey: string, writing: Writing): MigrationTable {
   const { fields, indexes = [] } = writing.schema[modelKey]!;
   const table = served.model.table;
   const columnFor = (name: string) => columnOf(served, name, fields[name]!);
+  const serial = isSerial(writing.options);
   return {
     name: `Create${served.model.modelName}`,
     table,
@@ -105,7 +105,7 @@ function creation(modelKey: string, writing: Writing): MigrationTable {
       columns: names.map(columnFor),
       unique: unique === true,
     })),
-    options: { integerId: writing.serial, textId: !writing.serial, timestamps: false },
+    options: { integerId: serial, textId: !serial, timestamps: false },
   };
 }
 
@@ -145,7 +145,6 @@ export function betterAuthMigration(
     schema,
     tables: servedTables(schema, options, {}),
     options,
-    serial: isSerial(options),
   };
   const changes = creationOrder(schema).map((key) => creation(key, writing));
   const sql = changes.map((change) => {
