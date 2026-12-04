@@ -271,11 +271,15 @@ describe("migrate and the console, with a database's wranglerConfig", () => {
   }, 120_000);
 });
 
-/** A stand-in wrangler in `dir`'s node_modules: its entry, and its command line script, run as given. */
+/**
+ * A stand-in wrangler in `dir`'s node_modules: its entry, and its command line script, run as given.
+ * CommonJS, as Wrangler's own entry is: an ES module that throws, required on Node 22.12, also
+ * rejects a promise no one handles.
+ */
 function fakeWrangler(dir: string, entry: string, script: string): void {
   const files = {
     "package.json":
-      '{ "name": "wrangler", "type": "module", "exports": { ".": "./index.js", "./package.json": "./package.json" } }',
+      '{ "name": "wrangler", "exports": { ".": "./index.js", "./package.json": "./package.json" } }',
     "index.js": entry,
     "bin/wrangler.js": script,
   };
