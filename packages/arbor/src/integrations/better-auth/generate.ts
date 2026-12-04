@@ -24,6 +24,8 @@ interface LocalDatabase {
   ): { ok: true; sql: string; notes?: string[] } | { ok: false; error: string };
   /** The migration's path from the project's folder: the next in its migrations folder. */
   migrationPath: string;
+  /** What the project's adapters note about its databases. */
+  notes: string[];
 }
 
 /** What the command's entry gives `createSchema`. */
@@ -75,7 +77,7 @@ export async function createSchema(
   }
   const write = (change: MigrationTable) => local.migration(change);
   const { sql, notes } = betterAuthMigration(wanted, write, local.tables);
-  for (const note of notes) console.log(`Note: ${note}`);
+  for (const note of [...local.notes, ...notes]) console.log(`Note: ${note}`);
   if (sql !== "") console.log("Run `arbor migrate`");
   return { code: sql, path: local.migrationPath };
 }

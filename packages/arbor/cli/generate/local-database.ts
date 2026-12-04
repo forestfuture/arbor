@@ -1,4 +1,4 @@
-// A project's migrated local database as an integration reads it to write a migration of its own, such as Better Auth's `npx auth generate` (#749): its tables' columns and indexes, its adapter's migration code, and where the migration goes; or why it can't be read, as `arbor schema` says it.
+// A project's migrated local database as an integration reads it to write a migration of its own, such as Better Auth's `npx auth generate` (#749): its tables' columns and indexes, its adapter's migration code, where the migration goes, and what the adapters note; or why it can't be read, as `arbor schema` says it.
 import { join } from "node:path";
 import type { AttributeType } from "../../src/metadata.ts";
 import { underscore } from "../../src/naming.ts";
@@ -32,6 +32,8 @@ export interface LocalDatabase {
   migration(change: Omit<MigrationChange, "keys">): MigrationResult;
   /** The migration's path from the project's folder: the next in its migrations folder. */
   migrationPath: string;
+  /** What the project's adapters note about its databases, for a person, as each command prints it. */
+  notes: string[];
 }
 
 /** A table's columns, by name, as its attributes name them. */
@@ -44,7 +46,7 @@ function columnsOf(table: GeneratedTable): Map<string, AttributeType> {
 
 /** The database, read: its tables and how its migrations are written. */
 function localOf(
-  db: DatabaseSnapshot,
+  { db, notes }: Chosen,
   read: { tables: GeneratedTable[]; indexes: TableIndexes },
   migrationPath: string,
 ): LocalDatabase {
@@ -59,6 +61,7 @@ function localOf(
     tables: new Map(tables),
     migration: (change) => adapter.migration({ ...change, keys }),
     migrationPath,
+    notes,
   };
 }
 
@@ -68,15 +71,21 @@ function migrationPathOf(db: DatabaseSnapshot, name: string): string {
   return join(db.target.migrationsDir, migrationFileName(existing, name, new Date()));
 }
 
+/** The database a migration is written for, and what the project's adapters note. */
+interface Chosen {
+  db: DatabaseSnapshot;
+  notes: string[];
+}
+
 /** The database `binding` names, or the project's first, with its migrations read. */
-async function chosen(cwd: string, binding?: string): Promise<DatabaseSnapshot | string> {
+async function chosen(cwd: string, binding?: string): Promise<Chosen | string> {
   const loaded = await loadDatabases(cwd);
   if (typeof loaded === "string") return loaded;
   const project = readProject(loaded, cwd, {});
   if (typeof project === "string") return project;
   const named = project.databases.map((db) => ({ db, binding: db.target.database.binding }));
   const found = chooseDatabase(named, binding);
-  return typeof found === "string" ? found : found.db;
+  return typeof found === "string" ? found : { db: found.db, notes: loaded.notes };
 }
 
 /** What `localDatabase` reads, and the migration it's for. */
@@ -98,8 +107,9 @@ export async function localDatabase(
   cwd: string,
   { binding, migration }: LocalDatabaseOptions,
 ): Promise<LocalDatabase | string> {
-  const db = await chosen(cwd, binding);
-  if (typeof db === "string") return db;
+  const found = await chosen(cwd, binding);
+  if (typeof found === "string") return found;
+  const { db } = found;
   if (db.migrations === undefined) {
     return `No migrations folder at ${shown(cwd, db.target.migrationsDir)}/`;
   }
@@ -108,5 +118,5 @@ export async function localDatabase(
   if (refusal !== undefined) return refusal;
   const result = await db.target.adapter.readSchema(cwd, chosenOf(db));
   if (!result.ok) return result.errors.join("\n");
-  return pendingRefusal(db, result.applied) ?? localOf(db, result, shown(cwd, path));
+  return pendingRefusal(db, result.applied) ?? localOf(found, result, shown(cwd, path));
 }
