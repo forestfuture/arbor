@@ -140,9 +140,9 @@ describe("a joined row's key", () => {
       data: {
         userId: "Jane-1",
         token: "jane-token",
-        expiresAt: new Date(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        expiresAt: now,
+        createdAt: now,
+        updatedAt: now,
       },
     });
 
