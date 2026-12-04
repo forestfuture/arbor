@@ -18,7 +18,10 @@ export function migrationPlan(name: string): MigrationPlan {
   return remove ? { kind: "remove", table: pluralize(remove[1]!) } : { kind: "empty" };
 }
 
-/** The index the generators name a column's index by: `index_products_on_sku`. */
-export function indexName(table: string, column: string): string {
-  return `index_${table}_on_${column}`;
+/**
+ * The name the generators give an index on a column, or on several:
+ * `index_products_on_sku`, `index_memberships_on_team_id_and_user_id`.
+ */
+export function indexName(table: string, ...columns: readonly string[]): string {
+  return `index_${table}_on_${columns.join("_and_")}`;
 }

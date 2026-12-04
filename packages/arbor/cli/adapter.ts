@@ -108,6 +108,11 @@ export interface MigrationChange {
    * the columns that reference it.
    */
   keys: ReadonlyMap<string, string>;
+  /**
+   * Indexes on several columns, by their names in snake_case, each named as the generators name
+   * an index (`index_memberships_on_team_id_and_user_id`). `arbor g`'s syntax gives none.
+   */
+  indexes?: readonly { columns: readonly string[]; unique: boolean }[];
   /** `--id integer`, and `--no-timestamps` as `timestamps: false`. */
   options: { integerId?: boolean; timestamps?: boolean };
 }
