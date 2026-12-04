@@ -227,7 +227,7 @@ describe("a migrated D1's tables, read as table schemas", () => {
     );
 
     expect(defaulted.tables).toEqual(plain.tables);
-    const adapter = { factory: "d1", from: "@forestfuture/d1-record" };
+    const adapter = { factory: "d1", from: "@forestfuture/arbor/d1" };
     const schema = (tables: typeof plain.tables) => ({
       adapter,
       tables,

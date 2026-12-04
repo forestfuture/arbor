@@ -15,7 +15,7 @@ function repository(files: Record<string, string>): string {
 }
 
 const skill = `---
-name: d1-record
+name: arbor
 ---
 
 <!-- #region rules -->
@@ -174,7 +174,7 @@ export function typo(): void {
   test("can't be written when the agent skill has no rules region", () => {
     const site = repository({
       "site/snippets/guide/posts.ts": snippet,
-      "packages/arbor/skills/arbor/SKILL.md": "---\nname: d1-record\n---\n",
+      "packages/arbor/skills/arbor/SKILL.md": "---\nname: arbor\n---\n",
     });
 
     expect(() => writeExcerpts(site)).toThrow(
