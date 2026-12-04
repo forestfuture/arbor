@@ -81,6 +81,12 @@ function isInCompoundIndex(writing: Writing, modelKey: string, key: string): boo
   return indexes.some(({ fields }) => fields.includes(key));
 }
 
+/** The index a field's column gets: a unique one, a plain one, or none. */
+export function fieldIndex(field: DBFieldAttribute): MigrationColumn["index"] {
+  if (field.unique === true) return "unique";
+  return field.index === true ? "index" : "none";
+}
+
 /**
  * A field as a column: a reference to its model's table, or its attribute's type. A reference to
  * a field other than `id` holds that field's value, with no foreign key. A string no index needs
@@ -92,7 +98,7 @@ export function column(
   owner: string,
   writing: Writing,
 ): MigrationColumn {
-  const index = field.unique === true ? "unique" : field.index === true ? "index" : "none";
+  const index = fieldIndex(field);
   const base = {
     name: columnOf(writing.tables(owner), key, field),
     notNull: field.required !== false,
