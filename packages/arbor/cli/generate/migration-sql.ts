@@ -102,14 +102,23 @@ function definition(
   return parts.join(" ");
 }
 
-/** `CREATE [UNIQUE] INDEX` for each indexed column. */
-function indexes(dialect: MigrationDialect, table: string, columns: readonly ColumnArg[]): string {
-  return columns
+type IndexSpec = NonNullable<MigrationChange["indexes"]>[number];
+
+/** `CREATE [UNIQUE] INDEX` for each indexed column, then each index on several. */
+function indexes(
+  dialect: MigrationDialect,
+  table: string,
+  columns: readonly ColumnArg[],
+  compound: readonly IndexSpec[] = [],
+): string {
+  const single = columns
     .filter((column) => column.index !== "none")
-    .map((column) => {
-      const unique = column.index === "unique" ? "UNIQUE " : "";
-      const on = `${quotedName(dialect, table)} (${quotedName(dialect, column.name)})`;
-      return `CREATE ${unique}INDEX ${indexName(table, column.name)} ON ${on};\n`;
+    .map((column) => ({ columns: [column.name], unique: column.index === "unique" }));
+  return [...single, ...compound]
+    .map(({ columns: names, unique }) => {
+      const on = names.map((name) => quotedName(dialect, name)).join(", ");
+      const index = `${unique ? "UNIQUE " : ""}INDEX ${indexName(table, ...names)}`;
+      return `CREATE ${index} ON ${quotedName(dialect, table)} (${on});\n`;
     })
     .join("");
 }
@@ -130,15 +139,17 @@ function createTable(table: string, change: MigrationChange, writing: Writing): 
   lines.push(...foreignKeys(dialect, table, change.columns));
   const body = lines.join(",\n  ");
   const options = dialect.tableOptions ?? "";
-  return `CREATE TABLE ${quotedName(dialect, table)} (\n  ${body}\n)${options};\n${indexes(dialect, table, change.columns)}`;
+  const indexed = indexes(dialect, table, change.columns, change.indexes);
+  return `CREATE TABLE ${quotedName(dialect, table)} (\n  ${body}\n)${options};\n${indexed}`;
 }
 
 /**
  * `ADD COLUMN` for each column; a reference added later can be null, since the table may already
  * have rows.
  */
-function addColumns(table: string, columns: readonly ColumnArg[], writing: Writing): SqlResult {
+function addColumns(table: string, change: MigrationChange, writing: Writing): SqlResult {
   const { dialect } = writing;
+  const { columns } = change;
   for (const column of columns) {
     const error = dialect.addRefusal?.(table, column);
     if (error !== undefined) return { ok: false, error };
@@ -152,7 +163,7 @@ function addColumns(table: string, columns: readonly ColumnArg[], writing: Writi
       return `ALTER TABLE ${quoted} ${added.join(", ")};\n`;
     })
     .join("");
-  return { ok: true, sql: added + indexes(dialect, table, columns) };
+  return { ok: true, sql: added + indexes(dialect, table, columns, change.indexes) };
 }
 
 /** The SQL for the migration the change names, or why it can't be written. */
@@ -171,7 +182,7 @@ function migrationFor(change: MigrationChange, writing: Writing): SqlResult {
     return { ok: false, error: `${name}: name the columns to ${plan.kind} (sku:string)` };
   }
   if (plan.kind === "create") return { ok: true, sql: createTable(plan.table, change, writing) };
-  if (plan.kind === "add") return addColumns(plan.table, columns, writing);
+  if (plan.kind === "add") return addColumns(plan.table, change, writing);
   const dropped = columns.map((column) =>
     writing.dialect.dropColumn(plan.table, column.name, column),
   );

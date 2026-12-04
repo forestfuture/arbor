@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { runGenerate } from "../../../packages/arbor/cli/generate/command.ts";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
+import { cli } from "../../../packages/arbor/cli/adapters/postgresql/plugin.ts";
+import type { ColumnArg } from "../../../packages/arbor/cli/generate/columns.ts";
 import { migratePgProject, pgSchemas, writePgProject } from "../../support/pg-project.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
@@ -94,5 +96,45 @@ describe("the generators, on Postgres", () => {
     expect(await runSchema({ cwd }, () => {})).toBe(0);
 
     expect(read(cwd, "src/db/schema.ts")).toContain('customerId: { type: "uuid", null: false },');
+  });
+});
+
+/** A column as the migration code takes it, with what `arbor g`'s syntax would give it. */
+function column(name: string, more: Partial<ColumnArg> = {}): ColumnArg {
+  return { name, type: "string", notNull: false, index: "none", ...more };
+}
+
+// What the Better Auth entry's migration needs from the migration code (#746), on Postgres.
+describe("the migration code, past arbor g's syntax, on Postgres", () => {
+  const none = new Map<string, string>();
+
+  /** Runs the SQL Postgres's plugin writes for each change on a schema of its own. */
+  async function applied(...changes: Parameters<typeof cli.migration>[0][]) {
+    const { pool } = await schemas();
+    for (const change of changes) {
+      const result = cli.migration(change);
+      if (!result.ok) throw new Error(result.error);
+      await pool.query({ text: result.sql });
+    }
+    return pool;
+  }
+
+  test("a compound unique index, named as the generators name indexes, refuses a repeated pair", async () => {
+    const pool = await applied({
+      name: "CreateMemberships",
+      columns: [column("team"), column("person")],
+      indexes: [{ columns: ["team", "person"], unique: true }],
+      keys: none,
+      options: { timestamps: false },
+    });
+    const insert = (team: string, person: string) =>
+      pool.query({
+        text: "INSERT INTO memberships (id, team, person) VALUES (gen_random_uuid(), $1, $2)",
+        values: [team, person],
+      });
+    await insert("a", "jane");
+    await insert("a", "sam");
+    await insert("b", "jane");
+    await expect(insert("a", "jane")).rejects.toThrow(/index_memberships_on_team_and_person/);
   });
 });

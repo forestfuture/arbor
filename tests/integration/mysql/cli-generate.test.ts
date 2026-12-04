@@ -13,6 +13,8 @@ import {
 } from "vite-plus/test";
 import { runGenerate } from "../../../packages/arbor/cli/generate/command.ts";
 import { runMigrate } from "../../../packages/arbor/cli/migrate/command.ts";
+import { cli } from "../../../packages/arbor/cli/adapters/mysql/plugin.ts";
+import type { ColumnArg } from "../../../packages/arbor/cli/generate/columns.ts";
 import { openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
 import { writeMysqlProject } from "../../support/mysql-project.ts";
 import { scratchDirs } from "../../support/scratch.ts";
@@ -186,5 +188,51 @@ describe("the generators, on /mysql", () => {
     await migrate(cwd);
 
     expect(read(cwd, "src/db/schema.ts")).not.toContain("customerWithALongNameId");
+  });
+});
+
+/** A column as the migration code takes it, with what `arbor g`'s syntax would give it. */
+function column(name: string, more: Partial<ColumnArg> = {}): ColumnArg {
+  return { name, type: "string", notNull: false, index: "none", ...more };
+}
+
+// What the Better Auth entry's migration needs from the migration code (#746), on MySQL and MariaDB.
+describe("the migration code, past arbor g's syntax, on /mysql", () => {
+  const none = new Map<string, string>();
+  let database: MysqlDatabase;
+  beforeEach(async () => {
+    database = await openMysqlDatabase([]);
+  });
+  afterEach(() => database.dispose());
+
+  /** Runs the SQL /mysql's plugin writes for each change, a statement at a time. */
+  async function applied(...changes: Parameters<typeof cli.migration>[0][]) {
+    for (const change of changes) {
+      const result = cli.migration(change);
+      if (!result.ok) throw new Error(result.error);
+      for (const statement of result.sql.split(";\n").filter((each) => each.trim() !== "")) {
+        await database.pool.query(statement);
+      }
+    }
+    return database.pool;
+  }
+
+  test("a compound unique index, named as the generators name indexes, refuses a repeated pair", async () => {
+    const pool = await applied({
+      name: "CreateMemberships",
+      columns: [column("team"), column("person")],
+      indexes: [{ columns: ["team", "person"], unique: true }],
+      keys: none,
+      options: { timestamps: false },
+    });
+    const insert = (team: string, person: string) =>
+      pool.query("INSERT INTO memberships (id, team, person) VALUES (UUID(), ?, ?)", [
+        team,
+        person,
+      ]);
+    await insert("a", "jane");
+    await insert("a", "sam");
+    await insert("b", "jane");
+    await expect(insert("a", "jane")).rejects.toThrow(/index_memberships_on_team_and_person/);
   });
 });

@@ -14,6 +14,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "vit
 import { runGenerate } from "../../../packages/arbor/cli/generate/command.ts";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { connect } from "../../../packages/arbor/src/adapters/d1/index.ts";
+import { cli } from "../../../packages/arbor/cli/adapters/d1/plugin.ts";
+import type { ColumnArg } from "../../../packages/arbor/cli/generate/columns.ts";
 import { d1Config, withD1Config } from "../../support/d1-config.ts";
 import { migrateLocalD1 } from "../../support/local-d1.ts";
 
@@ -408,6 +410,80 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
       expect(read(cwd, "src/db/schema.ts")).not.toContain("userId");
     } finally {
       await local.dispose();
+    }
+  });
+});
+
+/** The SQL D1's plugin writes for a change `arbor g`'s syntax can't ask for, run on a fresh D1. */
+async function appliedToD1(...changes: Parameters<typeof cli.migration>[0][]) {
+  const local = startMiniflare({ d1: { DB: "DB" } });
+  const binding = await local.getD1Database("DB");
+  for (const change of changes) {
+    const result = cli.migration(change);
+    if (!result.ok) throw new Error(result.error);
+    await binding.exec(result.sql.replaceAll("\n", " "));
+  }
+  return { binding, dispose: () => local.dispose() };
+}
+
+/** A column as the migration code takes it, with what `arbor g`'s syntax would give it. */
+function column(name: string, more: Partial<ColumnArg> = {}): ColumnArg {
+  return { name, type: "string", notNull: false, index: "none", ...more };
+}
+
+// What the Better Auth entry's migration needs from the migration code (#746), on D1.
+describe("the migration code, past arbor g's syntax, on D1", { timeout: 30_000 }, () => {
+  const none = new Map<string, string>();
+
+  test("a compound unique index, named as the generators name indexes, refuses a repeated pair", async () => {
+    const { binding, dispose } = await appliedToD1({
+      name: "CreateMemberships",
+      columns: [column("team"), column("person")],
+      indexes: [{ columns: ["team", "person"], unique: true }],
+      keys: none,
+      options: { timestamps: false },
+    });
+    try {
+      const insert = (id: string, team: string, person: string) =>
+        binding
+          .prepare("INSERT INTO memberships (id, team, person) VALUES (?, ?, ?)")
+          .bind(id, team, person)
+          .run();
+      await insert("1", "a", "jane");
+      await insert("2", "a", "sam");
+      await insert("3", "b", "jane");
+      await expect(insert("4", "a", "jane")).rejects.toThrow(/UNIQUE/);
+      const { results } = await binding
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'memberships' AND sql IS NOT NULL",
+        )
+        .all();
+      expect(results).toEqual([{ name: "index_memberships_on_team_and_person" }]);
+    } finally {
+      await dispose();
+    }
+  });
+
+  test("an Add…To… migration writes a compound index on the columns it adds", async () => {
+    const { binding, dispose } = await appliedToD1(
+      { name: "CreatePeople", columns: [], keys: none, options: { timestamps: false } },
+      {
+        name: "AddTeamToPeople",
+        columns: [column("team"), column("role")],
+        indexes: [{ columns: ["team", "role"], unique: false }],
+        keys: none,
+        options: {},
+      },
+    );
+    try {
+      const { results } = await binding
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'people' AND sql IS NOT NULL",
+        )
+        .all();
+      expect(results).toEqual([{ name: "index_people_on_team_and_role" }]);
+    } finally {
+      await dispose();
     }
   });
 });
