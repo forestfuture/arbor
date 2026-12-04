@@ -402,4 +402,17 @@ describe("the migration code, past arbor g's syntax, on /mysql", () => {
     const [rows] = await pool.query("SELECT code FROM codes WHERE code = 'jane'");
     expect(rows).toEqual([{ code: "jane" }]);
   });
+
+  test("an unlimited string column holds text past 255 characters", async () => {
+    const pool = await applied({
+      name: "CreateTokens",
+      columns: [column("value", { unlimited: true, caseSensitive: true })],
+      keys: none,
+      options: { textId: true, timestamps: false },
+    });
+    const value = "t".repeat(4000);
+    await pool.query("INSERT INTO tokens (id, value) VALUES ('1', ?)", [value]);
+    const [rows] = await pool.query("SELECT value FROM tokens");
+    expect(rows).toEqual([{ value }]);
+  });
 });

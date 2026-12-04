@@ -24,6 +24,7 @@ interface MigrationColumn {
   referencedKey?: "text" | "integer";
   onDelete?: "cascade" | "set null" | "set default" | "restrict" | "no action";
   caseSensitive?: boolean;
+  unlimited?: boolean;
 }
 
 /** A table to create, as a database's migration code takes it (its `MigrationChange`). */
@@ -54,9 +55,16 @@ function columnOf(table: ServedTable, key: string, field: DBFieldAttribute): str
   return table.model.attributeDefinitions.get(attribute)!.column;
 }
 
+/** Whether one of a table's compound indexes, which need a column's length on MySQL, has a field. */
+function isInCompoundIndex(writing: Writing, modelKey: string, key: string): boolean {
+  const { indexes = [] } = writing.schema[modelKey]!;
+  return indexes.some(({ fields }) => fields.includes(key));
+}
+
 /**
  * A field as a column: a reference to its model's table, or its attribute's type. A reference to
- * a field other than `id` holds that field's value, with no foreign key.
+ * a field other than `id` holds that field's value, with no foreign key. A string no index needs
+ * holds text of any length.
  */
 function column(key: string, field: DBFieldAttribute, owner: string, writing: Writing) {
   const index = field.unique === true ? "unique" : field.index === true ? "index" : "none";
@@ -76,7 +84,9 @@ function column(key: string, field: DBFieldAttribute, owner: string, writing: Wr
     } satisfies MigrationColumn;
   }
   const type = attributeType(field, writing.serial) as MigrationColumn["type"];
-  return { ...base, type, caseSensitive: type === "string" } satisfies MigrationColumn;
+  const isString = type === "string";
+  const unlimited = isString && index === "none" && !isInCompoundIndex(writing, owner, key);
+  return { ...base, type, caseSensitive: isString, unlimited } satisfies MigrationColumn;
 }
 
 /** The change that creates one of Better Auth's tables. */

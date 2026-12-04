@@ -25,6 +25,8 @@ export interface MigrationDialect {
    * default collation ignores case.
    */
   caseSensitive?: string;
+  /** A string column's type when it holds text of any length, where `string`'s has a limit. */
+  unlimitedString?: string;
   /** What follows a table's columns in `CREATE TABLE`, after its closing parenthesis. */
   tableOptions?: string;
   /**
@@ -74,13 +76,20 @@ interface Writing {
 function sizedType(column: ColumnArg, dialect: MigrationDialect): string {
   const kind = column.type as Exclude<ColumnArg["type"], "references">;
   const type = dialect.types[kind];
-  if (column.caseSensitive === true && kind === "string") {
-    return `${dialect.unsized?.[kind] ?? type}${dialect.caseSensitive ?? ""}`;
+  if (kind === "string" && (column.caseSensitive === true || column.unlimited === true)) {
+    return stringType(column, dialect);
   }
   if (column.precision === undefined) return dialect.unsized?.[kind] ?? type;
   const size =
     column.scale === undefined ? `${column.precision}` : `${column.precision}, ${column.scale}`;
   return `${type}(${size})`;
+}
+
+/** A string column's type: of any length when it asks, and its collation when it compares case. */
+function stringType(column: ColumnArg, dialect: MigrationDialect): string {
+  const base = column.unlimited === true ? dialect.unlimitedString : undefined;
+  const type = base ?? dialect.unsized?.string ?? dialect.types.string;
+  return column.caseSensitive === true ? `${type}${dialect.caseSensitive ?? ""}` : type;
 }
 
 /** A reference's foreign key, as its column's `REFERENCES` or a constraint of its own. */

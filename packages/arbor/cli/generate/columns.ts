@@ -45,6 +45,11 @@ export interface ColumnArg {
    * ignores it, as on MySQL and MariaDB. `arbor g`'s syntax gives none.
    */
   caseSensitive?: boolean;
+  /**
+   * For `string` with no index: holds text of any length, where a string that could be indexed
+   * has one (`TEXT` on MySQL and MariaDB, not `VARCHAR(255)`). `arbor g`'s syntax gives none.
+   */
+  unlimited?: boolean;
 }
 
 const types: readonly ColumnType[] = [

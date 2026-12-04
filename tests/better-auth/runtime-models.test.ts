@@ -101,3 +101,25 @@ describe("a text match", () => {
     ).rejects.toThrow(TypeError);
   });
 });
+
+describe("a string field with no index", () => {
+  test("holds text past 255 characters, as an OAuth ID token is", async () => {
+    const adapter = await adapterFor();
+    const user = await adapter.create({ model: "user", data: jane });
+    const idToken = "e".repeat(4000);
+
+    await adapter.create({
+      model: "account",
+      data: { accountId: "jane", providerId: "github", userId: user.id, idToken, ...stamps() },
+    });
+
+    expect(await harness.exec(`SELECT "id_token" FROM "accounts"`)).toEqual([
+      { id_token: idToken },
+    ]);
+  });
+});
+
+/** The timestamps Better Auth gives every row it creates. */
+function stamps() {
+  return { createdAt: new Date(), updatedAt: new Date() };
+}

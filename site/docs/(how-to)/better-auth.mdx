@@ -59,7 +59,7 @@ Create Better Auth’s tables with a migration of your own, applied with `arbor 
 
 </CodeGroup>
 
-- **On MySQL and MariaDB,** a key is `VARCHAR(64) COLLATE utf8mb4_bin`, and so is each column that references one. Better Auth’s other strings are `COLLATE utf8mb4_bin` too, so a token matches only itself.
+- **On MySQL and MariaDB,** a key is `VARCHAR(64) COLLATE utf8mb4_bin`, and so is each column that references one. Better Auth’s other strings are `COLLATE utf8mb4_bin` too, so a token matches only itself. A string with no index is `TEXT`, so a long OAuth token fits, and an indexed one is `VARCHAR(255)`.
 - **A plugin’s tables** follow the same names. A `twoFactor` table is `two_factors`, and its `backupCodes` field is `backup_codes`.
 - **Run `arbor schema` afterwards** to see the tables in your generated schema.
 
