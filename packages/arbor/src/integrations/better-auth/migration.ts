@@ -37,7 +37,7 @@ export interface MigrationTable {
   table: string;
   columns: readonly MigrationColumn[];
   keys: ReadonlyMap<string, string>;
-  indexes: readonly { columns: readonly string[]; unique: boolean }[];
+  indexes: readonly MigrationIndex[];
   options: { integerId: boolean; textId: boolean; timestamps: false };
 }
 
@@ -117,22 +117,33 @@ export function column(
   return { ...base, type, caseSensitive: isString, unlimited } satisfies MigrationColumn;
 }
 
+/** An index, as a database's migration code takes it: its columns, by name, in order. */
+export interface MigrationIndex {
+  columns: readonly string[];
+  unique: boolean;
+}
+
+/** A table's indexes on several columns, by their columns' names. */
+export function compoundIndexes(modelKey: string, writing: Writing): MigrationIndex[] {
+  const served = writing.tables(modelKey);
+  const { fields, indexes = [] } = writing.schema[modelKey]!;
+  return indexes.map(({ fields: keys, unique }) => ({
+    columns: keys.map((key) => columnOf(served, key, fields[key]!)),
+    unique: unique === true,
+  }));
+}
+
 /** The change that creates one of Better Auth's tables. */
 export function creation(modelKey: string, writing: Writing): MigrationTable {
   const served = writing.tables(modelKey);
-  const { fields, indexes = [] } = writing.schema[modelKey]!;
-  const table = served.model.table;
-  const columnFor = (name: string) => columnOf(served, name, fields[name]!);
+  const { fields } = writing.schema[modelKey]!;
   const serial = isSerial(writing.options);
   return {
     name: `Create${served.model.modelName}`,
-    table,
+    table: served.model.table,
     columns: Object.entries(fields).map(([key, field]) => column(key, field, modelKey, writing)),
     keys: new Map(),
-    indexes: indexes.map(({ fields: names, unique }) => ({
-      columns: names.map(columnFor),
-      unique: unique === true,
-    })),
+    indexes: compoundIndexes(modelKey, writing),
     options: { integerId: serial, textId: !serial, timestamps: false },
   };
 }
