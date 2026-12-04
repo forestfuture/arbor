@@ -29,7 +29,7 @@ A **Model** whose attributes are declared in its class, with `Model.define({...}
 _Avoid_: Manual model, defined model
 
 **Mapped Model**:
-One of the app's own **Model**s that the `/better-auth` entry serves a table of Better Auth's through, given in `arborAdapter`'s `models` by Better Auth's model key (`user: User`). Better Auth's writes run its validations, normalizations and callbacks, and its default scope applies to every read. On first use it's checked for an attribute of a fitting type for each of Better Auth's fields, and a key that holds Better Auth's IDs.
+One of the app's own **Model**s that the `/better-auth` entry serves a table of Better Auth's through, given in `arborAdapter`'s `models` by Better Auth's model key (`user: User`). Its creates, updates and deletes run its validations, normalizations and callbacks, and its default scope applies to every read and bulk write. On first use it's checked for an attribute of a fitting type for each of Better Auth's fields, and a key that holds Better Auth's IDs.
 _Avoid_: Auth model, bound model
 
 **Runtime Model**:
