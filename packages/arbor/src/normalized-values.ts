@@ -1,6 +1,7 @@
 // Values normalized where a Relation takes them (#354): its conditions, as `where`, `whereNot`, `rewhere` and `inOrderOf` take them, and a bulk write's values; and keys copied from records, kept as they're stored (#588).
 import { attributeFor, type Attribute } from "./attribute.ts";
 import { Comparison, comparisonParts } from "./comparisons.ts";
+import { TextMatch } from "./text-matches.ts";
 import type { ModelClass } from "./model.ts";
 import { checkConditions, isEmptyConditions } from "./relation-checks.ts";
 import { SafeSql } from "./sql.ts";
@@ -70,6 +71,7 @@ function keysAsStored<T extends object>(model: ModelClass, conditions: T): T {
 function normalizedValue(attribute: Attribute, value: unknown): unknown {
   if (value === null) return null;
   if (Array.isArray(value)) return value.map((item) => normalizedValue(attribute, item));
+  if (value instanceof TextMatch) return value;
   if (value instanceof Comparison) {
     const { operator, values } = value[comparisonParts];
     return new Comparison(

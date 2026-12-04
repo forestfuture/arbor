@@ -1,5 +1,6 @@
 // Finding or creating a record (#346): `findOrCreateBy` and the others, whose attributes both find a record and become a new one's values, so they refuse what a find reads as a condition (#433).
 import { Comparison } from "./comparisons.ts";
+import { TextMatch } from "./text-matches.ts";
 import { attributeFor, noMatch } from "./attribute.ts";
 import type { AttributesOf, Model, ModelClass } from "./model.ts";
 import { createOrFindThrough, initializeThrough, type Init } from "./record-creation.ts";
@@ -143,6 +144,7 @@ function refuseConditionValues(
 function conditionKind(model: ModelClass, name: string, value: unknown): string | undefined {
   if (Array.isArray(value)) return isOneValue(model, name, value) ? undefined : "a list";
   if (value instanceof Comparison) return "a comparison";
+  if (value instanceof TextMatch) return "a text match";
   if (value instanceof SafeSql) return "a sql fragment";
   return undefined;
 }

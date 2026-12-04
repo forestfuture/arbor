@@ -1,6 +1,7 @@
 // SQLite's SQL, which is D1's and any other SQLite's: bulk rows and lists read from JSON with json_each, an offset only after a limit, and the stale guard as a check of changes() sent after the write.
 import { hexOf } from "../../binary-values.ts";
 import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
+import { likeEscape, likePattern } from "../text-patterns.ts";
 import {
   type GuardedWrite,
   type InList,
@@ -8,6 +9,7 @@ import {
   param,
   type PlaceInList,
   type Select,
+  type TextPattern,
   type ValueList,
 } from "../tree.ts";
 
@@ -59,6 +61,16 @@ export class SqliteWriter extends SqlWriter {
     const path = `CASE WHEN changes() = 0 THEN ${this.expr(marker, out)} ELSE '$' END`;
     const check = `SELECT json_extract('{}', ${path}) AS stale`;
     return [this.write(write), { sql: check, params: out.params }];
+  }
+
+  /**
+   * SQLite's `LIKE` ignores ASCII case, as its `lower()` does, so it's used as it is: a `NOCASE`
+   * column's index can serve it.
+   */
+  override textPattern(pattern: TextPattern, out: Out): string {
+    const column = this.expr(pattern.value, out);
+    const bound = this.bindText(likePattern(pattern), pattern.isFiltered, out);
+    return `${column} LIKE ${bound} ESCAPE '${likeEscape}'`;
   }
 
   /** SQLite only accepts an offset after a limit, and a limit of -1 is none. */

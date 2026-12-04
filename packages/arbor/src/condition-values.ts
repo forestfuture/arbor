@@ -1,6 +1,7 @@
-// An attribute's condition as a SQL tree: equality with a value, NULL or a list, and comparisons, their values converted as the attribute's and bound; and a value stored and bound as an attribute's.
+// An attribute's condition as a SQL tree: equality with a value, NULL or a list, comparisons and text patterns (#745), their values converted as the attribute's and bound; and a value stored and bound as an attribute's.
 import { type Attribute, noMatch } from "./attribute.ts";
-import { type Comparison, comparisonParts, type Operator } from "./comparisons.ts";
+import { Comparison, comparisonParts, type Operator } from "./comparisons.ts";
+import { TextMatch, textMatchParts } from "./text-matches.ts";
 import {
   type Compare,
   type Expr,
@@ -16,8 +17,21 @@ export interface Compared {
   readonly attribute: Attribute;
 }
 
+/** An attribute's condition: a comparison, a text pattern, or equality with a value or a list. */
+export function attributeConditionOf(compared: Compared, value: unknown): Predicate {
+  if (value instanceof Comparison) return comparisonOf(compared, value);
+  if (value instanceof TextMatch) return textMatchOf(compared, value);
+  return equalityOf(compared, value);
+}
+
+/** `attr` holds the text where the condition says, the text bound as it's given. */
+function textMatchOf({ column, attribute }: Compared, match: TextMatch): Predicate {
+  const { position, text } = match[textMatchParts];
+  return { kind: "textPattern", value: column, text, position, isFiltered: attribute.isFiltered };
+}
+
 /** `attr >= value`, `attr BETWEEN low AND high`, …, with the values converted like the attribute's. */
-export function comparisonOf({ column, attribute }: Compared, comparison: Comparison): Predicate {
+function comparisonOf({ column, attribute }: Compared, comparison: Comparison): Predicate {
   const { operator, values } = comparison[comparisonParts];
   const stored = values.map((value) => attribute.conditionCell(value));
   if (stored.includes(noMatch)) return NOTHING;
@@ -73,7 +87,7 @@ export function conditionParam(attribute: Attribute, cell: unknown): Param {
 }
 
 /** `attr = value`, with NULL and arrays (IN) handled the way the contract specifies. */
-export function equalityOf({ column, attribute }: Compared, value: unknown): Predicate {
+function equalityOf({ column, attribute }: Compared, value: unknown): Predicate {
   if (value === null) return { kind: "isNull", value: column };
   if (!Array.isArray(value)) {
     const stored = attribute.conditionCell(value);

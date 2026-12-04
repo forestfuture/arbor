@@ -1856,7 +1856,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [querying](<../site/docs/(basics)/querying.mdx>), and [persistence](<../site/docs/(basics)/persistence.mdx>) for finding or creating, and [untrusted-input](<../site/docs/(how-to)/untrusted-input.mdx>) for its refused lists.
-_Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/record-creation.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-checks.ts`, `arbor/src/load.ts`, `arbor/src/query.ts`, `arbor/src/query-rewrites.ts`, `arbor/src/list-order.ts`, `arbor/src/joins.ts`, `arbor/src/query-tables.ts`, `arbor/src/compiler.ts`, `arbor/src/condition-values.ts`, `arbor/src/sql/`, `arbor/src/comparisons.ts`, `arbor/src/sql.ts`, `arbor/src/fragment-guard.ts`.
+_Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/record-creation.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-checks.ts`, `arbor/src/load.ts`, `arbor/src/query.ts`, `arbor/src/query-rewrites.ts`, `arbor/src/list-order.ts`, `arbor/src/joins.ts`, `arbor/src/query-tables.ts`, `arbor/src/compiler.ts`, `arbor/src/condition-values.ts`, `arbor/src/sql/`, `arbor/src/comparisons.ts`, `arbor/src/text-matches.ts`, `arbor/src/sql.ts`, `arbor/src/fragment-guard.ts`.
 
 - Every modifier returns a new Relation.
   Building a Relation never queries D1.
@@ -1889,6 +1889,13 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   A comparison with `null` or `undefined` throws `TypeError`: use `where({ x: null })` to match NULL.
   Comparisons are values of their own class, so a `json` attribute's object value (`{ gt: 1 }`) still means equality.
   A record built from the Relation doesn't take a comparison's value.
+- Text matches (#745): `where({ name: contains("an") })`, `startsWith(text)` and `endsWith(text)`, exported beside `gt` and `between`.
+  The text is literal: `%`, `_`, `*`, `?`, `[` and the escape character match themselves, on every database; there's no raw pattern form, which an `sql` fragment still covers.
+  `contains("")` matches every row whose value isn't NULL.
+  They take an attribute stored as text, a `string` one or a custom type stored as one: on any other, `where` throws `TypeError`, and it's a type error.
+  Text that's `null`, `undefined` or not a string throws `TypeError`.
+  `whereNot` negates them and, as for every condition, leaves out rows where the attribute is NULL.
+  They're values of their own class, and a record built from the Relation doesn't take one's text.
 - `whereNot` wraps the whole condition: `whereNot({ a, b })` → `NOT ("a" = ? AND "b" = ?)`.
   Following SQL semantics, `whereNot({ role: "admin" })` also excludes NULL roles.
   `whereNot({ role: null })` → `"role" IS NOT NULL`.
