@@ -4,10 +4,10 @@
 export const textMatchParts = Symbol("textMatchParts");
 
 /** Where a pattern condition's text goes in the value: anywhere, first or last. */
-export type TextPosition = "contains" | "startsWith" | "endsWith";
+type TextPosition = "contains" | "startsWith" | "endsWith";
 
 /** What a TextMatch matches: a pattern's text, at its position, with regard to case or not. */
-export interface PatternParts {
+interface PatternParts {
   readonly kind: "pattern";
   readonly position: TextPosition;
   readonly text: string;
