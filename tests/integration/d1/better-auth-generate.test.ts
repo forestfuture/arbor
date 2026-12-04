@@ -335,8 +335,8 @@ describe("createSchema with the app's Models", () => {
   });
 });
 
-describe("createSchema's refusals", () => {
-  test("without arbor.jsonc, it refuses as arbor does", async () => {
+describe("createSchema", () => {
+  test("refuses a project without arbor.jsonc, as arbor does", async () => {
     const cwd = project({ "package.json": "{}" });
 
     await expect(generate(cwd)).rejects.toThrow(
@@ -394,7 +394,7 @@ describe("createSchema's refusals", () => {
     );
   });
 
-  test("with an adapter arbor can't load, it refuses as arbor does", async () => {
+  test("refuses an adapter arbor can't load, as arbor does", async () => {
     const cwd = project({
       "arbor.jsonc": JSON.stringify({ databases: { DB: { adapter: "oracle" } } }),
     });
@@ -402,7 +402,7 @@ describe("createSchema's refusals", () => {
     await expect(generate(cwd)).rejects.toThrow('databases.DB has the adapter "oracle"');
   });
 
-  test("with a database arbor.jsonc names, it reads that project", async () => {
+  test("refuses a database without a migrations folder, as arbor schema does", async () => {
     const cwd = project({
       "arbor.jsonc": d1Config("DB"),
       "wrangler.jsonc": JSON.stringify({ d1_databases: [{ binding: "DB" }] }),
