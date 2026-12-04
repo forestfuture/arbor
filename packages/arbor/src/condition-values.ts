@@ -30,7 +30,12 @@ export function attributeConditionOf(compared: Compared, value: unknown): Predic
  */
 function textMatchOf(compared: Compared, match: TextMatch): Predicate {
   const parts = match[textMatchParts];
-  if (parts.kind === "equality") return equalityOf(compared, parts.value, { foldsCase: true });
+  if (parts.kind === "equality") {
+    const folded = (value: unknown) => compared.attribute.foldedCondition(value);
+    const { value } = parts;
+    const values = Array.isArray(value) ? value.map(folded) : folded(value);
+    return equalityOf(compared, values, { foldsCase: true });
+  }
   const { position, text, caseSensitive } = parts;
   const { isFiltered } = compared.attribute;
   return { kind: "textPattern", value: compared.column, position, text, caseSensitive, isFiltered };

@@ -16,7 +16,7 @@ import {
   writeValue,
 } from "./conversion.ts";
 import { DatetimeCell } from "./datetime-text.ts";
-import { listedNames } from "./enum-values.ts";
+import { enumNameIgnoringCase, listedNames } from "./enum-values.ts";
 import { castLinked, storedTypeOf } from "./linked-keys.ts";
 import type { OwnersLink } from "./owned-collection.ts";
 import { FILTERED, Filtered, isFiltered } from "./filtering.ts";
@@ -152,6 +152,12 @@ export class Attribute {
   /** Whether the attribute has a normalization, so its conditions need normalizing (#354). */
   get hasNormalization(): boolean {
     return normalizationsOf(this.#model, this.name).length > 0;
+  }
+
+  /** A value `eq` compares ignoring case (#745): an enum's name, given in any case, as the name. */
+  foldedCondition(value: unknown): unknown {
+    const { enum: values } = this.#definition;
+    return values === undefined ? value : enumNameIgnoringCase(values, value);
   }
 
   /** Whether it's an enum declared `validate: true`, which keeps an unknown value it's given. */
