@@ -34,8 +34,12 @@ export class PostgresWriter extends SqlWriter {
     return `$${index}`;
   }
 
+  /** A list compared ignoring case is text, its cells each lowercased (#745). */
   inList({ value, list }: InList, out: Out): string {
-    return `${this.expr(value, out)} = ANY(${this.bindList(list, [...list.cells], out)})`;
+    const written = this.expr(value, out);
+    const bound = this.bindList(list, [...list.cells], out);
+    if (list.foldsCase !== true) return `${written} = ANY(${bound})`;
+    return `${written} = ANY(ARRAY(SELECT lower(cell) FROM unnest(${bound}::text[]) AS cell))`;
   }
 
   /** `array_position` finds a NULL too, and gives a value's first place. */

@@ -13,8 +13,11 @@ import {
   type ValueList,
 } from "../tree.ts";
 
-/** How a `json_each` row reads back one of a list's cells: bytes from their hex text (#20). */
-const listCell = ({ isBinary }: ValueList) => (isBinary ? "unhex(value)" : "value");
+/** How a `json_each` row reads back one of a list's cells: bytes from their hex text (#20), and text lowercased where its case is ignored (#745). */
+function listCell({ isBinary, foldsCase }: ValueList): string {
+  if (isBinary) return "unhex(value)";
+  return foldsCase === true ? "lower(value)" : "value";
+}
 
 /** A binary attribute's cells, each bytes, as hex text: what JSON can hold. */
 function hexCells(cells: readonly unknown[]): (string | null)[] {

@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
-import { contains, endsWith, Model, startsWith } from "../../packages/arbor/src/index.ts";
+import {
+  contains,
+  endsWith,
+  eq,
+  Model,
+  startsWith,
+  type QueryEvent,
+} from "../../packages/arbor/src/index.ts";
 import { User } from "../fixtures/models/user.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -107,6 +114,44 @@ describe("text matches", () => {
     expect(await users.exists({ email: startsWith("Jane", exactly) })).toBe(true);
   });
 
+  test("eq with caseSensitive: false matches a value whatever its case", async () => {
+    const samples = harness.connect().model(Sample);
+    const ignoringCase = { caseSensitive: false };
+
+    expect(await ids(samples.where({ label: eq("jane doe", ignoringCase) }))).toEqual([10]);
+    expect(await ids(samples.where({ label: eq("JANE", ignoringCase) }))).toEqual([]);
+    expect(await ids(samples.where({ label: eq(null, ignoringCase) }))).toEqual([9]);
+    expect(await ids(samples.whereNot({ label: eq("AXB", ignoringCase) }))).not.toContain(4);
+  });
+
+  test("eq with caseSensitive: false takes a list, bound as one value, NULL included", async () => {
+    const events: QueryEvent[] = [];
+    const samples = harness.connect({ onQuery: (event) => events.push(event) }).model(Sample);
+    const ignoringCase = { caseSensitive: false };
+    const many = [...Array.from({ length: 150 }, (_, index) => `x${index}`), "AXB", "jane DOE"];
+
+    expect(await ids(samples.where({ label: eq(many, ignoringCase) }))).toEqual([4, 10]);
+    expect(await ids(samples.where({ label: eq(["A_B", null], ignoringCase) }))).toEqual([3, 9]);
+    expect(await ids(samples.where({ label: eq([], ignoringCase) }))).toEqual([]);
+    expect(events.map((event) => event.params.length)).toEqual([1, 1, 0]);
+  });
+
+  test("eq is case-sensitive by default, matching as a plain value does", async () => {
+    const samples = harness.connect().model(Sample);
+
+    expect(eq("Jane Doe")).toBe("Jane Doe");
+    expect(await ids(samples.where({ label: eq("jane doe") }))).toEqual([]);
+    expect(await ids(samples.where({ label: eq(["Jane Doe"], { caseSensitive: true }) }))).toEqual([
+      10,
+    ]);
+    expect(await ids(samples.where({ quantity: eq(null) }))).toHaveLength(11);
+  });
+
+  test("eq needs a value: undefined throws TypeError", () => {
+    expect(() => eq(undefined)).toThrow(TypeError);
+    expect(() => eq(undefined as never, { caseSensitive: false })).toThrow(TypeError);
+  });
+
   test('contains("") matches every row whose value isn\'t NULL', async () => {
     const samples = harness.connect().model(Sample);
 
@@ -137,5 +182,8 @@ describe("text matches", () => {
     const samples = harness.connect().model(Sample);
 
     expect(() => samples.where({ quantity: contains("1") as never })).toThrow(TypeError);
+    expect(() =>
+      samples.where({ quantity: eq(1 as never, { caseSensitive: false }) as never }),
+    ).toThrow(TypeError);
   });
 });

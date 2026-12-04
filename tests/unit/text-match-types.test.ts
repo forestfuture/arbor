@@ -3,8 +3,10 @@ import {
   contains,
   defineType,
   endsWith,
+  eq,
   Model,
   startsWith,
+  type TextMatch,
 } from "../../packages/arbor/src/index.ts";
 
 /** Sizes kept as text: `"S,M,L"`. */
@@ -62,6 +64,30 @@ describe("text matches, typed", () => {
       contains(1);
       // @ts-expect-error and never null
       startsWith(null);
+    };
+    expectTypeOf(typed).toBeFunction();
+  });
+
+  test("eq is its value, and with caseSensitive: false a text match", () => {
+    expectTypeOf(eq(1)).toEqualTypeOf<number>();
+    expectTypeOf(eq("a", { caseSensitive: true })).toEqualTypeOf<string>();
+    expectTypeOf(eq(["a"], { caseSensitive: false })).toEqualTypeOf<TextMatch>();
+    const caseSensitive = Math.random() > 0.5;
+    expectTypeOf(eq("a", { caseSensitive })).toEqualTypeOf<"a" | TextMatch>();
+
+    const typed = () => {
+      Item.where({ count: eq(1), name: eq(["a", "b"]) });
+      Item.where({
+        name: eq("A", { caseSensitive: false }),
+        status: eq("LIVE", { caseSensitive: false }),
+      });
+      Item.where({ note: eq([null, "a"], { caseSensitive: false }) });
+      // @ts-expect-error ignoring case needs an attribute stored as text
+      Item.where({ token: eq("A", { caseSensitive: false }) });
+      // @ts-expect-error and a value that's text
+      eq(1, { caseSensitive: false });
+      // @ts-expect-error eq's value is the attribute's
+      Item.where({ count: eq("1") });
     };
     expectTypeOf(typed).toBeFunction();
   });
