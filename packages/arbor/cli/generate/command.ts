@@ -1,5 +1,5 @@
 // `arbor g model` and `g migration`: plans and writes a migration and a Model, which `arbor migrate` then applies.
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   apply,
   printed,
@@ -9,7 +9,7 @@ import {
   type Plan,
   type Print,
 } from "../plan.ts";
-import { importPath, shown, slashed } from "../project/paths.ts";
+import { importPath, shown } from "../project/paths.ts";
 import { classify } from "../project/names.ts";
 import {
   readProject,
@@ -23,7 +23,7 @@ import { keyTypesOf } from "../schema/tables.ts";
 import { baseWrites, schemaRefusal } from "../schema/writes.ts";
 import { parseColumns, type ColumnArg } from "./columns.ts";
 import { appendModel, modelFileName, modelSource, type ModelToWrite } from "./model-file.ts";
-import { migrationFileName } from "./migration-file.ts";
+import { migrationFileName, patternRefusal } from "./migration-file.ts";
 import { migrationNameError, modelName, tableize } from "./names.ts";
 
 export interface GenerateOptions {
@@ -95,24 +95,6 @@ function databaseFor(
   if (typeof chosen === "string") return chosen;
   // Safe: `chosen` is one of these snapshots' own `target.database` objects, returned as it was.
   return project.databases.find((db) => db.target.database === chosen)!;
-}
-
-/** Only migrations a database's pattern matches are applied, so refuse any other file. */
-function patternRefusal({ project, db }: Request, path: string): string | undefined {
-  const { target } = db;
-  const pattern = target.database.migrationsPattern;
-  const relativePath = slashed(relative(target.configDir, path));
-  if (
-    pattern === undefined ||
-    process.getBuiltinModule("node:path").matchesGlob(relativePath, pattern)
-  ) {
-    return undefined;
-  }
-  return (
-    `${shown(project.cwd, path)} wouldn't match ${target.adapter.patternSetting ?? "the pattern"} ` +
-    `(${pattern}) in ${shown(project.cwd, target.configFile)}, so it wouldn't be applied; write ` +
-    "the migration with your migration tool instead"
-  );
 }
 
 /** Where `g model` writes a Model: its own file, or the one file Models are appended to. */
@@ -206,7 +188,7 @@ function checkedFor(project: ProjectSnapshot, options: GenerateOptions): Checked
   if (model !== undefined && isPlan(model)) return model;
   const planned = plannedMigration(request);
   if (isPlan(planned)) return planned;
-  const refusal = patternRefusal(request, planned.migration.path);
+  const refusal = patternRefusal(request.project.cwd, request.db.target, planned.migration.path);
   if (refusal !== undefined) return unusable(refusal);
   const { db } = request;
   return { db, migration: planned.migration, model, notes: [...request.notes, ...planned.notes] };

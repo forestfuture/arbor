@@ -336,6 +336,22 @@ describe("createSchema's refusals", () => {
     );
   });
 
+  test("refuses a migrations_pattern the migration's file wouldn't match, as arbor g does", async () => {
+    const pattern = "migrations/*/migration.sql";
+    const cwd = project({
+      "arbor.jsonc": d1Config("DB"),
+      "wrangler.jsonc": JSON.stringify({
+        d1_databases: [{ ...d1s.DB, migrations_pattern: pattern }],
+      }),
+    });
+    mkdirSync(join(cwd, "migrations"));
+    await migrateLocalD1(cwd);
+
+    await expect(generate(cwd)).rejects.toThrow(
+      /^migrations\/\d{14}_better_auth\.sql wouldn't match migrations_pattern \(migrations\/\*\/migration\.sql\) in wrangler\.jsonc/,
+    );
+  });
+
   test("refuses a database that hasn't been migrated, as arbor schema does", async () => {
     const cwd = project({
       "arbor.jsonc": d1Config("DB"),
