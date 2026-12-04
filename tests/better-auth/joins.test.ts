@@ -106,6 +106,55 @@ describe("a joined Model's default scope", () => {
   });
 });
 
+/** A user whose key is normalized to lower case, a normalization declared after users were saved. */
+class LowercasedUser extends Model.define({
+  id: { type: "string", null: false, generateId: true },
+  name: "string",
+  email: "string",
+  emailVerified: "boolean",
+  image: "string",
+  createdAt: "datetime",
+  updatedAt: "datetime",
+  deletedAt: "datetime",
+}) {
+  static override table = "users";
+  static {
+    this.normalizes("id", { with: (id) => id.toLowerCase() });
+  }
+}
+
+describe("a joined row's key", () => {
+  test("is looked up as the base row holds it, not normalized again", async () => {
+    const lowercased = arborAdapter({ models: { user: LowercasedUser }, database: db })(options);
+    const now = new Date();
+    await db.model(KeptUser).create({
+      id: "Jane-1",
+      name: "jane",
+      email: "jane@example.com",
+      emailVerified: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await lowercased.create({
+      model: "session",
+      data: {
+        userId: "Jane-1",
+        token: "jane-token",
+        expiresAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+
+    const sessions = await lowercased.findMany<{ user: { name: string } | null }>({
+      model: "session",
+      join: { user: true },
+    });
+
+    expect(sessions.map(({ user }) => user?.name ?? null)).toEqual(["jane"]);
+  });
+});
+
 describe("a one-to-many join", () => {
   test("on a list is left to Better Auth: one query, then one for each row", async () => {
     await usersWithSessions("jane", "sam", "kim");
