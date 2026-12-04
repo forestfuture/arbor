@@ -28,7 +28,7 @@ export interface LocalTable {
 }
 
 /** The changes that make what the local database lacks, and the notes on them. */
-export interface Missing {
+interface Missing {
   changes: MigrationTable[];
   notes: string[];
 }
@@ -163,7 +163,7 @@ function addition(
  * What the local database's `tables` lack of Better Auth's: each table it doesn't have, in the
  * order they reference each other, and the columns of each it has; never a change to what's there.
  */
-export function missingFrom(wanted: Wanted, tables: ReadonlyMap<string, LocalTable>): Missing {
+function missingFrom(wanted: Wanted, tables: ReadonlyMap<string, LocalTable>): Missing {
   const writing = writingOf(wanted);
   const found: Missing = { changes: [], notes: [] };
   for (const key of creationOrder(wanted.schema)) {
