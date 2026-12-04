@@ -16,6 +16,7 @@ seo:
 | rename a table or a column without a Model | Better Auth’s `modelName` and `fields`, under Arbor’s names  |
 | make Better Auth’s tables                  | `npx auth generate`, then `arbor migrate`                    |
 | tell a person why sign-up failed           | a validation on your Model, answered with a 422              |
+| batch a list’s one-to-one joins            | `advanced: { database: { joins: true } }`                    |
 
 `arborAdapter` takes:
 
@@ -213,9 +214,28 @@ To recover from a half-finished sign-up, delete the user. Its sessions and accou
 - **Hooks run when the flow ends, even when it fails.** A hook Better Auth queues for after a transaction runs once the flow’s writes are done. When the flow fails partway, its hooks still run, since the writes before the failure were kept, and an error in one is logged.
 - **Some features need a transaction.** SCIM and the SSO plugin’s `resolveUser` and `guardProviderMutation` don’t work, as Better Auth reports when you use them.
 
+## Joining tables
+
+Turn on Better Auth’s `advanced.database.joins`, and a list that joins one row to each of its rows takes one query per joined table:
+
+```ts
+// src/auth.ts
+import { betterAuth } from "better-auth";
+import { arborAdapter } from "@forestfuture/arbor/better-auth";
+
+export const auth = betterAuth({
+  database: arborAdapter(),
+  advanced: { database: { joins: true } },
+});
+```
+
+- **A list with a one-to-one join is two queries.** Listing an organization’s members with their users reads the members, then their users in one query.
+- **A one-row read costs the same either way.** A session with its user is two queries, with joins on or off.
+- **Better Auth reads a one-to-many join itself.** A user’s accounts take one query for each user on a list, as they do with joins off.
+- **Your joined Model’s default scope applies.** A row it hides joins as `null`.
+
 ## Not built yet
 
 These features aren’t in the adapter yet:
 
-- **Joins** ([#750](https://github.com/forestfuture/arbor/issues/750)): one query per joined table, in place of Better Auth’s fallback.
 - **Bun, and Workers without a `database`** ([#751](https://github.com/forestfuture/arbor/issues/751)): tested on each runtime.

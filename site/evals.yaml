@@ -529,3 +529,10 @@ questions:
       - "it writes only the tables, columns and indexes the migrated local database lacks, to <timestamp>_better_auth.sql in the migrations folder"
       - "apply pending migrations first: it compares with the local database arbor migrate migrates"
     routes: /better-auth
+  - id: better-auth-joins
+    question: "Listing sessions with their users through Better Auth on Arbor runs a query for every session. How do I cut that down?"
+    expected:
+      - "turn on Better Auth's advanced.database.joins"
+      - "a list with a one-to-one join is then two queries: the rows, then the joined rows in one query"
+      - "a one-to-many join, such as a user's accounts, still takes one query per row"
+    routes: /better-auth
