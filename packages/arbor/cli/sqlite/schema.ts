@@ -1,4 +1,4 @@
-// Reads a migrated SQLite database's tables and columns with `PRAGMA`, by the conventions, for each SQLite adapter's plugin.
+// Reads a migrated SQLite database's tables, columns and indexes with `PRAGMA`, by the conventions, for each SQLite adapter's plugin.
 import type { TableIndex, TablesResult } from "../adapter.ts";
 import { generatedSchema } from "../schema/tables.ts";
 import { checkedNames } from "./checks.ts";
