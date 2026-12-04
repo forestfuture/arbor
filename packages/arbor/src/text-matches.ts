@@ -80,7 +80,9 @@ export function endsWith(text: string, options: CaseOptions = {}): TextMatch {
  * Equality, as a plain value in `where` is: `where({ email: eq(email) })` is
  * `where({ email })`, and `eq` gives back its value. With `caseSensitive: false`, the attribute,
  * stored as text, matches the value or any value of a list whatever its case: both sides are
- * lowercased with the database's `lower()`, and a list is bound as one value.
+ * lowercased with the database's `lower()`, and a list is bound as one value. On an enum
+ * attribute, a value finds the enum's value whose name, or stored text, it equals ignoring case:
+ * `eq("LIVE", { caseSensitive: false })` finds `live`.
  */
 export function eq<T>(value: T, options?: { caseSensitive?: true }): T;
 export function eq(value: TextValue, options: { caseSensitive: false }): TextMatch;

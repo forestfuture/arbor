@@ -154,7 +154,7 @@ export class Attribute {
     return normalizationsOf(this.#model, this.name).length > 0;
   }
 
-  /** A value `eq` compares ignoring case (#745): an enum's name, given in any case, as the name. */
+  /** A value `eq` compares ignoring case (#745): on an enum, the name it gives by name or stored text, in any case. */
   foldedCondition(value: unknown): unknown {
     const { enum: values } = this.#definition;
     return values === undefined ? value : enumNameIgnoringCase(values, value);
