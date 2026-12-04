@@ -212,7 +212,11 @@ function addColumns(table: string, change: MigrationChange, writing: Writing): S
 /** The SQL for the migration the change names, or why it can't be written. */
 function migrationFor(change: MigrationChange, writing: Writing): SqlResult {
   const { name, columns } = change;
-  const plan = migrationPlan(name);
+  const named = migrationPlan(name);
+  const plan =
+    change.table === undefined || named.kind === "empty"
+      ? named
+      : { ...named, table: change.table };
   if (plan.kind === "empty") {
     return columns.length > 0
       ? {

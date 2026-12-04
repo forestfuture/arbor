@@ -535,4 +535,23 @@ describe("the migration code, past arbor g's syntax, on D1", { timeout: 30_000 }
       }
     },
   );
+
+  test("a Create… migration makes the table it names, which needn't be its name's plural", async () => {
+    const { binding, dispose } = await appliedToD1({
+      name: "CreateUserCustom",
+      table: "user_custom",
+      columns: [column("email")],
+      keys: none,
+      options: { timestamps: false },
+    });
+    try {
+      await binding
+        .prepare("INSERT INTO user_custom (id, email) VALUES ('1', 'jane@example.com')")
+        .run();
+      const { results } = await binding.prepare("SELECT email FROM user_custom").all();
+      expect(results).toEqual([{ email: "jane@example.com" }]);
+    } finally {
+      await dispose();
+    }
+  });
 });

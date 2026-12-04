@@ -102,6 +102,11 @@ export type SchemaResult =
 export interface MigrationChange {
   /** The migration's name, which says what it does (`CreateProducts`, `AddSkuToProducts`, …). */
   name: string;
+  /**
+   * The table it acts on, where that isn't its name's plural, such as a table Better Auth's
+   * options name (`user_custom`). `arbor g`'s syntax gives none.
+   */
+  table?: string;
   columns: readonly ColumnArg[];
   /**
    * Each existing table's key column's type, as its adapter declares it (`INTEGER`, `uuid`), for
