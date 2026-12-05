@@ -314,7 +314,7 @@ class User extends ApplicationRecord.define({
   `binary` (#20): bytes, a `Uint8Array`, in a `BLOB` column (`bytea` on Postgres).
   (MySQL) A `datetime` is bound as UTC text with no zone (`2026-01-02 03:04:05.123`), which a `DATETIME` column holds, and read back as UTC (#697): the adapter's `datetimeText` is `"zonelessUtc"`, where every other adapter's is `"iso"`, and its driver converts the value as it sends it, so `onQuery` and `toSql()` show ISO text.
   A `DATETIME` holds the years 1000 to 9999, so a time outside them fails with MySQL's own error (an allowed difference).
-  (MySQL) A `real` travels as its text in a list condition and a bulk write's rows, both bound as one JSON value, since MySQL converts text to a `DOUBLE` exactly where its JSON parser would round the number before 9.5 (#775): the adapter's `realsInJson` is `"text"`, where every other adapter's is `"number"`.
+  (MySQL) A `real` travels as its text in a list condition and a bulk write's rows, both bound as one JSON value, since MySQL converts text to a `DOUBLE` exactly where its JSON parser would round the number before 9.5 (#775): the adapter's `realsInJson` is `"text"`, where every other adapter's is `"number"`, so `onQuery` and `toSql()` show those reals as text.
   D1 returns a BLOB as an array of numbers and `pg` a `Buffer`; either reads as a new plain `Uint8Array`.
   A change is found by comparing bytes, so a byte changed in place is saved, as a `json` value changed in place is.
   In a list condition (D1) and a bulk insert's rows, both bound as one JSON value, bytes travel as hex text, read back with `unhex` on D1 and `decode` on Postgres.
