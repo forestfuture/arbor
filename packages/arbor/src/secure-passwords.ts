@@ -96,6 +96,7 @@ type ResettableNames<A> = {
  * What the secure passwords among the specs `A` add to a record: `authenticatePassword` for
  * `password`, `authenticateRecoveryPassword` for `recoveryPassword`, and `authenticate`, for
  * `password` alone; and each reset token's, `passwordResetToken()` (#517).
+ * @unnamed
  */
 export type SecurePasswordMethods<A> = {
   [K in PasswordNames<A> as `authenticate${Capitalize<K>}`]: Authenticate;

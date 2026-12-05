@@ -15,7 +15,10 @@ import { linksOf, state } from "./record-state.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
 import { destroyTogether, writeTogether } from "./records-together.ts";
 
-/** What `user.posts()` has besides its Relation's methods. */
+/**
+ * What `user.posts()` has besides its Relation's methods.
+ * @unnamed
+ */
 export interface CollectionMethods<M extends Model> {
   /**
    * Adds records to the association: sets each one's foreign key and saves them

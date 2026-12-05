@@ -22,6 +22,13 @@ describe("unexportedTypes", () => {
     ]);
   });
 
+  test("reports a function type's return type and an index signature's value type", () => {
+    expect(unexportedTypes(fixture("function-types"), ["index"])).toEqual([
+      { type: "Methods", usedBy: ["Collection"], file: "index.d.mts" },
+      { type: "Row", usedBy: ["Rows"], file: "index.d.mts" },
+    ]);
+  });
+
   test("passes a type tagged @unnamed, and still reports one whose doc comment has no tag", () => {
     expect(unexportedTypes(fixture("unnamed"), ["index"])).toEqual([
       { type: "HasManyOptions", usedBy: ["hasMany"], file: "index.d.mts" },

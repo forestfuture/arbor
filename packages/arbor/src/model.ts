@@ -108,6 +108,7 @@ export type LoadedValue<F> = F extends () => Promise<infer R>
 /**
  * Any association accessor, whatever its target: by shape, since a Relation of one Model isn't
  * assignable to a Relation of the library's base class.
+ * @unnamed
  */
 // oxlint-disable-next-line typescript/no-explicit-any -- any Model's association
 type Any = any;
