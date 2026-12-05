@@ -53,7 +53,7 @@ const [author, articles, unread] = await Promise.all([
 ]);
 ```
 
-Each read still gets its own records, or its own error. When one read in the batch fails, the library sends each read again on its own, so the others still succeed. A read you start on its own goes straight to D1, with no wait. A write is never batched with reads.
+Each read still gets its own records, or its own error. When one read in the batch fails, the others still succeed. A read you start on its own goes straight to D1, with no wait. A write is never batched with reads.
 
 To send each read on its own, turn batching off:
 
