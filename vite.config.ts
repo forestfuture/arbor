@@ -137,6 +137,9 @@ export default defineConfig({
     // CI's shards (--shard) split the test files by how long each took in a recorded run, so they
     // take about as long as each other. `vp run test:durations <run-id>` refreshes the record (#614).
     sequence: { sequencer: DurationSequencer },
+    // A local run takes a quarter of the cores, so the machine stays usable while it runs; a full
+    // run had kept every core busy for over two minutes (#771). CI's runners keep the default.
+    maxWorkers: process.env["CI"] ? undefined : "25%",
     // `vp run coverage` fails when branch coverage of the library and command line drops below the
     // floor (#121). CI runs the tests in shards and checks the floor on their merged coverage
     // (#365). The Best Practices `dynamic_analysis` criterion asks for 80%.
