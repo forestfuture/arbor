@@ -47,7 +47,7 @@ const reads = new Set([
 ]);
 
 /** The names of the async methods on `prototype` and the prototypes it inherits from. */
-function asyncMethods(prototype: object): string[] {
+function asyncMethodsOf(prototype: object): string[] {
   const names: string[] = [];
   for (let at = prototype; at !== Object.prototype; at = Object.getPrototypeOf(at)) {
     for (const [name, { value }] of Object.entries(Object.getOwnPropertyDescriptors(at))) {
@@ -59,10 +59,16 @@ function asyncMethods(prototype: object): string[] {
   return names;
 }
 
+/** The names of the async methods on each of `prototypes`, inherited ones included. */
+function asyncMethods(prototypes: object[]): Set<string> {
+  return new Set(prototypes.flatMap(asyncMethodsOf));
+}
+
 /** The async methods on `prototypes` in neither `known` nor `reads`: writes the lint misses. */
 function unlistedWrites(prototypes: object[], known: ReadonlySet<string>): string[] {
-  const names = new Set(prototypes.flatMap(asyncMethods));
-  return [...names].filter((name) => !known.has(name) && !reads.has(name)).sort();
+  return [...asyncMethods(prototypes)]
+    .filter((name) => !known.has(name) && !reads.has(name))
+    .sort();
 }
 
 const prototypes = [Model.prototype, Relation.prototype];
@@ -89,6 +95,6 @@ test("a new async write on a Relation is named until it's an action", () => {
 });
 
 test("every method listed as a read is an async method on a record or a Relation", () => {
-  const methods = new Set(prototypes.flatMap(asyncMethods));
+  const methods = asyncMethods(prototypes);
   expect([...reads].filter((name) => !methods.has(name))).toEqual([]);
 });
