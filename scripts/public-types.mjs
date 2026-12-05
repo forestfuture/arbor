@@ -26,7 +26,6 @@ const machinery = new Set([
   Kind.ConditionalType,
   Kind.MappedType,
   Kind.IndexedAccessType,
-  Kind.TypeOperator,
   Kind.TypeQuery,
   Kind.InferType,
   Kind.TemplateLiteralType,
@@ -136,7 +135,7 @@ function declaredName(statement) {
 
 /** Calls found with each name a signature's part refers to, below node. */
 function walk(node, inSignature, found) {
-  if (machinery.has(node.kind)) return;
+  if (machinery.has(node.kind) || isKeyof(node)) return;
   const reference = node.kind === Kind.TypeReference ? node.typeName : node.expression;
   const isReference =
     node.kind === Kind.TypeReference || node.kind === Kind.ExpressionWithTypeArguments;
@@ -145,6 +144,11 @@ function walk(node, inSignature, found) {
   node.forEachChild((child) => {
     walk(child, below, found);
   });
+}
+
+/** Whether node is `keyof T`, machinery, unlike `readonly T[]`, which names its type. */
+function isKeyof(node) {
+  return node.kind === Kind.TypeOperator && node.operator === Kind.KeyOfKeyword;
 }
 
 /** Where a file's local name was declared: `file#name`, following imports through chunks. */

@@ -168,7 +168,10 @@ export interface RemovedCount {
   readonly kind: "removedCount";
 }
 
-/** What a bulk row's cell is, as far as a writer reading it from JSON needs to know. */
+/**
+ * What a bulk row's cell is, as far as a writer reading it from JSON needs to know.
+ * @unnamed
+ */
 export type CellType = "plain" | "binary" | "json";
 
 /**
@@ -241,7 +244,10 @@ export interface UpdateConflict {
   readonly ownedBy: readonly OwnedColumn[];
 }
 
-/** A column an upsert's clashing row must share with the new row (#451), and whether it holds text. */
+/**
+ * A column an upsert's clashing row must share with the new row (#451), and whether it holds text.
+ * @unnamed
+ */
 export interface OwnedColumn {
   readonly column: string;
   readonly isText: boolean;
@@ -343,7 +349,10 @@ export interface Picked {
   readonly select: Select;
 }
 
-/** A value a select lists, and the name it's read back by. */
+/**
+ * A value a select lists, and the name it's read back by.
+ * @unnamed
+ */
 export interface SelectItem {
   readonly value: Expr;
   readonly alias?: string;
@@ -489,7 +498,10 @@ export interface Ordered {
   readonly nulls?: "first" | "last";
 }
 
-/** What a select is ordered by: a value, or an `sql` fragment that says its own direction. */
+/**
+ * What a select is ordered by: a value, or an `sql` fragment that says its own direction.
+ * @unnamed
+ */
 export type OrderTerm = Ordered | Raw;
 
 /**
@@ -532,7 +544,10 @@ export interface Aggregation {
   readonly of: Select;
 }
 
-/** A joined table, by its `alias` when its name is taken, and the conditions that join its rows. */
+/**
+ * A joined table, by its `alias` when its name is taken, and the conditions that join its rows.
+ * @unnamed
+ */
 export interface Join {
   readonly kind: "inner" | "leftOuter";
   readonly table: string;

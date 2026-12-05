@@ -39,6 +39,7 @@ type Include<R> = R extends unknown
 /**
  * A record's getter, or its method that takes no arguments, whose value isn't a promise, as
  * `toJSON` can't wait for one; not an association, which `include` names.
+ * @unnamed
  */
 type MethodName<R> = {
   [K in Exclude<keyof R, AssociationName<R>>]: R[K] extends () => infer T
@@ -52,7 +53,10 @@ type MethodName<R> = {
 /** `K`, unless `T` is a promise. */
 type Unawaited<T, K> = T extends PromiseLike<unknown> ? never : K;
 
-/** One of a record's attributes' names, alias names included. */
+/**
+ * One of a record's attributes' names, alias names included.
+ * @unnamed
+ */
 type AttributeName<R> = keyof AttributesOf<R> & string;
 
 /** Options as `toJSON` reads them, whatever the record's type checked. */

@@ -16,6 +16,12 @@ describe("unexportedTypes", () => {
     expect(unexportedTypes(fixture("exported"), ["index"])).toEqual([]);
   });
 
+  test("reports a type a readonly array names, but not one under keyof", () => {
+    expect(unexportedTypes(fixture("readonly"), ["index"])).toEqual([
+      { type: "Join", usedBy: ["select"], file: "index.d.mts" },
+    ]);
+  });
+
   test("passes a type tagged @unnamed, and still reports one whose doc comment has no tag", () => {
     expect(unexportedTypes(fixture("unnamed"), ["index"])).toEqual([
       { type: "HasManyOptions", usedBy: ["hasMany"], file: "index.d.mts" },
