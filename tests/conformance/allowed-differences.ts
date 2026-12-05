@@ -255,7 +255,25 @@ export const allowedDifferences: readonly AllowedDifference[] = [
       "in MySQL's own order, shortest first. The value is the same, key for key. MariaDB's JSON " +
       "is LONGTEXT, which keeps the text as written.",
     contract: "`Model.typeForAttribute(name)` (#148) gives an attribute's conversions",
-    tests: [
+    tests: [],
+    avoidedBy: [
+      "a JSON attribute, saved and read back through the database > is the value that was saved, key for key",
+    ],
+  },
+  {
+    id: "json-double-parsing",
+    adapters: ["mysql"],
+    reason:
+      "Before MySQL 9.5, MySQL's JSON parser reads many numbers in JSON text as a nearby double, " +
+      "such as one in ten that `Math.random()` gives, though not one with a few decimals, such " +
+      "as a price. A JSON column holds the double it read, and a condition's value is read the " +
+      "same way, so it matches. MySQL 9.5 and later read every number exactly, and MariaDB's " +
+      "JSON is LONGTEXT, which keeps the text as written.",
+    contract:
+      "`json` (stored as JSON text, in a `TEXT` column as D1 recommends; adding " +
+      "`CHECK (json_valid(column))` makes D1 reject invalid JSON)",
+    tests: [],
+    avoidedBy: [
       "a JSON attribute, saved and read back through the database > is the value that was saved, key for key",
     ],
   },

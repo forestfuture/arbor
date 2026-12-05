@@ -2,7 +2,7 @@ import fc from "fast-check";
 
 // JSON values for properties (#122): every JSON shape a few levels deep, with the object keys that
 // mean something to an object among the keys, and any characters in strings. No -0, which JSON
-// writes as 0.
+// writes as 0. And a form of a JSON value that compares key for key, whatever the keys' order.
 
 /** Object keys: the ones an object treats specially, numeric-looking ones, and any text. */
 export const objectKeys = fc.oneof(
@@ -44,3 +44,14 @@ export const jsonValues = fc.letrec<{ value: unknown; array: unknown[]; object: 
       .map((entries) => Object.fromEntries(entries)),
   }),
 ).value;
+
+/**
+ * `value` with each object as a Map of its own keys, so JSON compares by key, not key order, and
+ * an object never equals a list. A key an object holds as its prototype isn't an own key, so it
+ * doesn't compare as one.
+ */
+export function comparable(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(comparable);
+  if (typeof value !== "object" || value === null) return value;
+  return new Map(Object.entries(value).map(([key, held]) => [key, comparable(held)]));
+}

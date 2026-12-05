@@ -1,4 +1,4 @@
-// Generated values the conformance suite's adapter can store: none holding a NUL on one whose text can't (nul-in-text), and no time outside the years one keeps (datetime-range).
+// Generated values the conformance suite's adapter can store: none holding a NUL on one whose text can't (nul-in-text), no time outside the years one keeps (datetime-range), and no JSON number but a safe integer where its JSON parser rounds one (json-double-parsing).
 import type fc from "fast-check";
 import { isAllowed } from "../conformance/allowed-differences.ts";
 import { providedAdapter } from "./harness.ts";
@@ -40,4 +40,21 @@ export function storable<T>(values: fc.Arbitrary<T>): fc.Arbitrary<T> {
   return values.filter(
     (value) => !(isNulRefused && hasNul(value)) && !(isRangeLimited && isOutOfRange(value)),
   );
+}
+
+/** Whether `value` is a number other than a safe integer, or a list or object holding one. */
+function hasDouble(value: unknown): boolean {
+  if (typeof value === "number") return !Number.isSafeInteger(value);
+  if (typeof value !== "object" || value === null) return false;
+  return Object.values(value).some(hasDouble);
+}
+
+/**
+ * JSON `values` the adapter's JSON column keeps: those `storable` keeps, with no number but a safe
+ * integer where the database's JSON parser rounds one.
+ */
+export function storableJson<T>(values: fc.Arbitrary<T>): fc.Arbitrary<T> {
+  const stored = storable(values);
+  if (!isAllowed(providedAdapter(), "json-double-parsing")) return stored;
+  return stored.filter((value) => !hasDouble(value));
 }
