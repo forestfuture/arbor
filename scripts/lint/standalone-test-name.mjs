@@ -13,7 +13,7 @@ const leaningWords = [
   /\bas well\b(?! as\b)/i,
   /\bso do(es)?\b/i,
   /^so\b/i,
-  /^(?<word>as)\b.*\b(is|does)$/i,
+  /^(?<word>as)\b.*\b(is|does)[.!?]?$/i,
   /^(…|\.\.\.)/,
   /^[Aa]nd\s/,
 ];

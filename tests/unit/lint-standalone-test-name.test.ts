@@ -76,6 +76,11 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
       errors: [{ messageId: "leans", data: { name: "as null is", word: "as" } }],
     },
     {
+      name: 'a name that opens with "as" and ends with "is" and a full stop',
+      code: 'test("as null is.", () => {});',
+      errors: [{ messageId: "leans" }],
+    },
+    {
       name: 'a name that opens with "as" and ends with "does"',
       code: 'test("as a HEAD request does", () => {});',
       errors: [{ messageId: "leans" }],
