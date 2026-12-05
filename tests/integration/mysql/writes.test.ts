@@ -21,6 +21,10 @@ class User extends Model.define({
   static table = "users";
 }
 
+class Sample extends Model.define({ id: { type: "integer", null: false }, ratio: "real" }) {
+  static table = "samples";
+}
+
 /** The SQL a Database sends, as its `onQuery` hears it, with its bound values. */
 function listened() {
   const sent: { sql: string; params: readonly unknown[] }[] = [];
@@ -32,7 +36,8 @@ function listened() {
 }
 
 // What MySQL does that the conformance suite can't say: it has no RETURNING, so a write's rows
-// are read back; an upsert can't name its unique index; and a DATETIME holds no zone (#697).
+// are read back; an upsert can't name its unique index; a DATETIME holds no zone (#697); and a
+// real in a JSON value travels as its text (#775).
 describe("the MySQL adapter's writes", () => {
   let database: MysqlDatabase;
 
@@ -42,6 +47,7 @@ describe("the MySQL adapter's writes", () => {
   afterAll(() => database.dispose());
   afterEach(async () => {
     await database.pool.query("DELETE FROM users");
+    await database.pool.query("DELETE FROM samples");
   });
 
   // The read is part of its write, sent in its transaction: onQuery hears the write alone.
@@ -224,6 +230,24 @@ describe("the MySQL adapter's writes", () => {
       const made = await users.create({ email: "jane@example.com", createdAt });
 
       expect((await users.find(made.id)).createdAt).toEqual(createdAt);
+    });
+  });
+
+  // MySQL's JSON parser rounds this double before 9.5, where its conversion from text doesn't.
+  describe("a real in a bulk write's rows or a list", () => {
+    const ratio = 0.9103171217409103;
+
+    test("is shown to onQuery as its text", async () => {
+      const { sent, onQuery } = listened();
+      const samples = connect(database.url, { onQuery }).model(Sample);
+
+      await samples.insertAll([{ id: 1, ratio }]);
+      await samples.where({ ratio: [ratio, 0.25] }).pluck("id");
+
+      expect(sent.map(({ params }) => params)).toEqual([
+        ['[[1,"0.9103171217409103"]]'],
+        ['["0.9103171217409103","0.25"]'],
+      ]);
     });
   });
 });
