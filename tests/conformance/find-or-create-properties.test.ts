@@ -128,6 +128,7 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
   test.each(methods)(
     "%s refuses them, writing nothing, or returns a record holding each one",
     async (method) => {
+      let found = 0;
       await fc.assert(
         fc.asyncProperty(attributes, async (given) => {
           events.length = 0;
@@ -139,6 +140,7 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
             expect(writes(events)).toEqual([]);
             return;
           }
+          if (seeded.some(({ id }) => id === record.id)) found += 1;
           const built = samples().build(given as never);
           for (const name of Object.keys(given)) {
             expect(names).toContain(name);
@@ -148,6 +150,8 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
         }),
         SLOW_RUNS,
       );
+      // Not a pass by refusing everything: some runs find a seeded row.
+      expect(found).toBeGreaterThan(0);
     },
   );
 });
