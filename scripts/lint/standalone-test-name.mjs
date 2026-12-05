@@ -28,8 +28,8 @@ const notPlural = new Set(["is", "as", "us", "has", "was", "does", "its", "his",
 const nameValue = /%[sdifjo#]|\$/;
 
 /**
- * Whether a text has a word that looks plural, which "them" or "their" can point at. A value in it
- * may be one, so it counts.
+ * Whether a text has a word that looks plural, which a second-word pronoun can point at. A value
+ * in it may be one, so it counts.
  */
 function hasPlural(text) {
   if (nameValue.test(text)) return true;
