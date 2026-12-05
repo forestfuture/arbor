@@ -12,6 +12,8 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     'test("AND binds tighter than OR", () => {});',
     // "so" further into a name joins two parts of what this test shows.
     'test("caches the read, so the next one sends nothing", () => {});',
+    // A word that only starts with "so".
+    'test("sorts by id", () => {});',
     // An "as" further into a name, a comparison at a name's end, or an "as" opening a name that
     // doesn't end on its verb.
     'test("returns as many rows as there are", () => {});',
@@ -96,6 +98,36 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     {
       name: '"them" under nested describes with only a possessive and "this", neither a plural',
       code: 'describe("a record\'s owner", () => { describe("this entry", () => { test("finds them", () => {}); }); });',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: '"So" capitalised at the start',
+      code: 'test("So a HEAD request redirects", () => {});',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: '"they" with nothing in its describe for it to name',
+      code: 'test("checks they are saved", () => {});',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: '"theirs" with nothing in its describe for it to name',
+      code: 'test("keeps theirs apart", () => {});',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: '"them" under a describe whose only word ending in "s" ends in "ss"',
+      code: 'describe("the process", () => { test("stops them", () => {}); });',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: '"them" in a template literal name',
+      code: "test(`signs them in on ${adapter}`, () => {});",
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: '"them" under a describe.each() describe',
+      code: 'describe.each([1])("the entry", () => { test("signs them in", () => {}); });',
       errors: [{ messageId: "leans" }],
     },
     {
