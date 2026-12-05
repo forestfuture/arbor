@@ -27,9 +27,11 @@ const outsideRequests = {};
 /**
  * The request reads are collected for: its `withDatabase` call's (a nested call's shares it), so
  * overlapping requests sharing a Database never share a batch, and none resolves another's reads.
+ * Outside `withDatabase` they share one key, but never a batch: each is sent by a microtask queued
+ * in the request that started it, which runs before another request's code does.
  */
 function requestKey(): object {
-  return requestStore()?.caches ?? outsideRequests;
+  return requestStore()?.request ?? outsideRequests;
 }
 
 /** Collects one database's reads for a microtask turn, per request, then sends them. */
