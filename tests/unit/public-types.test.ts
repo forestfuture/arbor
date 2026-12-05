@@ -11,4 +11,8 @@ describe("unexportedTypes", () => {
       { type: "HasManyOptions", usedBy: ["hasMany"], file: "index.d.mts" },
     ]);
   });
+
+  test("passes a parameter's type that an entry exports (guard)", () => {
+    expect(unexportedTypes(fixture("exported"), ["index"])).toEqual([]);
+  });
 });
