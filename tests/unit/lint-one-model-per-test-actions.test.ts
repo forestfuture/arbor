@@ -2,10 +2,10 @@ import { expect, test } from "vite-plus/test";
 import { Model, Relation } from "../../packages/arbor/src/index.ts";
 import { actions } from "../../scripts/lint/one-model-per-test.mjs";
 
-// The one-model-per-test lint knows every write on a record and a Relation (#494): each async
-// method on them is one of its actions, or one listed here as only reading.
+// The one-model-per-test lint knows every write on a record, a Relation and a Model (#494): each
+// async method on them is one of its actions, or one listed here as only reading.
 
-/** The async methods on a record and a Relation that only read, which the lint leaves alone. */
+/** The async methods on a record, a Relation and a Model that only read, which the lint leaves alone. */
 const reads = new Set([
   "average",
   "calculate",
@@ -71,9 +71,10 @@ function unlistedWrites(prototypes: object[], known: ReadonlySet<string>): strin
     .sort();
 }
 
-const prototypes = [Model.prototype, Relation.prototype];
+/** A record's prototype, a Relation's, and a Model's class, whose statics include writes. */
+const prototypes = [Model.prototype, Relation.prototype, Model];
 
-test("every async write on a record or a Relation is one of the lint's actions", () => {
+test("every async write on a record, a Relation or a Model is one of the lint's actions", () => {
   expect(unlistedWrites(prototypes, actions)).toEqual([]);
 });
 
@@ -94,7 +95,7 @@ test("a new async write on a Relation is named until it's an action", () => {
   ).toEqual([]);
 });
 
-test("every method listed as a read is an async method on a record or a Relation", () => {
+test("every method listed as a read is an async method on a record, a Relation or a Model", () => {
   const methods = asyncMethods(prototypes);
   expect([...reads].filter((name) => !methods.has(name))).toEqual([]);
 });
