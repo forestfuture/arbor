@@ -10,6 +10,8 @@
 
 **Amended by #697**: `/mysql` is the fourth adapter, and the first whose database has no `RETURNING`, so its writer reads a write's rows back (ADR-0026). The `Adapter` gains `datetimeText`, how its database takes a datetime: ISO text, or UTC text with no zone for MySQL's `DATETIME`. Its driver converts a bound value with the core's `boundValueAs`, so `onQuery` shows ISO text on every adapter.
 
+**Amended by #786**: `datetimeText` moves from the `Adapter` to its writer (ADR-0026), as `realsInJson` did in #775, so an adapter built on `MysqlWriter` can't send its bulk rows' datetimes in another form than its lists'.
+
 **Amended by #691**: what a family's plugins share is the core command's, exported from `/cli`, since plugins can't import each other: SQLite's schema reading, conventions, `CHECK (… IN …)` reader and migration SQL, in `cli/sqlite/`, which D1's plugin and the coming `/sqlite` plugin both use; and one migration runner rule, which each plugin whose migrations the command applies supplies with its lock, its transaction and its version column's type. The command records applied migrations in `schema_migrations` unless a plugin names its own record, as D1's names Wrangler's `d1_migrations`.
 
 The library splits into `@forestfuture/arbor`, which holds Models, Relations, validations, callbacks and associations, and one adapter per database: `@forestfuture/d1-record` and `@forestfuture/pg-record` (#260). An adapter holds its driver, its SQL dialect, its type mapping, its constraint errors and its schema reader. The generated schema names the adapter, so regenerating it moves an app to another database with its Models and application code unchanged.
