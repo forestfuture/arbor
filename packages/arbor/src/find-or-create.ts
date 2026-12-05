@@ -112,7 +112,8 @@ function finderFor<M extends Model>(
  * value), which `findBy` reads as `IN`, so input that skipped `permit` can't match another
  * user's row; a comparison; a `sql` fragment, as the attributes or as one value; or anything
  * but an object, whose missing attributes would find any record. The value isn't shown, as it
- * may be filtered. Returns the attributes' entries, read once.
+ * may be filtered. A value the attribute can't take throws the TypeError assigning it would.
+ * Returns the attributes' entries, read once.
  */
 function refuseConditionValues(
   { state, method }: FindOrCreateCall<Model>,
@@ -128,10 +129,14 @@ function refuseConditionValues(
   const entries = Object.entries(attributes);
   for (const [name, value] of entries) {
     const kind = conditionKind(state.model, name, value);
-    if (kind === undefined) continue;
-    throw new TypeError(
-      `${named}: "${name}" can't be ${kind}, since it becomes the new record's value`,
-    );
+    if (kind !== undefined) {
+      throw new TypeError(
+        `${named}: "${name}" can't be ${kind}, since it becomes the new record's value`,
+      );
+    }
+    // Cast as the new record will cast it, so a value it can't take throws before the find
+    // (#774), where a find would read it as matching nothing.
+    attributeFor(state.model, name).cast(value);
   }
   return entries;
 }

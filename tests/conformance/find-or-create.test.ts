@@ -628,6 +628,18 @@ describe("making records", () => {
       expect(events).toEqual([]);
     });
 
+    test.each(methods)(
+      "%s refuses a value its attribute can't take before sending anything",
+      async (method) => {
+        const attributes = { email: "new@example.com", age: "abc" } as never;
+
+        await expect(db().model(User)[method](attributes)).rejects.toThrow(
+          new TypeError(`User: "abc" isn't an integer for "age"`),
+        );
+        expect(events).toEqual([]);
+      },
+    );
+
     test.each(methods)("%s refuses a comparison before sending anything", async (method) => {
       const attributes = { age: gte(18) } as never;
 
