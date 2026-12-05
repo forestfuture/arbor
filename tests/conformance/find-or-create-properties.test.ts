@@ -87,7 +87,7 @@ const writes = (events: readonly QueryEvent[]) =>
 
 // Find-or-create's attributes come from outside too (a JSON body), and become both the find's
 // conditions and the new record's values. A `__proto__` key copied into `{}` by assignment
-// dropped them all once (#433), so the find returned any row (#473).
+// once dropped them all, so the find returned any row (#433).
 describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT }, () => {
   let harness: Harness;
   const events: QueryEvent[] = [];
