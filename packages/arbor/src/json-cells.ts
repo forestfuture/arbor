@@ -20,13 +20,11 @@ export interface CellForms {
  * `cell`, a value stored as `storedType`, as a JSON value carries it in `forms`: bytes as hex, a
  * datetime's ISO text in its form, a real as a number or its text, and any other cell as it is.
  */
-export function cellInJson(
-  storedType: AttributeType,
-  cell: unknown,
-  { datetimeText: form, realsInJson }: CellForms,
-): unknown {
-  if (storedType === "datetime" && typeof cell === "string") return datetimeText(cell, form);
-  if (storedType === "real" && realsInJson === "text" && typeof cell === "number") {
+export function cellInJson(storedType: AttributeType, cell: unknown, forms: CellForms): unknown {
+  if (storedType === "datetime" && typeof cell === "string") {
+    return datetimeText(cell, forms.datetimeText);
+  }
+  if (storedType === "real" && forms.realsInJson === "text" && typeof cell === "number") {
     return String(cell);
   }
   return bytesAsHex(cell);
