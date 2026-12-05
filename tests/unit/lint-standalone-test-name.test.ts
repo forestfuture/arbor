@@ -13,6 +13,9 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     // "so" further into a name joins two parts of what this test shows.
     'test("caches the read, so the next one sends nothing", () => {});',
     'test("returns as many rows as there are", () => {});',
+    // A comparison at a name's end, or an "as" opening a name that doesn't end on its verb.
+    'test("an ISO datetime string is refused, as a Date is", () => {});',
+    'test("as a static, keeps the default scope", () => {});',
     // A string that isn't a test's name: an assertion's value, and a test.each() table.
     'expect(message).toBe("too many");',
     'test.each(["too"])("reads %s", () => {});',
@@ -56,6 +59,16 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     {
       name: 'a name that opens with "so that"',
       code: 'test("so that HEAD redirects", () => {});',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: 'a name that opens with "as" and ends with "is"',
+      code: 'test("as null is", () => {});',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: 'a name that opens with "as" and ends with "does"',
+      code: 'test("as a HEAD request does", () => {});',
       errors: [{ messageId: "leans" }],
     },
     {
