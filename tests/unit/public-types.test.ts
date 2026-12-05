@@ -15,4 +15,10 @@ describe("unexportedTypes", () => {
   test("passes a parameter's type that an entry exports (guard)", () => {
     expect(unexportedTypes(fixture("exported"), ["index"])).toEqual([]);
   });
+
+  test("follows an entry's re-exports into a chunk, by the chunk's own names", () => {
+    expect(unexportedTypes(fixture("chunks"), ["index"])).toEqual([
+      { type: "Init", usedBy: ["hasMany"], file: "chunk-abc.d.mts" },
+    ]);
+  });
 });
