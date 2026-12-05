@@ -98,7 +98,7 @@ export function compileInsertRows(
     ...(conflict === undefined ? {} : { conflict: conflictOf(model, conflict) }),
     ...returningOf(model, returning, isReturningDefault),
   };
-  return rowGroups(model, names, rows, { maxBytes: maxValueBytes, cells: writer }).map((group) => {
+  return rowGroups(model, names, rows, { maxBytes: maxValueBytes, forms: writer }).map((group) => {
     const groupRows: Tree.Rows =
       group.kind === "json"
         ? {

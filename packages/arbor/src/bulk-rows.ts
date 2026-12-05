@@ -28,7 +28,7 @@ interface JsonRow {
 /** How a database takes a bulk write's rows: its cap on one value's bytes, and its cells' forms. */
 export interface RowsForm {
   maxBytes?: number | undefined;
-  cells: CellForms;
+  forms: CellForms;
 }
 
 /**
@@ -40,9 +40,9 @@ export function rowGroups(
   model: ModelClass,
   names: readonly string[],
   rows: readonly (readonly unknown[])[],
-  { maxBytes, cells }: RowsForm,
+  { maxBytes, forms }: RowsForm,
 ): RowGroup[] {
-  const jsonRows = rows.map(jsonRowOf(model, names, cells));
+  const jsonRows = rows.map(jsonRowOf(model, names, forms));
   if (maxBytes === undefined) {
     return [{ kind: "json", value: jsonValue(jsonRows), count: jsonRows.length }];
   }
