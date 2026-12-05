@@ -54,10 +54,11 @@ export function unexportedTypes(dir, entries) {
   const exported = exportedTypes(files, entries);
   return usedTypes(files)
     .filter(({ key }) => !exported.has(key))
-    .map(({ key, usedBy }) => {
-      const [file, type] = key.split("#");
-      return { type: ownName(type), usedBy: [...usedBy].map(ownName), file };
-    });
+    .map(({ file, type, usedBy }) => ({
+      type: ownName(type),
+      usedBy: [...usedBy].map(ownName),
+      file,
+    }));
 }
 
 /** A name without the suffix the bundler adds when two chunks' types share it: `Init$1`. */
@@ -173,7 +174,7 @@ function exportedTypes(files, entries) {
   return exported;
 }
 
-/** Each declared type a signature names, as `file#name`, with the declarations naming it. */
+/** Each declared type a signature names: its key (`file#name`), file, name, and the declarations naming it. */
 function usedTypes(files) {
   const used = new Map();
   for (const [file, { references }] of files) {
@@ -181,9 +182,9 @@ function usedTypes(files) {
       const key = origin(files, file, name);
       const [at, type] = key.split("#");
       if (!files.get(at)?.declared.has(type)) continue;
-      if (!used.has(key)) used.set(key, new Set());
-      used.get(key).add(user);
+      if (!used.has(key)) used.set(key, { key, file: at, type, usedBy: new Set() });
+      used.get(key).usedBy.add(user);
     }
   }
-  return [...used].map(([key, usedBy]) => ({ key, usedBy }));
+  return [...used.values()];
 }
