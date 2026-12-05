@@ -1,16 +1,7 @@
 // The repo's lint rule that the library doesn't copy keys into an object literal by assignment, where a `__proto__` key sets its prototype instead (#122, #433, #473).
 import { defineRule } from "vite-plus/lint/plugins";
+import { unwrapped } from "./expressions.mjs";
 import { declaredInit, followingOnce } from "./variables.mjs";
-
-/** The kinds of node that only add a type to the expression inside them. */
-const typeOnly = new Set(["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"]);
-
-/** `node` without the type assertions around it: `{} as Row` is the `{}`. */
-function unwrapped(node) {
-  let inner = node;
-  while (typeOnly.has(inner?.type)) inner = inner.expression;
-  return inner;
-}
 
 /** Whether `target` is `object[key]`, its key computed and not a literal: `row[name]`, not `row[0]`. */
 function isComputedKey(target) {
