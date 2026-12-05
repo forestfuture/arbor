@@ -23,6 +23,13 @@ ruleTester.run("no-delete-between-assertions", noDeleteBetweenAssertions, {
       expect(user).toBe(await user.destroy());
       expect(user.isDestroyed()).toBe(true);
     });`,
+    // A string that only names a DELETE, such as a statement's kind, deletes nothing.
+    `test("deletes once", async () => {
+      expect(await db.model(User).count()).toBe(1);
+      const kinds = ["DELETE"];
+      log("deleted");
+      expect(statementKinds(events)).toEqual(kinds);
+    });`,
     // A delete after the last assertion, as cleanup, is followed by none.
     `test("reads the row", async () => {
       expect(await db.model(User).count()).toBe(1);
@@ -37,6 +44,26 @@ ruleTester.run("no-delete-between-assertions", noDeleteBetweenAssertions, {
         expect(await tally(1)).toBe(1);
         await reply.destroy();
         expect(await tally(1)).toBe(0);
+      });`,
+      errors: [{ messageId: "deleteBetween" }],
+    },
+    {
+      name: "a raw DELETE, in a string and in a template",
+      code: `test("touches the owner", async () => {
+        expect(await updatedAt(1)).toBeDefined();
+        await harness.exec("DELETE FROM comments WHERE id = ?", [1]);
+        await one.prepare(\`
+          delete from posts where id = \${2}\`).run();
+        expect(await updatedAt(1)).toBeDefined();
+      });`,
+      errors: [{ messageId: "deleteBetween" }, { messageId: "deleteBetween" }],
+    },
+    {
+      name: "another API's deleteMany, under it()",
+      code: `it("maps the models", async () => {
+        expect(await adapter.findMany({ model: "user" })).toHaveLength(2);
+        await adapter.deleteMany({ model: "user", where: [] });
+        expect(await adapter.count({ model: "user" })).toBe(0);
       });`,
       errors: [{ messageId: "deleteBetween" }],
     },
