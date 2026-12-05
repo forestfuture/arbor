@@ -319,11 +319,9 @@ export class RecordState {
 
   /** `{ attribute: [before, after] }`; both are copies, never the record's own objects. */
   changes(): Changes {
-    const changes: Changes = {};
-    for (const name of this.changedNames()) {
-      changes[name] = [this.#valueBefore(name), this.#copyOf(name)];
-    }
-    return changes;
+    return Object.fromEntries(
+      this.changedNames().map((name) => [name, [this.#valueBefore(name), this.#copyOf(name)]]),
+    );
   }
 
   /** `changes()`, with `undefined` before an attribute the record never loaded (a partial record's). */

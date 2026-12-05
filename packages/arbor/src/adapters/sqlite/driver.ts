@@ -30,9 +30,9 @@ const numberWhenSafe = (value: unknown) =>
     : value;
 
 function readRow(row: Record<string, unknown>): Record<string, unknown> {
-  const read: Record<string, unknown> = {};
-  for (const [column, value] of Object.entries(row)) read[column] = numberWhenSafe(value);
-  return read;
+  return Object.fromEntries(
+    Object.entries(row).map(([column, value]) => [column, numberWhenSafe(value)]),
+  );
 }
 
 /** The single place the /sqlite entry calls SQLite. */

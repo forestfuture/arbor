@@ -56,7 +56,7 @@ function attributesOf<C extends ReadColumn>(
   columns: readonly C[],
   convert: Reading<C>["convert"],
 ): { attributes: Record<string, Spec> } & Findings {
-  const attributes: Record<string, Spec> = {};
+  const attributes = new Map<string, Spec>();
   const found = noFindings();
   const columnOf = new Map<string, string>();
   for (const column of columns) {
@@ -73,11 +73,11 @@ function attributesOf<C extends ReadColumn>(
       );
     }
     columnOf.set(attribute, column.name);
-    attributes[attribute] = spec;
+    attributes.set(attribute, spec);
     if (note !== undefined) found.notes.push(note);
     if (textDate) found.textDates.push(`${column.table}.${column.name}`);
   }
-  return { attributes, ...found };
+  return { attributes: Object.fromEntries(attributes), ...found };
 }
 
 /** One table's schema, or the errors that stop it from being generated. */

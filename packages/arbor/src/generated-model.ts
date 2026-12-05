@@ -476,13 +476,13 @@ function specsFor(
   overrides: Readonly<Record<string, unknown>>,
 ): { specs: AttributeSpecs; isIgnoringColumns: boolean } {
   const changes = new Map<string, ReturnType<typeof checked>>();
-  const virtual: AttributeSpecs = {};
+  const virtual = new Map<string, AttributeSpecs[string]>();
   // An alias names an attribute rather than changing one (#509); `aliasesIn` checks it.
   const given = Object.entries(overrides).filter(([, override]) => !isAlias(override));
   for (const [attribute, override] of given) {
     if (override === undefined) continue;
     if (isVirtual(override)) {
-      virtual[attribute] = virtualSpec(name, attribute, table, override);
+      virtual.set(attribute, virtualSpec(name, attribute, table, override));
       continue;
     }
     if (!Object.hasOwn(table.attributes, attribute)) {
@@ -493,15 +493,17 @@ function specsFor(
     }
     changes.set(attribute, checked(name, attribute, override));
   }
-  const specs: AttributeSpecs = {};
+  const specs = new Map<string, AttributeSpecs[string]>();
   for (const [attribute, spec] of Object.entries(table.attributes)) {
     const change = changes.get(attribute);
     if (change === false) continue;
-    specs[attribute] =
-      change === undefined ? spec : checkedOverride(`${name}.${attribute}`, spec, change);
+    specs.set(
+      attribute,
+      change === undefined ? spec : checkedOverride(`${name}.${attribute}`, spec, change),
+    );
   }
   return {
-    specs: { ...specs, ...virtual },
+    specs: Object.fromEntries([...specs, ...virtual]),
     isIgnoringColumns: [...changes.values()].includes(false),
   };
 }
