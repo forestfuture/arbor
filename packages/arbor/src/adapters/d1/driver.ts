@@ -34,7 +34,7 @@ export class D1Driver implements Driver {
   /** The source each rejected statement went to, so one the Session has left is sent anew. */
   readonly #rejectedOn = new WeakMap<object, D1Database | D1DatabaseSession>();
 
-  /** Whether reads started together go to D1 in one `batch()` (#219). */
+  /** @internal Whether reads started together go to D1 in one `batch()` (#219). */
   readonly collectsReads: boolean;
 
   /**
