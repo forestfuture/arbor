@@ -76,10 +76,10 @@ export interface RowsSource {
  */
 export abstract class SqlWriter {
   /**
-   * How a real is sent in a JSON value its family reads (#775): as a JSON number (`number`), or as
-   * its text (`text`), for a database whose JSON parser can round a double that its conversion
-   * from text keeps exact. The compiler takes the adapter's writer's for a bulk write's rows, and
-   * a family that binds a list as JSON takes its own for the list's cells, as `MysqlWriter` does.
+   * How a real is sent in a bulk write's rows, bound as one JSON value (#775): as a JSON number
+   * (`number`), or as its text (`text`), for a database whose JSON parser can round a double that
+   * its conversion from text keeps exact. The compiler takes the adapter's writer's. `MysqlWriter`
+   * sends its lists' reals in its own; the other families' lists send them as JSON numbers.
    */
   readonly realsInJson: RealsInJson = "number";
 
