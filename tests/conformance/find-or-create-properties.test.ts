@@ -74,12 +74,14 @@ const attributes = fc.oneof(
     ),
 ) as fc.Arbitrary<Record<string, unknown>>;
 
-/** `value` with an object's own keys in order, so json compares by key, not key order. */
+/**
+ * `value` with each object as a Map of its own keys, so json compares by key, not key order, and
+ * an object never equals a list.
+ */
 function comparable(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(comparable);
   if (typeof value !== "object" || value === null) return value;
-  const entries = Object.entries(value).map(([key, held]) => [key, comparable(held)]);
-  return entries.sort(([a], [b]) => (a! < b! ? -1 : a! > b! ? 1 : 0));
+  return new Map(Object.entries(value).map(([key, held]) => [key, comparable(held)]));
 }
 
 /**
