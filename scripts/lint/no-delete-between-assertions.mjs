@@ -20,12 +20,21 @@ const deletes = new Set([
   "destroyOrThrow",
 ]);
 
-/** Whether `call` deletes rows. */
+/** The text a string or a template starts with, if `node` is one. */
+function leadingText(node) {
+  if (node?.type === "TemplateLiteral") return node.quasis[0].value.cooked;
+  return node?.type === "Literal" && typeof node.value === "string" ? node.value : undefined;
+}
+
+/**
+ * Whether `call` deletes rows: a call of one of `deletes`, or one given a raw `DELETE` as its
+ * first argument (`harness.exec("DELETE FROM …")`).
+ */
 function isDelete(call) {
   const { callee } = call;
-  return (
-    callee.type === "MemberExpression" && !callee.computed && deletes.has(callee.property.name)
-  );
+  const named =
+    callee.type === "MemberExpression" && !callee.computed && deletes.has(callee.property.name);
+  return named || /^\s*DELETE\b/i.test(leadingText(call.arguments[0]) ?? "");
 }
 
 /**
