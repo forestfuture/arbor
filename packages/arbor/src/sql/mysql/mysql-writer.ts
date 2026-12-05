@@ -1,5 +1,6 @@
 // MySQL's SQL (#697): backticks, rows and lists read from JSON with JSON_TABLE, ON DUPLICATE KEY UPDATE, rows read back where there's no RETURNING (RETURNING for an insert where `isReturning` says MariaDB has it, #698), a limited or joined target as a derived table, and the stale guard left to the driver.
 import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
+import type { RealsInJson } from "../../reals-in-json.ts";
 import type { AttributeType } from "../../metadata.ts";
 import type {
   AsText,
@@ -18,14 +19,7 @@ import type {
   StoredColumn,
   UpsertSet,
 } from "../tree.ts";
-import {
-  cellValue,
-  jsonColumn,
-  listCells,
-  listColumn,
-  mysqlDatetimeText,
-  mysqlRealsInJson,
-} from "./json-table.ts";
+import { cellValue, jsonColumn, listCells, listColumn, mysqlDatetimeText } from "./json-table.ts";
 import { incomingRow, writeMysqlInsert } from "./mysql-insert.ts";
 import { insertReadBack, updateReadBack } from "./read-back.ts";
 
@@ -53,11 +47,14 @@ export class MysqlWriter extends SqlWriter {
    */
   readonly isJsonText: boolean = false;
 
+  /**
+   * A real travels in a JSON value as its text, which MySQL converts to a `DOUBLE` exactly, where
+   * its JSON parser rounds some doubles before 9.5 (#775).
+   */
+  override readonly realsInJson: RealsInJson = "text";
+
   /** How MySQL's `DATETIME` takes a time, which its adapter and driver send it in. */
   static readonly datetimeText = mysqlDatetimeText;
-
-  /** How a JSON value its JSON_TABLE reads carries a real: as its text (#775). */
-  static readonly realsInJson = mysqlRealsInJson;
 
   /** Whether the statement being written changes rows: an update or a delete. */
   #isWriting = false;
@@ -154,7 +151,7 @@ export class MysqlWriter extends SqlWriter {
   /** A list's cells as a JSON_TABLE, each in a column of their stored type, with its place if `ordered`. */
   #listTable(list: InList["list"], { ordered }: { ordered: boolean }, out: Out): string {
     const { isJsonText } = this;
-    const bound = this.bindList(list, JSON.stringify(listCells(list, isJsonText)), out);
+    const bound = this.bindList(list, JSON.stringify(listCells(list, this)), out);
     const place = ordered ? "place FOR ORDINALITY, " : "";
     const cell = listColumn("cell", list.storedType, { path: "$", isJsonText });
     return `JSON_TABLE(${bound}, '$[*]' COLUMNS (${place}${cell})) AS list`;

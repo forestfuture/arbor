@@ -11,7 +11,6 @@ export const mysqlAdapter: Adapter = {
   // text have no such count, but the same cap keeps a statement's size in bounds.
   maxBoundValues: 65_535,
   datetimeText: MysqlWriter.datetimeText,
-  realsInJson: MysqlWriter.realsInJson,
   constraintFailure,
   missingTable,
   refusal: () => undefined,

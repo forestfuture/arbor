@@ -85,7 +85,7 @@ export function compileInsert(
  * pass it binds each of its values apart, as `compileInsert` does (#392).
  */
 export function compileInsertRows(
-  { maxValueBytes, datetimeText, realsInJson }: Adapter,
+  { maxValueBytes, datetimeText, writer }: Adapter,
   model: ModelClass<Model>,
   { names, rows, conflict, returning, isReturningDefault = false }: BulkInsert,
 ): CompiledTree[] {
@@ -98,7 +98,7 @@ export function compileInsertRows(
     ...(conflict === undefined ? {} : { conflict: conflictOf(model, conflict) }),
     ...returningOf(model, returning, isReturningDefault),
   };
-  const form = { maxBytes: maxValueBytes, datetimeText, realsInJson };
+  const form = { maxBytes: maxValueBytes, datetimeText, realsInJson: writer.realsInJson };
   return rowGroups(model, names, rows, form).map((group) => {
     const groupRows: Tree.Rows =
       group.kind === "json"

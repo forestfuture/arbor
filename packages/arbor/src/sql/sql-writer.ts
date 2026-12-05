@@ -1,6 +1,7 @@
 // Writing a statement's tree as SQL text and its bound values: what every database writes alike, which a family of databases extends with what it writes its own way (ADR-0026).
 import type { StatementResult } from "../driver.ts";
 import { Filtered } from "../filtering.ts";
+import type { RealsInJson } from "../reals-in-json.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { quoteIdentifier } from "./quote.ts";
 import { likeEscape, likePattern } from "./text-patterns.ts";
@@ -74,6 +75,13 @@ export interface RowsSource {
  * modules, through these methods.
  */
 export abstract class SqlWriter {
+  /**
+   * How a real is sent in a JSON value this writer reads, a bulk write's rows or a list's cells
+   * (#775): as a JSON number (`number`), or as its text (`text`), for a database whose JSON parser
+   * can round a double that its conversion from text keeps exact.
+   */
+  readonly realsInJson: RealsInJson = "number";
+
   /**
    * The SELECT list and FROM that read `columns`' cells from `rows`, bound as one JSON value, for
    * an insert into `table` (quoted).
