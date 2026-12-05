@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model, UnknownAttribute } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
-import { jsonValues, objectKeys } from "../support/json-values.ts";
+import { comparable, jsonValues, objectKeys } from "../support/json-values.ts";
 import { SLOW_RUNS, SLOW_TIMEOUT } from "../support/properties.ts";
 import { statementKinds } from "../support/statement-kinds.ts";
 import { storable } from "../support/storable.ts";
@@ -73,16 +73,6 @@ const attributes = fc.oneof(
       Object.fromEntries([...some.map((name) => [name, row[name]]), ...others]),
     ),
 ) as fc.Arbitrary<Record<string, unknown>>;
-
-/**
- * `value` with each object as a Map of its own keys, so json compares by key, not key order, and
- * an object never equals a list.
- */
-function comparable(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(comparable);
-  if (typeof value !== "object" || value === null) return value;
-  return new Map(Object.entries(value).map(([key, held]) => [key, comparable(held)]));
-}
 
 /**
  * Whether `error` is the library refusing the attributes: an unknown attribute, or a TypeError
