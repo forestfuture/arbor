@@ -41,17 +41,41 @@ export function testName(call) {
 /** The functions that take a test's body. */
 const testBodyFunctions = new Set(["test", "it"]);
 
-/** Whether `node` is a function: a test's body, given to its call. */
-function isFunction(node) {
-  return node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression";
+/** The names a test's call may go through on its way to `test` or `it`: Vitest's modifiers. */
+const modifiers = new Set([
+  "concurrent",
+  "each",
+  "extend",
+  "fails",
+  "for",
+  "only",
+  "runIf",
+  "scoped",
+  "sequential",
+  "shuffle",
+  "skip",
+  "skipIf",
+  "todo",
+]);
+
+/** Whether each name a call's chain goes through is a modifier, as in `test.skipIf(c)("…", fn)`. */
+function isModifierChain(callee) {
+  for (
+    let node = callee;
+    Object.hasOwn(chainLinks, node.type);
+    node = chainLinks[node.type](node)
+  ) {
+    if (node.type === "MemberExpression" && !modifiers.has(node.property?.name)) return false;
+  }
+  return true;
 }
 
 /**
  * Whether `call` is a test's call, the one given its body: `test("…", fn)`, `it.skip("…", fn)`.
- * A call given no function, such as `it.destroy()` on a parameter named `it`, isn't one.
+ * A call on a parameter named `it`, such as `it.destroy()` or `it.destroy().then(fn)`, isn't one.
  */
 export function isTestCall(call) {
-  return testBodyFunctions.has(chainRoot(call.callee)) && call.arguments.some(isFunction);
+  return testBodyFunctions.has(chainRoot(call.callee)) && isModifierChain(call.callee);
 }
 
 /**

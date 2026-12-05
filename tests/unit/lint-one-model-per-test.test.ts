@@ -181,6 +181,16 @@ ruleTester.run("one-model-per-test", oneModelPerTest, {
       errors: [{ messageId: "secondModel" }],
     },
     {
+      name: "a write in a callback on a parameter named it",
+      code: `test("writes for each", async () => {
+        expect(await db.model(User).create({})).toBeDefined();
+        await Promise.all(
+          users.map((it) => it.reload().then(async () => await db.model(Post).create({}))),
+        );
+      });`,
+      errors: [{ messageId: "secondModel" }],
+    },
+    {
       name: "a bulk write through unscoped()",
       code: `test("deletes", async () => {
         expect(await User.create({})).toBeDefined();
