@@ -46,10 +46,10 @@ const reads = new Set([
   "toArray",
 ]);
 
-/** The names of the async methods on `prototype` and the prototypes it inherits from. */
-function asyncMethodsOf(prototype: object): string[] {
+/** The names of the async methods on `object` and the objects it inherits from. */
+function asyncMethodsOf(object: object): string[] {
   const names: string[] = [];
-  for (let at = prototype; at !== Object.prototype; at = Object.getPrototypeOf(at)) {
+  for (let at = object; at !== Object.prototype; at = Object.getPrototypeOf(at)) {
     for (const [name, { value }] of Object.entries(Object.getOwnPropertyDescriptors(at))) {
       if (typeof value === "function" && value.constructor.name === "AsyncFunction") {
         names.push(name);
@@ -59,28 +59,29 @@ function asyncMethodsOf(prototype: object): string[] {
   return names;
 }
 
-/** The names of the async methods on each of `prototypes`, inherited ones included. */
-function asyncMethods(prototypes: object[]): Set<string> {
-  return new Set(prototypes.flatMap(asyncMethodsOf));
+/** The names of the async methods on each of `objects`, inherited ones included. */
+function asyncMethods(objects: object[]): Set<string> {
+  return new Set(objects.flatMap(asyncMethodsOf));
 }
 
-/** The async methods on `prototypes` in neither `known` nor `reads`: writes the lint misses. */
-function unlistedWrites(prototypes: object[], known: ReadonlySet<string>): string[] {
-  return [...asyncMethods(prototypes)]
-    .filter((name) => !known.has(name) && !reads.has(name))
-    .sort();
+/** The async methods on `objects` in neither `known` nor `reads`: writes the lint misses. */
+function unlistedWrites(objects: object[], known: ReadonlySet<string>): string[] {
+  return [...asyncMethods(objects)].filter((name) => !known.has(name) && !reads.has(name)).sort();
 }
 
-/** A record's prototype, a Relation's, and a Model's class, whose statics include writes. */
-const prototypes = [Model.prototype, Relation.prototype, Model];
+/**
+ * The objects whose async methods the lint must know: a record's prototype, a Relation's, and a
+ * Model's class, whose statics include writes.
+ */
+const checked = [Model.prototype, Relation.prototype, Model];
 
 test("every async write on a record, a Relation or a Model is one of the lint's actions", () => {
-  expect(unlistedWrites(prototypes, actions)).toEqual([]);
+  expect(unlistedWrites(checked, actions)).toEqual([]);
 });
 
 test("a write taken out of the actions is named", () => {
   const withoutTouch = new Set([...actions].filter((name) => name !== "touch"));
-  expect(unlistedWrites(prototypes, withoutTouch)).toEqual(["touch"]);
+  expect(unlistedWrites(checked, withoutTouch)).toEqual(["touch"]);
 });
 
 test("a new async write on a Relation is named until it's an action", () => {
@@ -96,6 +97,6 @@ test("a new async write on a Relation is named until it's an action", () => {
 });
 
 test("every method listed as a read is an async method on a record, a Relation or a Model", () => {
-  const methods = asyncMethods(prototypes);
+  const methods = asyncMethods(checked);
   expect([...reads].filter((name) => !methods.has(name))).toEqual([]);
 });
