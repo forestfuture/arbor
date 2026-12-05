@@ -1,0 +1,14 @@
+import { describe, expect, test } from "vite-plus/test";
+import { unexportedTypes } from "../../scripts/public-types.mjs";
+
+// scripts/public-types.mjs: the types a published signature names that no entry exports (#455).
+const fixture = (name: string) =>
+  new URL(`./fixtures/public-types/${name}/`, import.meta.url).pathname;
+
+describe("unexportedTypes", () => {
+  test("reports a parameter's type that no entry exports, with the declaration naming it", () => {
+    expect(unexportedTypes(fixture("unexported"), ["index"])).toEqual([
+      { type: "HasManyOptions", usedBy: ["hasMany"], file: "index.d.mts" },
+    ]);
+  });
+});
