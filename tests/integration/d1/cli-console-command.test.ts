@@ -204,6 +204,18 @@ describe("arbor console", () => {
       await end();
     }, 90_000);
 
+    test(".reload gives a Model exported as __proto__ that name, not the scope's prototype", async () => {
+      const { cwd, send, end } = await running();
+      writeFileSync(
+        join(cwd, "src/models/aliases.ts"),
+        'import { User } from "./user";\nexport { User as "__proto__" };\n',
+      );
+      await send(".reload");
+
+      expect(await send("`${__proto__ === User} ${typeof bind}`")).toBe("#=> 'true undefined'");
+      await end();
+    }, 90_000);
+
     test(".reload is listed in .help", async () => {
       const { send, end } = await running();
 
