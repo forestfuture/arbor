@@ -7,9 +7,9 @@
 export type DatetimeText = "iso" | "zonelessUtc";
 
 /**
- * A datetime attribute's stored cell, bound: its ISO text, which its driver sends in the form its
- * writer's `datetimeText` names. Anything that reads a bound value without an adapter
- * (`toSql()`, a driver's `boundValue`) reads the ISO text.
+ * A datetime attribute's stored cell, bound: its ISO text, which MySQL's driver sends in the form
+ * MySQL's writer's `datetimeText` names, and the other drivers as it is. `toSql()` and
+ * `boundValue` read the ISO text.
  */
 export class DatetimeCell {
   readonly iso: string;
