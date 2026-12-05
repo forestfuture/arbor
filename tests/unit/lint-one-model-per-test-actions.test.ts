@@ -1,0 +1,72 @@
+import { expect, test } from "vite-plus/test";
+import { Model, Relation } from "../../packages/arbor/src/index.ts";
+import { actions } from "../../scripts/lint/one-model-per-test.mjs";
+
+// The one-model-per-test lint knows every write on a record and a Relation (#494): each async
+// method on them is one of its actions, or one listed here as only reading.
+
+/** The async methods on a record and a Relation that only read, which the lint leaves alone. */
+const reads = new Set([
+  "average",
+  "calculate",
+  "count",
+  "exists",
+  "find",
+  "findBy",
+  "findByOrThrow",
+  "findByTokenFor",
+  "findByTokenForOrThrow",
+  "findOrInitializeBy",
+  "findSigned",
+  "findSignedOrThrow",
+  "findSoleBy",
+  "first",
+  "firstOrThrow",
+  "generateTokenFor",
+  "hasAny",
+  "hasExactlyOne",
+  "hasMoreThanOne",
+  "ids",
+  "isEmpty",
+  "last",
+  "lastOrThrow",
+  "maximum",
+  "minimum",
+  "paginate",
+  "pick",
+  "pluck",
+  "reload",
+  "reloadAssociation",
+  "signedId",
+  "size",
+  "sole",
+  "sum",
+  "take",
+  "takeOrThrow",
+  "toArray",
+]);
+
+/** The names of the async methods on `prototype` and the prototypes it inherits from. */
+function asyncMethods(prototype: object): string[] {
+  const names: string[] = [];
+  for (let at = prototype; at !== Object.prototype; at = Object.getPrototypeOf(at)) {
+    for (const [name, { value }] of Object.entries(Object.getOwnPropertyDescriptors(at))) {
+      if (typeof value === "function" && value.constructor.name === "AsyncFunction") {
+        names.push(name);
+      }
+    }
+  }
+  return names;
+}
+
+/** The async methods on `prototypes` in neither `known` nor `reads`: writes the lint misses. */
+function unlistedWrites(prototypes: object[], known: ReadonlySet<string>): string[] {
+  const names = new Set(prototypes.flatMap(asyncMethods));
+  return [...names].filter((name) => !known.has(name) && !reads.has(name)).sort();
+}
+
+const prototypes = [Model.prototype, Relation.prototype];
+
+test("every async write on a record or a Relation is one of the lint's actions", () => {
+  expect(unlistedWrites(prototypes, actions)).toEqual([]);
+});
