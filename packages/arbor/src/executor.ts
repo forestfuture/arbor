@@ -141,6 +141,9 @@ export class DatabaseExecutor implements Executor {
       together: (statements) => this.#driver.read(statements, this.#scope()),
       recover: (error) => this.#driver.recover(error),
       report: (statements, results, elapsed) => this.#reportAll(statements, results, elapsed),
+      reportFailed: (statements, error, durationMs) => {
+        for (const statement of statements) this.#report(statement, { durationMs, error });
+      },
     });
   }
 
