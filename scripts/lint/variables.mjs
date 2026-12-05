@@ -30,10 +30,11 @@ export function assignedValues(variable) {
   if (definitions.length !== 1) return [];
   const [{ node }] = definitions;
   if (node.type !== "VariableDeclarator" || node.id.type !== "Identifier") return [];
+  // The value it's declared with is one of its writes, so each value is listed once.
   const assigned = variable.references
     .filter((each) => each.isWrite())
     .map((each) => each.writeExpr);
-  return [node.init, ...assigned].filter((value) => value !== undefined && value !== null);
+  return assigned.filter((value) => value !== undefined && value !== null);
 }
 
 /**
