@@ -21,6 +21,15 @@ export function constInit(variable) {
   return node.id.type === "Identifier" || node.id.type === "ArrayPattern" ? node.init : undefined;
 }
 
+/** The value a `const` or `let` named alone was declared with: `const row = …`, `let row = …`. */
+export function declaredInit(variable) {
+  const definitions = variable?.defs ?? [];
+  if (definitions.length !== 1) return undefined;
+  const [{ node }] = definitions;
+  if (node.type !== "VariableDeclarator" || node.id.type !== "Identifier") return undefined;
+  return node.init;
+}
+
 /**
  * A function that reads what an identifier names, with `read(variable)`, in the scope it's read
  * in. Each variable is read once, so consts that name each other can't loop.
