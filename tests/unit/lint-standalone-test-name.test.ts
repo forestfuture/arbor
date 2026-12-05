@@ -12,14 +12,15 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     'test("AND binds tighter than OR", () => {});',
     // "so" further into a name joins two parts of what this test shows.
     'test("caches the read, so the next one sends nothing", () => {});',
+    // An "as" further into a name, a comparison at a name's end, or an "as" opening a name that
+    // doesn't end on its verb.
     'test("returns as many rows as there are", () => {});',
-    // A comparison at a name's end, or an "as" opening a name that doesn't end on its verb.
     'test("an ISO datetime string is refused, as a Date is", () => {});',
     'test("as a static, keeps the default scope", () => {});',
     // "them" or "their" pointing at what a describe names, or at something earlier in the name.
     'describe("Models reached only through includes", () => { test("get their association methods", () => {}); });',
     'describe("hidden attributes", () => { describe("on a base class", () => { test("leaves them out", () => {}); }); });',
-    'test("a new record is still inserted, with them", () => {});',
+    'test("a new record holding only its defaults is still inserted, with them", () => {});',
     // "it" and "its" point at a describe's subject.
     'describe("a record", () => { test("keeps its key", () => {}); });',
     // A string that isn't a test's name: an assertion's value, and a test.each() table.
