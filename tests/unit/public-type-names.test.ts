@@ -14,7 +14,7 @@ import type { ColumnType, DecimalDigits } from "@forestfuture/arbor/cli";
 import type { Database, SessionHandler } from "@forestfuture/arbor/d1";
 
 // The types public signatures name, which an app can import by name (#455).
-test("an app names the types the association, change and counter methods take", () => {
+test("an app names ModelClass and the option types a Model's methods take", () => {
   expectTypeOf<ModelClass>().toBeConstructibleWith();
   expectTypeOf<HasManyOptions>().toHaveProperty("dependent");
   expectTypeOf<BelongsToOptions>().toHaveProperty("counterCache");
