@@ -149,3 +149,39 @@ describe("a write started beside collected reads (#219)", () => {
     expect(roundTrips).toEqual(["batch of 2", "alone"]);
   });
 });
+
+describe("where reads are collected (#219)", () => {
+  test("reads on two Databases in one Promise.all make one batch each", async () => {
+    const [one, two] = [db(), db()];
+
+    const counts = await Promise.all([
+      one.model(User).count(),
+      two.model(User).count(),
+      one.model(Post).count(),
+      two.model(Post).count(),
+    ]);
+
+    expect(counts).toEqual([2, 2, 2, 2]);
+    expect(roundTrips).toEqual(["batch of 2", "batch of 2"]);
+  });
+
+  test("a Database with a Session batches its reads through the Session", async () => {
+    const database = connect(recorded, { session: "first-primary" });
+
+    const counts = await Promise.all([database.model(User).count(), database.model(Post).count()]);
+
+    expect(counts).toEqual([2, 2]);
+    expect(roundTrips).toEqual(["session batch of 2"]);
+  });
+
+  test("two withDatabase calls sharing a Database never share a batch", async () => {
+    const database = db();
+    const request = () => withDatabase(database, () => Promise.all([User.count(), Post.count()]));
+
+    expect(await Promise.all([request(), request()])).toEqual([
+      [2, 2],
+      [2, 2],
+    ]);
+    expect(roundTrips).toEqual(["batch of 2", "batch of 2"]);
+  });
+});
