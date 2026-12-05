@@ -29,8 +29,9 @@ function leadingText(node) {
 }
 
 /**
- * Whether `call` deletes rows: a call of one of `deleteMethods`, or one given a raw
- * `DELETE FROM` as its first argument (`harness.exec("DELETE FROM …")`).
+ * Whether `call` deletes rows: a call of one of `deleteMethods`, or one given a raw `DELETE …
+ * FROM` as its first argument (`harness.exec("DELETE FROM …")`, MySQL's `DELETE IGNORE FROM`
+ * and `DELETE posts, comments FROM …` too).
  */
 function isDelete(call) {
   const { callee } = call;
@@ -38,7 +39,7 @@ function isDelete(call) {
     callee.type === "MemberExpression" &&
     !callee.computed &&
     deleteMethods.has(callee.property.name);
-  return named || /^\s*DELETE\s+FROM\b/i.test(leadingText(call.arguments[0]) ?? "");
+  return named || /^\s*DELETE\b[^;]*?\bFROM\b/i.test(leadingText(call.arguments[0]) ?? "");
 }
 
 /**
