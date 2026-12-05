@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-pl
 import { InvalidModel, Model, withDatabase } from "../../../packages/arbor/src/index.ts";
 import { connect, type QueryEvent } from "../../../packages/arbor/src/adapters/d1/index.ts";
 import { Post } from "../../fixtures/models/post.ts";
+import { Profile } from "../../fixtures/models/profile.ts";
 import { User } from "../../fixtures/models/user.ts";
 import { createTestDatabase, recordingRoundTrips, type TestDatabase } from "../../support/d1.ts";
 
@@ -131,5 +132,20 @@ describe("batches that join the collected batch (#219)", () => {
     expect(page).toMatchObject({ total: 2, records: [{ title: "Hello" }] });
     expect(jane.email).toBe("jane@example.com");
     expect(roundTrips).toEqual(["batch of 3"]);
+  });
+});
+
+describe("a write started beside collected reads (#219)", () => {
+  test("goes alone, after the reads started before it", async () => {
+    const database = db();
+
+    const [users, posts, updated] = await Promise.all([
+      database.model(User).count(),
+      database.model(Post).count(),
+      database.model(Profile).where({ userId: 1 }).updateAll({ bio: "Hi" }),
+    ]);
+
+    expect([users, posts, updated]).toEqual([2, 2, 0]);
+    expect(roundTrips).toEqual(["batch of 2", "alone"]);
   });
 });
