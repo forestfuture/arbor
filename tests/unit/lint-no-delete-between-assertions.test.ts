@@ -105,9 +105,10 @@ ruleTester.run("no-delete-between-assertions", noDeleteBetweenAssertions, {
       code: `test("destroys each", async () => {
         expect(await db.model(Reply).count()).toBe(2);
         await Promise.all(replies.map((it) => it.destroy()));
+        await Promise.all(replies.map((it) => it.destroy().then(() => log(it.id))));
         expect(await db.model(Reply).count()).toBe(0);
       });`,
-      errors: [{ messageId: "deleteBetween" }],
+      errors: [{ messageId: "deleteBetween" }, { messageId: "deleteBetween" }],
     },
   ],
 });
