@@ -640,6 +640,23 @@ describe("making records", () => {
       },
     );
 
+    test.each(methods)(
+      "%s refuses a number for a string attribute, though a find reads it as its digits",
+      async (method) => {
+        await harness.exec(
+          "INSERT INTO users (id, email, role) VALUES (2, 'other@example.com', '7')",
+        );
+        events.length = 0;
+
+        await expect(
+          db()
+            .model(User)
+            [method]({ role: 7 } as never),
+        ).rejects.toThrow(new TypeError(`User: 7 isn't a string for "role"`));
+        expect(events).toEqual([]);
+      },
+    );
+
     test.each(methods)("%s refuses a comparison before sending anything", async (method) => {
       const attributes = { age: gte(18) } as never;
 
