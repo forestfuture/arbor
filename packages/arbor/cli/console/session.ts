@@ -4,6 +4,21 @@ import { inspect, types } from "node:util";
 import repl from "node:repl";
 import { PassThrough, type Readable, type Writable } from "node:stream";
 
+/**
+ * Puts each of `values` in `scope` as its own property, so a Model exported as `__proto__` is a
+ * name like any other, where assigning it would make it the scope's prototype.
+ */
+export function addToScope(scope: object, values: Readonly<Record<string, unknown>>): void {
+  for (const [name, value] of Object.entries(values)) {
+    Object.defineProperty(scope, name, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  }
+}
+
 /** A command of the console itself, typed as `.name` (and `name!` too, when `bang` is set). */
 export interface SessionCommand {
   /** What `.help` says about it. */
@@ -286,7 +301,7 @@ export function startSession({
     },
   });
   if (terminal && historyFile !== undefined) server.setupHistory(historyFile, () => {});
-  Object.assign(server.context, scope);
+  addToScope(server.context, scope);
   const bang = defineCommands(server, commands, lines, output);
   const script = onLine && {
     report: onLine,

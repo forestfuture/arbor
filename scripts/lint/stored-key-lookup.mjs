@@ -1,5 +1,6 @@
 // The repo's lint rule that the library's own lookups by a computed key say whether the key is stored, so it isn't normalized again (#354).
 import { defineRule } from "vite-plus/lint/plugins";
+import { unwrapped } from "./expressions.mjs";
 import { constInit, followingOnce } from "./variables.mjs";
 
 /** The Relation methods that take conditions, and normalize them unless they're `asStored`. */
@@ -14,16 +15,6 @@ const takesConditions = new Set([
   "deleteBy",
   "exists",
 ]);
-
-/** The kinds of node that only add a type to the expression inside them. */
-const typeOnly = new Set(["TSAsExpression", "TSSatisfiesExpression", "TSNonNullExpression"]);
-
-/** `node` without the type assertions around it: `{ … } as never` is the `{ … }`. */
-function unwrapped(node) {
-  let inner = node;
-  while (typeOnly.has(inner?.type)) inner = inner.expression;
-  return inner;
-}
 
 /**
  * The conditions `node` gives, through each `const` it names (`resolve` reads one): an

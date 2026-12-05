@@ -348,7 +348,7 @@ const isRangeOrText = (value: unknown) => value instanceof Comparison || value i
  * records to others', and a joined Model's conditions carry nothing over.
  */
 export function inheritedAttributes(conditions: readonly Condition[]): Record<string, unknown> {
-  const inherited: Record<string, unknown> = {};
+  const inherited = new Map<string, unknown>();
   for (const condition of conditions) {
     if (
       condition instanceof SafeSql ||
@@ -360,10 +360,10 @@ export function inheritedAttributes(conditions: readonly Condition[]): Record<st
       continue;
     }
     for (const [name, value] of Object.entries(condition)) {
-      if (!Array.isArray(value) && !isRangeOrText(value)) inherited[name] = value;
+      if (!Array.isArray(value) && !isRangeOrText(value)) inherited.set(name, value);
     }
   }
-  return inherited;
+  return Object.fromEntries(inherited);
 }
 
 /** `b`'s joins added to `a`'s: an association joined on both is joined once, with both's joins. */
@@ -396,11 +396,11 @@ function isSameJoins(a: readonly Join[], b: readonly Join[]): boolean {
 
 /** The union of two include trees. */
 export function mergeTrees(a: IncludeTree, b: IncludeTree): IncludeTree {
-  const merged: Record<string, IncludeTree> = { ...a };
+  const merged = new Map(Object.entries(a));
   for (const [name, nested] of Object.entries(b)) {
-    merged[name] = mergeTrees(merged[name] ?? {}, nested);
+    merged.set(name, mergeTrees(merged.get(name) ?? {}, nested));
   }
-  return merged;
+  return Object.fromEntries(merged);
 }
 
 /** Whether two sets of attribute values name the same attributes, with the same values (as typed values' inputs). */

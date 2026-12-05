@@ -61,6 +61,10 @@ Set a listener in one of two places:
 
 If both are set, the request’s listener runs first, then the base class’s.
 
+:::note
+On D1, reads you start together in one `Promise.all` go in one [batch](./d1#sending-queries-in-one-round-trip). Your listener still hears each one, with D1’s own timing for it.
+:::
+
 ### Seeing a cached answer
 
 Inside `withDatabase`, a read you’ve already sent is answered from the [request cache](./connecting#caching-identical-reads), and your listener still hears it. Its event has `cached: true`, a `durationMs` of 0, and no `meta`, since nothing reached the database.

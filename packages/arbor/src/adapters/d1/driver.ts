@@ -34,9 +34,16 @@ export class D1Driver implements Driver {
   /** The source each rejected statement went to, so one the Session has left is sent anew. */
   readonly #rejectedOn = new WeakMap<object, D1Database | D1DatabaseSession>();
 
-  /** `source` is the D1 binding itself, or one D1 Session every query goes through. */
-  constructor(source: D1Database | D1DatabaseSession) {
+  /** @internal Whether reads started together go to D1 in one `batch()` (#219). */
+  readonly collectsReads: boolean;
+
+  /**
+   * `source` is the D1 binding itself, or one D1 Session every query goes through. Reads started
+   * together go in one batch unless `batchReads` is false.
+   */
+  constructor(source: D1Database | D1DatabaseSession, batchReads = true) {
     this.#source = source;
+    this.collectsReads = batchReads;
   }
 
   /** The D1 Session its statements go through now, if it has one. */

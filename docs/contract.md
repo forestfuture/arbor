@@ -75,7 +75,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [connecting](<../site/docs/(basics)/connecting.mdx>), [query-databases](<../site/docs/(background)/query-databases.md>), [several-databases](<../site/docs/(how-to)/several-databases.mdx>), [read-your-own-writes](<../site/docs/(how-to)/read-your-own-writes.mdx>), [d1](<../site/docs/(adapters)/d1.mdx>), [postgresql](<../site/docs/(adapters)/postgresql.mdx>), [sqlite](<../site/docs/(adapters)/sqlite.mdx>), [mysql](<../site/docs/(adapters)/mysql.mdx>).
-_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapters/sqlite/`, `arbor/src/adapters/mysql/`, `arbor/src/datetime-text.ts`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/database-lookup.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`.
+_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapters/sqlite/`, `arbor/src/adapters/mysql/`, `arbor/src/datetime-text.ts`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/database-lookup.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`, `arbor/src/collected-reads.ts`.
 
 A query finds its database one of three ways (#77):
 
@@ -184,6 +184,21 @@ const models = db.models({ User, Post }); // convenience: models.User has the sa
   Batch iteration's queries (`findEach`, `findInBatches`, `inBatches`), with any preloads under them, are neither answered from it nor kept: each batch is a query of its own, so they would only fill it; reads its callback sends are cached as any others.
   A read is keyed by its SQL and the values it binds (a filtered attribute's real value); one binding a value other than text, a finite number, a boolean, null, bytes or a list of those (a BigInt, an ArrayBuffer, `NaN`, an object, from an `sql` fragment) isn't cached, since JSON would write it like another value or not at all.
   Rails' query cache, which Rails' executor turns on per request, is the precedent; `clearRequestCache()` is its `clear_query_cache`.
+- (D1) **Reads sent together (#219):** reads started in the same microtask turn on one Database, as in one `Promise.all`, go to D1 in one `batch()`: one round trip.
+  Every read the library sends joins: a Relation's query, `find`, `count`, `exists`, `pluck`, an association read, and a preload's or a page's batch, so `Promise.all([User.includes("posts").toArray(), Post.count()])` is one round trip.
+  They're collected for one microtask turn, so a read awaited on its own, or after another, goes alone with no added wait.
+  A cold Worker's first reads can reach the database a turn apart, and then go alone.
+  Reads from an explicit `db` and from Model statics reach the database a few microtask turns apart, so the two kinds in one `Promise.all` make two batches.
+  Each Database collects its own, and within it each `withDatabase` call its own, so concurrent requests sharing a Database never share a batch; a Database with a Session sends its batch through the Session.
+  Outside `withDatabase`, a binding's own Database, which every request in the Worker shares, collects them under one key, yet never mixes requests: each batch is sent by a microtask queued in the request that started it, before another request's code runs (`tests/workerd/concurrent-reads.test.ts`).
+  A write is never collected: one started while reads wait sends them first, so a read never waits for a write started after it.
+  A batch runs as one transaction, so its reads see the same data.
+  When it fails, D1 doesn't say which read failed, so each caller's reads are sent again on their own: each caller gets its own rows or its own translated error, and `onQuery` hears only the reads sent again, as if nothing had been collected.
+  When it fails because D1 rejected its Session's bookmark (#237), the Session starts again and the batch is sent again whole, once, and `onQuery` hears both attempts.
+  There's no cap beyond D1's own limits.
+  `connect(env.DB, { batchReads: false })` sends each read on its own, and `withSession` takes it too.
+  Only D1 collects reads: Postgres and MySQL send a read batch one statement after another on one client, so collecting would make reads that now run in parallel on a pool wait for each other, and SQLite has no round trip to save.
+  Rails' `load_async` runs queries started together in parallel threads, and is off by default; a Worker has no threads, and D1's batch saves the round trips instead.
 - **Errors** (`NoDatabase`, saying what to do): a Model whose base class holds no generated schema, outside `withDatabase`, which can't even compile a statement, as its schema names its adapter; a D1 binding, only available inside a Worker, queried outside one; a Postgres binding whose environment variable is unset or empty outside a Worker, with no request database (`DATABASE_URL isn't set in this process's environment; set it, or wrap the code in withDatabase(connect(…), …)`); several request databases on one adapter outside a Worker; a binding that isn't in the Worker's env (check `d1_databases`).
   A query at a module's top level fails with Workers' own error: D1 calls happen during a request.
 - **One database per query and write (#93).**
@@ -2394,7 +2409,7 @@ _Portable._
 _Guide:_ [logging](<../site/docs/(how-to)/logging.mdx>).
 _Code:_ `arbor/src/executor.ts`, `arbor/src/adapters/d1/driver.ts`, `arbor/src/filtering.ts`.
 
-- `connect(env.DB, { onQuery(event) })` is called once per statement, batches included, with `{ model, sql, params, durationMs, meta, error?, cached? }` (`model` is the statement's Model's class name).
+- `connect(env.DB, { onQuery(event) })` is called once per statement, batches included (reads sent together, #219, too), with `{ model, sql, params, durationMs, meta, error?, cached? }` (`model` is the statement's Model's class name).
   A read answered from the request cache (#218) is reported too, with `cached: true`, `durationMs: 0` and no `meta`; the console's `--verbose` prints `cached` in place of its time.
   `meta` is the database's own detail about the statement: on D1, its `meta` (`changes`, `rows_read`, `duration`, …); on Postgres, `{ command, rowCount }` (`PgMeta`); on MySQL, `{ rowCount, insertId }` (`MySQLMeta`), and a write's read-back (ADR-0026) is part of its write's event, not one of its own.
   `sql` is the SQL as sent, with the database's own placeholders.

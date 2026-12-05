@@ -8,7 +8,7 @@ import {
   withDatabase,
 } from "../../../packages/arbor/src/index.ts";
 import { d1, connect, type QueryEvent } from "../../../packages/arbor/src/adapters/d1/index.ts";
-import { createTestDatabase, type TestDatabase } from "../../support/d1.ts";
+import { createTestDatabase, recordingRoundTrips, type TestDatabase } from "../../support/d1.ts";
 import { statementKinds } from "../../support/statement-kinds.ts";
 
 // Level 1 reads the Worker's bindings from cloudflare:workers, which only exists inside a Worker;
@@ -59,6 +59,22 @@ beforeAll(async () => {
     ]);
 });
 afterAll(() => dispose());
+
+describe("reads sent together (#219)", () => {
+  test("statics on a Model's binding (level 1), outside withDatabase, go in one batch", async () => {
+    const { binding: recorded, roundTrips } = recordingRoundTrips(binding);
+    // The lookup keeps the env object it first reads, so only its binding is swapped.
+    workers.env.DB = recorded;
+    try {
+      const counts = await Promise.all([User.count(), User.withRole("admin").count()]);
+
+      expect(counts).toEqual([2, 1]);
+      expect(roundTrips).toEqual(["batch of 2"]);
+    } finally {
+      workers.env.DB = binding;
+    }
+  });
+});
 
 describe("the request cache (#218)", () => {
   test("is cleared by a write on a Model's binding (level 1) inside withDatabase", async () => {

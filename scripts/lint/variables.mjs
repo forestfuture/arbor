@@ -22,6 +22,22 @@ export function constInit(variable) {
 }
 
 /**
+ * The values a `const` or `let` named alone is given: the one it's declared with, and each one
+ * assigned to it after (`let row; row = …`).
+ */
+export function assignedValues(variable) {
+  const definitions = variable?.defs ?? [];
+  if (definitions.length !== 1) return [];
+  const [{ node }] = definitions;
+  if (node.type !== "VariableDeclarator" || node.id.type !== "Identifier") return [];
+  // The value it's declared with is one of its writes, so each value is listed once.
+  const assigned = variable.references
+    .filter((each) => each.isWrite())
+    .map((each) => each.writeExpr);
+  return assigned.filter((value) => value !== undefined && value !== null);
+}
+
+/**
  * A function that reads what an identifier names, with `read(variable)`, in the scope it's read
  * in. Each variable is read once, so consts that name each other can't loop.
  */

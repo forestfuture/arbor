@@ -139,6 +139,16 @@ describe("model declaration", () => {
     expect(() => harness.connect().model(Clashing)).toThrow(/Clashing.*"attributes"/);
   });
 
+  test("an attribute named __proto__, as a generated schema can declare one, is rejected when first used", () => {
+    class Prototyped extends Model.define({ id: "integer", ["__proto__"]: "string" }) {
+      static table = "users";
+    }
+
+    expect(() => harness.connect().model(Prototyped)).toThrow(
+      /Prototyped.*"__proto__".*record method or property/,
+    );
+  });
+
   test("column() naming an unknown attribute is rejected as soon as where is called", () => {
     class User extends Model.define({ id: "integer", createdAt: "datetime" }) {
       static table = "users";

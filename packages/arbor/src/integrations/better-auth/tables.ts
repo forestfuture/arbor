@@ -131,16 +131,19 @@ function runtimeModel(
   base: ModelClass,
 ): { model: ModelClass; attributes: Map<string, string> } {
   const attributes = new Map<string, string>([["id", "id"]]);
-  const specs: Record<string, unknown> = {
-    id: isSerial(options) ? { type: "integer" } : { type: "string", null: false, generateId: true },
-  };
+  const specs = new Map<string, unknown>([
+    [
+      "id",
+      isSerial(options) ? { type: "integer" } : { type: "string", null: false, generateId: true },
+    ],
+  ]);
   for (const [key, field] of Object.entries(table.fields)) {
     const name = fieldNameOf(key, field);
     const [attribute, spec] = attributeSpec(name, field, options);
     attributes.set(name, attribute);
-    specs[attribute] = spec;
+    specs.set(attribute, spec);
   }
-  const Defined = base.define(specs as never) as unknown as ModelClass;
+  const Defined = base.define(Object.fromEntries(specs) as never) as unknown as ModelClass;
   const named = className(modelKey);
   const renamed = table.modelName !== modelKey ? table.modelName : undefined;
   const model = class extends Defined {

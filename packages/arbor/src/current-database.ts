@@ -33,13 +33,14 @@ export async function withDatabase<R>(
   const scopes = new Map(outer?.scopes);
   // One set for the whole request: a nested call's caches are cleared by a write outside it.
   const caches = outer?.caches ?? new Set<RequestCache>();
+  const request = outer?.request ?? {};
   const opened: OpenedScope[] = [];
   try {
     openScopes(inner, scopes, opened);
     for (const { scope } of opened) caches.add(scope.cache);
     // A Database given twice, or again in a nested call, is one of the request's databases.
     const all = [...new Set([...inner, ...(outer?.databases ?? [])])];
-    return await runWithStore({ databases: all, scopes, caches }, fn);
+    return await runWithStore({ databases: all, scopes, caches, request }, fn);
   } finally {
     // The scopes end; an adapter lets their connections go once their queries finish.
     await Promise.all(

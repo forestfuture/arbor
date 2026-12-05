@@ -5,7 +5,7 @@ import {
   type QueryEvent,
 } from "../../../packages/arbor/src/adapters/d1/index.ts";
 import { User } from "../../fixtures/models/user.ts";
-import { createTestDatabase, type TestDatabase } from "../../support/d1.ts";
+import { createTestDatabase, recordingRoundTrips, type TestDatabase } from "../../support/d1.ts";
 import { statementKinds } from "../../support/statement-kinds.ts";
 
 let database: TestDatabase;
@@ -265,6 +265,41 @@ describe("withSession(request, env.DB, fn)", () => {
 
     expect(await response.json()).toEqual([0, 0]);
     expect(starts).toEqual([rejected, "first-unconstrained"]);
+  });
+
+  test("reads batched as the Session's first statement start it again once, and are each sent again (#219)", async () => {
+    const binding = recordingStarts(rejectingBookmarks(database), starts);
+    const request = getRequest({ cookie: `d1-bookmark=${rejected}` });
+
+    const response = await withSession(request, binding, async () =>
+      Response.json(await Promise.all([User.count(), User.where({ id: 1 }).count()])),
+    );
+
+    expect(await response.json()).toEqual([0, 0]);
+    expect(starts).toEqual([rejected, "first-unconstrained"]);
+  });
+
+  test("reads batched on a bookmark D1 rejects are sent again as one batch, in two round trips (#219)", async () => {
+    const { binding, roundTrips } = recordingRoundTrips(rejectingBookmarks(database));
+    const request = getRequest({ cookie: `d1-bookmark=${rejected}` });
+
+    await withSession(request, binding, async () =>
+      Response.json(await Promise.all([User.count(), User.where({ id: 1 }).count()])),
+    );
+
+    expect(roundTrips).toEqual(["session batch of 2", "session batch of 2"]);
+  });
+
+  test("onQuery hears a rejected batch's reads, then their retry (#219)", async () => {
+    const events: QueryEvent[] = [];
+    const request = getRequest({ cookie: `d1-bookmark=${rejected}` });
+    const onQuery = (event: QueryEvent) => events.push(event);
+
+    await withSession(request, rejectingBookmarks(database), { onQuery }, async () =>
+      Response.json(await Promise.all([User.count(), User.where({ id: 1 }).count()])),
+    );
+
+    expect(events.map((event) => event.error === undefined)).toEqual([false, false, true, true]);
   });
 
   test("a rejection after the Session's first statement reaches fn, with no new Session", async () => {

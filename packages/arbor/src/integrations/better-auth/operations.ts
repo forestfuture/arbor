@@ -29,11 +29,12 @@ interface Updatable {
 
 /** A record's values, as Better Auth reads them. */
 function rowOf(record: Model, table: ServedTable): Row {
-  const row: Row = {};
-  for (const [attribute, value] of Object.entries(record.attributes())) {
-    row[table.fieldOf(attribute)] = value;
-  }
-  return row;
+  return Object.fromEntries(
+    Object.entries(record.attributes()).map(([attribute, value]) => [
+      table.fieldOf(attribute),
+      value,
+    ]),
+  );
 }
 
 /** What the operations take from Better Auth's factory, for its names. */

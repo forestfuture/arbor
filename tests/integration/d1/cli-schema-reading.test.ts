@@ -54,6 +54,13 @@ describe("a migrated D1's tables, read as table schemas", () => {
     });
   });
 
+  test("a column named __proto__ is an attribute of that name, not dropped", async () => {
+    const read = await attributes(`CREATE TABLE things (id INTEGER PRIMARY KEY, "__proto__" TEXT)`);
+
+    expect(Object.keys(read)).toEqual(["id", "__proto__"]);
+    expect(read["__proto__"]).toMatchObject({ type: "string" });
+  });
+
   test("a TEXT column checked with json_valid is json, as D1 stores JSON in TEXT", async () => {
     expect(
       await attributes(`CREATE TABLE things (

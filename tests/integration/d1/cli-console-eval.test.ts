@@ -78,6 +78,18 @@ describe("arbor console -e", () => {
     expect(run.stderr).toMatch(/RecordNotFound/);
   }, 90_000);
 
+  test("gives a Model exported as __proto__ that name, not the scope's prototype", async () => {
+    const cwd = await shop(scratch);
+    writeFileSync(
+      join(cwd, "src/models/aliases.ts"),
+      'import { User } from "./user";\nexport { User as "__proto__" };\n',
+    );
+
+    const run = await evaluating("`${__proto__ === User} ${typeof bind}`", { cwd });
+
+    expect(run.stdout).toBe("true undefined\n");
+  }, 90_000);
+
   test("its writes persist, since it is the same database the console opens", async () => {
     const first = await evaluating(
       'await User.create({ id: 2, name: "Bob", email: "b@example.com" })',

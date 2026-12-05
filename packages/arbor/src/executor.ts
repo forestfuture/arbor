@@ -2,6 +2,7 @@
 import { shownValue } from "./filtering.ts";
 import { type Compiled, type CompiledSql, isCompiledSql } from "./compiler.ts";
 import type { Adapter } from "./adapter.ts";
+import { ReadCollector } from "./collected-reads.ts";
 import { translateConstraintError } from "./constraints.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import type { Driver, StatementResult } from "./driver.ts";
@@ -122,12 +123,28 @@ export class DatabaseExecutor implements Executor {
   /** The database's own writer, once found: its adapter's, or the one its driver finds (#698). */
   #writer: SqlWriter | undefined;
   #findingWriter: Promise<SqlWriter> | undefined;
+  /** The reads started together, collected to be sent at once, where its driver collects them (#219). */
+  readonly #collected: ReadCollector | undefined;
 
   constructor(adapter: Adapter, driver: Driver, onQuery?: QueryListener, cache: CacheOptions = {}) {
     this.adapter = adapter;
     this.#driver = driver;
     this.#onQuery = onQuery;
     this.#cachesRequests = cache.request !== false;
+    this.#collected = driver.collectsReads === true ? this.#collector() : undefined;
+  }
+
+  /** Collects reads, sending one caller's as they'd go uncollected, and several callers' at once. */
+  #collector(): ReadCollector {
+    return new ReadCollector({
+      alone: (statements) => this.#readNow(statements),
+      together: (statements) => this.#driver.read(statements, this.#scope()),
+      recover: (error) => this.#driver.recover(error),
+      report: (statements, results, elapsed) => this.#reportAll(statements, results, elapsed),
+      reportFailed: (statements, error, durationMs) => {
+        for (const statement of statements) this.#report(statement, { durationMs, error });
+      },
+    });
   }
 
   /** The database's writer once it's known, and until then its adapter's. */
@@ -211,7 +228,10 @@ export class DatabaseExecutor implements Executor {
     const cache = this.#cache();
     const cached = cache?.get(query);
     if (cached === undefined) {
-      const answer = this.#one(query);
+      const answer =
+        this.#collected === undefined
+          ? this.#one(query)
+          : this.#collected.add([query]).then(([result]) => result!);
       cache?.set(query, answer);
       return answer;
     }
@@ -252,8 +272,16 @@ export class DatabaseExecutor implements Executor {
     return answers.map((answer) => answer ?? results[next++]!);
   }
 
-  /** Sends reads together, unless there are none. */
+  /** Sends reads together, unless there are none, with any other reads started with them (#219). */
   #readTogether(statements: readonly CompiledSql[]): Promise<StatementResult[]> {
+    if (this.#collected === undefined || statements.length === 0) return this.#readNow(statements);
+    return this.#collected.add(statements);
+  }
+
+  /** Sends reads now: one on its own, several together. */
+  #readNow(statements: readonly CompiledSql[]): Promise<StatementResult[]> {
+    const [only] = statements;
+    if (statements.length === 1 && only !== undefined) return this.#one(only).then((r) => [r]);
     return this.#together(statements, () => this.#driver.read(statements, this.#scope()));
   }
 
@@ -321,12 +349,20 @@ export class DatabaseExecutor implements Executor {
         statements.map(({ model }) => model),
       );
     }
-    const elapsed = performance.now() - started;
+    this.#reportAll(statements, results, performance.now() - started);
+    return results;
+  }
+
+  /** Reports statements sent together, each with its result's timing, or the round trip's. */
+  #reportAll(
+    statements: readonly CompiledSql[],
+    results: StatementResult[],
+    elapsed: number,
+  ): void {
     statements.forEach((statement, index) => {
       const { durationMs = elapsed, meta } = results[index]!;
       this.#report(statement, { durationMs, meta });
     });
-    return results;
   }
 
   /**
@@ -352,6 +388,8 @@ export class DatabaseExecutor implements Executor {
    * or not: a read sent meanwhile may have read the rows before it, so its answer isn't kept.
    */
   async #writing<T>(send: () => Promise<T>): Promise<T> {
+    // A read started before the write goes first, never waiting for it (#219).
+    this.#collected?.flush();
     clearRequestCaches();
     try {
       return await send();

@@ -257,12 +257,13 @@ export function associationsOf(model: ModelClass): ReadonlyMap<string, Associati
   let found = definitions.get(model);
   if (found === undefined) {
     const probe = probeOf(model) as unknown as Record<string, unknown>;
-    const declared: Record<string, AssociationDeclaration> = {};
+    const declared = new Map<string, AssociationDeclaration>();
     for (const name of Object.keys(probe)) {
       const field = declarationIn(probe[name]);
-      if (field !== undefined) declared[name] = field;
+      if (field !== undefined) declared.set(name, field);
     }
-    found = new Map(Object.entries(withForeignKeys(declared, tableOwnerModelName(model))));
+    const withKeys = withForeignKeys(Object.fromEntries(declared), tableOwnerModelName(model));
+    found = new Map(Object.entries(withKeys));
     definitions.set(model, found);
   }
   return found;

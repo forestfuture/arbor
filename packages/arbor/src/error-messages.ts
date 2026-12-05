@@ -107,13 +107,16 @@ function ownValue<T>(
 
 /** One class's `errorMessages` calls as one: a later call's message wins, type by type. */
 function mergedCalls(calls: readonly ErrorMessages[]): ErrorMessages {
-  const attributes: Record<string, Record<string, ErrorMessage>> = {};
+  const attributes = new Map<string, Record<string, ErrorMessage>>();
   for (const call of calls) {
     for (const [name, types] of Object.entries(call.attributes ?? {})) {
-      attributes[name] = { ...attributes[name], ...types };
+      attributes.set(name, { ...attributes.get(name), ...types });
     }
   }
-  return Object.assign({}, ...calls, { attributes }) as ErrorMessages;
+  return Object.fromEntries([
+    ...calls.flatMap((call) => Object.entries(call)),
+    ["attributes", Object.fromEntries(attributes)],
+  ]) as ErrorMessages;
 }
 
 /** A Model's messages, each class's calls as one, nearest class first, then the built-in ones; and its attribute names. */

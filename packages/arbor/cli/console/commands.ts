@@ -1,6 +1,6 @@
 // The console's own commands (`reload`, `verbose`), and the listener that shows statements (#104).
 import type { ConsoleProject } from "./project.ts";
-import type { SessionCommand } from "./session.ts";
+import { addToScope, type SessionCommand } from "./session.ts";
 import { statementLine, type StatementEvent } from "./verbose.ts";
 
 export interface CommandsOptions {
@@ -46,7 +46,7 @@ export function consoleCommands(
           const again = await project.reload();
           if (typeof again === "string") return again;
           for (const name of before) delete scope[name];
-          Object.assign(scope, again);
+          addToScope(scope, again);
           return `Reloaded: ${Object.keys(again).join(", ")}`;
         },
       },

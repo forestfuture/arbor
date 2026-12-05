@@ -41,9 +41,29 @@ With read replication, wrap each request in [`withSession`](./read-your-own-writ
 
 ## Sending queries in one round trip
 
-D1 sends a batch of queries in one round trip. A [preload](./preloading) sends its whole tree on one database that way, with the records’ own query, so `includes({ articles: "comments" })` is three queries in one round trip. A [page](./ordering-and-pagination#paginating) sends its `COUNT` and its records together, with their preloads.
+D1 sends a batch of queries in one round trip. A [preload](./preloading) sends its whole tree on one database that way, with the records’ own query, so `includes({ articles: "comments" })` is three queries in one round trip. A [page](./ordering-and-pagination#paginating) sends its `COUNT` and its records together, with their preloads. A preload’s nested query that would bind more than 100 values waits for the records above it, and takes one more round trip.
 
-A batch runs as one transaction, so every query in it reads the same data. A preload’s nested query that would bind more than 100 values waits for the records above it, and takes one more round trip.
+Reads you start together go in one batch too. These three queries take one round trip:
+
+```ts
+const [author, articles, unread] = await Promise.all([
+  User.find(id),
+  Article.where({ authorId: id }).order({ createdAt: "desc" }).limit(10).toArray(),
+  Notification.where({ userId: id, readAt: null }).count(),
+]);
+```
+
+Each read still gets its own records, or its own error. When one read in the batch fails, the others still succeed. A read you start on its own goes straight to D1, with no wait. A write is never batched with reads.
+
+To send each read on its own, turn batching off:
+
+```ts
+import { connect } from "@forestfuture/arbor/d1";
+
+const db = connect(env.DB, { batchReads: false });
+```
+
+A batch runs as one transaction, so every query in it reads the same data.
 
 D1 also differs in these ways.
 
