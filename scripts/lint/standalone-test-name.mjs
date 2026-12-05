@@ -5,7 +5,7 @@ import { chainRoot, testName } from "./test-calls.mjs";
 /**
  * Words that make a name lean on the test before it: "redirects HEAD too", and a name that opens
  * with "…", "...", "and" or "so", going on from that test's name, or reads "as null is", comparing
- * with it.
+ * with it. A pattern with a `word` group names only that part of the name in the message.
  */
 const leaningWords = [
   /\btoo\b/i,
@@ -13,7 +13,7 @@ const leaningWords = [
   /\bas well\b(?! as\b)/i,
   /\bso do(es)?\b/i,
   /^so\b/i,
-  /^as\b.*\b(is|does)$/i,
+  /^(?<word>as)\b.*\b(is|does)$/i,
   /^(…|\.\.\.)/,
   /^[Aa]nd\s/,
 ];
@@ -51,8 +51,8 @@ function strayPronoun(node, name) {
 
 /** The word in a name that leans on another test, or undefined when it stands alone. */
 function leaningWord(node, name) {
-  const word = leaningWords.find((w) => w.test(name));
-  return word ? name.match(word)[0] : strayPronoun(node, name);
+  const match = leaningWords.map((w) => name.match(w)).find(Boolean);
+  return match ? (match.groups?.word ?? match[0]) : strayPronoun(node, name);
 }
 
 export default defineRule({
