@@ -70,3 +70,25 @@ const prototypes = [Model.prototype, Relation.prototype];
 test("every async write on a record or a Relation is one of the lint's actions", () => {
   expect(unlistedWrites(prototypes, actions)).toEqual([]);
 });
+
+test("a write taken out of the actions is named", () => {
+  const withoutTouch = new Set([...actions].filter((name) => name !== "touch"));
+  expect(unlistedWrites(prototypes, withoutTouch)).toEqual(["touch"]);
+});
+
+test("a new async write on a Relation is named until it's an action", () => {
+  class ArchivingRelation extends Relation<Model> {
+    async archiveAll(): Promise<number> {
+      return await this.deleteAll();
+    }
+  }
+  expect(unlistedWrites([ArchivingRelation.prototype], actions)).toEqual(["archiveAll"]);
+  expect(
+    unlistedWrites([ArchivingRelation.prototype], new Set([...actions, "archiveAll"])),
+  ).toEqual([]);
+});
+
+test("every method listed as a read is an async method on a record or a Relation", () => {
+  const methods = new Set(prototypes.flatMap(asyncMethods));
+  expect([...reads].filter((name) => !methods.has(name))).toEqual([]);
+});
