@@ -311,6 +311,9 @@ export default defineConfig({
           "arbor/module-header": "error",
           // The library's own lookups by a record's key keep it as stored (#354).
           "arbor/stored-key-lookup": "error",
+          // Keys copied into an object literal go through Object.fromEntries or a Map, where a
+          // `__proto__` key stays a key (#122, #433, #473).
+          "arbor/no-computed-key-into-object": "error",
           "regexp/no-super-linear-move": "error",
           "regexp/no-super-linear-backtracking": "error",
           "max-lines": ["error", { max: 500, skipBlankLines: true, skipComments: true }],
