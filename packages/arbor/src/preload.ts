@@ -413,14 +413,14 @@ function splitRepeated(
   { model, tree, written }: Start,
   path: ReadonlySet<ResolvedAssociation>,
 ): { now: IncludeTree; afterwards: IncludeTree } {
-  const now: Record<string, IncludeTree> = {};
-  const afterwards: Record<string, IncludeTree> = {};
+  const now: [string, IncludeTree][] = [];
+  const afterwards: [string, IncludeTree][] = [];
   for (const [name, nested] of Object.entries(tree)) {
     const { branches } = resolveAssociation(model, name);
     const repeated = written[name] === undefined && branches.some((each) => path.has(each));
-    (repeated ? afterwards : now)[name] = nested;
+    (repeated ? afterwards : now).push([name, nested]);
   }
-  return { now, afterwards };
+  return { now: Object.fromEntries(now), afterwards: Object.fromEntries(afterwards) };
 }
 
 /**

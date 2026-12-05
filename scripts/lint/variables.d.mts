@@ -1,6 +1,6 @@
 // The variables helpers' types, for the rules that import them.
 export function constInit(variable: unknown): unknown;
-export function declaredInit(variable: unknown): unknown;
+export function assignedValues(variable: unknown): unknown[];
 export function followingOnce<T>(
   context: unknown,
   read: (variable: unknown) => T,
