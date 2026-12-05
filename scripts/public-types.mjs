@@ -17,6 +17,9 @@ const signatures = new Set([
   Kind.SetAccessor,
   Kind.CallSignature,
   Kind.ConstructSignature,
+  Kind.FunctionType,
+  Kind.ConstructorType,
+  Kind.IndexSignature,
   Kind.VariableDeclaration,
   Kind.HeritageClause,
 ]);

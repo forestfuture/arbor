@@ -142,6 +142,7 @@ type TokenNames<A> = {
 /**
  * What the secure tokens among the specs `A` add to a record: `regenerateAuthToken()`, resolving
  * to `false` when the record is invalid or a callback aborts, and its `OrThrow`.
+ * @unnamed
  */
 export type SecureTokenMethods<A> = {
   [K in TokenNames<A> as `regenerate${Capitalize<K>}`]: () => Promise<boolean>;

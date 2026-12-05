@@ -42,6 +42,7 @@ type ScopeStems<A> = {
 /**
  * What the enums of the specs `A` add to a record: a predicate for each name, and a setter that
  * assigns it and saves, with its `OrThrow`.
+ * @unnamed
  */
 export type EnumMethods<A> = { [P in `is${RecordStems<A>}`]: () => boolean } & {
   [P in `saveAs${RecordStems<A>}`]: () => Promise<boolean>;
