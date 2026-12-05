@@ -87,8 +87,8 @@ export abstract class SqlWriter {
   /**
    * How a datetime is sent (#697, #786): as ISO text (`iso`), or as zoneless UTC text
    * (`zonelessUtc`, `2026-01-02 03:04:05.123`), for a database that refuses a zone in a datetime.
-   * The compiler takes the adapter's writer's for a bulk write's rows, SQLite's and MySQL's
-   * writers their own for a list's cells, and MySQL's driver MySQL's writer's for its values.
+   * The compiler takes the adapter's writer's for a bulk write's rows, and SQLite's and MySQL's
+   * writers take their own for a list's cells. MySQL's driver binds a datetime in MySQL's writer's.
    */
   readonly datetimeText: DatetimeText = "iso";
 
