@@ -72,3 +72,44 @@ function recordingProxy<T extends TestDatabase | TestSession>(
     },
   });
 }
+
+/**
+ * `binding`, recording each round trip it and its sessions make, in order: `"batch of 3"` for a
+ * `batch()` of three statements, `"alone"` for a statement sent by itself (`all`, `run`, `first`
+ * or `raw`).
+ */
+export function recordingRoundTrips(binding: TestDatabase): {
+  binding: TestDatabase;
+  roundTrips: string[];
+} {
+  const roundTrips: string[] = [];
+  return { binding: roundTripProxy(binding, roundTrips), roundTrips };
+}
+
+const lone = new Set(["all", "run", "first", "raw"]);
+
+/** `target` (a binding, a Session or a prepared statement) with its round trips recorded. */
+function roundTripProxy<T extends object>(target: T, roundTrips: string[]): T {
+  return new Proxy(target, {
+    get(object, key) {
+      const value: unknown = Reflect.get(object, key);
+      if (typeof value !== "function") return value;
+      if (key === "batch") {
+        return (statements: unknown[]) => {
+          roundTrips.push(`batch of ${statements.length}`);
+          return value.call(object, statements);
+        };
+      }
+      if (typeof key === "string" && lone.has(key)) {
+        return (...args: unknown[]) => {
+          roundTrips.push("alone");
+          return value.apply(object, args);
+        };
+      }
+      if (key === "prepare" || key === "bind" || key === "withSession") {
+        return (...args: unknown[]) => roundTripProxy(value.apply(object, args), roundTrips);
+      }
+      return value.bind(object);
+    },
+  });
+}
