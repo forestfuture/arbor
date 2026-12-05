@@ -38,7 +38,10 @@ export interface NumericalityOptions {
  */
 type ValueList = readonly unknown[] | { in: readonly unknown[] };
 
-/** The Model's attribute names for record type `R` (any string where `R` isn't known). */
+/**
+ * The Model's attribute names for record type `R` (any string where `R` isn't known).
+ * @unnamed
+ */
 type AttributeName<R> = [R] extends [never] ? string : keyof AttributesOf<R> & string;
 
 export interface UniquenessOptions<R = never> {
