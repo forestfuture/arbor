@@ -910,7 +910,7 @@ _Code:_ `arbor/src/ancestors.ts`, `arbor/src/declarations.ts`, `arbor/src/model.
   Single-table inheritance is out of scope.
 - Share behavior between all Models on the app's base class, `ApplicationRecord` (see "Shared behavior" under The generated schema), as Rails does.
   Behavior only some Models share can go on a class between them and it, marked `static abstract = true`, or in a function called from their `static {}` (e.g. `audited(this)`).
-  A `.with({...})` helper for adding attributes to a subclass of a shared base is deferred (#14).
+  A Model that declares its attributes by hand builds on a shared base with `define` called on it (`ApplicationRecord.define({...})`), so it gets the base's behavior too (#14).
 - `attributes()` returns a plain object of loaded camelCase attributes with JavaScript values.
   `toJSON()` returns the same object, but with a `Date` as an ISO string, so `Response.json(user)` works.
   It leaves out the Model's **hidden attributes** (#101): `static hiddenAttributes: readonly string[]`, exact camelCase names, empty on `Model`, inherited, and replaced (not merged) by a Model's or the app's base class's own list (`[...ApplicationRecord.hiddenAttributes, "apiKey"]`).
