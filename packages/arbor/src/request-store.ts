@@ -26,6 +26,11 @@ export interface RequestStore {
    * makes and nested calls add theirs to, so a write anywhere in it clears a nested call's too.
    */
   caches: Set<RequestCache>;
+  /**
+   * The request itself: one object the outermost call makes and nested calls share, so reads
+   * started together in it are collected apart from any other request's (#219).
+   */
+  readonly request: object;
   /** Whether reads sent now skip the request caches: a batch's (#218), which is never sent twice. */
   uncached?: boolean;
 }
