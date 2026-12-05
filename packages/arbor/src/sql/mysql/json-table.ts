@@ -7,9 +7,9 @@ import type { ValueList } from "../tree.ts";
 
 /**
  * The column each stored type is read into. Text is read as JSON, and unquoted (`cellValue`), so
- * it compares in the collation of the column it meets, as a literal would. Decimals and reals
- * travel as JSON strings, so none loses a digit: MySQL's JSON parser rounds a double before 9.5
- * (#775), where its conversion from text doesn't. Bytes travel as hex text, read with `UNHEX()`;
+ * it compares in the collation of the column it meets, as a literal would. Decimals travel as
+ * JSON strings, and reals as the writer's `realsInJson` says, so none loses a digit: MySQL's JSON
+ * parser rounds a double before 9.5 (#775), where its conversion from text doesn't. Bytes travel as hex text, read with `UNHEX()`;
  * datetimes as zoneless UTC text; JSON as its text, which a JSON column parses and a text column
  * keeps as written.
  */
