@@ -29,6 +29,18 @@ function isDelete(call) {
 }
 
 /**
+ * Whether `node` is part of an assertion, inside `test`: given to `expect`
+ * (`await expect(record.destroy()).rejects…`) or to its matcher. That assertion checks the
+ * delete itself.
+ */
+function isAsserted(node, test) {
+  for (let at = node.parent; at && at !== test; at = at.parent) {
+    if (at.type === "CallExpression" && chainRoot(at.callee) === "expect") return true;
+  }
+  return false;
+}
+
+/**
  * The statement `node` is in. A report starts on its first line, so an opt-out on the line
  * before it applies even when the formatter breaks the call over several lines.
  */
@@ -65,7 +77,7 @@ export default defineRule({
           }
           test.deletes = [];
           test.asserted = true;
-        } else if (test.asserted && isDelete(node)) {
+        } else if (test.asserted && isDelete(node) && !isAsserted(node, test.node)) {
           test.deletes.push(node);
         }
       },
