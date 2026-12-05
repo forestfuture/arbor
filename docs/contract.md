@@ -192,6 +192,7 @@ const models = db.models({ User, Post }); // convenience: models.User has the sa
   A write is never collected: one started while reads wait sends them first, so a read never waits for a write started after it.
   A batch runs as one transaction, so its reads see the same data.
   When it fails, D1 doesn't say which read failed, so each caller's reads are sent again on their own: each caller gets its own rows or its own translated error, and `onQuery` hears only the reads sent again, as if nothing had been collected.
+  When it fails because D1 rejected its Session's bookmark (#237), the Session starts again and the batch is sent again whole, once, and `onQuery` hears both attempts.
   There's no cap beyond D1's own limits.
   `connect(env.DB, { batchReads: false })` sends each read on its own, and `withSession` takes it too.
   Only D1 collects reads: Postgres and MySQL send a read batch one statement after another on one client, so collecting would make reads that now run in parallel on a pool wait for each other, and SQLite has no round trip to save.
