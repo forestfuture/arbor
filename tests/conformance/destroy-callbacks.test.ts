@@ -63,10 +63,20 @@ describe("destroy callbacks", () => {
     await expect(user.destroyOrThrow()).rejects.toThrow(RecordNotDestroyed);
     expect(user.isDestroyed()).toBe(false);
     expect(await users().count()).toBe(1);
+  });
 
-    delete hooks.beforeDestroy;
+  test("a refused record's abort reason is cleared when it's next destroyed", async () => {
+    hooks.beforeDestroy = () => {
+      throw abort("Account has open invoices");
+    };
+    const user = await users().create({ email: "a@example.com" });
     await user.destroy();
-    expect(user.abortReason).toBeUndefined(); // cleared at the start of each destroy
+    delete hooks.beforeDestroy;
+
+    await user.destroy();
+
+    expect(user.abortReason).toBeUndefined();
+    expect(user.isDestroyed()).toBe(true);
   });
 
   test("an error from afterDestroy propagates; the row stays deleted and the record destroyed", async () => {
