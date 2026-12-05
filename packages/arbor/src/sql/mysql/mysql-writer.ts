@@ -1,5 +1,6 @@
 // MySQL's SQL (#697): backticks, rows and lists read from JSON with JSON_TABLE, ON DUPLICATE KEY UPDATE, rows read back where there's no RETURNING (RETURNING for an insert where `isReturning` says MariaDB has it, #698), a limited or joined target as a derived table, and the stale guard left to the driver.
 import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
+import type { DatetimeText } from "../../datetime-text.ts";
 import type { RealsInJson } from "../../reals-in-json.ts";
 import type { AttributeType } from "../../metadata.ts";
 import type {
@@ -19,7 +20,7 @@ import type {
   StoredColumn,
   UpsertSet,
 } from "../tree.ts";
-import { cellValue, jsonColumn, listCells, listColumn, mysqlDatetimeText } from "./json-table.ts";
+import { cellValue, jsonColumn, listCells, listColumn } from "./json-table.ts";
 import { incomingRow, writeMysqlInsert } from "./mysql-insert.ts";
 import { insertReadBack, updateReadBack } from "./read-back.ts";
 
@@ -53,8 +54,8 @@ export class MysqlWriter extends SqlWriter {
    */
   override readonly realsInJson: RealsInJson = "text";
 
-  /** How MySQL's `DATETIME` takes a time, which its adapter and driver send it in. */
-  static readonly datetimeText = mysqlDatetimeText;
+  /** A time travels as UTC text with no zone, which MySQL's `DATETIME` takes, where it refuses one. */
+  override readonly datetimeText: DatetimeText = "zonelessUtc";
 
   /** Whether the statement being written changes rows: an update or a delete. */
   #isWriting = false;
