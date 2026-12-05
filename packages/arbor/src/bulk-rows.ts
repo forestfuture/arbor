@@ -27,24 +27,46 @@ interface JsonRow {
   shown: string;
 }
 
-/** How a database takes a bulk write's rows: its cap on one value's bytes, and its datetimes' text (#697). */
+/**
+ * How a database is sent a real in a JSON value (#775): as a JSON `number`, or as its `text`, for
+ * a database whose JSON parser can round a double its conversion from text keeps exact.
+ * @unnamed
+ */
+export type RealsInJson = "number" | "text";
+
+/** A real attribute's stored `cell` as a JSON value carries it in `form`. */
+export function realInJson(cell: unknown, form: RealsInJson): unknown {
+  return form === "text" && typeof cell === "number" ? String(cell) : cell;
+}
+
+/**
+ * How a database takes a bulk write's rows: its cap on one value's bytes, its datetimes' text
+ * (#697), and its reals' form (#775).
+ */
 export interface RowsForm {
   maxBytes?: number | undefined;
   datetimeText?: DatetimeText | undefined;
+  realsInJson?: RealsInJson | undefined;
+}
+
+/** How a row's cells are written as JSON: each datetime's text, and each real's form. */
+interface CellForm {
+  datetimeText: DatetimeText;
+  realsInJson: RealsInJson;
 }
 
 /**
  * `rows` of `names`' values, assigned, in groups whose JSON value is at most `maxBytes` long in
- * UTF-8 (all in one when it's undefined), each datetime in the form its database takes;
+ * UTF-8 (all in one when it's undefined), each datetime and real in the form its database takes;
  * listeners see a filtered attribute as "[FILTERED]".
  */
 export function rowGroups(
   model: ModelClass,
   names: readonly string[],
   rows: readonly (readonly unknown[])[],
-  { maxBytes, datetimeText: form = "iso" }: RowsForm = {},
+  { maxBytes, datetimeText = "iso", realsInJson = "number" }: RowsForm = {},
 ): RowGroup[] {
-  const jsonRows = rows.map(jsonRowOf(model, names, form));
+  const jsonRows = rows.map(jsonRowOf(model, names, { datetimeText, realsInJson }));
   if (maxBytes === undefined) {
     return [{ kind: "json", value: jsonValue(jsonRows), count: jsonRows.length }];
   }
@@ -72,16 +94,20 @@ export function rowGroups(
   return groups;
 }
 
-/** `attribute`'s cell as a JSON row holds it: bytes as hex (#20), a datetime in `form` (#697). */
-function jsonCell(attribute: Attribute, cell: unknown, form: DatetimeText): unknown {
+/**
+ * `attribute`'s cell as a JSON row holds it: bytes as hex (#20), a datetime in its form (#697),
+ * and a real in its (#775).
+ */
+function jsonCell(attribute: Attribute, cell: unknown, form: CellForm): unknown {
   if (attribute.storedType === "datetime" && typeof cell === "string") {
-    return datetimeText(cell, form);
+    return datetimeText(cell, form.datetimeText);
   }
+  if (attribute.storedType === "real") return realInJson(cell, form.realsInJson);
   return bytesAsHex(cell);
 }
 
 /** A function that writes a row of `names`' values as JSON, and as listeners see it. */
-function jsonRowOf(model: ModelClass, names: readonly string[], form: DatetimeText) {
+function jsonRowOf(model: ModelClass, names: readonly string[], form: CellForm) {
   const attributes = names.map((name) => attributeFor(model, name));
   const filtered = names.map((name) => isFiltered(model, name));
   const hiding = filtered.includes(true);

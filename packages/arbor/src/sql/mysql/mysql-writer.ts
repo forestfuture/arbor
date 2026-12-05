@@ -18,7 +18,14 @@ import type {
   StoredColumn,
   UpsertSet,
 } from "../tree.ts";
-import { cellValue, jsonColumn, listCells, listColumn, mysqlDatetimeText } from "./json-table.ts";
+import {
+  cellValue,
+  jsonColumn,
+  listCells,
+  listColumn,
+  mysqlDatetimeText,
+  mysqlRealsInJson,
+} from "./json-table.ts";
 import { incomingRow, writeMysqlInsert } from "./mysql-insert.ts";
 import { insertReadBack, updateReadBack } from "./read-back.ts";
 
@@ -48,6 +55,9 @@ export class MysqlWriter extends SqlWriter {
 
   /** How MySQL's `DATETIME` takes a time, which its adapter and driver send it in. */
   static readonly datetimeText = mysqlDatetimeText;
+
+  /** How a JSON value its JSON_TABLE reads carries a real: as its text (#775). */
+  static readonly realsInJson = mysqlRealsInJson;
 
   /** Whether the statement being written changes rows: an update or a delete. */
   #isWriting = false;
