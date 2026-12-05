@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { InvalidModel, Model, withDatabase } from "../../../packages/arbor/src/index.ts";
-import { connect, type QueryEvent } from "../../../packages/arbor/src/adapters/d1/index.ts";
+import {
+  connect,
+  withSession,
+  type QueryEvent,
+} from "../../../packages/arbor/src/adapters/d1/index.ts";
 import { Post } from "../../fixtures/models/post.ts";
 import { Profile } from "../../fixtures/models/profile.ts";
 import { User } from "../../fixtures/models/user.ts";
@@ -183,5 +187,27 @@ describe("where reads are collected (#219)", () => {
       [2, 2],
     ]);
     expect(roundTrips).toEqual(["batch of 2", "batch of 2"]);
+  });
+});
+
+describe("batchReads: false (#219)", () => {
+  test("sends reads started together one by one", async () => {
+    const database = connect(recorded, { batchReads: false });
+
+    const counts = await Promise.all([database.model(User).count(), database.model(Post).count()]);
+
+    expect(counts).toEqual([2, 2]);
+    expect(roundTrips).toEqual(["alone", "alone"]);
+  });
+
+  test("withSession given batchReads: false sends a Session's reads one by one", async () => {
+    const request = new Request("https://example.com/");
+
+    await withSession(request, recorded, { batchReads: false }, async () => {
+      await Promise.all([User.count(), Post.count()]);
+      return new Response();
+    });
+
+    expect(roundTrips).toEqual(["session alone", "session alone"]);
   });
 });

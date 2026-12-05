@@ -26,6 +26,11 @@ export interface ConnectOptions {
    */
   cache?: CacheOptions;
   /**
+   * Reads started together, as in one `Promise.all`, go to D1 in one `batch()`: one round trip.
+   * Each still gets its own rows, or its own error. `batchReads: false` sends each on its own.
+   */
+  batchReads?: boolean;
+  /**
    * Sends every query through one D1 Session, so the request reads its own writes even when
    * reads are served by replicas: `"first-primary"`, `"first-unconstrained"`, or a bookmark
    * from an earlier request's `db.bookmark()`.
@@ -43,8 +48,9 @@ export class Database extends AnyDatabase {
   readonly #driver: D1Driver;
 
   constructor(binding: D1Database, options: ConnectOptions = {}) {
-    const { session, onQuery, cache } = options;
-    const driver = new D1Driver(session === undefined ? binding : binding.withSession(session));
+    const { session, onQuery, cache, batchReads } = options;
+    const source = session === undefined ? binding : binding.withSession(session);
+    const driver = new D1Driver(source, batchReads !== false);
     super(new DatabaseExecutor(d1Adapter, driver, onQuery, cache));
     this.#binding = binding;
     this.#driver = driver;
