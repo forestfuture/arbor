@@ -1,4 +1,4 @@
-// Filtered attributes: values hidden from `onQuery` listeners and error messages (#83); and a bound value as a database takes it, a datetime in its adapter's form (#697).
+// Filtered attributes: values hidden from `onQuery` listeners and error messages (#83); and a bound value as a database takes it, a datetime in the form its driver names (#697, #786).
 import { DatetimeCell, datetimeText, type DatetimeText } from "./datetime-text.ts";
 import { attributeName } from "./attribute-aliases.ts";
 import type { ModelClass } from "./model.ts";
