@@ -87,6 +87,14 @@ ruleTester.run("one-model-per-test", oneModelPerTest, {
       errors: [{ messageId: "secondModel" }],
     },
     {
+      name: "a Relation's destroyAll, after another Model's find-or-create (#494)",
+      code: `test("clears", async () => {
+        expect(await db.model(User).findOrCreateBy({ email: "a" })).toBeDefined();
+        expect(await db.model(Post).where({ title: "b" }).destroyAll()).toHaveLength(1);
+      });`,
+      errors: [{ messageId: "secondModel" }],
+    },
+    {
       name: "an action inside expect(…).rejects, after another Model's",
       code: `test("refuses", async () => {
         expect(await db.model(User).create({ email: "a" })).toBeDefined();
