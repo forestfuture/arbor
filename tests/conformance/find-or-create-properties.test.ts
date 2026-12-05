@@ -39,8 +39,14 @@ function hasDouble(value: unknown): boolean {
  */
 const values = storable(jsonValues).filter((value) => !hasDouble(value));
 
-/** Keys that aren't attributes: `__proto__` and the others an object treats specially, and any text. */
-const otherKeys = objectKeys.filter((key) => !(names as readonly string[]).includes(key));
+/**
+ * Keys that aren't attributes: `__proto__` half the time, as the key that has caused bugs (#122,
+ * #433), and otherwise the others an object treats specially, and any text.
+ */
+const otherKeys = fc.oneof(
+  fc.constant("__proto__"),
+  objectKeys.filter((key) => !(names as readonly string[]).includes(key)),
+);
 
 /** The attributes a new record can take any value of: all but `id`. */
 const attributeNames = fc.constantFrom("label", "quantity", "settings");
@@ -95,7 +101,13 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
   });
   afterAll(() => harness.dispose());
 
-  const methods = ["findOrCreateBy"] as const;
+  const methods = [
+    "findOrCreateBy",
+    "findOrCreateByOrThrow",
+    "findOrInitializeBy",
+    "createOrFindBy",
+    "createOrFindByOrThrow",
+  ] as const;
 
   test.each(methods)(
     "%s refuses them, writing nothing, or returns a record holding each one",
