@@ -13,8 +13,8 @@ import { constInit, followingOnce } from "./variables.mjs";
 const testFunctions = new Set(["test", "it"]);
 
 /**
- * The calls that act on a Model: a record's and a Relation's writes, and validating a record.
- * Any other call looks. An enum's setters (`saveAsPublished()`) are writes too, and so are the
+ * The calls that act on a Model: a record's, a Relation's and a Model's writes, and validating
+ * a record. Any other call looks. An enum's setters (`saveAsPublished()`) are writes too, and so are the
  * writes straight to the row and the counters (#351), and touching (#50). A unit test checks
  * that every async method on a record, a Relation and a Model is here or only reads (#494).
  */
