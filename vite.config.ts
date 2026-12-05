@@ -445,11 +445,12 @@ export default defineConfig({
       {
         // A describe() callback holds a whole suite, so it's long by design. The rules below are
         // CODING_STANDARDS.md's Tests: a test waits on an event, a gate, or a polled state, never
-        // a fixed delay. It asserts results, not SQL text. It acts on one Model. Its name stands
-        // alone.
+        // a fixed delay. It asserts results, not SQL text. It acts on one Model, and deletes rows
+        // only before it asserts. Its name stands alone.
         files: ["tests/**"],
         rules: {
           "max-lines-per-function": "off",
+          "arbor/no-delete-between-assertions": "error",
           "arbor/no-fixed-delay": "error",
           "arbor/no-sql-text": "error",
           "arbor/one-model-per-test": "error",

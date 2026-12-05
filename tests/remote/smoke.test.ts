@@ -165,6 +165,7 @@ describe.skipIf(!configured)("remote D1 smoke", () => {
     await found.updateOrThrow({ role: "admin" });
     expect((await db.model(User).find(created.id)).role).toBe("admin");
 
+    // oxlint-disable-next-line arbor/no-delete-between-assertions -- a smoke test runs one record's whole life on a remote D1, to keep the remote round trips few
     await found.destroyOrThrow();
     expect(await db.model(User).count()).toBe(0);
   });
