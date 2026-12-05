@@ -1,6 +1,6 @@
 // The repo's lint rule that a test's name stands alone, with no word leaning on a sibling (#302).
 import { defineRule } from "vite-plus/lint/plugins";
-import { testName } from "./test-calls.mjs";
+import { chainRoot, testName } from "./test-calls.mjs";
 
 /**
  * Words that make a name lean on the test before it: "redirects HEAD too", and a name that opens
@@ -18,6 +18,43 @@ const leaningWords = [
   /^[Aa]nd\s/,
 ];
 
+/** A name whose second word is "they", "them", "their" or "theirs": "signs them in". */
+const leadingPronoun = /^\S+ (they|them|theirs?)\b/i;
+
+/** Words ending in "s" that name one thing, or none. */
+const notPlural = new Set(["is", "as", "us", "has", "was", "does", "its", "his", "this"]);
+
+/** Whether a text has a word that looks plural, which "them" or "their" can point at. */
+function hasPlural(text) {
+  const words = text.match(/\b\w*[^\Ws]s\b/g) ?? [];
+  return words.some((w) => !notPlural.has(w.toLowerCase()));
+}
+
+/** The names of the describes a call is inside, innermost first. */
+function describeNames(node) {
+  const names = [];
+  for (let n = node.parent; n; n = n.parent) {
+    const name = n.type === "CallExpression" && chainRoot(n.callee) === "describe" && testName(n);
+    if (name) names.push(name);
+  }
+  return names;
+}
+
+/**
+ * A pronoun at a name's start with nothing in its describes to point at, so it points at the test
+ * before: "signs them in" after "signs a person up".
+ */
+function strayPronoun(node, name) {
+  const pronoun = name.match(leadingPronoun)?.[1];
+  return pronoun && !describeNames(node).some(hasPlural) ? pronoun : undefined;
+}
+
+/** The word in a name that leans on another test, or undefined when it stands alone. */
+function leaningWord(node, name) {
+  const word = leaningWords.find((w) => w.test(name));
+  return word ? name.match(word)[0] : strayPronoun(node, name);
+}
+
 export default defineRule({
   meta: {
     messages: {
@@ -30,10 +67,9 @@ export default defineRule({
     return {
       CallExpression(node) {
         const name = testName(node);
-        const word = name === undefined ? undefined : leaningWords.find((w) => w.test(name));
+        const word = name === undefined ? undefined : leaningWord(node, name);
         if (word === undefined) return;
-        const data = { name, word: name.match(word)[0] };
-        context.report({ node: node.arguments[0], messageId: "leans", data });
+        context.report({ node: node.arguments[0], messageId: "leans", data: { name, word } });
       },
     };
   },
