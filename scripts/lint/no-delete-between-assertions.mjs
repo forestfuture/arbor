@@ -2,6 +2,10 @@
 import { defineRule } from "vite-plus/lint/plugins";
 import { chainRoot, isExpect, isTestCall, statementOf } from "./test-calls.mjs";
 
+// What the rule can't see, and leaves alone: a delete inside a helper called between assertions,
+// a method named by a computed key (`record["destroy"]()`), and a raw DELETE whose text is built
+// elsewhere and passed in a variable. A delete in a hook such as `afterEach` isn't in a test.
+
 /**
  * The calls that delete rows, by name on any receiver: a record's, a Relation's and a Model's,
  * an association's, a batch's, and another API's, such as the Better Auth adapter's `deleteMany`.
