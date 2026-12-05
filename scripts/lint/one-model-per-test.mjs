@@ -1,6 +1,6 @@
 // The repo's lint rule that a test acts on one Model once it starts asserting (#413).
 import { defineRule } from "vite-plus/lint/plugins";
-import { chainRoot, isExpect } from "./test-calls.mjs";
+import { isExpect, isTestCall, statementOf } from "./test-calls.mjs";
 import { constInit, followingOnce } from "./variables.mjs";
 
 // What the rule can't follow, and leaves alone: a record in a `let` or `var`, or destructured
@@ -8,9 +8,6 @@ import { constInit, followingOnce } from "./variables.mjs";
 // association (`user.posts().create(…)`); a Model imported under a lowercase name; and an
 // action in a helper declared before the first `expect` and called after it. Awaits count by
 // where they're written, so one in a helper written after the first `expect` counts.
-
-/** The functions that take a test's body. */
-const testFunctions = new Set(["test", "it"]);
 
 /**
  * The calls that act on a Model: a record's and a Relation's writes, and validating a record.
@@ -178,16 +175,6 @@ function isClass(variable) {
   return definition?.type === "ImportBinding" && /^[A-Z]/.test(variable.name);
 }
 
-/**
- * The statement `node` is in. A report starts on its first line, so an opt-out on the line
- * before it applies even when the formatter puts `expect(` and its `await` on two lines.
- */
-function statementOf(node) {
-  let at = node;
-  while (at.parent && !/Statement$|Declaration$/.test(at.type)) at = at.parent;
-  return at;
-}
-
 export default defineRule({
   meta: {
     messages: {
@@ -202,7 +189,7 @@ export default defineRule({
     const tests = [];
     return {
       CallExpression(node) {
-        if (testFunctions.has(chainRoot(node.callee))) tests.push({ node, asserted: false });
+        if (isTestCall(node)) tests.push({ node, asserted: false });
         else if (isExpect(node) && tests.length > 0) tests.at(-1).asserted = true;
       },
       "CallExpression:exit"(node) {

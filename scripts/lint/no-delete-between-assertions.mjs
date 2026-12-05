@@ -1,9 +1,6 @@
 // The repo's lint rule that a test deletes rows only before it starts asserting (#756).
 import { defineRule } from "vite-plus/lint/plugins";
-import { chainRoot, isExpect } from "./test-calls.mjs";
-
-/** The functions that take a test's body. */
-const testFunctions = new Set(["test", "it"]);
+import { chainRoot, isExpect, isTestCall, statementOf } from "./test-calls.mjs";
 
 /**
  * The calls that delete rows, by name on any receiver: a record's, a Relation's and a Model's,
@@ -49,16 +46,6 @@ function isAsserted(node, test) {
   return false;
 }
 
-/**
- * The statement `node` is in. A report starts on its first line, so an opt-out on the line
- * before it applies even when the formatter breaks the call over several lines.
- */
-function statementOf(node) {
-  let at = node;
-  while (at.parent && !/Statement$|Declaration$/.test(at.type)) at = at.parent;
-  return at;
-}
-
 export default defineRule({
   meta: {
     messages: {
@@ -74,7 +61,7 @@ export default defineRule({
     const tests = [];
     return {
       CallExpression(node) {
-        if (testFunctions.has(chainRoot(node.callee))) {
+        if (isTestCall(node)) {
           tests.push({ node, asserted: false, deletes: [] });
           return;
         }
