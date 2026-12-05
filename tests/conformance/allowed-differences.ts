@@ -267,7 +267,8 @@ export const allowedDifferences: readonly AllowedDifference[] = [
       "Before MySQL 9.5, MySQL's JSON parser reads many numbers in JSON text as a nearby double, " +
       "such as one in ten that `Math.random()` gives, though not one with a few decimals, such " +
       "as a price. A JSON column holds the double it read, and a condition's value is read the " +
-      "same way, so it matches. MySQL 9.5 and later read every number exactly, and MariaDB's " +
+      "same way, so it matches the row, and also any row holding a nearby number read as the " +
+      "same double. MySQL 9.5 and later read every number exactly, and MariaDB's " +
       "JSON is LONGTEXT, which keeps the text as written.",
     contract:
       "`json` (stored as JSON text, in a `TEXT` column as D1 recommends; adding " +
