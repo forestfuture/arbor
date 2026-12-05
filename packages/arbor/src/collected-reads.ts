@@ -9,6 +9,8 @@ export interface ReadSender {
   alone(statements: readonly CompiledSql[]): Promise<StatementResult[]>;
   /** Sends several callers' reads with one `read`, unreported; resolves to each one's result. */
   together(statements: readonly CompiledSql[]): Promise<StatementResult[]>;
+  /** Whether sending again can succeed after `error` (a Session started again), having readied for it. */
+  recover(error: unknown): boolean;
   /** Reports reads `together` sent, each with its result, `elapsed` the round trip's time. */
   report(statements: readonly CompiledSql[], results: StatementResult[], elapsed: number): void;
 }
@@ -67,16 +69,18 @@ export class ReadCollector {
   }
 
   /**
-   * Sends several callers' reads with one `read`. When it fails, the database doesn't say which
-   * read failed, so each caller's are sent again on their own, and only those are reported.
+   * Sends several callers' reads with one `read`, and once more when its driver recovers from the
+   * failure (D1 rejecting a Session's bookmark). When it fails, the database doesn't say which read
+   * failed, so each caller's are sent again on their own, and only those are reported.
    */
-  async #together(waiting: readonly Waiting[]): Promise<void> {
+  async #together(waiting: readonly Waiting[], mayRetry = true): Promise<void> {
     const statements = waiting.flatMap((caller) => caller.statements);
     const started = performance.now();
     let results: StatementResult[];
     try {
       results = await this.#sender.together(statements);
-    } catch {
+    } catch (error) {
+      if (mayRetry && this.#sender.recover(error)) return this.#together(waiting, false);
       for (const caller of waiting) caller.settle(this.#sender.alone(caller.statements));
       return;
     }
