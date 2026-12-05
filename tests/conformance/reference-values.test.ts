@@ -101,7 +101,7 @@ describe("column(), its typed values and incoming() given as a value (#539)", ()
       );
     });
 
-    test("in whereNot, rewhere, and findBy and findOrCreateBy, which say where()", async () => {
+    test("in whereNot, rewhere, and findBy, which says where()", async () => {
       expect(() => docs().whereNot({ settings: column("id") as never })).toThrow(
         writeInFragment("whereNot", "settings"),
       );
@@ -111,8 +111,12 @@ describe("column(), its typed values and incoming() given as a value (#539)", ()
       await expect(docs().findBy({ settings: column("id") as never })).rejects.toThrow(
         writeInFragment("where", "settings"),
       );
+      expect(await stored()).toHaveLength(1);
+    });
+
+    test("in findOrCreateBy, which says to give the value itself, as the new record's", async () => {
       await expect(docs().findOrCreateBy({ settings: column("id") as never })).rejects.toThrow(
-        writeInFragment("where", "settings"),
+        giveValueItself("settings"),
       );
       expect(await stored()).toHaveLength(1);
     });
