@@ -49,16 +49,20 @@ ruleTester.run("no-delete-between-assertions", noDeleteBetweenAssertions, {
       errors: [{ messageId: "deleteBetween" }],
     },
     {
-      name: "a raw DELETE, in a string, a template and a tagged template",
+      name: "a raw DELETE, in a string, a template and a tagged template, MySQL forms too",
       code: `test("touches the owner", async () => {
         expect(await updatedAt(1)).toBeDefined();
         await harness.exec("DELETE FROM comments WHERE id = ?", [1]);
         await one.prepare(\`
           delete from posts where id = \${2}\`).run();
         await harness.exec(sql\`DELETE FROM users WHERE id = \${3}\`);
+        await harness.exec("DELETE IGNORE FROM users");
+        await harness.exec("DELETE posts, comments FROM posts JOIN comments ON true");
         expect(await updatedAt(1)).toBeDefined();
       });`,
       errors: [
+        { messageId: "deleteBetween" },
+        { messageId: "deleteBetween" },
         { messageId: "deleteBetween" },
         { messageId: "deleteBetween" },
         { messageId: "deleteBetween" },
