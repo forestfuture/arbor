@@ -28,6 +28,7 @@ ruleTester.run("no-delete-between-assertions", noDeleteBetweenAssertions, {
       expect(await db.model(User).count()).toBe(1);
       const kinds = ["DELETE"];
       log("deleted");
+      log("delete me");
       expect(statementKinds(events)).toEqual(kinds);
     });`,
     // A delete after the last assertion, as cleanup, is followed by none.
@@ -48,15 +49,20 @@ ruleTester.run("no-delete-between-assertions", noDeleteBetweenAssertions, {
       errors: [{ messageId: "deleteBetween" }],
     },
     {
-      name: "a raw DELETE, in a string and in a template",
+      name: "a raw DELETE, in a string, a template and a tagged template",
       code: `test("touches the owner", async () => {
         expect(await updatedAt(1)).toBeDefined();
         await harness.exec("DELETE FROM comments WHERE id = ?", [1]);
         await one.prepare(\`
           delete from posts where id = \${2}\`).run();
+        await harness.exec(sql\`DELETE FROM users WHERE id = \${3}\`);
         expect(await updatedAt(1)).toBeDefined();
       });`,
-      errors: [{ messageId: "deleteBetween" }, { messageId: "deleteBetween" }],
+      errors: [
+        { messageId: "deleteBetween" },
+        { messageId: "deleteBetween" },
+        { messageId: "deleteBetween" },
+      ],
     },
     {
       name: "another API's deleteMany, under it()",

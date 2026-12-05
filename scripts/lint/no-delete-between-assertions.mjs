@@ -17,21 +17,22 @@ const deletes = new Set([
   "destroyOrThrow",
 ]);
 
-/** The text a string or a template starts with, if `node` is one. */
+/** The text a string, a template or a tagged template (`sql\`…\``) starts with, if `node` is one. */
 function leadingText(node) {
-  if (node?.type === "TemplateLiteral") return node.quasis[0].value.cooked;
+  const template = node?.type === "TaggedTemplateExpression" ? node.quasi : node;
+  if (template?.type === "TemplateLiteral") return template.quasis[0].value.cooked;
   return node?.type === "Literal" && typeof node.value === "string" ? node.value : undefined;
 }
 
 /**
- * Whether `call` deletes rows: a call of one of `deletes`, or one given a raw `DELETE` as its
- * first argument (`harness.exec("DELETE FROM …")`).
+ * Whether `call` deletes rows: a call of one of `deletes`, or one given a raw
+ * `DELETE FROM` as its first argument (`harness.exec("DELETE FROM …")`).
  */
 function isDelete(call) {
   const { callee } = call;
   const named =
     callee.type === "MemberExpression" && !callee.computed && deletes.has(callee.property.name);
-  return named || /^\s*DELETE\b/i.test(leadingText(call.arguments[0]) ?? "");
+  return named || /^\s*DELETE\s+FROM\b/i.test(leadingText(call.arguments[0]) ?? "");
 }
 
 /**
