@@ -74,6 +74,7 @@ export type AroundCallbackKind = "aroundSave" | "aroundCreate" | "aroundUpdate" 
 /**
  * An around callback: `next` runs the rest of the write, resolving once the record's write is kept
  * and its inner callbacks have run.
+ * @unnamed
  */
 export type AroundCallback<R> = (record: R, next: () => Promise<void>) => unknown;
 

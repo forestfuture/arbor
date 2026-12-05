@@ -6,13 +6,20 @@ import type { Validation } from "./validations.ts";
 /**
  * An enum's values: its names, each stored as itself (a `string` attribute's only), or each name
  * with the value it's stored as (`{ draft: 0, published: 1 }`).
+ * @unnamed
  */
 export type EnumValues = readonly string[] | { readonly [name: string]: string | number };
 
-/** A `string` attribute's enum: names stored as themselves, or each with the text it's stored as. */
+/**
+ * A `string` attribute's enum: names stored as themselves, or each with the text it's stored as.
+ * @unnamed
+ */
 export type TextEnum = readonly string[] | { readonly [name: string]: string };
 
-/** An `integer` attribute's enum: each name with the integer it's stored as. */
+/**
+ * An `integer` attribute's enum: each name with the integer it's stored as.
+ * @unnamed
+ */
 export type IntegerEnum = { readonly [name: string]: number };
 
 /** The names an enum's values give its attribute: `"draft" | "published"`. */
@@ -129,7 +136,10 @@ export function enumValidations(
   });
 }
 
-/** An enum's names, each with the value it's stored as, as `enumValues` gives them. */
+/**
+ * An enum's names, each with the value it's stored as, as `enumValues` gives them.
+ * @unnamed
+ */
 export type EnumMapping<E> = E extends readonly string[]
   ? { readonly [N in E[number]]: N }
   : Readonly<E>;

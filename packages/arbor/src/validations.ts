@@ -32,7 +32,10 @@ export interface NumericalityOptions {
   lessThanOrEqualTo?: number;
 }
 
-/** The values `inclusion` and `exclusion` list: an array, or `{ in: [...] }`. */
+/**
+ * The values `inclusion` and `exclusion` list: an array, or `{ in: [...] }`.
+ * @unnamed
+ */
 type ValueList = readonly unknown[] | { in: readonly unknown[] };
 
 /** The Model's attribute names for record type `R` (any string where `R` isn't known). */

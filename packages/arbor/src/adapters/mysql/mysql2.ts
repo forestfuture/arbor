@@ -1,7 +1,10 @@
 // The part of mysql2 this adapter calls, typed here (mysql2's own types bring Node's into code that runs on Workers), and where a connection to a MySQL database comes from: a connection string's, or a Pool's.
 import { createConnection as openConnection, createPool as openPool } from "mysql2/promise";
 
-/** How a column's value is read, given per query (mysql2's `typeCast`). */
+/**
+ * How a column's value is read, given per query (mysql2's `typeCast`).
+ * @unnamed
+ */
 interface TypeCastField {
   /** The column's type, by mysql2's name: `LONGLONG`, `NEWDECIMAL`, `DATETIME`, `JSON`, …. */
   readonly type: string;
@@ -13,9 +16,13 @@ interface TypeCastField {
   string(encoding?: string): string | null;
 }
 
+/** @unnamed */
 export type TypeCast = (field: TypeCastField, next: () => unknown) => unknown;
 
-/** One query, as mysql2's `query()` takes it: its values escaped into its text. */
+/**
+ * One query, as mysql2's `query()` takes it: its values escaped into its text.
+ * @unnamed
+ */
 interface QueryOptions {
   sql: string;
   values?: unknown[];
@@ -28,15 +35,24 @@ interface ResultHeader {
   insertId: number | bigint;
 }
 
-/** A query's rows, or a write's header. */
+/**
+ * A query's rows, or a write's header.
+ * @unnamed
+ */
 export type QueryResult = Record<string, unknown>[] | ResultHeader;
 
-/** What sends a query: a connection of mysql2's. */
+/**
+ * What sends a query: a connection of mysql2's.
+ * @unnamed
+ */
 export interface Queryable {
   query(options: QueryOptions): Promise<[QueryResult, unknown]>;
 }
 
-/** A connection lent by a Pool, given back with `release`. */
+/**
+ * A connection lent by a Pool, given back with `release`.
+ * @unnamed
+ */
 interface PoolConnection extends Queryable {
   release(): void;
   destroy(): void;
@@ -48,7 +64,10 @@ export interface Connection extends Queryable {
   destroy(): void;
 }
 
-/** Where a Pool's connections go, and what each is: its socket, which the adapter may let the process exit with. */
+/**
+ * Where a Pool's connections go, and what each is: its socket, which the adapter may let the process exit with.
+ * @unnamed
+ */
 interface CorePool {
   readonly config: { readonly connectionConfig: ConnectionConfig };
   on(
@@ -57,11 +76,15 @@ interface CorePool {
   ): void;
 }
 
+/** @unnamed */
 interface CoreConnection {
   readonly stream?: { ref?(): void; unref?(): void };
 }
 
-/** What a connection reaches, as mysql2 read it from its options. */
+/**
+ * What a connection reaches, as mysql2 read it from its options.
+ * @unnamed
+ */
 export interface ConnectionConfig {
   readonly host?: string;
   readonly port?: number;

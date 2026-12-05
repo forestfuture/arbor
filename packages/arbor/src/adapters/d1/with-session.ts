@@ -19,7 +19,8 @@ export type SessionOptions = Omit<ConnectOptions, "session"> & {
       }
   );
 
-type Handler = (db: Database) => Response | Promise<Response>;
+/** What `withSession` runs with the session's Database, returning the response to send. */
+export type SessionHandler = (db: Database) => Response | Promise<Response>;
 
 /** Where a bookmark is read from and written to. */
 interface Carrier {
@@ -32,17 +33,21 @@ interface Carrier {
  * reads at least as new as the user's last write, from any replica, and sets the Session's
  * latest bookmark on the response it returns. An error from `fn` reaches the caller unchanged.
  */
-export function withSession(request: Request, binding: D1Database, fn: Handler): Promise<Response>;
+export function withSession(
+  request: Request,
+  binding: D1Database,
+  fn: SessionHandler,
+): Promise<Response>;
 export function withSession(
   request: Request,
   binding: D1Database,
   options: SessionOptions,
-  fn: Handler,
+  fn: SessionHandler,
 ): Promise<Response>;
 export async function withSession(
   request: Request,
   binding: D1Database,
-  ...args: [Handler] | [SessionOptions, Handler]
+  ...args: [SessionHandler] | [SessionOptions, SessionHandler]
 ): Promise<Response> {
   const [options, fn] = args.length === 1 ? [{}, args[0]] : args;
   const { start = "first-unconstrained", cookie, header, ...connectOptions } = options;

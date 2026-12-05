@@ -84,7 +84,10 @@ export type ScopeStatic<A extends unknown[]> = (<C extends QueryableClass>(
   ...args: A
 ) => Scoped<InstanceType<C>, ScopesOf<C>>) & { readonly [scopeBrand]: true };
 
-/** A Model class's scopes: its statics made with `this.scope(…)`, its own and inherited. */
+/**
+ * A Model class's scopes: its statics made with `this.scope(…)`, its own and inherited.
+ * @unnamed
+ */
 export type ScopesOf<C> = {
   // Not `prototype`: that's the record type, whose association fields lead back to other Models.
   [
@@ -92,7 +95,10 @@ export type ScopesOf<C> = {
   ]: C[K];
 };
 
-/** What `loaded()` returns for an association accessor: its records, or its record or null. */
+/**
+ * What `loaded()` returns for an association accessor: its records, or its record or null.
+ * @unnamed
+ */
 export type LoadedValue<F> = F extends () => Promise<infer R>
   ? R
   : F extends () => { toArray(): Promise<infer T> }
@@ -113,13 +119,19 @@ type AnyAssociation =
   | HasManyThrough<Any>
   | (() => Relation<Any, Any>);
 
-/** The names of a record's hasMany accessors, through another included (from their fields' types). */
+/**
+ * The names of a record's hasMany accessors, through another included (from their fields' types).
+ * @unnamed
+ */
 export type CollectionName<R> = {
   [K in keyof R]: R[K] extends () => Relation<Any, Any> ? K : never;
 }[keyof R] &
   string;
 
-/** The names of a record's association accessors (from their fields' types). */
+/**
+ * The names of a record's association accessors (from their fields' types).
+ * @unnamed
+ */
 export type AssociationName<R> = {
   [K in keyof R]: R[K] extends AnyAssociation ? K : never;
 }[keyof R] &
@@ -133,6 +145,7 @@ export type TargetRecord<F> =
  * What `includes()` accepts for records `M`: an association name, or `{ name: nested }` where
  * `nested` names associations of that association's records. Checked against their fields' types;
  * under a polymorphic belongsTo (#60), `M` is a union, and any of its Models' names is accepted.
+ * @unnamed
  */
 export type IncludeSpec<M> = M extends unknown
   ? | AssociationName<M>
@@ -143,10 +156,16 @@ export type IncludeSpec<M> = M extends unknown
       }
   : never;
 
-/** What `joins()` and `leftJoins()` accept for records `M`: what `includes()` does. */
+/**
+ * What `joins()` and `leftJoins()` accept for records `M`: what `includes()` does.
+ * @unnamed
+ */
 export type JoinSpec<M> = IncludeSpec<M>;
 
-/** A lifecycle callback; it receives the record and may be async. */
+/**
+ * A lifecycle callback; it receives the record and may be async.
+ * @unnamed
+ */
 export type Callback<R> = (record: R) => unknown;
 
 /** Type-only key carrying a record's declared attribute types; never set at runtime. */
@@ -155,7 +174,10 @@ declare const attributeTypes: unique symbol;
 /** Type-only key carrying a record's attribute specs, for what reads more than their types (#340). */
 declare const attributeSpecs: unique symbol;
 
-/** A record type's attribute specs. */
+/**
+ * A record type's attribute specs.
+ * @unnamed
+ */
 export type SpecsOf<M> = M extends { readonly [attributeSpecs]?: infer S } ? S : never;
 
 /** The names of a record type's enum attributes. */
@@ -164,10 +186,16 @@ type EnumAttributeKey<M> = {
 }[keyof SpecsOf<M>] &
   string;
 
-/** The enum of attribute `K` of record type `M`. */
+/**
+ * The enum of attribute `K` of record type `M`.
+ * @unnamed
+ */
 type EnumOf<M, K extends keyof SpecsOf<M>> = SpecsOf<M>[K] extends { enum: infer E } ? E : never;
 
-/** An attribute's name on record type `R`. */
+/**
+ * An attribute's name on record type `R`.
+ * @unnamed
+ */
 type AttributeKey<R> = keyof AttributesOf<R> & string;
 
 /** `from`/`to` for the change checks: only matching when the value was, or became, this. */
@@ -179,12 +207,16 @@ export interface ChangeOptions<V = unknown> {
 /**
  * What a Model's error messages and attribute names can name: its attributes, its associations
  * and `"base"`; any name on a class without attributes (the app's base class).
+ * @unnamed
  */
 export type ErrorAttributeName<R> = [AttributesOf<R>] extends [never]
   ? string
   : AttributeKey<R> | AssociationName<R> | "base";
 
-/** The declared attributes of a record type, excluding methods and getters. */
+/**
+ * The declared attributes of a record type, excluding methods and getters.
+ * @unnamed
+ */
 export type AttributesOf<M> = M extends { readonly [attributeTypes]?: infer A } ? A : never;
 
 /**
@@ -825,6 +857,7 @@ export type BaseClass = abstract new () => Model;
 /**
  * The base class `Model.define({...})` makes: records with the attributes `A`, built on `B` (the
  * library's base, or an app's), so they have its methods and statics too.
+ * @unnamed
  */
 export type ModelBaseFor<
   A extends AttributeSpecs,

@@ -14,7 +14,13 @@ export type {
   ThroughOptions,
   PolymorphicBelongsTo,
 } from "./associations.ts";
-export type { PolymorphicBelongsToOptions } from "./association-fields.ts";
+export type {
+  BelongsToOptions,
+  HasManyOptions,
+  HasOneTouchOptions,
+  PolymorphicBelongsToOptions,
+  ToPolymorphicOptions,
+} from "./association-fields.ts";
 export { batch, type BatchEntry, type BatchResults } from "./batch.ts";
 export type { Batch } from "./batch-builder.ts";
 export type { RelationsFor } from "./database.ts";
@@ -64,7 +70,15 @@ export type {
   ErrorMessages,
   RestrictMessages,
 } from "./error-messages.ts";
-export { Model, type ScopeStatic, type TableAttributes } from "./model.ts";
+export {
+  Model,
+  type ChangeOptions,
+  type ModelClass,
+  type ScopeStatic,
+  type TableAttributes,
+} from "./model.ts";
+export type { NormalizeOptions } from "./normalization.ts";
+export type { CounterOptions } from "./counters.ts";
 export { withDatabase } from "./current-database.ts";
 export type { DatabaseSchema, TableSchema, TableSchemas } from "./generated-model.ts";
 export { defineSchema } from "./define-schema.ts";

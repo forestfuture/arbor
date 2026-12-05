@@ -25,7 +25,10 @@ export interface TouchOptions {
   time?: Date;
 }
 
-/** `touch`'s arguments on record type `R`: its datetime attributes' names, then its options. */
+/**
+ * `touch`'s arguments on record type `R`: its datetime attributes' names, then its options.
+ * @unnamed
+ */
 export type TouchArguments<R> =
   | DatetimeAttributeKey<R>[]
   | [...DatetimeAttributeKey<R>[], TouchOptions];

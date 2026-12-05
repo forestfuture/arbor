@@ -14,6 +14,7 @@ export type ValidationContexts<X extends string = ValidationContext> = X | reado
 /**
  * The contexts the Model class `C` can name: `"create"`, `"update"`, and those it lists in
  * `static validationContexts = [...] as const`.
+ * @unnamed
  */
 export type ContextOf<C> =
   | "create"

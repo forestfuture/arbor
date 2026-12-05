@@ -177,7 +177,10 @@ function namedByAll(conditions: readonly Condition[]): Set<string> | undefined {
   return names;
 }
 
-/** One attribute's name, or several: what `unscope({ where })` takes. */
+/**
+ * One attribute's name, or several: what `unscope({ where })` takes.
+ * @unnamed
+ */
 export type AttributeNames<M extends Model> =
   | (keyof AttributesOf<M> & string)
   | readonly (keyof AttributesOf<M> & string)[];

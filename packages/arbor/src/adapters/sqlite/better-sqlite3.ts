@@ -8,7 +8,10 @@ import {
   type SqliteStatement,
 } from "./handle.ts";
 
-/** A better-sqlite3 prepared statement, as the library calls it. */
+/**
+ * A better-sqlite3 prepared statement, as the library calls it.
+ * @unnamed
+ */
 interface BetterSqlite3Statement {
   /** Whether it returns rows: `all` throws on one that doesn't. */
   readonly reader: boolean;

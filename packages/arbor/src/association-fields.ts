@@ -80,17 +80,23 @@ function noSingleTarget(): never {
   throw new Error("A polymorphic belongsTo has no single target; use the branch for a record");
 }
 
-/** One of the attributes of `C`'s records, which a counter cache names. */
+/**
+ * One of the attributes of `C`'s records, which a counter cache names.
+ * @unnamed
+ */
 type CounterName<C extends ModelClass> = NumberAttributeKey<InstanceType<C>>;
 
 /** One of the datetime attributes of `C`'s records, which a belongsTo's or hasOne's `touch` names. */
 type TouchName<C extends ModelClass> = DatetimeAttributeKey<InstanceType<C>>;
 
-/** What a belongsTo's or hasOne's `touch` sets: `updatedAt`, and the datetime attributes named. */
+/**
+ * What a belongsTo's or hasOne's `touch` sets: `updatedAt`, and the datetime attributes named.
+ * @unnamed
+ */
 type TouchedAttributes<C extends ModelClass> = true | TouchName<C> | readonly TouchName<C>[];
 
 /** What a hasOne takes to touch its record (#497). */
-interface HasOneTouchOptions<C extends ModelClass> {
+export interface HasOneTouchOptions<C extends ModelClass> {
   /**
    * Touches the record when this one is updated, destroyed or touched (not created), in the
    * same batch: `true` sets its `updatedAt`, and a datetime attribute's name, or a list, sets
@@ -102,7 +108,7 @@ interface HasOneTouchOptions<C extends ModelClass> {
 }
 
 /** What only a belongsTo takes; `C` is its target, whose attribute a counter cache names. */
-interface BelongsToOptions<C extends ModelClass = ModelClass> {
+export interface BelongsToOptions<C extends ModelClass = ModelClass> {
   /** The record may point at nothing: saving doesn't require its record (#339). */
   optional?: boolean;
   /**
@@ -155,7 +161,7 @@ export function belongsTo(
  * What only a hasMany or hasOne takes: `as`, the name of the target's polymorphic belongsTo
  * (#60), so its records point at this one by its type and key.
  */
-interface ToPolymorphicOptions {
+export interface ToPolymorphicOptions {
   /**
    * The target's polymorphic belongsTo this one is the other side of (#60): its records'
    * `${as}Type` holds this Model's name and `${as}Id` its key.
@@ -166,7 +172,7 @@ interface ToPolymorphicOptions {
 }
 
 /** What only a hasMany takes. */
-interface HasManyOptions {
+export interface HasManyOptions {
   dependent?: HasManyDependent;
   /**
    * The owner's attribute holding a counter cache of these records (#61), which `size` reads:

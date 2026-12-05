@@ -15,7 +15,10 @@ import type { SaveOptions } from "./validation-context.ts";
 /** The library's key for closing a Batch once its callback has returned. */
 const closeBatch = Symbol("closeBatch");
 
-/** What a Batch writes to: a Model's table, or a Relation's rows (`Post.where(…)`, `user.posts()`). */
+/**
+ * What a Batch writes to: a Model's table, or a Relation's rows (`Post.where(…)`, `user.posts()`).
+ * @unnamed
+ */
 type BatchTarget<M extends Model> = ModelClass<M> | Relation<M>;
 
 /**

@@ -66,7 +66,10 @@ const isTransacted = ({ readBack, guardMarker }: CompiledSql) =>
  */
 const resolve = Symbol("resolve");
 
-/** Where a Relation's or record's statements go: one database, or the current one (#77). */
+/**
+ * Where a Relation's or record's statements go: one database, or the current one (#77).
+ * @unnamed
+ */
 export interface Executor {
   /** The kind of database it sends to, known before that database is found. */
   readonly adapter: Adapter;
@@ -93,7 +96,10 @@ export interface CacheOptions {
   request?: boolean;
 }
 
-/** Where a database came from, for errors to name it: `connect()`'s, the request's, or a binding's. */
+/**
+ * Where a database came from, for errors to name it: `connect()`'s, the request's, or a binding's.
+ * @unnamed
+ */
 type Origin = "connect" | "request" | { binding: string };
 
 /** How an error names a database by its origin. */

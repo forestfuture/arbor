@@ -41,18 +41,25 @@ type AttributeKeyOf<R, T> = {
 /** An attribute's name on record type `R`. */
 type AttributeKey<R> = keyof AttributesOf<R> & string;
 
-/** A record's number attributes, which `increment` and `decrement` take. */
+/**
+ * A record's number attributes, which `increment` and `decrement` take.
+ * @unnamed
+ */
 export type NumberAttributeKey<R> = AttributeKeyOf<R, "integer" | "real">;
 
 /** A record's datetime attributes, which `touch` (#50) and a counter's `touch` (#61) name. */
 export type DatetimeAttributeKey<R> = AttributeKeyOf<R, "datetime">;
 
-/** A record's boolean attributes, which `toggle` takes. */
+/**
+ * A record's boolean attributes, which `toggle` takes.
+ * @unnamed
+ */
 export type BooleanAttributeKey<R> = AttributeKeyOf<R, "boolean">;
 
 /**
  * The record methods that change one attribute, between Model and its statics: Model's records
  * have them, and model.ts stays the record class's own.
+ * @unnamed
  */
 export abstract class AttributeWrites extends RecordTokens {
   /** Adds `by` (one by default) to a number attribute, null counting as zero; doesn't save. */

@@ -6,12 +6,16 @@ import type { ModelClass } from "./model.ts";
 import { attributeFor } from "./attribute.ts";
 import { type ColumnSet, type Expr, param } from "./sql/tree.ts";
 
-/** What `updateCounters` adds to each number attribute: `{ viewCount: 1 }`. */
+/**
+ * What `updateCounters` adds to each number attribute: `{ viewCount: 1 }`.
+ * @unnamed
+ */
 export type Counters<R> = { [K in NumberAttributeKey<R>]?: number };
 
 /**
  * What a counter's write also sets to now (#61): `true` for `updatedAt`, or
  * a datetime attribute's name, or several, set with `updatedAt`.
+ * @unnamed
  */
 type Touch<R> = true | DatetimeAttributeKey<R> | readonly DatetimeAttributeKey<R>[];
 

@@ -24,6 +24,7 @@ import {
 /**
  * `S` as attribute specs: itself, or when it isn't (a spec that's a compile error), widened, so
  * `define` still gives a class to extend and the error stays on the spec.
+ * @unnamed
  */
 export type SpecsOrWidened<S> = S extends AttributeSpecs ? S : S & AttributeSpecs;
 

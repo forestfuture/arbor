@@ -1,12 +1,16 @@
 // What printing a record and a Relation share: the inspector's types, its colors, and the filtered mark.
 import { FILTERED } from "./filtering.ts";
 
-/** What Node's `util.inspect` passes a custom inspector; `src/` doesn't import Node's types. */
+/**
+ * What Node's `util.inspect` passes a custom inspector; `src/` doesn't import Node's types.
+ * @unnamed
+ */
 export interface InspectOptions {
   depth?: number | null;
   /** Wraps text in the color for a kind of value, or returns it as is when colors are off. */
   stylize?: (text: string, style: "special") => string;
 }
+/** @unnamed */
 export type Inspect = (value: unknown, options?: InspectOptions) => string;
 
 /** The three arguments the runtime passes an inspector. */

@@ -46,7 +46,10 @@ type GroupableAttribute<M> = {
 /** A group's key for one term: an attribute's value (null included), or a fragment's cell. */
 type TermKey<M, T> = T extends SafeSql ? unknown : AttributesOf<M>[T & keyof AttributesOf<M>];
 
-/** A group's key: one term's value, or a tuple of several terms' values. */
+/**
+ * A group's key: one term's value, or a tuple of several terms' values.
+ * @unnamed
+ */
 export type GroupKey<M, G extends readonly unknown[]> = G extends readonly [infer Only]
   ? TermKey<M, Only>
   : { -readonly [I in keyof G]: TermKey<M, G[I]> };
