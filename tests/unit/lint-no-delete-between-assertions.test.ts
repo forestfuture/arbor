@@ -67,5 +67,14 @@ ruleTester.run("no-delete-between-assertions", noDeleteBetweenAssertions, {
       });`,
       errors: [{ messageId: "deleteBetween" }],
     },
+    {
+      name: "a delete through a parameter named it",
+      code: `test("destroys each", async () => {
+        expect(await db.model(Reply).count()).toBe(2);
+        await Promise.all(replies.map((it) => it.destroy()));
+        expect(await db.model(Reply).count()).toBe(0);
+      });`,
+      errors: [{ messageId: "deleteBetween" }],
+    },
   ],
 });
