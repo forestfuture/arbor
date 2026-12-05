@@ -1,7 +1,7 @@
 // MySQL's SQL (#697): backticks, rows and lists read from JSON with JSON_TABLE, ON DUPLICATE KEY UPDATE, rows read back where there's no RETURNING (RETURNING for an insert where `isReturning` says MariaDB has it, #698), a limited or joined target as a derived table, and the stale guard left to the driver.
 import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
 import type { DatetimeText } from "../../datetime-text.ts";
-import type { RealsInJson } from "../../reals-in-json.ts";
+import type { RealsInJson } from "../../json-cells.ts";
 import type { AttributeType } from "../../metadata.ts";
 import type {
   AsText,

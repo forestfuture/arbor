@@ -1,5 +1,5 @@
 // SQLite's SQL, which is D1's and any other SQLite's: bulk rows and lists read from JSON with json_each, an offset only after a limit, and the stale guard as a check of changes() sent after the write.
-import { hexOf } from "../../binary-values.ts";
+import { cellInJson } from "../../json-cells.ts";
 import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-writer.ts";
 import { globPattern, likeEscape, likePattern } from "../text-patterns.ts";
 import {
@@ -17,13 +17,6 @@ import {
 function listCell({ isBinary, foldsCase }: ValueList): string {
   if (isBinary) return "unhex(value)";
   return foldsCase === true ? "lower(value)" : "value";
-}
-
-/** A binary attribute's cells, each bytes, as hex text: what JSON can hold. */
-function hexCells(cells: readonly unknown[]): (string | null)[] {
-  return (cells as readonly (Uint8Array | null)[]).map((cell) =>
-    cell === null ? null : hexOf(cell),
-  );
 }
 
 /** Writes SQLite's SQL. */
@@ -86,9 +79,9 @@ export class SqliteWriter extends SqlWriter {
     return offset === undefined ? limited : `${limited} OFFSET ${this.expr(offset, out)}`;
   }
 
-  /** A list bound as one JSON array, which has no bytes, so they're bound as hex text (#20). */
+  /** A list bound as one JSON array, each cell in its form: bytes, which JSON can't hold, as hex (#20). */
   #bindJson(list: ValueList, out: Out): string {
-    const cells = list.isBinary ? hexCells(list.cells) : list.cells;
+    const cells = list.cells.map((cell) => cellInJson(list.storedType, cell, this));
     return this.bindList(list, JSON.stringify(cells), out);
   }
 }
