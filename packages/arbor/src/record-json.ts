@@ -82,16 +82,14 @@ export function recordJSON(
   options: GivenOptions,
 ): Record<string, unknown> {
   const model = record.constructor as ModelClass;
-  const result = Object.fromEntries(
-    [
-      ...chosenAttributes(model, attributes, options),
-      ...(options.methods ?? []).map((name) => [name, methodValue(record, name)] as const),
-    ].map(([name, value]) => [name, value instanceof Date ? value.toISOString() : value]),
+  const values = [
+    ...chosenAttributes(model, attributes, options),
+    ...(options.methods ?? []).map((name) => [name, methodValue(record, name)] as const),
+  ].map(([name, value]) => [name, value instanceof Date ? value.toISOString() : value] as const);
+  const included = [...includedAssociations(model, options.include)].map(
+    ([name, nested]) => [name, serializeLoaded(record.loaded(name as never), nested)] as const,
   );
-  for (const [name, nested] of includedAssociations(model, options.include)) {
-    result[name] = serializeLoaded(record.loaded(name as never), nested);
-  }
-  return result;
+  return Object.fromEntries([...values, ...included]);
 }
 
 /**

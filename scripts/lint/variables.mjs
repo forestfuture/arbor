@@ -21,13 +21,19 @@ export function constInit(variable) {
   return node.id.type === "Identifier" || node.id.type === "ArrayPattern" ? node.init : undefined;
 }
 
-/** The value a `const` or `let` named alone was declared with: `const row = …`, `let row = …`. */
-export function declaredInit(variable) {
+/**
+ * The values a `const` or `let` named alone is given: the one it's declared with, and each one
+ * assigned to it after (`let row; row = …`).
+ */
+export function assignedValues(variable) {
   const definitions = variable?.defs ?? [];
-  if (definitions.length !== 1) return undefined;
+  if (definitions.length !== 1) return [];
   const [{ node }] = definitions;
-  if (node.type !== "VariableDeclarator" || node.id.type !== "Identifier") return undefined;
-  return node.init;
+  if (node.type !== "VariableDeclarator" || node.id.type !== "Identifier") return [];
+  const assigned = variable.references
+    .filter((each) => each.isWrite())
+    .map((each) => each.writeExpr);
+  return [node.init, ...assigned].filter((value) => value !== undefined && value !== null);
 }
 
 /**

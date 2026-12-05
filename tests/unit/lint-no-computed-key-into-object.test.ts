@@ -1,7 +1,7 @@
 import noComputedKeyIntoObject from "../../scripts/lint/no-computed-key-into-object.mjs";
 import { ruleTester } from "../support/rule-tester.ts";
 
-// The library doesn't copy keys into an object literal by assignment, where a `__proto__` key
+// The library doesn't copy keys into a plain object by assignment, where a `__proto__` key
 // sets its prototype instead (#122, #433, #473).
 ruleTester.run("no-computed-key-into-object", noComputedKeyIntoObject, {
   valid: [
@@ -41,6 +41,29 @@ ruleTester.run("no-computed-key-into-object", noComputedKeyIntoObject, {
         { messageId: "computedKeyIntoObject", data: { name: "counts" } },
         { messageId: "computedKeyIntoObject", data: { name: "counts" } },
       ],
+    },
+    {
+      name: "an object Object.fromEntries made",
+      code: "const row = Object.fromEntries(entries); row[name] = value;",
+      errors: [{ messageId: "computedKeyIntoObject", data: { name: "row" } }],
+    },
+    {
+      name: "an object Object.assign copied into",
+      code: "const row = Object.assign({}, defaults); row[name] = value;",
+      errors: [{ messageId: "computedKeyIntoObject", data: { name: "row" } }],
+    },
+    {
+      name: "either of two object literals",
+      code: "const now = {}; const later = {}; (isRepeated ? later : now)[name] = value;",
+      errors: [
+        { messageId: "computedKeyIntoObject", data: { name: "later" } },
+        { messageId: "computedKeyIntoObject", data: { name: "now" } },
+      ],
+    },
+    {
+      name: "a let given an object literal after it was declared",
+      code: "let row; row = {}; row[name] = value;",
+      errors: [{ messageId: "computedKeyIntoObject", data: { name: "row" } }],
     },
     {
       name: "a key read from a member",
