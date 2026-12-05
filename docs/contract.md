@@ -187,8 +187,10 @@ const models = db.models({ User, Post }); // convenience: models.User has the sa
 - (D1) **Reads sent together (#219):** reads started in the same microtask turn on one Database, as in one `Promise.all`, go to D1 in one `batch()`: one round trip.
   Every read the library sends joins: a Relation's query, `find`, `count`, `exists`, `pluck`, an association read, and a preload's or a page's batch, so `Promise.all([User.includes("posts").toArray(), Post.count()])` is one round trip.
   They're collected for one microtask turn, so a read awaited on its own, or after another, goes alone with no added wait.
+  A cold Worker's first reads can reach the database a turn apart, and then go alone.
   Reads from an explicit `db` and from Model statics reach the database a few microtask turns apart, so the two kinds in one `Promise.all` make two batches.
   Each Database collects its own, and within it each `withDatabase` call its own, so concurrent requests sharing a Database never share a batch; a Database with a Session sends its batch through the Session.
+  Outside `withDatabase`, a binding's own Database, which every request in the Worker shares, collects them under one key, yet never mixes requests: each batch is sent by a microtask queued in the request that started it, before another request's code runs (`tests/workerd/concurrent-reads.test.ts`).
   A write is never collected: one started while reads wait sends them first, so a read never waits for a write started after it.
   A batch runs as one transaction, so its reads see the same data.
   When it fails, D1 doesn't say which read failed, so each caller's reads are sent again on their own: each caller gets its own rows or its own translated error, and `onQuery` hears only the reads sent again, as if nothing had been collected.
