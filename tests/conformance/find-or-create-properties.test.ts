@@ -5,7 +5,6 @@ import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 import { comparable, jsonValues, objectKeys } from "../support/json-values.ts";
 import { SLOW_RUNS, SLOW_TIMEOUT } from "../support/properties.ts";
-import { statementKinds } from "../support/statement-kinds.ts";
 import { storableJson } from "../support/storable.ts";
 
 class Sample extends Model.define({
@@ -73,9 +72,6 @@ function isRefusal(error: unknown): boolean {
   return error instanceof TypeError && /^Sample\b/.test(error.message);
 }
 
-const writes = (events: readonly QueryEvent[]) =>
-  statementKinds(events).filter((kind) => kind !== "SELECT");
-
 // Find-or-create's attributes come from outside too (a JSON body), and become both the find's
 // conditions and the new record's values. A `__proto__` key copied into `{}` by assignment
 // once dropped them all, so the find returned any row (#433).
@@ -108,7 +104,7 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
   ] as const;
 
   test.each(methods)(
-    "%s refuses them, writing nothing, or returns a record holding each one",
+    "%s refuses them before sending anything, or returns a record holding each one",
     async (method) => {
       let found = 0;
       await fc.assert(
@@ -119,7 +115,7 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
             record = await samples()[method](given as never);
           } catch (error) {
             if (!isRefusal(error)) throw error;
-            expect(writes(events)).toEqual([]);
+            expect(events).toEqual([]);
             return;
           }
           if (seeded.some(({ id }) => id === record.id)) found += 1;
