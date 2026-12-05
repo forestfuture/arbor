@@ -82,6 +82,15 @@ function comparable(value: unknown): unknown {
   return entries.sort(([a], [b]) => (a! < b! ? -1 : a! > b! ? 1 : 0));
 }
 
+/**
+ * Whether `error` is the library refusing the attributes: an unknown attribute, or a TypeError
+ * that names the Model, as its refusals do, and not one from a crash.
+ */
+function isRefusal(error: unknown): boolean {
+  if (error instanceof UnknownAttribute) return true;
+  return error instanceof TypeError && /^Sample\b/.test(error.message);
+}
+
 const writes = (events: readonly QueryEvent[]) =>
   statementKinds(events).filter((kind) => kind !== "SELECT");
 
@@ -126,7 +135,7 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
           try {
             record = await samples()[method](given as never);
           } catch (error) {
-            if (!(error instanceof TypeError || error instanceof UnknownAttribute)) throw error;
+            if (!isRefusal(error)) throw error;
             expect(writes(events)).toEqual([]);
             return;
           }
