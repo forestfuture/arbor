@@ -29,10 +29,27 @@ const numberWhenSafe = (value: unknown) =>
     ? Number(value)
     : value;
 
+/**
+ * `row` with its safe integers as numbers. A column named `__proto__` is defined as a key of its
+ * own, since assigning it would set the row's prototype; the rest are assigned, which keeps every
+ * read fast.
+ */
 function readRow(row: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(row).map(([column, value]) => [column, numberWhenSafe(value)]),
-  );
+  const read: Record<string, unknown> = {};
+  for (const [column, value] of Object.entries(row)) {
+    if (column === "__proto__") {
+      Object.defineProperty(read, column, {
+        value: numberWhenSafe(value),
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    } else {
+      // oxlint-disable-next-line arbor/no-computed-key-into-object -- `__proto__`, the one key assigning mishandles, is defined above
+      read[column] = numberWhenSafe(value);
+    }
+  }
+  return read;
 }
 
 /** The single place the /sqlite entry calls SQLite. */
