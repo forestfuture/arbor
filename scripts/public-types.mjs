@@ -54,8 +54,13 @@ export function unexportedTypes(dir, entries) {
     .filter(({ key }) => !exported.has(key))
     .map(({ key, usedBy }) => {
       const [file, type] = key.split("#");
-      return { type, usedBy: [...usedBy], file };
+      return { type: ownName(type), usedBy: [...usedBy].map(ownName), file };
     });
+}
+
+/** A name without the suffix the bundler adds when two chunks' types share it: `Init$1`. */
+function ownName(name) {
+  return name.replace(/\$\d+$/, "");
 }
 
 /** Parses each named file in dir with TypeScript, mapping each to what read returns. */
