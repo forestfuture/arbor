@@ -16,6 +16,12 @@ describe("unexportedTypes", () => {
     expect(unexportedTypes(fixture("exported"), ["index"])).toEqual([]);
   });
 
+  test("passes a type tagged @unnamed, and still reports one whose doc comment has no tag", () => {
+    expect(unexportedTypes(fixture("unnamed"), ["index"])).toEqual([
+      { type: "HasManyOptions", usedBy: ["hasMany"], file: "index.d.mts" },
+    ]);
+  });
+
   test("follows an entry's re-exports into a chunk, by the chunk's own names", () => {
     expect(unexportedTypes(fixture("chunks"), ["index"])).toEqual([
       { type: "Init", usedBy: ["hasMany"], file: "chunk-abc.d.mts" },

@@ -2,7 +2,7 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SyntaxKind as Kind } from "typescript/unstable/ast";
+import { getJSDocTags, SyntaxKind as Kind } from "typescript/unstable/ast";
 import { API } from "typescript/unstable/sync";
 
 /** Where a type reference names a signature's part: a parameter, a return type, a property. */
@@ -82,17 +82,24 @@ function withSourceFiles(dir, names, read) {
   }
 }
 
-/** A file's own types, its imports and exports by local name, and its signatures' references. */
+/** A file's own types, less those tagged `@unnamed`, its imports and exports by local name, and its signatures' references. */
 function readDeclarations(sourceFile) {
   const file = { declared: new Set(), imports: new Map(), exports: new Map(), references: [] };
   for (const statement of sourceFile.statements) {
-    if (typeDeclarations.has(statement.kind)) file.declared.add(statement.name.text);
+    if (typeDeclarations.has(statement.kind) && !isUnnamed(statement)) {
+      file.declared.add(statement.name.text);
+    }
     readImports(statement, file.imports);
     readExports(statement, file.exports);
     const user = declaredName(statement);
     walk(statement, false, (name) => file.references.push({ name, user }));
   }
   return file;
+}
+
+/** Whether a declaration's doc comment tags it `@unnamed`: meant to stay unexported. */
+function isUnnamed(declaration) {
+  return getJSDocTags(declaration).some(({ tagName }) => tagName.text === "unnamed");
 }
 
 /** Records each named import from a sibling file: local name → { file, name }. */
