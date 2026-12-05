@@ -25,12 +25,10 @@ interface JsonRow {
   shown: string;
 }
 
-/**
- * How a database takes a bulk write's rows: its cap on one value's bytes, and its cells' forms,
- * each the default where it's left out.
- */
-export interface RowsForm extends Partial<CellForms> {
+/** How a database takes a bulk write's rows: its cap on one value's bytes, and its cells' forms. */
+export interface RowsForm {
   maxBytes?: number | undefined;
+  cells: CellForms;
 }
 
 /**
@@ -42,9 +40,9 @@ export function rowGroups(
   model: ModelClass,
   names: readonly string[],
   rows: readonly (readonly unknown[])[],
-  { maxBytes, datetimeText = "iso", realsInJson = "number" }: RowsForm = {},
+  { maxBytes, cells }: RowsForm,
 ): RowGroup[] {
-  const jsonRows = rows.map(jsonRowOf(model, names, { datetimeText, realsInJson }));
+  const jsonRows = rows.map(jsonRowOf(model, names, cells));
   if (maxBytes === undefined) {
     return [{ kind: "json", value: jsonValue(jsonRows), count: jsonRows.length }];
   }
