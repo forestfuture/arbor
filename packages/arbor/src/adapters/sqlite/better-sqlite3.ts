@@ -19,6 +19,9 @@ interface BetterSqlite3Statement {
   run(...params: unknown[]): unknown;
   /** Reads integers as `bigint`, so none above 2^53 is rounded. */
   safeIntegers(enabled?: boolean): unknown;
+  /** Reads each row as a list of its cells, in the order `columns` names them. */
+  raw(enabled?: boolean): unknown;
+  columns(): readonly { readonly name: string }[];
 }
 
 /** An open better-sqlite3 `Database`, as the library calls it. */
@@ -71,12 +74,22 @@ export function openBetterSqlite3(source: string, file: string | undefined): Sql
 function statementOf(statement: BetterSqlite3Statement): SqliteStatement {
   return {
     all: (...params) =>
-      statement.reader
-        ? (statement.all(...params) as Record<string, unknown>[])
-        : (statement.run(...params), []),
+      statement.reader ? rowsOf(statement, params) : (statement.run(...params), []),
     run: (...params) => statement.run(...params),
     setReadBigInts: (enabled) => statement.safeIntegers(enabled),
   };
+}
+
+/**
+ * The rows `statement` reads, each made from its cells and their columns' names, since
+ * better-sqlite3's own rows drop a column named `__proto__`.
+ */
+function rowsOf(statement: BetterSqlite3Statement, params: unknown[]): Record<string, unknown>[] {
+  statement.raw(true);
+  const names = statement.columns().map(({ name }) => name);
+  return (statement.all(...params) as unknown[][]).map((cells) =>
+    Object.fromEntries(names.map((name, index) => [name, cells[index]])),
+  );
 }
 
 /** `db` shaped as the /sqlite entry's handle, on `file` (by default the one its `name` names). */
