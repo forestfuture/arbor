@@ -6,7 +6,7 @@ import { chainRoot, isExpect, isTestCall, statementOf } from "./test-calls.mjs";
  * The calls that delete rows, by name on any receiver: a record's, a Relation's and a Model's,
  * an association's, a batch's, and another API's, such as the Better Auth adapter's `deleteMany`.
  */
-const deletes = new Set([
+const deleteMethods = new Set([
   "delete",
   "deleteAll",
   "deleteBy",
@@ -25,13 +25,15 @@ function leadingText(node) {
 }
 
 /**
- * Whether `call` deletes rows: a call of one of `deletes`, or one given a raw
+ * Whether `call` deletes rows: a call of one of `deleteMethods`, or one given a raw
  * `DELETE FROM` as its first argument (`harness.exec("DELETE FROM …")`).
  */
 function isDelete(call) {
   const { callee } = call;
   const named =
-    callee.type === "MemberExpression" && !callee.computed && deletes.has(callee.property.name);
+    callee.type === "MemberExpression" &&
+    !callee.computed &&
+    deleteMethods.has(callee.property.name);
   return named || /^\s*DELETE\s+FROM\b/i.test(leadingText(call.arguments[0]) ?? "");
 }
 
@@ -58,24 +60,24 @@ export default defineRule({
   },
   create(context) {
     // The tests being walked, innermost last: whether each has asserted yet, and the deletes
-    // made since, which an assertion after them reports.
+    // pending since, which an assertion after them reports.
     const tests = [];
     return {
       CallExpression(node) {
         if (isTestCall(node)) {
-          tests.push({ node, asserted: false, deletes: [] });
+          tests.push({ node, asserted: false, pending: [] });
           return;
         }
         const test = tests.at(-1);
         if (test === undefined) return;
         if (isExpect(node)) {
-          for (const call of test.deletes) {
+          for (const call of test.pending) {
             context.report({ node: statementOf(call), messageId: "deleteBetween" });
           }
-          test.deletes = [];
+          test.pending = [];
           test.asserted = true;
         } else if (test.asserted && isDelete(node) && !isAsserted(node, test.node)) {
-          test.deletes.push(node);
+          test.pending.push(node);
         }
       },
       "CallExpression:exit"(node) {
