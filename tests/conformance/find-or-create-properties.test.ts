@@ -96,8 +96,15 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
   beforeAll(async () => {
     harness = await openHarness();
     await harness.reset("samples");
-    await harness.exec(`INSERT INTO samples (id, label, quantity, settings) VALUES
-        (1, 'Jane', 1, NULL), (2, 'Sam', NULL, '{"theme":"dark"}'), (3, NULL, 3, '[1,2]')`);
+    await harness.exec(
+      `INSERT INTO samples (id, label, quantity, settings) VALUES ${seeded.map(() => "(?, ?, ?, ?)").join(", ")}`,
+      seeded.flatMap(({ id, label, quantity, settings }) => [
+        id,
+        label,
+        quantity,
+        settings === null ? null : JSON.stringify(settings),
+      ]),
+    );
   });
   afterAll(() => harness.dispose());
 
