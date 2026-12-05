@@ -18,7 +18,7 @@ class User extends Model.define({
 
 const file = openSqliteFile();
 afterAll(() => file.dispose());
-afterEach(() => file.own.exec("DELETE FROM users; DELETE FROM codes"));
+afterEach(() => file.own.exec("DELETE FROM users; DELETE FROM codes; DELETE FROM legacy"));
 const users = (driver?: SqliteDriverName) => connect(file.path, { driver }).model(User);
 
 /** A Model whose integer is stored in a TEXT column. */
@@ -26,6 +26,15 @@ class Code extends Model.define({ id: { type: "integer", null: false }, value: "
   static table = "codes";
 }
 file.own.exec("CREATE TABLE codes (id INTEGER PRIMARY KEY, value TEXT)");
+
+/** A Model whose attribute is stored in a column named `__proto__`, as an older schema might. */
+class Legacy extends Model.define({
+  id: { type: "integer", null: false },
+  note: { type: "string", column: "__proto__" },
+}) {
+  static table = "legacy";
+}
+file.own.exec('CREATE TABLE legacy (id INTEGER PRIMARY KEY, "__proto__" TEXT)');
 
 // What /sqlite does with SQLite's own values and transactions, on each driver (#692, #693).
 describe.each<SqliteDriverName>(["node:sqlite", "better-sqlite3"])(
@@ -46,6 +55,14 @@ describe.each<SqliteDriverName>(["node:sqlite", "better-sqlite3"])(
         .run(BigInt(Number.MAX_SAFE_INTEGER));
 
       expect((await users(driver).find(1)).age).toBe(Number.MAX_SAFE_INTEGER);
+    });
+
+    test("a column named __proto__ reads as its attribute", async () => {
+      file.own.exec(`INSERT INTO legacy (id, "__proto__") VALUES (1, 'kept')`);
+
+      const legacy = await connect(file.path, { driver }).model(Legacy).find(1);
+
+      expect(legacy.note).toBe("kept");
     });
 
     test("an integer past a safe integer fails when it's read, naming the attribute", async () => {
