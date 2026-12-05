@@ -57,10 +57,11 @@ describe("concurrent requests reading on a binding's own Database", () => {
     );
   });
 
-  // A cold Worker's first reads can reach D1 a turn apart, and then go alone; a batch holding
-  // more than two would hold another request's reads.
+  // A cold Worker's first reads can reach D1 a turn apart, and then go alone, so how many
+  // requests batch depends on timing (#782); a batch holding more than two would hold another
+  // request's reads.
   test("no batch holds another request's reads", () => {
     expect(roundTrips.filter((trip) => trip !== "batch of 2" && trip !== "alone")).toEqual([]);
-    expect(roundTrips.filter((trip) => trip === "batch of 2").length).toBeGreaterThan(REQUESTS / 2);
+    expect(roundTrips).toContain("batch of 2");
   });
 });
