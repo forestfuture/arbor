@@ -77,18 +77,18 @@ export interface RowsSource {
  */
 export abstract class SqlWriter {
   /**
-   * How a real is sent in a bulk write's rows, bound as one JSON value (#775): as a JSON number
-   * (`number`), or as its text (`text`), for a database whose JSON parser can round a double that
-   * its conversion from text keeps exact. The compiler takes the adapter's writer's. `MysqlWriter`
-   * sends its lists' reals in its own; the other families' lists send them as JSON numbers.
+   * How a real is sent in a JSON value (#775): as a JSON number (`number`), or as its text
+   * (`text`), for a database whose JSON parser can round a double that its conversion from text
+   * keeps exact. The compiler takes the adapter's writer's for a bulk write's rows, and SQLite's
+   * and MySQL's writers their own for a list's cells, which they bind as one JSON value too.
    */
   readonly realsInJson: RealsInJson = "number";
 
   /**
    * How a datetime is sent (#697, #786): as ISO text (`iso`), or as zoneless UTC text
    * (`zonelessUtc`, `2026-01-02 03:04:05.123`), for a database that refuses a zone in a datetime.
-   * The compiler takes the adapter's writer's for a bulk write's rows, and a driver its own for
-   * the values it binds; `MysqlWriter` sends its lists' datetimes in its own too.
+   * The compiler takes the adapter's writer's for a bulk write's rows, SQLite's and MySQL's
+   * writers their own for a list's cells, and MySQL's driver MySQL's writer's for its values.
    */
   readonly datetimeText: DatetimeText = "iso";
 
