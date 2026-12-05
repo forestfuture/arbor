@@ -75,7 +75,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [connecting](<../site/docs/(basics)/connecting.mdx>), [query-databases](<../site/docs/(background)/query-databases.md>), [several-databases](<../site/docs/(how-to)/several-databases.mdx>), [read-your-own-writes](<../site/docs/(how-to)/read-your-own-writes.mdx>), [d1](<../site/docs/(adapters)/d1.mdx>), [postgresql](<../site/docs/(adapters)/postgresql.mdx>), [sqlite](<../site/docs/(adapters)/sqlite.mdx>), [mysql](<../site/docs/(adapters)/mysql.mdx>).
-_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapters/sqlite/`, `arbor/src/adapters/mysql/`, `arbor/src/datetime-text.ts`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/database-lookup.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`, `arbor/src/collected-reads.ts`.
+_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapters/sqlite/`, `arbor/src/adapters/mysql/`, `arbor/src/datetime-text.ts`, `arbor/src/reals-in-json.ts`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/database-lookup.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`, `arbor/src/collected-reads.ts`.
 
 A query finds its database one of three ways (#77):
 

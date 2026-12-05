@@ -1,7 +1,7 @@
 // What the core needs from a kind of database besides sending statements: its SQL and limits, reading its errors, and finding a Model's database.
-import type { RealsInJson } from "./bulk-rows.ts";
 import type { AnyDatabase } from "./database.ts";
 import type { DatetimeText } from "./datetime-text.ts";
+import type { RealsInJson } from "./reals-in-json.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 
 /** What a database's error says about a constraint that failed. */
