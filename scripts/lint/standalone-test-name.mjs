@@ -24,8 +24,15 @@ const secondWordPronoun = /^\S+ (they|them|theirs?)\b/i;
 /** Words ending in "s" that name one thing, or none. */
 const notPlural = new Set(["is", "as", "us", "has", "was", "does", "its", "his", "this"]);
 
-/** Whether a text has a word that looks plural, which "them" or "their" can point at. */
+/** A value in a name: a test.each() placeholder (`%s`, `$who`) or a template literal's `${…}`. */
+const nameValue = /%[sdifjo#]|\$/;
+
+/**
+ * Whether a text has a word that looks plural, which "them" or "their" can point at. A value in it
+ * may be one, so it counts.
+ */
 function hasPlural(text) {
+  if (nameValue.test(text)) return true;
   const words = text.match(/\b\w*[^\Ws]s\b/g) ?? [];
   return words.some((w) => !notPlural.has(w.toLowerCase()));
 }
