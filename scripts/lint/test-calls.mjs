@@ -41,9 +41,17 @@ export function testName(call) {
 /** The functions that take a test's body. */
 const testBodyFunctions = new Set(["test", "it"]);
 
-/** Whether `call` is a test's call, the one given its body: `test("…", fn)`, `it.skip("…", fn)`. */
+/** Whether `node` is a function: a test's body, given to its call. */
+function isFunction(node) {
+  return node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression";
+}
+
+/**
+ * Whether `call` is a test's call, the one given its body: `test("…", fn)`, `it.skip("…", fn)`.
+ * A call given no function, such as `it.destroy()` on a parameter named `it`, isn't one.
+ */
 export function isTestCall(call) {
-  return testBodyFunctions.has(chainRoot(call.callee));
+  return testBodyFunctions.has(chainRoot(call.callee)) && call.arguments.some(isFunction);
 }
 
 /**
