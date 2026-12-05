@@ -28,20 +28,18 @@ interface JsonRow {
   shown: string;
 }
 
-/**
- * How a database takes a bulk write's rows: its cap on one value's bytes, its datetimes' text
- * (#697), and its reals' form (#775).
- */
-export interface RowsForm {
-  maxBytes?: number | undefined;
-  datetimeText?: DatetimeText | undefined;
-  realsInJson?: RealsInJson | undefined;
-}
-
-/** How a row's cells are written as JSON: each datetime's text, and each real's form. */
+/** How a row's cells are written as JSON: each datetime's text (#697), and each real's form (#775). */
 interface CellForm {
   datetimeText: DatetimeText;
   realsInJson: RealsInJson;
+}
+
+/**
+ * How a database takes a bulk write's rows: its cap on one value's bytes, and its cells' forms,
+ * each the default where it's left out.
+ */
+export interface RowsForm extends Partial<CellForm> {
+  maxBytes?: number | undefined;
 }
 
 /**
