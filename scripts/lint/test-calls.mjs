@@ -1,4 +1,4 @@
-// Telling a test's or a suite's call (`test("…")`, `test.skip("…")`, `test.each(table)("…")`) by the function its chain starts from, an assertion's (`expect(…)`), and reading a test's name, for the repo's lint rules.
+// Telling a test's or a suite's call (`test("…")`, `test.skip("…")`, `test.each(table)("…")`) by the function its chain starts from, an assertion's (`expect(…)`), reading a test's name, and finding the statement a report starts on, for the repo's lint rules.
 
 /** For each kind of link in a call's chain, the node it goes on from, toward the chain's start. */
 const chainLinks = {
@@ -36,4 +36,22 @@ function nameText(node) {
 /** The name a test's or a suite's call gives, or undefined for another call or a computed name. */
 export function testName(call) {
   return testFunctions.has(chainRoot(call.callee)) ? nameText(call.arguments[0]) : undefined;
+}
+
+/** The functions that take a test's body. */
+const testBodyFunctions = new Set(["test", "it"]);
+
+/** Whether `call` is a test's call, the one given its body: `test("…", fn)`, `it.skip("…", fn)`. */
+export function isTestCall(call) {
+  return testBodyFunctions.has(chainRoot(call.callee));
+}
+
+/**
+ * The statement `node` is in. A report starts on its first line, so an opt-out on the line
+ * before it applies even when the formatter breaks the call over several lines.
+ */
+export function statementOf(node) {
+  let at = node;
+  while (at.parent && !/Statement$|Declaration$/.test(at.type)) at = at.parent;
+  return at;
 }
