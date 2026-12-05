@@ -45,7 +45,7 @@ async function loadModels(
   files: readonly string[],
   library: Library,
 ): Promise<Record<string, unknown> | string> {
-  const found: Record<string, unknown> = {};
+  const found = new Map<string, unknown>();
   for (const file of files) {
     let exported: Record<string, unknown>;
     try {
@@ -62,11 +62,11 @@ async function loadModels(
         value.prototype instanceof library.Model &&
         !isBase(value)
       ) {
-        found[name] = value;
+        found.set(name, value);
       }
     }
   }
-  return found;
+  return Object.fromEntries(found);
 }
 
 /** The Models found in the files now, or why there are none to use. */

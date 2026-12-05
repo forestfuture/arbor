@@ -167,10 +167,10 @@ export function withSecurePasswords(
   where: string,
   declared: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
-  const expanded: Record<string, unknown> = {};
+  const expanded = new Map<string, unknown>();
   for (const [name, each] of Object.entries(declared)) {
     if (!isSecurePasswordDeclaration(each)) {
-      expanded[name] = each;
+      expanded.set(name, each);
       continue;
     }
     if (Object.keys(each).length !== 1 || !isSecurePasswordOption(each.securePassword)) {
@@ -178,17 +178,17 @@ export function withSecurePasswords(
         `${where}${name}: a secure password is { securePassword: true }, or { securePassword: { algorithm?, validations? } }`,
       );
     }
-    expanded[name] = { type: "string", virtual: true, securePassword: each.securePassword };
+    expanded.set(name, { type: "string", virtual: true, securePassword: each.securePassword });
     for (const companion of companionsOf(name)) {
       if (Object.hasOwn(declared, companion)) {
         throw new InvalidModel(
           `${where}${companion} is declared by the secure password ${name}, so leave it out`,
         );
       }
-      expanded[companion] = { type: "string", virtual: true };
+      expanded.set(companion, { type: "string", virtual: true });
     }
   }
-  return expanded;
+  return Object.fromEntries(expanded);
 }
 
 /** One secure password, resolved: its attribute, its digest's and challenge's, its algorithm, and its validations. */
