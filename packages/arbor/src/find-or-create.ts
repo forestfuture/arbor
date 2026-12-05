@@ -129,15 +129,15 @@ function refuseConditionValues(
   const entries = Object.entries(attributes);
   for (const [name, value] of entries) {
     const kind = conditionKind(state.model, name, value);
-    if (kind !== undefined) {
-      throw new TypeError(
-        `${named}: "${name}" can't be ${kind}, since it becomes the new record's value`,
-      );
-    }
-    // Cast as the new record will cast it, so a value it can't take throws before the find
-    // (#774), where a find would read it as matching nothing.
-    attributeFor(state.model, name).cast(value);
+    if (kind === undefined) continue;
+    throw new TypeError(
+      `${named}: "${name}" can't be ${kind}, since it becomes the new record's value`,
+    );
   }
+  // Cast as the new record will cast it, so a value it can't take throws before the find (#774),
+  // where a find would read it as matching nothing, or a number as a string's digits. Only once
+  // no value is a condition, so which error a call gets doesn't depend on the keys' order.
+  for (const [name, value] of entries) attributeFor(state.model, name).cast(value);
   return entries;
 }
 

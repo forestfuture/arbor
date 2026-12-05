@@ -657,6 +657,27 @@ describe("making records", () => {
       },
     );
 
+    test.each(methods)(
+      "%s refuses a list before an unknown attribute, whatever their order",
+      async (method) => {
+        for (const attributes of [
+          { nickname: "Jane", age: [18, 21] },
+          { age: [18, 21], nickname: "Jane" },
+        ]) {
+          await expect(
+            db()
+              .model(User)
+              [method](attributes as never),
+          ).rejects.toThrow(
+            new TypeError(
+              `User.${method}(): "age" can't be a list, since it becomes the new record's value`,
+            ),
+          );
+        }
+        expect(events).toEqual([]);
+      },
+    );
+
     test.each(methods)("%s refuses a comparison before sending anything", async (method) => {
       const attributes = { age: gte(18) } as never;
 
