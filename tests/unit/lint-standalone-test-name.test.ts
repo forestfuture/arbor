@@ -10,6 +10,9 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     // A method named and(), and SQL's AND: not the word.
     'test("and() keeps both relations\' conditions", () => {});',
     'test("AND binds tighter than OR", () => {});',
+    // "so" further into a name joins two parts of what this test shows.
+    'test("caches the read, so the next one sends nothing", () => {});',
+    'test("returns as many rows as there are", () => {});',
     // A string that isn't a test's name: an assertion's value, and a test.each() table.
     'expect(message).toBe("too many");',
     'test.each(["too"])("reads %s", () => {});',
@@ -43,6 +46,16 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     {
       name: '"so does"',
       code: 'test("so does a HEAD request", () => {});',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: 'a name that opens with "so"',
+      code: 'test("so a HEAD request redirects", () => {});',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: 'a name that opens with "so that"',
+      code: 'test("so that HEAD redirects", () => {});',
       errors: [{ messageId: "leans" }],
     },
     {

@@ -4,13 +4,14 @@ import { testName } from "./test-calls.mjs";
 
 /**
  * Words that make a name lean on the test before it: "redirects HEAD too", and a name that opens
- * with "…", "..." or "and", going on from that test's name.
+ * with "…", "...", "and" or "so", going on from that test's name.
  */
 const leaningWords = [
   /\btoo\b/i,
   /\balso\b/i,
   /\bas well\b(?! as\b)/i,
   /\bso do(es)?\b/i,
+  /^so\b/i,
   /^(…|\.\.\.)/,
   /^[Aa]nd\s/,
 ];
