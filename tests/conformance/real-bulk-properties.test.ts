@@ -35,30 +35,57 @@ describe(
     });
     afterAll(() => harness.dispose());
 
+    /** Rows holding `numbers`, keyed 1, 2, …, written by `write`, and those a list can hold. */
+    async function written(numbers: readonly number[], write: "insertAll" | "upsertAll") {
+      await harness.reset("samples");
+      const rows = numbers.map((ratio, index) => ({ id: index + 1, ratio }));
+      if (write === "upsertAll") {
+        await samples().insertAll(rows.map(({ id }) => ({ id, ratio: 0 })));
+        await samples().upsertAll(rows);
+      } else {
+        await samples().insertAll(rows);
+      }
+      const listed = rows.filter(({ ratio }) => isListable(ratio));
+      const unlisted = rows.filter((row) => !listed.includes(row)).map(({ id }) => id);
+      return { rows, listed, unlisted, inList: listed.map(({ ratio }) => ratio) };
+    }
+
+    const numberLists = fc.uniqueArray(doubles, {
+      minLength: 1,
+      maxLength: 4,
+      comparator: "SameValueZero",
+    });
+
     test("is found by its number", async () => {
-      const numberLists = fc.uniqueArray(doubles, {
-        minLength: 1,
-        maxLength: 4,
-        comparator: "SameValueZero",
-      });
       await fc.assert(
         fc.asyncProperty(numberLists, writes, async (numbers, write) => {
-          await harness.reset("samples");
-          const rows = numbers.map((ratio, index) => ({ id: index + 1, ratio }));
-          if (write === "upsertAll") {
-            await samples().insertAll(rows.map(({ id }) => ({ id, ratio: 0 })));
-            await samples().upsertAll(rows);
-          } else {
-            await samples().insertAll(rows);
-          }
+          const { rows, listed, unlisted, inList } = await written(numbers, write);
 
           const found = await Promise.all(
             numbers.map((ratio) => samples().where({ ratio }).pluck("id")),
           );
           expect(found).toEqual(rows.map(({ id }) => [id]));
-          const listed = rows.filter(({ ratio }) => isListable(ratio));
-          const inList = samples().where({ ratio: listed.map(({ ratio }) => ratio) });
-          expect(await inList.order({ id: "asc" }).pluck("id")).toEqual(listed.map(({ id }) => id));
+          const matched = samples().where({ ratio: inList }).order({ id: "asc" });
+          expect(await matched.pluck("id")).toEqual(listed.map(({ id }) => id));
+          // A list orders by its numbers too.
+          const backwards = samples().inOrderOf("ratio", [...inList].reverse(), { filter: false });
+          expect(await backwards.order({ id: "asc" }).pluck("id")).toEqual([
+            ...listed.map(({ id }) => id).reverse(),
+            ...unlisted,
+          ]);
+        }),
+        SLOW_RUNS,
+      );
+    });
+
+    test("is deleted by a list holding its number", async () => {
+      await fc.assert(
+        fc.asyncProperty(numberLists, writes, async (numbers, write) => {
+          const { unlisted, inList } = await written(numbers, write);
+
+          await samples().where({ ratio: inList }).deleteAll();
+
+          expect(await samples().order({ id: "asc" }).pluck("id")).toEqual(unlisted);
         }),
         SLOW_RUNS,
       );
