@@ -267,6 +267,18 @@ describe("withSession(request, env.DB, fn)", () => {
     expect(starts).toEqual([rejected, "first-unconstrained"]);
   });
 
+  test("reads batched as the Session's first statement start it again once, and are each sent again (#219)", async () => {
+    const binding = recordingStarts(rejectingBookmarks(database), starts);
+    const request = getRequest({ cookie: `d1-bookmark=${rejected}` });
+
+    const response = await withSession(request, binding, async () =>
+      Response.json(await Promise.all([User.count(), User.where({ id: 1 }).count()])),
+    );
+
+    expect(await response.json()).toEqual([0, 0]);
+    expect(starts).toEqual([rejected, "first-unconstrained"]);
+  });
+
   test("a rejection after the Session's first statement reaches fn, with no new Session", async () => {
     const binding = recordingStarts(rejectingBookmarks(database), starts);
     const request = getRequest({ cookie: `d1-bookmark=${rejectedLater}` });
