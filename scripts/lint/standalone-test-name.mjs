@@ -19,7 +19,7 @@ const leaningWords = [
 ];
 
 /** A name whose second word is "they", "them", "their" or "theirs": "signs them in". */
-const leadingPronoun = /^\S+ (they|them|theirs?)\b/i;
+const secondWordPronoun = /^\S+ (they|them|theirs?)\b/i;
 
 /** Words ending in "s" that name one thing, or none. */
 const notPlural = new Set(["is", "as", "us", "has", "was", "does", "its", "his", "this"]);
@@ -41,11 +41,11 @@ function describeNames(node) {
 }
 
 /**
- * A pronoun at a name's start with nothing in its describes to point at, so it points at the test
+ * A name's second-word pronoun with nothing in its describes to point at, so it points at the test
  * before: "signs them in" after "signs a person up".
  */
 function strayPronoun(node, name) {
-  const pronoun = name.match(leadingPronoun)?.[1];
+  const pronoun = name.match(secondWordPronoun)?.[1];
   return pronoun && !describeNames(node).some(hasPlural) ? pronoun : undefined;
 }
 
