@@ -2,6 +2,7 @@
 // signature that no entry exports. Run after `vp run build`.
 // Internals are marked `/** @internal */` and stripped (stripInternal in each src/tsconfig.json).
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { unexportedTypes } from "./public-types.mjs";
 
 /** Internal names that must never appear in the published types. */
@@ -52,7 +53,7 @@ const manifest = JSON.parse(readFileSync(new URL("../package.json", dist), "utf8
 const entries = Object.keys(manifest.publishConfig.exports)
   .filter((path) => path !== "./package.json")
   .map((path) => (path === "." ? "index" : path.slice(2)));
-const unexported = unexportedTypes(dist.pathname, entries);
+const unexported = unexportedTypes(fileURLToPath(dist), entries);
 for (const { type, usedBy, file } of unexported) {
   console.error(`${type} (${file}) is named by ${usedBy.join(", ")}, but no entry exports it`);
 }
