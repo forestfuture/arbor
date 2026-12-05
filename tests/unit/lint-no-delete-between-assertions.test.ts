@@ -74,6 +74,33 @@ ruleTester.run("no-delete-between-assertions", noDeleteBetweenAssertions, {
       errors: [{ messageId: "deleteBetween" }],
     },
     {
+      name: "a batch's deleteAll, in its callback",
+      code: `test("sends one batch", async () => {
+        expect(await db.model(User).count()).toBe(4);
+        await db.batch((b) => [b.deleteAll(db.model(User).none())]);
+        expect(statementKinds(events)).toEqual(["DELETE"]);
+      });`,
+      errors: [{ messageId: "deleteBetween" }],
+    },
+    {
+      name: "a delete between expect.soft assertions, under test.each",
+      code: `test.each([1, 2])("counts %i", async (id) => {
+        expect.soft(await tally(id)).toBe(1);
+        await db.model(Reply).where({ topicId: id }).deleteAll();
+        expect.soft(await tally(id)).toBe(0);
+      });`,
+      errors: [{ messageId: "deleteBetween" }],
+    },
+    {
+      name: "a delete between two refusals",
+      code: `test("refuses", async () => {
+        await expect(user.save()).rejects.toThrow(RecordNotSaved);
+        await user.destroyOrThrow();
+        await expect(user.reload()).rejects.toThrow(RecordNotFound);
+      });`,
+      errors: [{ messageId: "deleteBetween" }],
+    },
+    {
       name: "a delete through a parameter named it",
       code: `test("destroys each", async () => {
         expect(await db.model(Reply).count()).toBe(2);
