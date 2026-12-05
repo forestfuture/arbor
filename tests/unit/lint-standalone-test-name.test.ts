@@ -16,6 +16,12 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     // A comparison at a name's end, or an "as" opening a name that doesn't end on its verb.
     'test("an ISO datetime string is refused, as a Date is", () => {});',
     'test("as a static, keeps the default scope", () => {});',
+    // "them" or "their" pointing at what a describe names, or at something earlier in the name.
+    'describe("Models reached only through includes", () => { test("get their association methods", () => {}); });',
+    'describe("hidden attributes", () => { describe("on a base class", () => { test("leaves them out", () => {}); }); });',
+    'test("a new record is still inserted, with them", () => {});',
+    // "it" and "its" point at a describe's subject.
+    'describe("a record", () => { test("keeps its key", () => {}); });',
     // A string that isn't a test's name: an assertion's value, and a test.each() table.
     'expect(message).toBe("too many");',
     'test.each(["too"])("reads %s", () => {});',
@@ -69,6 +75,26 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     {
       name: 'a name that opens with "as" and ends with "does"',
       code: 'test("as a HEAD request does", () => {});',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: '"them" with nothing in its describe for it to name',
+      code: 'describe("the built entry in workerd", () => { test("signs them in", () => {}); });',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: '"their" with nothing in its describe for it to name',
+      code: 'describe("the built entry in workerd", () => { test("reads their session back", () => {}); });',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: '"them" in a test with no describe',
+      code: 'test("signs them in", () => {});',
+      errors: [{ messageId: "leans" }],
+    },
+    {
+      name: '"them" under nested describes with only a possessive and "this", neither a plural',
+      code: 'describe("a record\'s owner", () => { describe("this entry", () => { test("finds them", () => {}); }); });',
       errors: [{ messageId: "leans" }],
     },
     {
