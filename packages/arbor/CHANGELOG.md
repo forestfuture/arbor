@@ -1,5 +1,15 @@
 # @forestfuture/arbor
 
+## 0.16.1
+
+### Patch Changes
+
+- [#776](https://github.com/forestfuture/arbor/pull/776) [`e99db38`](https://github.com/forestfuture/arbor/commit/e99db38b3c3a2cdc1e1b308eec9991b223eb060d) Thanks [@christopherstyles](https://github.com/christopherstyles)! - On D1, reads started together, as in one `Promise.all`, now go in one `batch()`: one round trip instead of one each. A preload's and a page's queries join the batch. Each read still gets its own records, or its own error, and `onQuery` hears each as before. A read on its own goes straight to D1 with no wait, and a write is never batched with reads. `connect(env.DB, { batchReads: false })` sends each read on its own, and `withSession` takes the option too.
+
+- [#770](https://github.com/forestfuture/arbor/pull/770) [`a2909ca`](https://github.com/forestfuture/arbor/commit/a2909ca8c5fe1523983d0523c87c932bc624ea24) Thanks [@christopherstyles](https://github.com/christopherstyles)! - More of the types the library's methods take can be imported by name. `@forestfuture/arbor` exports `ModelClass`, `BelongsToOptions`, `HasManyOptions`, `HasOneTouchOptions`, `ToPolymorphicOptions`, `ChangeOptions`, `CounterOptions` and `NormalizeOptions`. `@forestfuture/arbor/d1` exports `SessionHandler`, the function `withSession` runs. `@forestfuture/arbor/cli` exports `ColumnType` and `DecimalDigits`.
+
+- [#779](https://github.com/forestfuture/arbor/pull/779) [`5b42baf`](https://github.com/forestfuture/arbor/commit/5b42baf24d39577abd26bb5dbce67872583d3108) Thanks [@christopherstyles](https://github.com/christopherstyles)! - On `/sqlite`, an attribute stored in a column named `__proto__` reads its value, on node:sqlite and better-sqlite3 alike, where before it failed to cast. `arbor schema` writes a column named `__proto__` as an attribute, which the Model then refuses by name at `db.model`, where before the column vanished without a word. In `arbor console`, a Model exported as `__proto__` is a name in scope like any other.
+
 ## 0.16.0
 
 ### Minor Changes
