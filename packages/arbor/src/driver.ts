@@ -28,6 +28,12 @@ export interface Driver<Scope = unknown> {
   send(statement: CompiledSql, scope?: Scope): Promise<StatementResult>;
   /** Sends reads at once where it can, resolving to each one's result. They needn't be atomic. */
   read(statements: readonly CompiledSql[], scope?: Scope): Promise<StatementResult[]>;
+  /**
+   * Whether reads that different callers start in the same microtask turn are collected and sent
+   * with one `read`: true where that saves round trips (D1's `batch()`, #219), and only where
+   * `read` sends them at once rather than one after another.
+   */
+  readonly collectsReads?: boolean;
   /** Sends writes atomically, all or none, resolving to each one's result. */
   write(statements: readonly CompiledSql[], scope?: Scope): Promise<StatementResult[]>;
   /**
