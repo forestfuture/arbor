@@ -1,4 +1,4 @@
-// Finding or creating a record (#346): `findOrCreateBy` and the others, whose attributes both find a record and become a new one's values, so they refuse what a find reads as a condition (#433).
+// Finding or creating a record (#346): `findOrCreateBy` and the others, whose attributes both find a record and become a new one's values, so they refuse what a find reads as a condition (#433) and what a new record can't take (#774), before the find.
 import { Comparison } from "./comparisons.ts";
 import { TextMatch } from "./text-matches.ts";
 import { attributeFor, noMatch } from "./attribute.ts";
@@ -95,7 +95,7 @@ function finderFor<M extends Model>(
   call: FindOrCreateCall<M>,
   attributes: Attributes<M>,
 ): { finder: Finder<M>; conditions: Attributes<M> } {
-  const entries = refuseConditionValues(call, attributes);
+  const entries = checkedEntries(call, attributes);
   let finder: Finder<M> = call.relation;
   for (const [name, value] of entries) {
     if (Array.isArray(value)) {
@@ -107,15 +107,15 @@ function finderFor<M extends Model>(
 }
 
 /**
- * Throws `TypeError`, before anything is sent, for attributes a find would read as a condition
- * but a new record can't take as its values: a list (except an array the attribute casts as one
- * value), which `findBy` reads as `IN`, so input that skipped `permit` can't match another
- * user's row; a comparison; a `sql` fragment, as the attributes or as one value; or anything
- * but an object, whose missing attributes would find any record. The value isn't shown, as it
- * may be filtered. A value the attribute can't take throws the TypeError assigning it would.
- * Returns the attributes' entries, read once.
+ * The attributes' entries, read once, after checking that a new record can take each one, so a
+ * refusal comes before anything is sent. Throws `TypeError` naming the method for what a find
+ * would read as a condition: a list (except an array the attribute casts as one value), which
+ * `findBy` reads as `IN`, so input that skipped `permit` can't match another user's row; a
+ * comparison; a `sql` fragment, as the attributes or as one value; or anything but an object,
+ * whose missing attributes would find any record. That refusal never shows the value, as it may
+ * be filtered. A value the attribute can't take throws the `TypeError` assigning it would.
  */
-function refuseConditionValues(
+function checkedEntries(
   { state, method }: FindOrCreateCall<Model>,
   attributes: unknown,
 ): [string, unknown][] {
