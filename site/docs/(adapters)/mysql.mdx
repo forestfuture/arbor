@@ -121,7 +121,7 @@ A `BIGINT` column reads as a number. A value past `Number.MAX_SAFE_INTEGER` thro
 
 ## Bound parameters
 
-A statement binds at most 65,535 values. The adapter binds lists and a bulk insert’s rows as one JSON value, as on D1, so `where({ id: [...] })` and `insertAll` work with any number of values. `onQuery` shows each `real` in that value as text. A statement longer than your server’s `max_allowed_packet` fails with MySQL’s own error.
+A statement binds at most 65,535 values. The adapter binds lists and a bulk insert’s rows as one JSON value, as on D1, so `where({ id: [...] })` and `insertAll` work with any number of values. `onQuery` shows each `real` in that value as text, which MySQL reads exactly. A statement longer than your server’s `max_allowed_packet` fails with MySQL’s own error.
 
 ## Raw SQL stays on its database
 
