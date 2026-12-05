@@ -477,7 +477,7 @@ describe("polymorphic associations", () => {
       expect(queries).toHaveLength(0);
     });
 
-    test("so a required belongsTo passes before either is saved", async () => {
+    test("letting a required belongsTo pass before either is saved", async () => {
       const db = harness.connect();
       const post = db.model(PostOfRequired).build({ id: 11, userId: 1, title: "New" });
       const remark = post.remarks().build({ id: 4, body: "Built" });
