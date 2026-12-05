@@ -1,6 +1,7 @@
 // What an adapter's command line plugin imports from the core (`@forestfuture/arbor/cli`): the plugin's interface and the helpers its readers share; and the local database an integration reads to write a migration of its own (#749). Unstable, as `/adapter` is.
 export type * from "./adapter.ts";
-export type { ColumnArg } from "./generate/columns.ts";
+export type { ColumnArg, ColumnType } from "./generate/columns.ts";
+export type { DecimalDigits } from "../src/decimal-values.ts";
 export {
   localDatabase,
   type LocalDatabase,

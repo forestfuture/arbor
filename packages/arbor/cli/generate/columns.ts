@@ -4,7 +4,7 @@ import { digitsProblem, type DecimalDigits } from "../../src/decimal-values.ts";
 import { castDefault, type CastDefaultType } from "../schema/cast-default.ts";
 import { camelize, underscore } from "../../src/naming.ts";
 
-type ColumnType =
+export type ColumnType =
   | "string"
   | "integer"
   | "real"

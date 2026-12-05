@@ -5,12 +5,18 @@ import { ParameterMissing } from "./errors.ts";
 import { attributeOf } from "./metadata.ts";
 import type { AttributesOf, ModelClass } from "./model.ts";
 
-/** What `permit` returns: the named attributes, each optional, as their types. */
+/**
+ * What `permit` returns: the named attributes, each optional, as their types.
+ * @unnamed
+ */
 export type Permitted<C extends ModelClass, K extends string> = Partial<
   Pick<AttributesOf<InstanceType<C>>, K & keyof AttributesOf<InstanceType<C>>>
 >;
 
-/** What `require` returns: the named attributes, each present and not null, as their types. */
+/**
+ * What `require` returns: the named attributes, each present and not null, as their types.
+ * @unnamed
+ */
 export type RequiredAttributes<C extends ModelClass, K extends string> = {
   [N in K & keyof AttributesOf<InstanceType<C>>]: NonNullable<AttributesOf<InstanceType<C>>[N]>;
 };

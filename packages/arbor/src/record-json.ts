@@ -24,6 +24,7 @@ export type ToJSONOptions<R> = {
 /**
  * What `include` takes for records `R`: what `includes()` does, or under an association's name,
  * the options its records are serialized with (`{ posts: { only: ["title"] } }`).
+ * @unnamed
  */
 type Include<R> = R extends unknown
   ? | AssociationName<R>

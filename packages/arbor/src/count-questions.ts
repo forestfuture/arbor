@@ -8,7 +8,10 @@ import { TokenFinders } from "./token-finders.ts";
 /** @internal What a Relation's questions about how many records it has read. */
 export const countSource = Symbol("countSource");
 
-/** The questions about how many records every Relation has. */
+/**
+ * The questions about how many records every Relation has.
+ * @unnamed
+ */
 export abstract class CountQuestions<M extends Model> extends TokenFinders<M> {
   /** @internal */
   abstract [countSource](): CountSource;

@@ -83,7 +83,10 @@ interface KeyedTarget extends Tree.Matching {
   readonly conditions: readonly [Predicate, ...Predicate[]];
 }
 
-/** A compiled statement: its SQL, or its tree for the database's writer to write. */
+/**
+ * A compiled statement: its SQL, or its tree for the database's writer to write.
+ * @unnamed
+ */
 export type Compiled = CompiledSql | CompiledTree;
 
 /** Whether `compiled` is SQL already, rather than a tree for its database's writer. */

@@ -1,13 +1,17 @@
 // A statement as a tree of plain objects, which says what to write and nothing of how a database spells it (ADR-0026): what the compiler builds and a SqlWriter writes.
 import type { AttributeType } from "../metadata.ts";
 
-/** A statement's tree. Every node is a plain readonly object with a `kind`. */
+/**
+ * A statement's tree. Every node is a plain readonly object with a `kind`.
+ * @unnamed
+ */
 export type SqlTree = Insert | Select | Aggregation | Update | Delete;
 
 /**
  * A bulk removal (a DELETE, or an UPDATE nullifying a key) and the counter caches it changes
  * (#61), as one statement: `decrements` take each counter down by the rows it removed
  * (`RemovedCount`), and the statement returns one row, whose `removed` is how many.
+ * @unnamed
  */
 export interface CountedRemoval {
   readonly kind: "countedRemoval";
@@ -15,7 +19,10 @@ export interface CountedRemoval {
   readonly decrements: readonly Update[];
 }
 
-/** A value in a statement. */
+/**
+ * A value in a statement.
+ * @unnamed
+ */
 export type Expr =
   | Param
   | ColumnRef
@@ -36,6 +43,7 @@ export type Expr =
  * A value bound apart from the SQL, already stored as its column holds it (and maybe `Filtered`).
  * `isJson` marks a json attribute's value in a condition, which a database that compares JSON
  * apart from its text reads as JSON (#697).
+ * @unnamed
  */
 export interface Param {
   readonly kind: "param";
@@ -65,6 +73,7 @@ export interface Incoming {
 /**
  * An app's `sql` fragment: its text stays opaque SQL, but what it interpolates (a column, an
  * incoming value, a bound value) becomes nodes, so the writer quotes and binds them.
+ * @unnamed
  */
 export interface Raw {
   readonly kind: "raw";
@@ -77,13 +86,19 @@ export interface AllColumns {
   readonly table?: string;
 }
 
-/** `value` as text: a mixed-type link compares its sides as text (#596). */
+/**
+ * `value` as text: a mixed-type link compares its sides as text (#596).
+ * @unnamed
+ */
 export interface AsText {
   readonly kind: "asText";
   readonly value: Expr;
 }
 
-/** A column as its table holds it: what a writer casting it needs to know. */
+/**
+ * A column as its table holds it: what a writer casting it needs to know.
+ * @unnamed
+ */
 export interface StoredColumn {
   readonly table: string;
   readonly column: string;
@@ -93,6 +108,7 @@ export interface StoredColumn {
 /**
  * A link's `key`, of `keyColumn`, selected to compare with `linked`'s column: a key of the same
  * kind, though a number may be of another type or width (#625).
+ * @unnamed
  */
 export interface LinkedKey {
   readonly kind: "linkedKey";
@@ -104,6 +120,7 @@ export interface LinkedKey {
 /**
  * `value`'s place in `list`, for `inOrderOf` (#350): earlier cells sort first, a NULL among them
  * included, and a value not in it is NULL.
+ * @unnamed
  */
 export interface PlaceInList {
   readonly kind: "placeInList";
@@ -114,6 +131,7 @@ export interface PlaceInList {
 /**
  * An aggregate of the rows' values: of `operand`, or a count of the rows without one, of
  * `distinct` values only when it's set. A sum of no values is 0.
+ * @unnamed
  */
 export interface Aggregate {
   readonly kind: "aggregate";
@@ -153,7 +171,10 @@ export interface RemovedCount {
 /** What a bulk row's cell is, as far as a writer reading it from JSON needs to know. */
 export type CellType = "plain" | "binary" | "json";
 
-/** Where an insert's rows come from. */
+/**
+ * Where an insert's rows come from.
+ * @unnamed
+ */
 export type Rows = DefaultValues | Values | JsonRows;
 
 /** No columns: the row is every column's default. */
@@ -171,6 +192,7 @@ export interface Values {
  * Any number of rows bound as one JSON array of arrays, read back as the columns' cells: each
  * cell's kind, and the type its column holds it as, which a database that reads JSON into typed
  * columns names (#697).
+ * @unnamed
  */
 export interface JsonRows {
   readonly kind: "jsonRows";
@@ -181,7 +203,10 @@ export interface JsonRows {
   readonly count: number;
 }
 
-/** A column an update sets, and to what. */
+/**
+ * A column an update sets, and to what.
+ * @unnamed
+ */
 export interface ColumnSet {
   readonly column: string;
   readonly value: Expr;
@@ -190,6 +215,7 @@ export interface ColumnSet {
 /**
  * A column an upsert's update sets, to what, and whether its values compare as JSON, or as text,
  * which a database whose comparisons may ignore case compares exactly (#697).
+ * @unnamed
  */
 export interface UpsertSet extends ColumnSet {
   readonly isJson: boolean;
@@ -221,10 +247,16 @@ export interface OwnedColumn {
   readonly isText: boolean;
 }
 
-/** What an insert does when a row clashes with a unique index. */
+/**
+ * What an insert does when a row clashes with a unique index.
+ * @unnamed
+ */
 export type Conflict = SkipConflict | UpdateConflict;
 
-/** The columns a write returns: its whole row, or these. None is `undefined`. */
+/**
+ * The columns a write returns: its whole row, or these. None is `undefined`.
+ * @unnamed
+ */
 export type Returning = (
   | { readonly kind: "row" }
   | { readonly kind: "columns"; readonly columns: readonly string[] }
@@ -239,6 +271,7 @@ export type Returning = (
 /**
  * `INSERT`: into `table`, its `columns` from `rows`, what a clash does, and what it returns. `key`
  * is the table's primary key column, by which a database without `RETURNING` reads its rows back.
+ * @unnamed
  */
 export interface Insert {
   readonly kind: "insert";
@@ -253,6 +286,7 @@ export interface Insert {
 /**
  * `UPDATE`: `table`'s rows that `target` finds, each column of `sets` set, or what an `sql`
  * fragment sets, which is its own text; and what it returns.
+ * @unnamed
  */
 export interface Update {
   readonly kind: "update";
@@ -262,7 +296,10 @@ export interface Update {
   readonly returning?: Returning;
 }
 
-/** `DELETE`: `table`'s rows that `target` finds. */
+/**
+ * `DELETE`: `table`'s rows that `target` finds.
+ * @unnamed
+ */
 export interface Delete {
   readonly kind: "delete";
   readonly table: string;
@@ -274,6 +311,7 @@ export interface Delete {
  * #357), checked so the whole atomic batch fails when it changed none, with an error whose
  * message holds `marker`. A database writes it as one statement or several, the write's result
  * first.
+ * @unnamed
  */
 export interface GuardedWrite {
   readonly kind: "guardedWrite";
@@ -281,7 +319,10 @@ export interface GuardedWrite {
   readonly marker: Param;
 }
 
-/** The rows an update or a delete writes. */
+/**
+ * The rows an update or a delete writes.
+ * @unnamed
+ */
 export type Target = Matching | Picked;
 
 /** The rows every one of `conditions` keeps: every row, with none. */
@@ -294,6 +335,7 @@ export interface Matching {
  * The rows whose `key` column is among the values `select` lists: the rows its limit, offset or
  * joins pick, which an update's or a delete's own conditions can't say. A database that refuses
  * a limited subquery, or one of the table it writes, writes it as a derived table.
+ * @unnamed
  */
 export interface Picked {
   readonly kind: "picked";
@@ -310,6 +352,7 @@ export interface SelectItem {
 /**
  * A condition on a row. An `sql` fragment is one in parentheses, so its precedence is its own, as
  * is every `and`, `or`, `not` and subquery.
+ * @unnamed
  */
 export type Predicate =
   | And
@@ -370,7 +413,10 @@ export interface Nothing {
   readonly kind: "nothing";
 }
 
-/** `value` is one of `list`'s cells. */
+/**
+ * `value` is one of `list`'s cells.
+ * @unnamed
+ */
 export interface InList {
   readonly kind: "inList";
   readonly value: Expr;
@@ -382,6 +428,7 @@ export interface InList {
  * written as each database matches a pattern. Without `caseSensitive`, case is ignored, both sides
  * lowercased as the database's `lower()` does; with it, the match is as `=`'s on the column.
  * `isFiltered` hides the text from `onQuery`.
+ * @unnamed
  */
 export interface TextPattern {
   readonly kind: "textPattern";
@@ -408,6 +455,7 @@ export interface Exists {
 /**
  * A subquery whose limit or offset picks its rows, which a database that refuses a limit in an
  * `IN` subquery writes as a derived table.
+ * @unnamed
  */
 export interface Limited {
   readonly kind: "limited";
@@ -418,6 +466,7 @@ export interface Limited {
  * Cells bound as one value, whatever their number, so any length fits a statement's limits: in
  * the form its database's writer reads them back from, hidden from `onQuery` when `isFiltered`
  * (#83). Bytes are cells JSON can't hold (#20).
+ * @unnamed
  */
 export interface ValueList {
   readonly cells: readonly unknown[];
@@ -429,7 +478,10 @@ export interface ValueList {
   readonly foldsCase?: boolean;
 }
 
-/** An order's term: a value, ascending or descending, with its NULLs first or last if given. */
+/**
+ * An order's term: a value, ascending or descending, with its NULLs first or last if given.
+ * @unnamed
+ */
 export interface Ordered {
   readonly kind: "ordered";
   readonly value: Expr;
@@ -444,6 +496,7 @@ export type OrderTerm = Ordered | Raw;
  * `SELECT`: its `columns` (`distinct` ones) from `from` (or, with none, of one row of their own),
  * the rows every one of `where`'s conditions keeps (every row, with none), in `order`, and the
  * `limit` and `offset` that pick them.
+ * @unnamed
  */
 export interface Select {
   readonly kind: "select";
@@ -461,6 +514,7 @@ export interface Select {
 /**
  * Rows grouped by the select's first `keyCount` listed values, by position, and the groups
  * `having` keeps.
+ * @unnamed
  */
 export interface GroupBy {
   readonly keyCount: number;
@@ -470,6 +524,7 @@ export interface GroupBy {
 /**
  * One value of a select's rows, its `aggregate`, over the select as a subquery: a count read
  * back as `count`, any other calculation as `value`.
+ * @unnamed
  */
 export interface Aggregation {
   readonly kind: "aggregation";

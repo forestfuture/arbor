@@ -79,7 +79,10 @@ export interface SpecObject {
   readonly?: boolean;
 }
 
-/** How an enum's value is validated: `true`, or `{ allowNull: true }` to let it be null. */
+/**
+ * How an enum's value is validated: `true`, or `{ allowNull: true }` to let it be null.
+ * @unnamed
+ */
 type EnumValidation = boolean | { readonly allowNull?: boolean };
 
 /** Where a string or uuid attribute's value comes from when it isn't given: a default or `generateId`, never both. */
@@ -193,6 +196,7 @@ export type DeclaredAttributes = Record<
 /**
  * `A`, with any key a spec doesn't have typed `never`, so a misspelled one (`nul: false`) is a
  * compile error: a generic parameter skips TypeScript's own check for unknown keys (#102).
+ * @unnamed
  */
 export type ExactSpecs<A> = {
   [K in keyof A]: A[K] extends AnyCustomType
@@ -215,7 +219,10 @@ type ExactSecurePassword<P> = {
     : P & Record<Exclude<keyof P, keyof SecurePasswordOptions>, never>;
 };
 
-/** An attribute's resolved metadata. */
+/**
+ * An attribute's resolved metadata.
+ * @unnamed
+ */
 export interface AttributeDefinition {
   /** Its built-in type: for a custom type, the type it's stored as. */
   type: AttributeType;
@@ -243,7 +250,10 @@ export interface AttributeDefinition {
   readonly?: true;
 }
 
-/** The JavaScript value an attribute of a built-in type holds: a `Date` for a `datetime`. */
+/**
+ * The JavaScript value an attribute of a built-in type holds: a `Date` for a `datetime`.
+ * @unnamed
+ */
 export type BuiltInValue<T extends AttributeType> = T extends "string" | "uuid"
   ? string
   : T extends "integer" | "real"
@@ -280,6 +290,7 @@ type AttributeValue<S> = S extends AttributeType | AnyCustomType
       ? SpecValue<S> | null
       : never;
 
+/** @unnamed */
 export type AttributeProperties<A extends AttributeSpecs> = {
   -readonly [K in keyof A]: AttributeValue<A[K]>;
 };

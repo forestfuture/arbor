@@ -57,7 +57,10 @@ export type SecurePasswordSpecs<O> = {
   -readonly [K in DeclaredNames<O> as `${K}Confirmation` | `${K}Challenge`]: CompanionSpec;
 };
 
-/** The declared attributes `O`, each secure password in it replaced by the attributes it adds. */
+/**
+ * The declared attributes `O`, each secure password in it replaced by the attributes it adds.
+ * @unnamed
+ */
 export type WithSecurePasswords<O> = [DeclaredNames<O>] extends [never]
   ? O
   : { [K in keyof O as K extends DeclaredNames<O> ? never : K]: O[K] } & SecurePasswordSpecs<O>;
@@ -71,6 +74,7 @@ type PasswordNames<A> = {
  * What `authenticateBy` takes for a Model whose attribute specs are `S` and attributes `A`: any of
  * its attributes, or `never` for a Model without a secure password, so calling it is a compile
  * error.
+ * @unnamed
  */
 export type AuthenticateByAttributes<S, A> = [PasswordNames<S>] extends [never]
   ? never
@@ -102,6 +106,7 @@ export type SecurePasswordMethods<A> = {
 /**
  * What `findByPasswordResetToken` takes for a Model whose attribute specs are `S`: a token, or
  * `never` for a Model whose `password` has no reset token, so calling it is a compile error.
+ * @unnamed
  */
 export type PasswordResetTokenArgument<S> = "password" extends ResettableNames<S> ? unknown : never;
 

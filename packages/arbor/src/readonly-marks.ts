@@ -4,7 +4,10 @@ import { AttributeWrites } from "./attribute-writes.ts";
 import type { Model } from "./model.ts";
 import { state } from "./record-state.ts";
 
-/** The read-only mark Model's records have. */
+/**
+ * The read-only mark Model's records have.
+ * @unnamed
+ */
 export abstract class ReadonlyMarks extends AttributeWrites {
   /**
    * Marks the record read-only: saving, destroying, touching it or writing its columns throws

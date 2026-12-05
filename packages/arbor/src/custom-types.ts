@@ -21,7 +21,10 @@ export interface CustomType<T = unknown, S extends AttributeType = AttributeType
   deserialize(stored: BuiltInValue<S>): T;
 }
 
-/** Any custom type, whatever its values: what a spec takes. */
+/**
+ * Any custom type, whatever its values: what a spec takes.
+ * @unnamed
+ */
 // oxlint-disable-next-line typescript/no-explicit-any -- a spec holds custom types of any value; `unknown` would refuse each one's own cast and serialize
 export type AnyCustomType = CustomType<any, AttributeType>;
 

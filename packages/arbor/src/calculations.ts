@@ -221,6 +221,7 @@ export type StoredTypeOf<S> = (S extends { type: infer T } ? T : S) extends infe
 /**
  * The attributes of record type `M` a sum or an average takes: those stored as integers, reals
  * or decimals, a custom type's too, but not an enum's.
+ * @unnamed
  */
 export type NumberAttribute<M> = {
   [K in keyof SpecsOf<M>]: SpecsOf<M>[K] extends { enum: EnumValues }
@@ -244,6 +245,7 @@ export type OrderedAttribute<M> = {
 /**
  * What a calculation of `K` resolves to besides `null`: an attribute's value, or for an `sql`
  * fragment, `Fragment` (a sum's number, or an extreme's `unknown` cell).
+ * @unnamed
  */
 export type CalculatedValue<M, K, Fragment = number> = K extends SafeSql
   ? Fragment

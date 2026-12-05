@@ -69,7 +69,10 @@ export const builtInMessages: ErrorMessages = {
   },
 };
 
-/** The values an error's message can show as `%{name}`, such as `count`. */
+/**
+ * The values an error's message can show as `%{name}`, such as `count`.
+ * @unnamed
+ */
 export type ErrorValues = Readonly<Record<string, string | number>>;
 
 /** One error, as `Errors` keeps it: its message is looked up when it's read, unless it's given. */

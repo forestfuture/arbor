@@ -7,7 +7,10 @@ import { signedIdOf, type SignedIdOptions } from "./signed-ids.ts";
 import type { SigningEnv, SigningSecrets } from "./signing-secret.ts";
 import { declareTokenFor, tokenFor, type TokenForOptions } from "./tokens-for.ts";
 
-/** The token methods Model's records have, and the secret their tokens are signed with. */
+/**
+ * The token methods Model's records have, and the secret their tokens are signed with.
+ * @unnamed
+ */
 export abstract class RecordTokens extends ModelStatics {
   /**
    * The secret this Model's tokens are signed with, from the Worker's env (or `process.env`

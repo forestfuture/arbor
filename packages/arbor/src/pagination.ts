@@ -30,7 +30,10 @@ export interface Page<M extends Model> extends CountlessPage<M> {
   totalPages: number;
 }
 
-/** `paginate` as a static of every Model, typed for the class it's called on. */
+/**
+ * `paginate` as a static of every Model, typed for the class it's called on.
+ * @unnamed
+ */
 export interface PaginateStatic {
   <C extends QueryableClass>(
     this: C,

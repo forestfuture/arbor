@@ -3,7 +3,10 @@ import { Model, type AttributeType } from "@forestfuture/arbor";
 import type { BetterAuthOptions } from "better-auth";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
 
-/** A Model class, as the adapter queries and builds it. */
+/**
+ * A Model class, as the adapter queries and builds it.
+ * @unnamed
+ */
 export type ModelClass = typeof Model;
 
 /** One of Better Auth's tables, as the adapter serves it. */

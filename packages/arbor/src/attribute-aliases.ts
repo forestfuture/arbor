@@ -16,7 +16,10 @@ export type AliasSpecs<S, O> = {
     : never;
 };
 
-/** `define`'s attributes `A`, with each alias typed as the attribute it names; `A` itself without one. */
+/**
+ * `define`'s attributes `A`, with each alias typed as the attribute it names; `A` itself without one.
+ * @unnamed
+ */
 export type DefinedSpecs<A> = [AliasNames<A>] extends [never]
   ? A
   : WithoutAliases<A> & AliasSpecs<WithoutAliases<A>, A>;

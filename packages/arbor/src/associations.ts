@@ -34,6 +34,7 @@ import { linkOf, resolveAssociation, type ResolvedAssociation } from "./resolved
 /**
  * An association's scope, such as `(q) => q.order({ createdAt: "asc" })`: it receives
  * the target's Relation, with its scopes, and returns a narrowed one.
+ * @unnamed
  */
 type AssociationScope<C extends ModelClass> = (
   relation: Scoped<InstanceType<C>, ScopesOf<C>>,
@@ -105,6 +106,7 @@ export type HasOneDependent =
   | "restrictWithException"
   | "restrictWithError";
 
+/** @unnamed */
 type Dependent = HasManyDependent | HasOneDependent;
 
 const DEPENDENTS: Record<AssociationKind, readonly Dependent[]> = {

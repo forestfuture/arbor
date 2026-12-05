@@ -8,4 +8,4 @@ export {
   type QueryListener,
 } from "./database.ts";
 export { NoSession } from "./errors.ts";
-export { withSession, type SessionOptions } from "./with-session.ts";
+export { withSession, type SessionHandler, type SessionOptions } from "./with-session.ts";

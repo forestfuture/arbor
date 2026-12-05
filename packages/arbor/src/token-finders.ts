@@ -7,7 +7,10 @@ import { findSigned, type FindSignedOptions } from "./signed-ids.ts";
 import { foundByTokenOrThrow, type TokenFinder } from "./token-records.ts";
 import { findByTokenFor } from "./tokens-for.ts";
 
-/** The finders by token every Relation has. */
+/**
+ * The finders by token every Relation has.
+ * @unnamed
+ */
 export abstract class TokenFinders<M extends Model> {
   /** @internal */
   abstract get [queryOf](): QueryDescription;

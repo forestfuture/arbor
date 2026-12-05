@@ -21,7 +21,10 @@ export function linksOf(records: Iterable<Model>): RecordState[] {
   return [...records].map((record) => record[state]);
 }
 
-/** `{ attribute: [before, after] }` */
+/**
+ * `{ attribute: [before, after] }`
+ * @unnamed
+ */
 export type Changes = Record<string, [before: unknown, after: unknown]>;
 
 type Lifecycle = "new" | "persisted" | "destroyed";

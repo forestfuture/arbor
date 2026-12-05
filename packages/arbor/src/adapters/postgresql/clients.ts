@@ -4,31 +4,46 @@ import { connectTimeoutOf, openClient } from "./connect-timeout.ts";
 
 type Client = InstanceType<typeof pg.Client>;
 
-/** Reads a column's text, by its type's OID, as a JavaScript value: `pg`'s `types` option. */
+/**
+ * Reads a column's text, by its type's OID, as a JavaScript value: `pg`'s `types` option.
+ * @unnamed
+ */
 export interface TypeParsers {
   getTypeParser(oid: number, format?: string): (text: string) => unknown;
 }
 
-/** One query, as `pg`'s `query` takes it. */
+/**
+ * One query, as `pg`'s `query` takes it.
+ * @unnamed
+ */
 export interface QueryConfig {
   text: string;
   values?: unknown[];
   types?: TypeParsers;
 }
 
-/** What `pg`'s `query` resolves to, as far as this adapter reads it. */
+/**
+ * What `pg`'s `query` resolves to, as far as this adapter reads it.
+ * @unnamed
+ */
 export interface QueryResult {
   rows: Record<string, unknown>[];
   rowCount: number | null;
   command: string;
 }
 
-/** What sends a query: a client of `pg`'s. */
+/**
+ * What sends a query: a client of `pg`'s.
+ * @unnamed
+ */
 export interface Queryable {
   query(config: QueryConfig): Promise<QueryResult>;
 }
 
-/** A client lent by a `pg` Pool, released when it's done. */
+/**
+ * A client lent by a `pg` Pool, released when it's done.
+ * @unnamed
+ */
 interface PoolClient extends Queryable {
   release(error?: Error | boolean): void;
 }

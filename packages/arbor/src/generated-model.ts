@@ -184,6 +184,7 @@ type Overridden<S, O> = O extends AttributeType | AnyCustomType
 /**
  * A table's attributes after its overrides: changed ones merged, ignored ones gone, and virtual
  * ones (#356), aliases (#509) and secure passwords' (#355) added.
+ * @unnamed
  */
 export type OverriddenSpecs<A, O> = ColumnSpecs<A, WithoutAliases<O>> &
   AliasSpecs<ColumnSpecs<A, WithoutAliases<O>>, O>;
@@ -203,12 +204,16 @@ type VirtualSpecs<A, O> = {
   ]: O[K];
 };
 
-/** `S` as attribute specs, without widening it to an index signature (which would type any name). */
+/**
+ * `S` as attribute specs, without widening it to an index signature (which would type any name).
+ * @unnamed
+ */
 export type AsSpecs<S> = S extends AttributeSpecs ? S : never;
 
 /**
  * A generated Model's changes to its table's attributes (`static override attributes = {...} as
  * const`): a type name, a spec's changes, or `false` to ignore the column.
+ * @unnamed
  */
 export type AttributeOverrides = Readonly<Record<string, AttributeOverride | false>>;
 

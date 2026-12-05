@@ -41,7 +41,10 @@ import type { NumberAttributeKey } from "./attribute-writes.ts";
 import type { InOrderOfOptions } from "./list-order.ts";
 import type { Relation, Scoped } from "./relation.ts";
 
-/** A Model's Relation, as its statics return them: `Product.where(…)` is `Product.all().where(…)`. */
+/**
+ * A Model's Relation, as its statics return them: `Product.where(…)` is `Product.all().where(…)`.
+ * @unnamed
+ */
 type RelationOf<C extends ModelClass> = Scoped<InstanceType<C>, ScopesOf<C>>;
 
 /** The Relation methods every Model has as statics (besides the overloaded ones). */
@@ -125,12 +128,18 @@ type RelationStatic<K extends RelationMethod> = <C extends QueryableClass>(
   ...args: RelationOf<C>[K] extends (...args: infer A) => unknown ? A : never
 ) => RelationOf<C>[K] extends (...args: never) => infer R ? R : never;
 
-/** Every Relation method in the list as a static, mapped over Relation's so each keeps its doc comment. */
+/**
+ * Every Relation method in the list as a static, mapped over Relation's so each keeps its doc comment.
+ * @unnamed
+ */
 type RelationStatics = {
   [K in keyof Pick<Relation<Model>, RelationMethod>]: RelationStatic<K>;
 };
 
-/** A calculation's static, of a class's attribute `K`, or an `sql` fragment: `Order.sum("total")`. */
+/**
+ * A calculation's static, of a class's attribute `K`, or an `sql` fragment: `Order.sum("total")`.
+ * @unnamed
+ */
 type CalculationStatic<AttributeKind extends "number" | "ordered", Fragment, Null> = <
   C extends QueryableClass,
   K extends
@@ -143,7 +152,10 @@ type CalculationStatic<AttributeKind extends "number" | "ordered", Fragment, Nul
   attribute: K,
 ) => Promise<CalculatedValue<InstanceType<C>, K, Fragment> | Null>;
 
-/** The Relation methods with overloads or type parameters, typed by hand. */
+/**
+ * The Relation methods with overloads or type parameters, typed by hand.
+ * @unnamed
+ */
 interface OverloadedStatics {
   /**
    * The class's Relation with `other`'s conditions ANDed on, and its explicit clauses replacing
@@ -225,10 +237,16 @@ interface OverloadedStatics {
   };
 }
 
-/** A primary key, or several, as `find` takes them. */
+/**
+ * A primary key, or several, as `find` takes them.
+ * @unnamed
+ */
 type Keys = string | number | readonly (string | number)[];
 
-/** Writes by primary key, statics only: a hasMany's `destroy` and `delete` take records instead. */
+/**
+ * Writes by primary key, statics only: a hasMany's `destroy` and `delete` take records instead.
+ * @unnamed
+ */
 interface KeyedWriteStatics {
   /**
    * Finds the records with these primary keys, as `find` does (`RecordNotFound` if one is
@@ -276,7 +294,10 @@ interface KeyedWriteStatics {
   ) => Promise<void>;
 }
 
-/** `Post.incrementCounter("viewCount", id, { by })`, typed for the class it's called on. */
+/**
+ * `Post.incrementCounter("viewCount", id, { by })`, typed for the class it's called on.
+ * @unnamed
+ */
 type CounterStatic = <C extends QueryableClass>(
   this: C,
   name: NumberAttributeKey<InstanceType<C>>,
@@ -284,7 +305,10 @@ type CounterStatic = <C extends QueryableClass>(
   options?: { by?: number } & CounterOptions<InstanceType<C>>,
 ) => Promise<number>;
 
-/** A callback static, typed for the class it's declared on: `this.beforeSave((record) => …)`. */
+/**
+ * A callback static, typed for the class it's declared on: `this.beforeSave((record) => …)`.
+ * @unnamed
+ */
 type CallbackStatic = <C extends AbstractModelClass>(
   this: C,
   callback: Callback<InstanceType<C>>,
@@ -293,6 +317,7 @@ type CallbackStatic = <C extends AbstractModelClass>(
 /**
  * A validation callback static, which can run only in some validation contexts (#51):
  * `this.beforeValidation((record) => …, { on: "create" })`.
+ * @unnamed
  */
 type ValidationCallbackStatic = <C extends AbstractModelClass>(
   this: C,
@@ -303,6 +328,7 @@ type ValidationCallbackStatic = <C extends AbstractModelClass>(
 /**
  * Declares a callback that runs synchronously as a record is loaded or built: nothing awaits it,
  * so its type refuses one that returns a promise (an `async` one), as running it does.
+ * @unnamed
  */
 type SyncCallbackStatic = <C extends AbstractModelClass>(
   this: C,
@@ -311,7 +337,10 @@ type SyncCallbackStatic = <C extends AbstractModelClass>(
   ) => string | number | bigint | boolean | symbol | null | undefined,
 ) => void;
 
-/** Every callback kind as a static, each documented here, so its doc comment shows on hover. */
+/**
+ * Every callback kind as a static, each documented here, so its doc comment shows on hover.
+ * @unnamed
+ */
 interface CallbackStatics {
   /**
    * Runs before the validators, e.g. to normalize input. May `throw abort(reason)`. With `on`,
@@ -358,13 +387,19 @@ interface CallbackStatics {
   afterInitialize: SyncCallbackStatic;
 }
 
-/** An around callback static (#48): `this.aroundSave(async (record, next) => { …; await next(); … })`. */
+/**
+ * An around callback static (#48): `this.aroundSave(async (record, next) => { …; await next(); … })`.
+ * @unnamed
+ */
 type AroundCallbackStatic = <C extends AbstractModelClass>(
   this: C,
   callback: AroundCallback<InstanceType<C>>,
 ) => void;
 
-/** The around callbacks as statics: each wraps the rest of a save or destroy (#48). */
+/**
+ * The around callbacks as statics: each wraps the rest of a save or destroy (#48).
+ * @unnamed
+ */
 interface AroundStatics {
   /**
    * Wraps a save, after `beforeSave`: `await next()` runs `beforeCreate` or `beforeUpdate`, the
@@ -391,7 +426,10 @@ const aroundKinds = Object.keys({
   true
 >) as AroundCallbackKind[];
 
-/** The commit callbacks as statics: each runs after every after-callback of its write. */
+/**
+ * The commit callbacks as statics: each runs after every after-callback of its write.
+ * @unnamed
+ */
 interface CommitStatics {
   /** Runs once a create, update or destroy is kept, after every after-callback. */
   afterCommit: CallbackStatic;
@@ -444,13 +482,19 @@ const callbackKinds = Object.keys({
   true
 >) as CallbackKind[];
 
-/** A static that finds a record by `password`'s reset token, typed `never` for a Model without one. */
+/**
+ * A static that finds a record by `password`'s reset token, typed `never` for a Model without one.
+ * @unnamed
+ */
 type ResetTokenStatic<Found> = <C extends QueryableClass>(
   this: C,
   token: PasswordResetTokenArgument<SpecsOf<InstanceType<C>>>,
 ) => Promise<InstanceType<C> | Found>;
 
-/** The finders by a secure password's reset token (#517), for `password`. */
+/**
+ * The finders by a secure password's reset token (#517), for `password`.
+ * @unnamed
+ */
 interface ResetTokenStatics {
   findByPasswordResetToken: ResetTokenStatic<null>;
   findByPasswordResetTokenOrThrow: ResetTokenStatic<never>;

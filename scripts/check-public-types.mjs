@@ -1,6 +1,8 @@
-// Fails if a package's published type declarations expose library internals. Run after `vp run build`.
+// Fails if a package's published type declarations expose library internals, or name a type in a
+// signature that no entry exports. Run after `vp run build`.
 // Internals are marked `/** @internal */` and stripped (stripInternal in each src/tsconfig.json).
 import { readFileSync } from "node:fs";
+import { unexportedTypes } from "./public-types.mjs";
 
 /** Internal names that must never appear in the published types. */
 const INTERNAL = [
@@ -43,4 +45,19 @@ if (problems.length > 0) {
   console.error(`The published types expose internals: ${problems.join(", ")}`);
   process.exit(1);
 }
-console.log("The published index.d.mts files expose no internals");
+
+// Every entry the package publishes, by its built file's name: "." is index, "./d1" is d1.
+const dist = new URL("../packages/arbor/dist/", import.meta.url);
+const manifest = JSON.parse(readFileSync(new URL("../package.json", dist), "utf8"));
+const entries = Object.keys(manifest.publishConfig.exports)
+  .filter((path) => path !== "./package.json")
+  .map((path) => (path === "." ? "index" : path.slice(2)));
+const unexported = unexportedTypes(dist.pathname, entries);
+for (const { type, usedBy, file } of unexported) {
+  console.error(`${type} (${file}) is named by ${usedBy.join(", ")}, but no entry exports it`);
+}
+if (unexported.length > 0) {
+  console.error("Export each from its entry, or tag it /** @unnamed */ if an app never names it.");
+  process.exit(1);
+}
+console.log("The published types expose no internals and name only exported types");
