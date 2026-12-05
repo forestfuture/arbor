@@ -678,6 +678,19 @@ describe("making records", () => {
       },
     );
 
+    test.each(methods)(
+      "%s refuses a key its attribute can't take, though a hasMany sets that key",
+      async (method) => {
+        const user = await db().model(User).find(1);
+        events.length = 0;
+
+        await expect(
+          user.posts()[method]({ userId: "abc", title: "Hello" } as never),
+        ).rejects.toThrow(new TypeError(`Post: "abc" isn't an integer for "userId"`));
+        expect(events).toEqual([]);
+      },
+    );
+
     test.each(methods)("%s refuses a comparison before sending anything", async (method) => {
       const attributes = { age: gte(18) } as never;
 

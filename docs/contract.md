@@ -2041,6 +2041,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   An array the attribute casts as one value (a `json` attribute's, or a custom type's whose values are arrays) is one value: the find compares the whole stored value, as the new record holds it.
   Each value is cast as the new record will cast it before anything is sent (#774), so one its attribute can't take throws the `TypeError` assigning it would, whether or not a row matches: `{ quantity: "abc" }` for an integer, or `{ name: 7 }` for a string, which a find alone reads as `"7"`.
   So does a `column()` or `incoming()`, which says to give the value itself.
+  So does a key a hasMany would set: `user.posts().findOrCreateBy({ userId: "abc" })` throws, where `create` and `build` let the owner's key replace it (Rails finds nothing and creates).
   Rails casts `7` to `"7"` for both the find and the create, but assigning it here throws (#81).
   `attrs` that aren't an object throw `TypeError` too, and a `__proto__` key in parsed JSON stays a key, so it throws `UnknownAttribute`.
   Empty `attrs` add no condition, as with `findBy({})` (#472), so they find any record the Relation matches, as in Rails: through a hasMany, `user.posts().findOrCreateBy({})` is one of the user's posts, or a new one.
