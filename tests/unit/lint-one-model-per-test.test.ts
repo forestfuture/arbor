@@ -95,6 +95,15 @@ ruleTester.run("one-model-per-test", oneModelPerTest, {
       errors: [{ messageId: "secondModel" }],
     },
     {
+      name: "a Model's static delete, after another Model's create (#494)",
+      code: `import { Post, User } from "./models";
+      test("deletes", async () => {
+        expect(await User.create({ email: "a" })).toBeDefined();
+        expect(await Post.delete(1)).toBe(1);
+      });`,
+      errors: [{ messageId: "secondModel" }],
+    },
+    {
       name: "an action inside expect(…).rejects, after another Model's",
       code: `test("refuses", async () => {
         expect(await db.model(User).create({ email: "a" })).toBeDefined();

@@ -16,7 +16,7 @@ const testFunctions = new Set(["test", "it"]);
  * The calls that act on a Model: a record's and a Relation's writes, and validating a record.
  * Any other call looks. An enum's setters (`saveAsPublished()`) are writes too, and so are the
  * writes straight to the row and the counters (#351), and touching (#50). A unit test checks
- * that every async method on a record and a Relation is here or only reads (#494).
+ * that every async method on a record, a Relation and a Model is here or only reads (#494).
  */
 export const actions = new Set([
   "create",
@@ -25,6 +25,7 @@ export const actions = new Set([
   "createOrThrow",
   "decrementColumn",
   "decrementCounter",
+  "delete",
   "deleteAll",
   "deleteBy",
   "destroy",
@@ -38,6 +39,7 @@ export const actions = new Set([
   "insert",
   "insertAll",
   "isValid",
+  "resetCounters",
   "save",
   "saveOrThrow",
   "toggleColumn",
