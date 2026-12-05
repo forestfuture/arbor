@@ -1947,6 +1947,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   A value is never read, and there's no way to switch it off.
   `column()`, its typed values and `incoming()` belong in a fragment (#539).
   Given as a condition's value, a list's item or a comparison's value (`where({ views: column("likes") })`), a `column()` or `incoming()` throws `TypeError` saying to write it in an `sql` fragment, and a typed value throws saying to give the value itself.
+  A find-or-create method's attributes become the new record's values, so there each one says to give the value itself, as assigning it does (#774).
   Each used to match nothing, or match the reference's JSON on a json attribute.
   Given as `find`'s id, or one of its ids, any of them throws `TypeError` saying to give the value itself (#546); it used to throw `RecordNotFound`.
   One nested in a json value (`where({ settings: { theme: column("x") } })`) throws the same, naming its path (`settings.theme`), where it used to match or store the reference's JSON (#547).
