@@ -105,3 +105,31 @@ describe("reads started together go to D1 as one batch (#219)", () => {
     expect(heard.toSorted()).toEqual(["Ghost failed", "User read"]);
   });
 });
+
+describe("batches that join the collected batch (#219)", () => {
+  test("a preload's batch joins reads started with it", async () => {
+    const database = db();
+
+    const [users, posts] = await Promise.all([
+      database.model(User).includes("posts").order({ id: "asc" }).toArray(),
+      database.model(Post).count(),
+    ]);
+
+    expect(users.map((user) => user.loaded("posts").length)).toEqual([2, 0]);
+    expect(posts).toBe(2);
+    expect(roundTrips).toEqual(["batch of 3"]);
+  });
+
+  test("a page's batch joins reads started with it", async () => {
+    const database = db();
+
+    const [page, jane] = await Promise.all([
+      database.model(Post).order({ id: "asc" }).paginate({ page: 1, perPage: 1 }),
+      database.model(User).find(1),
+    ]);
+
+    expect(page).toMatchObject({ total: 2, records: [{ title: "Hello" }] });
+    expect(jane.email).toBe("jane@example.com");
+    expect(roundTrips).toEqual(["batch of 3"]);
+  });
+});
