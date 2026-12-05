@@ -2,7 +2,7 @@
 import type { StatementResult } from "../driver.ts";
 import { Filtered } from "../filtering.ts";
 import type { DatetimeText } from "../datetime-text.ts";
-import type { RealsInJson } from "../reals-in-json.ts";
+import type { RealsInJson } from "../json-cells.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { quoteIdentifier } from "./quote.ts";
 import { likeEscape, likePattern } from "./text-patterns.ts";

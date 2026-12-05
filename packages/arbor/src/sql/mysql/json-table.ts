@@ -1,7 +1,5 @@
 // MySQL's JSON_TABLE, which reads a bulk insert's rows and a list's cells from one bound JSON value (#697): each into a column of the type its attribute's column holds it as.
-import { hexOf } from "../../binary-values.ts";
-import { realInJson, type RealsInJson } from "../../reals-in-json.ts";
-import { datetimeText, type DatetimeText } from "../../datetime-text.ts";
+import { cellInJson, type CellForms } from "../../json-cells.ts";
 import type { AttributeType } from "../../metadata.ts";
 import type { ValueList } from "../tree.ts";
 
@@ -59,33 +57,18 @@ export function cellValue(column: string, storedType: AttributeType): string {
   return storedType === "string" || storedType === "uuid" ? `JSON_UNQUOTE(${column})` : column;
 }
 
-/**
- * How a writer reads a list's JSON value: whether it compares JSON as its text, and the forms its
- * datetimes and reals take.
- */
-interface ListForm {
-  isJsonText: boolean;
-  datetimeText: DatetimeText;
-  realsInJson: RealsInJson;
+/** How a writer reads a list's JSON value: whether it compares JSON as its text, and its cells' forms. */
+interface ListForm extends CellForms {
+  readonly isJsonText: boolean;
 }
 
 /**
- * A list's cells as its JSON value holds them: bytes as hex, datetimes and reals in their forms, and JSON as itself, so its JSON column compares as JSON, or as its text where
- * JSON is compared so.
+ * A list's cells as its JSON value holds them, each in its form (`cellInJson`), but JSON as itself,
+ * so its JSON column compares as JSON, unless JSON is compared as its text.
  */
-export function listCells(
-  { cells, storedType }: ValueList,
-  { isJsonText, datetimeText: form, realsInJson }: ListForm,
-): unknown[] {
-  if (storedType === "json" && !isJsonText) {
+export function listCells({ cells, storedType }: ValueList, form: ListForm): unknown[] {
+  if (storedType === "json" && !form.isJsonText) {
     return cells.map((cell) => (typeof cell === "string" ? JSON.parse(cell) : cell));
   }
-  if (storedType === "binary") {
-    return (cells as readonly (Uint8Array | null)[]).map((cell) =>
-      cell === null ? null : hexOf(cell),
-    );
-  }
-  if (storedType === "real") return cells.map((cell) => realInJson(cell, realsInJson));
-  if (storedType !== "datetime") return [...cells];
-  return cells.map((cell) => (typeof cell === "string" ? datetimeText(cell, form) : cell));
+  return cells.map((cell) => cellInJson(storedType, cell, form));
 }

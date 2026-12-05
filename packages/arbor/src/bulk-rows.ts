@@ -1,11 +1,8 @@
 // A bulk write's rows as the values that bind them: JSON values within the database's cap on one value, and a row too large for one bound value by value (#392).
 import { attributeFor } from "./attribute.ts";
-import type { Attribute } from "./attribute.ts";
-import { bytesAsHex } from "./binary-values.ts";
-import { datetimeText, type DatetimeText } from "./datetime-text.ts";
 import { FILTERED, Filtered, isFiltered } from "./filtering.ts";
+import { cellInJson, type CellForms } from "./json-cells.ts";
 import type { ModelClass } from "./model.ts";
-import { realInJson, type RealsInJson } from "./reals-in-json.ts";
 
 /**
  * Some of a bulk write's rows, in order: several bound as one JSON `value` the writer reads them
@@ -28,17 +25,11 @@ interface JsonRow {
   shown: string;
 }
 
-/** How a row's cells are written as JSON: each datetime's text (#697), and each real's form (#775). */
-interface CellForm {
-  datetimeText: DatetimeText;
-  realsInJson: RealsInJson;
-}
-
 /**
  * How a database takes a bulk write's rows: its cap on one value's bytes, and its cells' forms,
  * each the default where it's left out.
  */
-export interface RowsForm extends Partial<CellForm> {
+export interface RowsForm extends Partial<CellForms> {
   maxBytes?: number | undefined;
 }
 
@@ -81,27 +72,15 @@ export function rowGroups(
   return groups;
 }
 
-/**
- * `attribute`'s cell as a JSON row holds it: bytes as hex (#20), a datetime in its form (#697),
- * and a real in its (#775).
- */
-function jsonCell(attribute: Attribute, cell: unknown, form: CellForm): unknown {
-  if (attribute.storedType === "datetime" && typeof cell === "string") {
-    return datetimeText(cell, form.datetimeText);
-  }
-  if (attribute.storedType === "real") return realInJson(cell, form.realsInJson);
-  return bytesAsHex(cell);
-}
-
 /** A function that writes a row of `names`' values as JSON, and as listeners see it. */
-function jsonRowOf(model: ModelClass, names: readonly string[], form: CellForm) {
+function jsonRowOf(model: ModelClass, names: readonly string[], forms: CellForms) {
   const attributes = names.map((name) => attributeFor(model, name));
   const filtered = names.map((name) => isFiltered(model, name));
   const hiding = filtered.includes(true);
   return (values: readonly unknown[]): JsonRow => {
     const stored = values.map((value, index) => {
       const attribute = attributes[index]!;
-      return jsonCell(attribute, attribute.store(value), form);
+      return cellInJson(attribute.storedType, attribute.store(value), forms);
     });
     const text = JSON.stringify(stored);
     if (!hiding) return { values, text, shown: text };
