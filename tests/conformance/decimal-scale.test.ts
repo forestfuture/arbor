@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { lt, Model } from "../../packages/arbor/src/index.ts";
+import { lt, Model, type QueryEvent } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
 class Line extends Model.define({
@@ -45,6 +45,16 @@ describe("a decimal's precision and scale", () => {
     expect(() => Line.build({ price: "123456789" })).toThrow(
       new TypeError('Line: "123456789" isn\'t a decimal for "price"'),
     );
+  });
+
+  test("findOrCreateBy refuses a value past the precision before sending anything", async () => {
+    const events: QueryEvent[] = [];
+    const lines = harness.connect({ onQuery: (event) => events.push(event) }).model(Line);
+
+    await expect(lines.findOrCreateBy({ price: "123456789" })).rejects.toThrow(
+      new TypeError('Line: "123456789" isn\'t a decimal for "price"'),
+    );
+    expect(events).toEqual([]);
   });
 
   test("rounding that carries past the precision is a TypeError", () => {
