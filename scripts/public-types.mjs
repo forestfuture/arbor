@@ -109,10 +109,9 @@ function isUnnamed(declaration) {
 function readImports(statement, imports) {
   if (statement.kind !== Kind.ImportDeclaration) return;
   const from = statement.moduleSpecifier.text;
-  const elements = statement.importClause?.namedBindings?.elements ?? [];
   if (!from.startsWith("./")) return;
-  for (const element of elements) {
-    const file = from.slice(2).replace(/\.mjs$/, ".d.mts");
+  const file = from.slice(2).replace(/\.mjs$/, ".d.mts");
+  for (const element of statement.importClause?.namedBindings?.elements ?? []) {
     imports.set(element.name.text, { file, name: (element.propertyName ?? element.name).text });
   }
 }
