@@ -1,15 +1,17 @@
 // MySQL's JSON_TABLE, which reads a bulk insert's rows and a list's cells from one bound JSON value (#697): each into a column of the type its attribute's column holds it as.
 import { hexOf } from "../../binary-values.ts";
+import { realInJson, type RealsInJson } from "../../bulk-rows.ts";
 import { datetimeText, type DatetimeText } from "../../datetime-text.ts";
 import type { AttributeType } from "../../metadata.ts";
 import type { ValueList } from "../tree.ts";
 
 /**
  * The column each stored type is read into. Text is read as JSON, and unquoted (`cellValue`), so
- * it compares in the collation of the column it meets, as a literal would. Decimals travel as
- * JSON strings, so none loses a digit; bytes as hex text, read with `UNHEX()`; datetimes as
- * zoneless UTC text; JSON as its text, which a JSON column parses and a text column keeps as
- * written.
+ * it compares in the collation of the column it meets, as a literal would. Decimals and reals
+ * travel as JSON strings, so none loses a digit: MySQL's JSON parser rounds a double before 9.5
+ * (#775), where its conversion from text doesn't. Bytes travel as hex text, read with `UNHEX()`;
+ * datetimes as zoneless UTC text; JSON as its text, which a JSON column parses and a text column
+ * keeps as written.
  */
 const columnTypes: Record<AttributeType, string> = {
   string: "JSON",
@@ -59,9 +61,13 @@ export function cellValue(column: string, storedType: AttributeType): string {
 /** How a `DATETIME` column takes a time: UTC text with no zone, which MySQL refuses in one. */
 export const mysqlDatetimeText: DatetimeText = "zonelessUtc";
 
+/** How a JSON value carries a real: as its text, which MySQL converts to a `DOUBLE` exactly (#775). */
+export const mysqlRealsInJson: RealsInJson = "text";
+
 /**
- * A list's cells as its JSON value holds them: bytes as hex, datetimes as zoneless UTC text, and
- * JSON as itself, so its JSON column compares as JSON, or as its text where JSON is compared so.
+ * A list's cells as its JSON value holds them: bytes as hex, datetimes as zoneless UTC text, reals
+ * as their text, and JSON as itself, so its JSON column compares as JSON, or as its text where
+ * JSON is compared so.
  */
 export function listCells({ cells, storedType }: ValueList, isJsonText: boolean): unknown[] {
   if (storedType === "json" && !isJsonText) {
@@ -72,6 +78,7 @@ export function listCells({ cells, storedType }: ValueList, isJsonText: boolean)
       cell === null ? null : hexOf(cell),
     );
   }
+  if (storedType === "real") return cells.map((cell) => realInJson(cell, mysqlRealsInJson));
   if (storedType !== "datetime") return [...cells];
   return cells.map((cell) =>
     typeof cell === "string" ? datetimeText(cell, mysqlDatetimeText) : cell,

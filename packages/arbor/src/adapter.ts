@@ -1,4 +1,5 @@
 // What the core needs from a kind of database besides sending statements: its SQL and limits, reading its errors, and finding a Model's database.
+import type { RealsInJson } from "./bulk-rows.ts";
 import type { AnyDatabase } from "./database.ts";
 import type { DatetimeText } from "./datetime-text.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
@@ -40,6 +41,12 @@ export interface Adapter {
    * (`zonelessUtc`, `2026-01-02 03:04:05.123`), for a database that refuses a zone in a datetime.
    */
   readonly datetimeText?: DatetimeText;
+  /**
+   * How a real is sent in a JSON value, a bulk write's rows or a list's cells (#775): as a JSON
+   * number (`number`, the default), or as its text (`text`), for a database whose JSON parser can
+   * round a double that its conversion from text keeps exact, as MySQL's does before 9.5.
+   */
+  readonly realsInJson?: RealsInJson;
   /** What `error` says failed, or undefined when it isn't a constraint failure. */
   constraintFailure(error: unknown): ConstraintFailure | undefined;
   /** The table `error` says doesn't exist, or undefined when it says something else. */
