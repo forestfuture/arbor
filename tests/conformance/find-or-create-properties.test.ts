@@ -6,7 +6,7 @@ import { openHarness, type Harness } from "../support/harness.ts";
 import { comparable, jsonValues, objectKeys } from "../support/json-values.ts";
 import { SLOW_RUNS, SLOW_TIMEOUT } from "../support/properties.ts";
 import { statementKinds } from "../support/statement-kinds.ts";
-import { storable } from "../support/storable.ts";
+import { storableJson } from "../support/storable.ts";
 
 class Sample extends Model.define({
   id: { type: "integer", null: false },
@@ -26,18 +26,8 @@ const seeded = [
   { id: 3, label: null, quantity: 3, settings: [1, 2] },
 ] as const;
 
-/** Whether `value` is a number other than a safe integer, or a list or object holding one. */
-function hasDouble(value: unknown): boolean {
-  if (typeof value === "number") return !Number.isSafeInteger(value);
-  if (typeof value !== "object" || value === null) return false;
-  return Object.values(value).some(hasDouble);
-}
-
-/**
- * JSON values, with safe integers as their only numbers: MySQL's JSON reads other numbers back
- * a digit short at times (#775), and how attributes are copied doesn't depend on them.
- */
-const values = storable(jsonValues).filter((value) => !hasDouble(value));
+/** JSON values the adapter keeps, any number among them where its JSON parser keeps it (#775). */
+const values = storableJson(jsonValues);
 
 /**
  * Keys that aren't attributes: `__proto__` half the time, as the key that has caused bugs (#122,
