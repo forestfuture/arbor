@@ -12,8 +12,9 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     'test("AND binds tighter than OR", () => {});',
     // "so" further into a name joins two parts of what this test shows.
     'test("caches the read, so the next one sends nothing", () => {});',
-    // A word that only starts with "so".
+    // A word that only starts with "so", and one joined to it by a hyphen.
     'test("sorts by id", () => {});',
+    'test("so-called soft deletes keep the row", () => {});',
     // An "as" further into a name, a comparison at a name's end, or an "as" opening a name that
     // doesn't end on its verb.
     'test("returns as many rows as there are", () => {});',
