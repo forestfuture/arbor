@@ -1,6 +1,5 @@
 // What the core needs from a kind of database besides sending statements: its SQL and limits, reading its errors, and finding a Model's database.
 import type { AnyDatabase } from "./database.ts";
-import type { DatetimeText } from "./datetime-text.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 
 /** What a database's error says about a constraint that failed. */
@@ -35,11 +34,6 @@ export interface Adapter {
    * rows would pass it is sent as several statements, in one atomic batch (#392).
    */
   readonly maxValueBytes?: number;
-  /**
-   * How a datetime is sent (#697): as ISO text (`iso`, the default) or as zoneless UTC text
-   * (`zonelessUtc`, `2026-01-02 03:04:05.123`), for a database that refuses a zone in a datetime.
-   */
-  readonly datetimeText?: DatetimeText;
   /** What `error` says failed, or undefined when it isn't a constraint failure. */
   constraintFailure(error: unknown): ConstraintFailure | undefined;
   /** The table `error` says doesn't exist, or undefined when it says something else. */

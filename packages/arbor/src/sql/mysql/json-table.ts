@@ -59,23 +59,23 @@ export function cellValue(column: string, storedType: AttributeType): string {
   return storedType === "string" || storedType === "uuid" ? `JSON_UNQUOTE(${column})` : column;
 }
 
-/** How a `DATETIME` column takes a time: UTC text with no zone, which MySQL refuses in one. */
-export const mysqlDatetimeText: DatetimeText = "zonelessUtc";
-
-/** How a writer reads a list's JSON value: whether it compares JSON as its text, and its reals' form. */
+/**
+ * How a writer reads a list's JSON value: whether it compares JSON as its text, and the forms its
+ * datetimes and reals take.
+ */
 interface ListForm {
   isJsonText: boolean;
+  datetimeText: DatetimeText;
   realsInJson: RealsInJson;
 }
 
 /**
- * A list's cells as its JSON value holds them: bytes as hex, datetimes as zoneless UTC text, reals
- * in their form, and JSON as itself, so its JSON column compares as JSON, or as its text where
+ * A list's cells as its JSON value holds them: bytes as hex, datetimes and reals in their forms, and JSON as itself, so its JSON column compares as JSON, or as its text where
  * JSON is compared so.
  */
 export function listCells(
   { cells, storedType }: ValueList,
-  { isJsonText, realsInJson }: ListForm,
+  { isJsonText, datetimeText: form, realsInJson }: ListForm,
 ): unknown[] {
   if (storedType === "json" && !isJsonText) {
     return cells.map((cell) => (typeof cell === "string" ? JSON.parse(cell) : cell));
@@ -87,7 +87,5 @@ export function listCells(
   }
   if (storedType === "real") return cells.map((cell) => realInJson(cell, realsInJson));
   if (storedType !== "datetime") return [...cells];
-  return cells.map((cell) =>
-    typeof cell === "string" ? datetimeText(cell, mysqlDatetimeText) : cell,
-  );
+  return cells.map((cell) => (typeof cell === "string" ? datetimeText(cell, form) : cell));
 }

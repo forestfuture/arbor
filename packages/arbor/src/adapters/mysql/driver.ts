@@ -2,7 +2,6 @@
 import {
   boundValueAs,
   type CompiledSql,
-  MysqlWriter,
   type Driver,
   sendWithReadBacks,
   type SqlWriter,
@@ -13,7 +12,7 @@ import type { Connections, ConnectionScope } from "./connections.ts";
 import { failedOn, uniqueIndexOf, withIndexColumns, withoutValues } from "./errors.ts";
 import type { Queryable, QueryResult } from "./mysql2.ts";
 import { typeCast } from "./type-cast.ts";
-import { writerFor } from "./writers.ts";
+import { mysqlWriter, writerFor } from "./writers.ts";
 
 /** What `onQuery` hears from MySQL about a statement: how many rows it read or matched, and the key it generated. */
 export interface MySQLMeta {
@@ -45,7 +44,7 @@ function resultOf(result: QueryResult): StatementResult {
 }
 
 /** A bound value as MySQL takes it: a datetime as zoneless UTC text, as a DATETIME column holds it. */
-const mysqlValue = boundValueAs(MysqlWriter.datetimeText);
+const mysqlValue = boundValueAs(mysqlWriter.datetimeText);
 
 /** Sends `statement` on `connection`, its values escaped into its text. Its error keeps its table. */
 async function sent(

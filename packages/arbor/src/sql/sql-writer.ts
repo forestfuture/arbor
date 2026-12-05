@@ -1,6 +1,7 @@
 // Writing a statement's tree as SQL text and its bound values: what every database writes alike, which a family of databases extends with what it writes its own way (ADR-0026).
 import type { StatementResult } from "../driver.ts";
 import { Filtered } from "../filtering.ts";
+import type { DatetimeText } from "../datetime-text.ts";
 import type { RealsInJson } from "../reals-in-json.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { quoteIdentifier } from "./quote.ts";
@@ -82,6 +83,14 @@ export abstract class SqlWriter {
    * sends its lists' reals in its own; the other families' lists send them as JSON numbers.
    */
   readonly realsInJson: RealsInJson = "number";
+
+  /**
+   * How a datetime is sent (#697, #786): as ISO text (`iso`), or as zoneless UTC text
+   * (`zonelessUtc`, `2026-01-02 03:04:05.123`), for a database that refuses a zone in a datetime.
+   * The compiler takes the adapter's writer's for a bulk write's rows, and a driver its own for
+   * the values it binds; `MysqlWriter` sends its lists' datetimes in its own too.
+   */
+  readonly datetimeText: DatetimeText = "iso";
 
   /**
    * The SELECT list and FROM that read `columns`' cells from `rows`, bound as one JSON value, for

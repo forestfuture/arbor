@@ -1,5 +1,5 @@
 // The /mysql adapter: what the core needs from MySQL besides sending statements.
-import { type Adapter, MysqlWriter, type SchemaAdapter } from "@forestfuture/arbor/adapter";
+import type { Adapter, SchemaAdapter } from "@forestfuture/arbor/adapter";
 import { mysqlLookup } from "./current-database.ts";
 import { constraintFailure, missingTable } from "./errors.ts";
 import { mysqlWriter } from "./writers.ts";
@@ -10,7 +10,6 @@ export const mysqlAdapter: Adapter = {
   // The protocol counts a prepared statement's values in 16 bits; values escaped into a query's
   // text have no such count, but the same cap keeps a statement's size in bounds.
   maxBoundValues: 65_535,
-  datetimeText: MysqlWriter.datetimeText,
   constraintFailure,
   missingTable,
   refusal: () => undefined,
