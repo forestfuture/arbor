@@ -2,6 +2,7 @@
 import { definePlugin } from "vite-plus/lint/plugins";
 import disableReason from "./disable-reason.mjs";
 import moduleHeader from "./module-header.mjs";
+import noDeleteBetweenAssertions from "./no-delete-between-assertions.mjs";
 import noFixedDelay from "./no-fixed-delay.mjs";
 import noOrphanDocComment from "./no-orphan-doc-comment.mjs";
 import noSqlText from "./no-sql-text.mjs";
@@ -16,6 +17,7 @@ export default definePlugin({
   rules: {
     "disable-reason": disableReason,
     "module-header": moduleHeader,
+    "no-delete-between-assertions": noDeleteBetweenAssertions,
     "no-fixed-delay": noFixedDelay,
     "no-orphan-doc-comment": noOrphanDocComment,
     "no-sql-text": noSqlText,

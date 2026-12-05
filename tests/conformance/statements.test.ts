@@ -338,7 +338,7 @@ describe("statements", () => {
       ]);
     });
 
-    test("a fragment order with values picks the page's rows, its values bound in order", async () => {
+    test("a fragment order with values picks the page's rows to update, its values bound in order", async () => {
       const db = harness.connect();
       await seedUsers(db);
       const page = db
@@ -355,6 +355,11 @@ describe("statements", () => {
         [3, "member"],
         [4, "x"],
       ]);
+    });
+
+    test("a fragment order with values picks the page's rows to delete", async () => {
+      const db = harness.connect();
+      await seedUsers(db);
 
       await db
         .model(User)
@@ -362,6 +367,7 @@ describe("statements", () => {
         .order(sql`${column("id")} = ${3} DESC`)
         .limit(1)
         .deleteAll();
+
       expect(await db.model(User).order({ id: "asc" }).pluck("id")).toEqual([1, 2, 4]);
     });
 
