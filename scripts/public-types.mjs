@@ -6,7 +6,7 @@ import { getJSDocTags, SyntaxKind as Kind } from "typescript/unstable/ast";
 import { API } from "typescript/unstable/sync";
 
 /** Where a type reference names a signature's part: a parameter, a return type, a property. */
-const signatures = new Set([
+const signatureKinds = new Set([
   Kind.Parameter,
   Kind.PropertySignature,
   Kind.PropertyDeclaration,
@@ -94,8 +94,8 @@ function readDeclarations(sourceFile) {
     }
     readImports(statement, file.imports);
     readExports(statement, file.exports);
-    const user = declaredName(statement);
-    walk(statement, false, (name) => file.references.push({ name, user }));
+    const namedBy = declaredName(statement);
+    walk(statement, false, (name) => file.references.push({ name, namedBy }));
   }
   return file;
 }
@@ -144,7 +144,7 @@ function walk(node, inSignature, found) {
   const isReference =
     node.kind === Kind.TypeReference || node.kind === Kind.ExpressionWithTypeArguments;
   if (inSignature && isReference && reference?.kind === Kind.Identifier) found(reference.text);
-  const below = inSignature || signatures.has(node.kind);
+  const below = inSignature || signatureKinds.has(node.kind);
   node.forEachChild((child) => {
     walk(child, below, found);
   });
@@ -178,12 +178,12 @@ function exportedTypes(files, entries) {
 function usedTypes(files) {
   const used = new Map();
   for (const [file, { references }] of files) {
-    for (const { name, user } of references) {
+    for (const { name, namedBy } of references) {
       const key = origin(files, file, name);
       const [at, type] = key.split("#");
       if (!files.get(at)?.declared.has(type)) continue;
       if (!used.has(key)) used.set(key, { key, file: at, type, usedBy: new Set() });
-      used.get(key).usedBy.add(user);
+      used.get(key).usedBy.add(namedBy);
     }
   }
   return [...used.values()];
