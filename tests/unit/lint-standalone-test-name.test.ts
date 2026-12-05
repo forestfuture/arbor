@@ -24,6 +24,10 @@ ruleTester.run("standalone-test-name", standaloneTestName, {
     'describe("Models reached only through includes", () => { test("get their association methods", () => {}); });',
     'describe("hidden attributes", () => { describe("on a base class", () => { test("leaves them out", () => {}); }); });',
     'test("a new record holding only its defaults is still inserted, with them", () => {});',
+    // A describe whose name takes a value, which may be what "them" points at.
+    'describe.each(["the users"])("%s", () => { test("signs them in", () => {}); });',
+    'describe.each([{ who: "the users" }])("$who", () => { test("signs them in", () => {}); });',
+    'describe(`${who}`, () => { test("signs them in", () => {}); });',
     // "it" and "its" point at a describe's subject.
     'describe("a record", () => { test("keeps its key", () => {}); });',
     // A string that isn't a test's name: an assertion's value, and a test.each() table.
