@@ -118,6 +118,9 @@ describe("column(), its typed values and incoming() given as a value (#539)", ()
       await expect(docs().findOrCreateBy({ settings: column("id") as never })).rejects.toThrow(
         giveValueItself("settings"),
       );
+      await expect(docs().findOrCreateBy({ settings: incoming("id") as never })).rejects.toThrow(
+        giveValueItself("settings"),
+      );
       expect(await stored()).toHaveLength(1);
     });
   });
