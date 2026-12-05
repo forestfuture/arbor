@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { InvalidModel, Model, withDatabase } from "../../../packages/arbor/src/index.ts";
 import { connect, type QueryEvent } from "../../../packages/arbor/src/adapters/d1/index.ts";
 import { Post } from "../../fixtures/models/post.ts";
 import { User } from "../../fixtures/models/user.ts";
@@ -26,6 +27,9 @@ beforeEach(() => {
   ({ binding: recorded, roundTrips } = recordingRoundTrips(binding));
 });
 
+// Its table, inferred as "ghosts", doesn't exist.
+class Ghost extends Model.define({ id: { type: "integer", null: false } }) {}
+
 const db = () => connect(recorded, { onQuery: (event) => events.push(event) });
 
 describe("reads started together go to D1 as one batch (#219)", () => {
@@ -43,5 +47,61 @@ describe("reads started together go to D1 as one batch (#219)", () => {
     expect(users).toBe(2);
     expect(roundTrips).toEqual(["batch of 3"]);
     expect(events).toHaveLength(3);
+  });
+
+  test("three Model statics in Promise.all inside withDatabase are one round trip", async () => {
+    const [jane, posts, users] = await withDatabase(db(), () =>
+      Promise.all([User.find(1), Post.where({ userId: 1 }).count(), User.count()]),
+    );
+
+    expect(jane.email).toBe("jane@example.com");
+    expect([posts, users]).toEqual([2, 2]);
+    expect(roundTrips).toEqual(["batch of 3"]);
+  });
+
+  test("a read on its own is sent alone", async () => {
+    expect(await db().model(User).count()).toBe(2);
+
+    expect(roundTrips).toEqual(["alone"]);
+  });
+
+  test("reads awaited one after another are each sent alone", async () => {
+    const database = db();
+
+    const jane = await database.model(User).find(1);
+    const posts = await database.model(Post).where({ userId: jane.id }).count();
+
+    expect(posts).toBe(2);
+    expect(roundTrips).toEqual(["alone", "alone"]);
+  });
+
+  test("one failing read among three: the others succeed, and it gets its own error", async () => {
+    const database = db();
+
+    const [jane, ghosts, users] = await Promise.allSettled([
+      database.model(User).find(1),
+      database.model(Ghost).count(),
+      database.model(User).count(),
+    ]);
+
+    expect(jane).toMatchObject({ status: "fulfilled", value: { email: "jane@example.com" } });
+    expect(users).toEqual({ status: "fulfilled", value: 2 });
+    expect(ghosts).toMatchObject({ status: "rejected", reason: expect.any(InvalidModel) });
+    expect((ghosts as PromiseRejectedResult).reason.message).toMatch(
+      /Ghost's table "ghosts" doesn't exist/,
+    );
+    expect(roundTrips).toEqual(["batch of 3", "alone", "alone", "alone"]);
+  });
+
+  test("when the batch fails, onQuery hears each read once, as if sent alone", async () => {
+    const database = db();
+
+    await Promise.allSettled([database.model(User).count(), database.model(Ghost).count()]);
+
+    // Sent again at once, each on its own, so either may be heard first.
+    const heard = events.map(
+      ({ model, error }) => `${model} ${error === undefined ? "read" : "failed"}`,
+    );
+    expect(heard.toSorted()).toEqual(["Ghost failed", "User read"]);
   });
 });
