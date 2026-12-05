@@ -309,9 +309,12 @@ class User extends ApplicationRecord.define({
   An alias gives a column a second name.
 - Types: `string`, `integer`, `real`, `boolean` (0/1), `datetime` (a `Date`, stored as ISO-8601 TEXT; text with no zone, such as SQLite's `CURRENT_TIMESTAMP` writes, reads as UTC in any time zone; or, with `storage`, as an integer Unix time), `json` (stored as JSON text, in a `TEXT` column as D1 recommends; adding `CHECK (json_valid(column))` makes D1 reject invalid JSON).
   A column declared `JSON` also works: SQLite stores number-like values in it as numbers, and they still read back as the value written.
+  (MySQL) Before MySQL 9.5, MySQL's JSON parser reads many numbers in JSON text as a nearby double, such as one in ten that `Math.random()` gives, though not one with a few decimals, such as a price, so a `JSON` column holds that double, and a condition on the column reads its value the same way and matches it (#775, the `json-double-parsing` allowed difference).
+  MySQL 9.5 and later read every number exactly, and MariaDB's `JSON`, which is `LONGTEXT`, keeps the text as written.
   `binary` (#20): bytes, a `Uint8Array`, in a `BLOB` column (`bytea` on Postgres).
   (MySQL) A `datetime` is bound as UTC text with no zone (`2026-01-02 03:04:05.123`), which a `DATETIME` column holds, and read back as UTC (#697): the adapter's `datetimeText` is `"zonelessUtc"`, where every other adapter's is `"iso"`, and its driver converts the value as it sends it, so `onQuery` and `toSql()` show ISO text.
   A `DATETIME` holds the years 1000 to 9999, so a time outside them fails with MySQL's own error (an allowed difference).
+  (MySQL) A `real` travels as its text in a list condition and a bulk write's rows, both bound as one JSON value, since MySQL converts text to a `DOUBLE` exactly where its JSON parser would round the number before 9.5 (#775): the adapter's `realsInJson` is `"text"`, where every other adapter's is `"number"`.
   D1 returns a BLOB as an array of numbers and `pg` a `Buffer`; either reads as a new plain `Uint8Array`.
   A change is found by comparing bytes, so a byte changed in place is saved, as a `json` value changed in place is.
   In a list condition (D1) and a bulk insert's rows, both bound as one JSON value, bytes travel as hex text, read back with `unhex` on D1 and `decode` on Postgres.
