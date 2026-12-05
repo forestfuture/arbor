@@ -139,6 +139,7 @@ export class DatabaseExecutor implements Executor {
     return new ReadCollector({
       alone: (statements) => this.#readNow(statements),
       together: (statements) => this.#driver.read(statements, this.#scope()),
+      recover: (error) => this.#driver.recover(error),
       report: (statements, results, elapsed) => this.#reportAll(statements, results, elapsed),
     });
   }
