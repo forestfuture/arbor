@@ -135,6 +135,8 @@ MySQL refuses to order `distinct()` records by a column they don’t select, and
 
 A `JSON` column keeps a JSON value, not the text you wrote. A raw query reads its object’s keys in MySQL’s order. Your Models read the same value either way.
 
+Before MySQL 9.5, MySQL rounds some numbers as it reads JSON. A number with many digits, or a very large or small one, can be stored as the number next to it: `0.9103171217409103` becomes `0.9103171217409104`. A number with a few decimals, such as a price, is stored exactly. A condition on the column rounds its value the same way, so it still finds the row. MySQL 9.5 and later store every number exactly. To keep such a number exact on MySQL 8.4, store it in a `real` attribute.
+
 ## Constraint errors name their table
 
 MySQL’s constraint errors name their table. A unique failure has the columns of the index it clashed on, which the adapter reads from your database. A foreign-key failure has `.table` and `.columns` too. The values MySQL repeats in its errors are left out, so a log never holds them.
