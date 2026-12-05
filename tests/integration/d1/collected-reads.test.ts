@@ -211,3 +211,15 @@ describe("batchReads: false (#219)", () => {
     expect(roundTrips).toEqual(["session alone", "session alone"]);
   });
 });
+
+describe("collected reads and the request cache (#219)", () => {
+  test("an identical read started with it is answered from the cache, not sent twice", async () => {
+    const counts = await withDatabase(db(), () =>
+      Promise.all([User.count(), User.count(), Post.count()]),
+    );
+
+    expect(counts).toEqual([2, 2, 2]);
+    expect(roundTrips).toEqual(["batch of 2"]);
+    expect(events.map((event) => event.cached === true)).toEqual([false, false, true]);
+  });
+});
