@@ -970,10 +970,17 @@ describe("counter caches", () => {
   });
 
   describe("an attribute named by counterCache", () => {
-    test("is counted instead, from null", async () => {
+    test("is counted up instead, from null", async () => {
+      await db().model(TalliedReply).create({ topicId: 1, body: "first" });
+      await db().model(TalliedReply).create({ topicId: 1, body: "second" });
+
+      expect(Number(await replyTally(1))).toBe(2);
+      expect(await repliesCount(1)).toBe(0);
+    });
+
+    test("is counted down instead when a record is destroyed", async () => {
       const reply = await db().model(TalliedReply).create({ topicId: 1, body: "first" });
       await db().model(TalliedReply).create({ topicId: 1, body: "second" });
-      expect(Number(await replyTally(1))).toBe(2);
 
       await reply.destroy();
 
