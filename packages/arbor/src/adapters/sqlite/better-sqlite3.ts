@@ -81,12 +81,14 @@ function statementOf(statement: BetterSqlite3Statement): SqliteStatement {
 }
 
 /**
- * The rows `statement` reads, each made from its cells and their columns' names, since
- * better-sqlite3's own rows drop a column named `__proto__`.
+ * The rows `statement` reads. better-sqlite3's own rows drop a column named `__proto__`, so a
+ * statement with one reads its cells raw and pairs them with their columns' names; any other
+ * keeps better-sqlite3's rows, which are faster to make.
  */
 function rowsOf(statement: BetterSqlite3Statement, params: unknown[]): Record<string, unknown>[] {
-  statement.raw(true);
   const names = statement.columns().map(({ name }) => name);
+  if (!names.includes("__proto__")) return statement.all(...params) as Record<string, unknown>[];
+  statement.raw(true);
   return (statement.all(...params) as unknown[][]).map((cells) =>
     Object.fromEntries(names.map((name, index) => [name, cells[index]])),
   );
