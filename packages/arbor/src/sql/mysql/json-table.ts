@@ -1,6 +1,6 @@
 // MySQL's JSON_TABLE, which reads a bulk insert's rows and a list's cells from one bound JSON value (#697): each into a column of the type its attribute's column holds it as.
 import { hexOf } from "../../binary-values.ts";
-import { realInJson, type RealsInJson } from "../../bulk-rows.ts";
+import { realInJson, type RealsInJson } from "../../reals-in-json.ts";
 import { datetimeText, type DatetimeText } from "../../datetime-text.ts";
 import type { AttributeType } from "../../metadata.ts";
 import type { ValueList } from "../tree.ts";

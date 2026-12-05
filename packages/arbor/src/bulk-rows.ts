@@ -5,6 +5,7 @@ import { bytesAsHex } from "./binary-values.ts";
 import { datetimeText, type DatetimeText } from "./datetime-text.ts";
 import { FILTERED, Filtered, isFiltered } from "./filtering.ts";
 import type { ModelClass } from "./model.ts";
+import { realInJson, type RealsInJson } from "./reals-in-json.ts";
 
 /**
  * Some of a bulk write's rows, in order: several bound as one JSON `value` the writer reads them
@@ -25,18 +26,6 @@ interface JsonRow {
   values: readonly unknown[];
   text: string;
   shown: string;
-}
-
-/**
- * How a database is sent a real in a JSON value (#775): as a JSON `number`, or as its `text`, for
- * a database whose JSON parser can round a double its conversion from text keeps exact.
- * @unnamed
- */
-export type RealsInJson = "number" | "text";
-
-/** A real attribute's stored `cell` as a JSON value carries it in `form`. */
-export function realInJson(cell: unknown, form: RealsInJson): unknown {
-  return form === "text" && typeof cell === "number" ? String(cell) : cell;
 }
 
 /**
