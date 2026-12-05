@@ -2038,6 +2038,9 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   `attrs` are attribute values, not lists, comparisons or fragments: a compile error, and a `TypeError` naming the method and the attribute (never its value) before anything is sent (#433), since a find reads a list as `IN` and input that skipped `permit` could match another user's row.
   Rails doesn't refuse, as its params must be permitted first and keep scalars only.
   An array the attribute casts as one value (a `json` attribute's, or a custom type's whose values are arrays) is one value: the find compares the whole stored value, as the new record holds it.
+  Each value is cast as the new record will cast it before anything is sent (#774), so one its attribute can't take throws the `TypeError` assigning it would, whether or not a row matches: `{ quantity: "abc" }` for an integer, or `{ name: 7 }` for a string, which a find alone reads as `"7"`.
+  So does a `column()` or `incoming()`, which says to give the value itself.
+  Rails casts `7` to `"7"` for both the find and the create, but assigning it here throws (#81).
   `attrs` that aren't an object throw `TypeError` too, and a `__proto__` key in parsed JSON stays a key, so it throws `UnknownAttribute`.
   Empty `attrs` add no condition, as with `findBy({})` (#472), so they find any record the Relation matches, as in Rails: through a hasMany, `user.posts().findOrCreateBy({})` is one of the user's posts, or a new one.
   Checking that untrusted input has the attributes a find needs is the app's (#634 tracks a way to require them).
