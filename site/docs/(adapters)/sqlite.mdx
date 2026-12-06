@@ -79,6 +79,53 @@ There’s no `transaction(async (tx) => …)`. As on D1, you can make a set of w
 
 An `integer` column reads as a number. A value past `Number.MAX_SAFE_INTEGER` throws a `TypeError` naming its attribute, rather than reading as a number that’s slightly wrong.
 
+Sequence keys and counters never get near that limit. Ids made elsewhere can pass it, such as snowflake ids or ids from another service. To check a database before you use Arbor with it, save this query as `check.sql`:
+
+```sql check.sql
+WITH columns AS (
+  SELECT m.name AS tbl, p.name AS col,
+    '"' || replace(m.name, '"', '""') || '"' AS t,
+    '"' || replace(p.name, '"', '""') || '"' AS c
+  FROM sqlite_schema AS m JOIN pragma_table_info(m.name) AS p
+  WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'
+)
+SELECT group_concat(
+  'SELECT ' || quote(tbl || '.' || col) || ' AS "column" WHERE EXISTS (SELECT 1 FROM ' || t ||
+  ' WHERE typeof(' || c || ') = ''integer'' AND (' || c || ' > 9007199254740991 OR ' || c ||
+  ' < -9007199254740991))',
+  ' UNION ALL ')
+FROM columns;
+```
+
+It writes one statement that checks every column. Run that statement against the same file:
+
+```sh
+sqlite3 storage/development.sqlite3 < check.sql | sqlite3 storage/development.sqlite3
+```
+
+It lists each column that holds a value Arbor can’t read. Any SQLite column can hold an integer, so it checks them all. It can read every row of the database, so run it on a copy of a large one.
+
+Keep such ids in a `TEXT` column. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to text or integer keys in other tables. Assign and look up each id as text, such as `"1234567890123456789"`.
+
+Digit text in an `INTEGER` column is stored as an integer again, so the column’s type has to change. Rebuild the table, and each table that references it, as [Changing a column’s type](./change-a-table#changing-a-columns-type) shows, copying each id with `CAST(id AS TEXT)`.
+
+In the generated schema, a `TEXT` key gets `generateId: true`, so a record built without an id gets a random UUID. When every id comes from elsewhere, turn that off in the Model:
+
+```ts
+// src/models/account.ts
+import { ApplicationRecord } from "./application-record";
+
+export class Account extends ApplicationRecord {
+  static override attributes = {
+    id: { generateId: false },
+  } as const;
+}
+```
+
+:::note
+A `TEXT` column sorts as text, so `"10"` comes before `"9"`. Positive ids of the same length sort as their numbers do.
+:::
+
 ## Bound parameters
 
 A statement binds at most 32,766 values. The adapter binds lists as one JSON value, as on D1, so `where({ id: [...] })` and `insertAll` work with any number of values. A statement that would bind more throws `TooManyBoundValues`, and nothing in its batch is written.
