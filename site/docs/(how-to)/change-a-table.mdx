@@ -70,7 +70,7 @@ Remove a `references` column the same way, with `RemoveUserFromPosts user:refere
 
 ## Changing a column’s type
 
-SQLite can’t change a column’s type in place. Write a migration that sets the rows aside, creates the table again with the new type, and copies the rows back, as [SQLite describes](https://www.sqlite.org/lang_altertable.html#otheralter):
+SQLite [can’t change a column’s type in place](https://www.sqlite.org/lang_altertable.html#otheralter). Write a migration that sets the rows aside, creates the table again with the new type, and copies the rows back:
 
 <include meta="migrations/20261108101000_make_price_cents_an_integer.sql">
   /_excerpts/guide/change-column-type.sql
