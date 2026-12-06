@@ -166,6 +166,28 @@ describe("DurationSequencer (#614)", () => {
       await sequencer(1, 2, durations).shard(files),
     );
   });
+
+  // Vitest's own order needs its cache of earlier runs, which a CI runner doesn't have, so the
+  // slowest file could start last and leave its shard waiting on it alone (#806).
+  test("runs the longest recorded files first, an unrecorded one as the median", async () => {
+    const durations = {
+      "unit tests/a.test.ts": 1,
+      "unit tests/b.test.ts": 9,
+      "unit tests/c.test.ts": 3,
+      "unit tests/d.test.ts": 5,
+    };
+    const [a, b, c, d, unrecorded] = ["a", "b", "c", "d", "unrecorded"].map((name) =>
+      spec("unit", `tests/${name}.test.ts`),
+    );
+
+    expect(await sequencer(1, 1, durations).sort([a!, unrecorded!, c!, b!, d!])).toEqual([
+      b,
+      d,
+      unrecorded,
+      c,
+      a,
+    ]);
+  });
 });
 
 describe("DurationsReporter (#614)", () => {

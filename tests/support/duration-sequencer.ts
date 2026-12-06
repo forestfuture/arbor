@@ -1,4 +1,4 @@
-// The test files' recorded durations (test-durations.json: its path, its keys, reading it), and the sequencer that puts CI's test files in shards by them, so the shards take about as long as each other (#614).
+// The test files' recorded durations (test-durations.json: its path, its keys, reading it), and the sequencer that puts CI's test files in shards by them, so the shards take about as long as each other (#614), and runs the longest first (#806).
 import { readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { BaseSequencer, type TestSpecification, type Vitest } from "vite-plus/test/node";
@@ -19,23 +19,32 @@ export type Durations = Readonly<Record<string, number>>;
 export const durationsPath = "tests/support/test-durations.json";
 
 /**
+ * `files`, each with the seconds it counts as, the longest first (by key on a tie). A file with no
+ * record counts as the median of the recorded ones. The order depends on the files and their
+ * records, not on the order they come in.
+ */
+function longestFirst<File extends TimedFile>(
+  files: readonly File[],
+): { file: File; seconds: number }[] {
+  const unrecordedSeconds = median(
+    files.flatMap(({ seconds }) => (seconds === undefined ? [] : [seconds])),
+  );
+  return files
+    .map((file) => ({ file, seconds: file.seconds ?? unrecordedSeconds }))
+    .sort((a, b) => b.seconds - a.seconds || byCodePoint(a.file.key, b.file.key));
+}
+
+/**
  * `files` split into `count` shards of about equal recorded time: the longest first, each into the
- * shard with the least time so far (the first such shard on a tie). A file with no record counts
- * as the median of the recorded ones. The split depends on the files and their records, not on
- * their order, so each shard can compute it for itself.
+ * shard with the least time so far (the first such shard on a tie). The split depends on the files
+ * and their records, not on their order, so each shard can compute it for itself.
  */
 export function balanceShards<File extends TimedFile>(
   files: readonly File[],
   count: number,
 ): File[][] {
-  const unrecordedSeconds = median(
-    files.flatMap(({ seconds }) => (seconds === undefined ? [] : [seconds])),
-  );
-  const longestFirst = files
-    .map((file) => ({ file, seconds: file.seconds ?? unrecordedSeconds }))
-    .sort((a, b) => b.seconds - a.seconds || byCodePoint(a.file.key, b.file.key));
   const shards = Array.from({ length: count }, () => ({ files: [] as File[], seconds: 0 }));
-  for (const { file, seconds } of longestFirst) {
+  for (const { file, seconds } of longestFirst(files)) {
     const lightest = shards.reduce((least, shard) =>
       shard.seconds < least.seconds ? shard : least,
     );
@@ -58,7 +67,7 @@ export function median(values: readonly number[]): number {
 
 /**
  * Vitest's own sequencer, but `--shard` splits the files by their recorded durations
- * (`balanceShards`) instead of by a hash of each path. Without `--shard` it changes nothing.
+ * (`balanceShards`) instead of by a hash of each path, and the files run the longest first.
  */
 export class DurationSequencer extends BaseSequencer {
   readonly #durations: Durations | undefined;
@@ -70,13 +79,25 @@ export class DurationSequencer extends BaseSequencer {
   }
 
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
-    const { root, shard } = this.ctx.config;
-    const durations = this.#durations ?? readDurations(root);
-    const timed = files.map((spec) => {
+    const { count, index } = this.ctx.config.shard!;
+    return balanceShards(this.#timed(files), count)[index - 1]!.map(({ spec }) => spec);
+  }
+
+  /**
+   * The longest recorded files first. Vitest's own order needs its cache of earlier runs, which a
+   * CI runner doesn't have, so its slowest file could start last and keep its shard waiting (#806).
+   */
+  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+    return longestFirst(this.#timed(files)).map(({ file }) => file.spec);
+  }
+
+  /** Each file with its key and recorded seconds. */
+  #timed(files: TestSpecification[]) {
+    const durations = this.#durations ?? readDurations(this.ctx.config.root);
+    return files.map((spec) => {
       const key = keyOf(spec);
       return { key, seconds: durations[key], spec };
     });
-    return balanceShards(timed, shard!.count)[shard!.index - 1]!.map(({ spec }) => spec);
   }
 }
 
