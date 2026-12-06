@@ -606,7 +606,7 @@ describe("the commit-msg hook on whether a message has a body", () => {
   test.each([
     ["nothing", ""],
     ["comments alone", "# Please enter the commit message.\n"],
-  ])("leaves a message of %s to git, which aborts the commit", (_what, message) => {
+  ])("leaves a message of %s to git", (_what, message) => {
     const { status, output } = runHookEditingTheReadme(message);
 
     expect(status).toBe(0);
