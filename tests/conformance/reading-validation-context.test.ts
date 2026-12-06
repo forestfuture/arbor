@@ -99,6 +99,21 @@ class Author extends Model.define({
   chapters = hasMany(Chapter, { foreignKey: "userId" });
 }
 
+/** What each `Visitor` does as its validation starts: set by each test. */
+let probe: (visitor: Visitor) => void = () => undefined;
+
+class Visitor extends Model.define({
+  id: { type: "integer", null: false },
+  email: "string",
+}) {
+  static table = "users";
+  static validationContexts = ["signup"] as const;
+
+  static {
+    this.beforeValidation((visitor) => probe(visitor));
+  }
+}
+
 let harness: Harness;
 
 beforeAll(async () => {
@@ -230,5 +245,42 @@ describe("the records validated with a record", () => {
       ["chapter Saved", "update"],
       ["chapter New", "create"],
     ]);
+  });
+});
+
+describe("isValidatingIn", () => {
+  test("is true while the record is validated in the context, or a list holding it", async () => {
+    const visitor = harness.connect().model(Visitor).build({ email: "jane@example.com" });
+    const checks: boolean[] = [];
+    probe = (validated) => checks.push(validated.isValidatingIn("signup"));
+
+    probe(visitor);
+    await visitor.isValid(["create", "signup"]);
+    await visitor.isValid("signup");
+    await visitor.isValid();
+    probe(visitor);
+
+    expect(checks).toEqual([false, true, true, false, false]);
+  });
+
+  test("given a list, is true when the record is validated in any context in it", async () => {
+    const visitor = harness.connect().model(Visitor).build({ email: "jane@example.com" });
+    const checks: boolean[] = [];
+    probe = (validated) => checks.push(validated.isValidatingIn(["update", "signup"]));
+
+    await visitor.isValid("signup");
+    await visitor.isValid();
+
+    expect(checks).toEqual([true, false]);
+  });
+
+  test("throws TypeError for a context the Model doesn't list", () => {
+    const visitor = harness.connect().model(Visitor).build({ email: "jane@example.com" });
+
+    expect(() => visitor.isValidatingIn("singup")).toThrow(
+      new TypeError(
+        'Visitor has no validation context "singup"; list it in static validationContexts',
+      ),
+    );
   });
 });

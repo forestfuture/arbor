@@ -38,12 +38,14 @@ export function inContext(
   callback: (record: Model) => unknown,
   on: ValidationContexts,
 ): (record: Model) => unknown {
-  const narrowed = (record: Model) =>
-    isInContext(listOf(record[state].validationContext ?? []), { on })
-      ? callback(record)
-      : undefined;
+  const narrowed = (record: Model) => (isValidatingIn(record, on) ? callback(record) : undefined);
   callbackContexts.set(narrowed, listOf(on));
   return narrowed;
+}
+
+/** Whether `record` is being validated in one of `contexts` (#421). */
+export function isValidatingIn(record: Model, contexts: ValidationContexts): boolean {
+  return isInContext(listOf(record[state].validationContext ?? []), { on: contexts });
 }
 
 /** The contexts a validation callback runs in: those of its `on`, if it has one. */

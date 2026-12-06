@@ -62,7 +62,13 @@ import { ReadonlyMarks } from "./readonly-marks.ts";
 import { requireWritable } from "./readonly-records.ts";
 import { noTouching } from "./no-touching.ts";
 import { currentRelation } from "./current-database.ts";
-import type { ContextOf, SaveOptions, ValidationContexts } from "./validation-context.ts";
+import {
+  isValidatingIn,
+  type ContextOf,
+  type SaveOptions,
+  type ValidationContexts,
+} from "./validation-context.ts";
+import { requireKnownContexts } from "./listed-contexts.ts";
 import { scopeBodies, scopeName, useModelBase } from "./scoped-relation.ts";
 import {
   checkValidatedNames,
@@ -576,6 +582,15 @@ export class Model extends ReadonlyMarks {
    */
   get validationContext(): ValidationContexts | undefined {
     return this[state].validationContext;
+  }
+
+  /**
+   * Whether the record is being validated in `context`, or one of a list: given it, or in a list
+   * holding it (#421). `false` while it isn't being validated.
+   */
+  isValidatingIn(context: ValidationContexts): boolean {
+    requireKnownContexts(this, context);
+    return isValidatingIn(this, context);
   }
 
   /**
