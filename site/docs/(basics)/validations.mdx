@@ -65,19 +65,19 @@ Declare validations in a Model’s `static {}` block with `this.validates`, as `
 
 ## Available validators
 
-| Rule           | Options                                                                                      | Error type                                     |
-| -------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `presence`     | `true`                                                                                       | `blank`                                        |
-| `absence`      | `true`                                                                                       | `present`                                      |
-| `length`       | `{ minimum, maximum, is }`                                                                   | `tooShort`, `tooLong`, `wrongLength`           |
-| `format`       | `{ with: /re/ }`, or a regex                                                                 | `invalid`                                      |
-| `inclusion`    | `{ in: [...] }`, or an array                                                                 | `inclusion`                                    |
-| `exclusion`    | `{ in: [...] }`, or an array                                                                 | `exclusion`                                    |
-| `numericality` | `{ onlyInteger, greaterThan, greaterThanOrEqualTo, lessThan, lessThanOrEqualTo }`, or `true` | `notANumber`, `notAnInteger`, `greaterThan`, … |
-| `comparison`   | `{ greaterThan, greaterThanOrEqualTo, lessThan, lessThanOrEqualTo, equalTo, otherThan }`     | `blank`, `greaterThan`, …                      |
-| `acceptance`   | `true`, or `{ accept: [...] }`                                                               | `accepted`                                     |
-| `confirmation` | `true`, or `{ caseSensitive }`                                                               | `confirmation`                                 |
-| `uniqueness`   | `{ scope: [...], caseSensitive }`, or `true`                                                 | `taken`                                        |
+| Rule           | Options                                                                                                                         | Error type                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `presence`     | `true`                                                                                                                          | `blank`                                                     |
+| `absence`      | `true`                                                                                                                          | `present`                                                   |
+| `length`       | `{ minimum, maximum, is }`                                                                                                      | `tooShort`, `tooLong`, `wrongLength`                        |
+| `format`       | `{ with: /re/ }`, or a regex                                                                                                    | `invalid`                                                   |
+| `inclusion`    | `{ in: [...] }`, or an array                                                                                                    | `inclusion`                                                 |
+| `exclusion`    | `{ in: [...] }`, or an array                                                                                                    | `exclusion`                                                 |
+| `numericality` | `{ onlyInteger, greaterThan, greaterThanOrEqualTo, lessThan, lessThanOrEqualTo, equalTo, otherThan, in, odd, even }`, or `true` | `notANumber`, `notAnInteger`, `greaterThan`, `in`, `odd`, … |
+| `comparison`   | `{ greaterThan, greaterThanOrEqualTo, lessThan, lessThanOrEqualTo, equalTo, otherThan }`                                        | `blank`, `greaterThan`, …                                   |
+| `acceptance`   | `true`, or `{ accept: [...] }`                                                                                                  | `accepted`                                                  |
+| `confirmation` | `true`, or `{ caseSensitive }`                                                                                                  | `confirmation`                                              |
+| `uniqueness`   | `{ scope: [...], caseSensitive }`, or `true`                                                                                    | `taken`                                                     |
 
 Every validation runs, in the order declared, so one attribute can collect several errors. Within one `validates` call, the rules run in the table’s order. Every rule also accepts these options:
 
@@ -97,7 +97,7 @@ The default messages are in English: “can’t be blank”, “is too short (mi
 - **`absence`** passes what `presence` fails: `null` and a string that’s only whitespace. So `false` fails it.
 - **`inclusion`** is added for you by an [enum](./enums#reading-and-assigning-other-values) declared `validate: true`.
 - **`exclusion`** passes `null` unless the list holds it.
-- **`numericality`** only accepts numbers, so a numeric string such as `"12"` is `notANumber`. A [`decimal`](./attribute-types#storing-exact-numbers-days-and-times) attribute’s text is the exception: it’s compared with each bound as a number, exactly.
+- **`numericality`** only accepts numbers, so a numeric string such as `"12"` is `notANumber`. A [`decimal`](./attribute-types#storing-exact-numbers-days-and-times) attribute’s text is the exception: it’s compared with each bound as a number, exactly. Each bound can be a function of the record, as in `comparison`. `in` takes a range made by [`between`](./conditions#comparing-values): `in: between(1, 10)` includes both ends, and `between(1, 10, { excludeEnd: true })` leaves out 10. `odd` and `even` look at the value’s whole part, so 3.5 is odd.
 - **`comparison`** compares a number with a number, a string with a string, or a Date with a Date by its time. A `decimal` attribute compares as a number, with a number or a decimal’s text. A bound is a value, or a function of the record (see [Comparing with another attribute](#comparing-with-another-attribute)). A blank value fails once, as `blank`. Blank means `null` or a string that’s only whitespace. Comparing a number with a Date, or any two different kinds, throws `TypeError`. Against a bound of `NaN` or an invalid Date, only `otherThan` passes.
 - **`acceptance`** is for a box that must be ticked. It passes `true` and `"1"`, or the values you give in `{ accept: [...] }`. A checkbox left unticked sends nothing, so `null` fails too. To let `null` pass, add `allowNull: true`. The box is usually a [virtual attribute](./models#adding-virtual-attributes), since the table needn’t keep it.
 - **`confirmation`** compares the attribute with a [virtual attribute](./models#adding-virtual-attributes) named for it, such as `emailConfirmation`. See [Confirming a value](#confirming-a-value).
@@ -110,6 +110,8 @@ Rails treats `false` as blank, so it passes `absence`. Here `false` passes `pres
 Rails’ `acceptance` lets `nil` pass, since its form helpers send `"0"` for an unticked checkbox. A plain HTML checkbox sends nothing, so here `null` fails.
 
 Rails’ `allow_blank` also skips `false`, `[]`, and `{}`. Here `allowBlank` skips what `presence` fails: `null` and a string that’s only whitespace.
+
+Rails’ `numericality` takes a range such as `in: 1..10`. Here it’s `in: between(1, 10)`, and the message still shows `1..10`. Rails checks the options in the order you write them. Here they’re checked in the order the table lists them: `onlyInteger`, then the bounds, then `in`, `odd`, and `even`.
 
 </Callout>
 
