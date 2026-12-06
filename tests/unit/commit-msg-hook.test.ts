@@ -603,6 +603,16 @@ describe("the commit-msg hook on a message with no body", () => {
     expect(output).toBe("");
   });
 
+  test.each([
+    ["nothing", ""],
+    ["comments alone", "# Please enter the commit message.\n"],
+  ])("leaves a message of %s to git, which aborts the commit", (_what, message) => {
+    const { status, output } = runHookEditingTheReadme(message);
+
+    expect(status).toBe(0);
+    expect(output).toBe("");
+  });
+
   test("passes a body of one short line", () => {
     const { status, output } = runHookEditingTheReadme("Edit the README (#1)\n\nWhy.\n");
 
