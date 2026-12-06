@@ -1,5 +1,11 @@
 # @forestfuture/arbor
 
+## 0.17.1
+
+### Patch Changes
+
+- [#802](https://github.com/forestfuture/arbor/pull/802) [`4f33668`](https://github.com/forestfuture/arbor/commit/4f33668dd4a1f35a5b5b43c966db8a744582834b) Thanks [@christopherstyles](https://github.com/christopherstyles)! - A record reads the context it's being validated in from `validationContext`: the context given to `isValid`, `save` or `saveOrThrow`, as given (one name, or a list), or else `"create"` while it's new and `"update"` once it's saved. It's `undefined` while the record isn't being validated, such as in `beforeSave`. `record.isValidatingIn("signup")` checks for a context, in a rule's `if` or a validation callback: it's true when the record is validated in it or in a list holding it, so it finds one that `validationContext === "signup"` misses. An attribute can no longer be named `validationContext` or `isValidatingIn`.
+
 ## 0.17.0
 
 ### Minor Changes
