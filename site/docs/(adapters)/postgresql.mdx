@@ -137,7 +137,7 @@ ALTER TABLE events ADD CONSTRAINT events_account_id_fkey
   FOREIGN KEY (account_id) REFERENCES accounts (id);
 ```
 
-A `text` key gets `generateId: true`, so a record built without an id gets a random UUID. When every id comes from elsewhere, turn that off in the Model:
+In the generated schema, a `text` key gets `generateId: true`, so a record built without an id gets a random UUID. When every id comes from elsewhere, turn that off in the Model:
 
 ```ts
 // src/models/account.ts
