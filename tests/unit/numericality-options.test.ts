@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
-import { between, gte, Model, type ValidationOptions } from "../../packages/arbor/src/index.ts";
+import {
+  between,
+  defineType,
+  gte,
+  Model,
+  type ValidationOptions,
+} from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 
 const fields = {
@@ -162,5 +168,61 @@ describe("numericality: in", () => {
 
   test("allowNull skips it", async () => {
     expect(await errorsFor({ ...rules, allowNull: true }, {})).toEqual([]);
+  });
+});
+
+// odd and even, of a value's whole part (#395).
+describe("numericality: odd and even", () => {
+  test("odd passes an odd number and fails an even one", async () => {
+    const rules = { numericality: { odd: true } };
+    expect(await errorsFor(rules, { quantity: 3, price: "-7" })).toEqual([]);
+    expect(await errorsFor(rules, { quantity: 4, price: "0" })).toEqual([
+      "quantity odd: must be odd",
+      "price odd: must be odd",
+    ]);
+  });
+
+  test("even passes an even number and fails an odd one", async () => {
+    const rules = { numericality: { even: true } };
+    expect(await errorsFor(rules, { quantity: -2, price: "10" })).toEqual([]);
+    expect(await errorsFor(rules, { quantity: 1, price: "12345678901234567890123" })).toEqual([
+      "quantity even: must be even",
+      "price even: must be even",
+    ]);
+  });
+
+  test("drops a fraction first, so 3.5 is odd", async () => {
+    const rules = { numericality: { odd: true } };
+    expect(await errorsFor(rules, { quantity: 3.5, price: "-1.99" })).toEqual([]);
+    expect(await errorsFor(rules, { quantity: 0.5, price: "2.5" })).toEqual([
+      "quantity odd: must be odd",
+      "price odd: must be odd",
+    ]);
+  });
+
+  test("Infinity, which a custom type can hold, is neither odd nor even", async () => {
+    const unbounded = defineType({
+      storedAs: "real",
+      cast: (value) => value as number,
+      serialize: (value) => value,
+      deserialize: (cell) => cell as number,
+    });
+    class Reading extends Model.define({ id: { type: "integer", null: false }, level: unbounded }) {
+      static table = "readings";
+      static {
+        this.validates("level", { numericality: { odd: true, even: true } });
+      }
+    }
+    const reading = connect({} as never)
+      .model(Reading)
+      .build({ level: Infinity });
+    await reading.isValid();
+
+    expect(reading.errors.toArray().map(({ type }) => type)).toEqual(["odd", "even"]);
+  });
+
+  test("allowNull skips both", async () => {
+    const rules = { numericality: { odd: true, even: true }, allowNull: true };
+    expect(await errorsFor(rules, {})).toEqual([]);
   });
 });

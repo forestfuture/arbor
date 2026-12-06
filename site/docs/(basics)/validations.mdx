@@ -338,6 +338,8 @@ Each error type has a built-in message. To replace one, use its type as the key 
 | `equalTo`                  | `numericality` or `comparison`: `{ equalTo }`                                | must be equal to `%{count}`                                 |
 | `otherThan`                | `numericality` or `comparison`: `{ otherThan }`                              | must be other than `%{count}`                               |
 | `in`                       | `numericality: { in }`                                                       | must be in `%{count}`                                       |
+| `odd`                      | `numericality: { odd }`                                                      | must be odd                                                 |
+| `even`                     | `numericality: { even }`                                                     | must be even                                                |
 | `passwordTooLong`          | a [secure password](./passwords-and-tokens) longer than its algorithm allows | is too long                                                 |
 | `accepted`                 | `acceptance`                                                                 | must be accepted                                            |
 | `confirmation`             | `confirmation`, on the confirming attribute                                  | doesn’t match `%{attribute}`                                |
