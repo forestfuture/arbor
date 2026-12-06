@@ -125,6 +125,19 @@ ALTER TABLE events ADD CONSTRAINT events_account_id_fkey
   FOREIGN KEY (account_id) REFERENCES accounts (id);
 ```
 
+A `text` key gets `generateId: true`, so a record built without an id gets a random UUID. When every id comes from elsewhere, turn that off in the Model:
+
+```ts
+// src/models/account.ts
+import { ApplicationRecord } from "./application-record";
+
+export class Account extends ApplicationRecord {
+  static override attributes = {
+    id: { generateId: false },
+  } as const;
+}
+```
+
 :::note
 A `text` column sorts as text, so `"10"` comes before `"9"`. Positive ids of the same length sort as their numbers do.
 :::
