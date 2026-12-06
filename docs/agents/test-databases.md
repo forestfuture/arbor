@@ -35,7 +35,7 @@ docker compose up --detach --wait postgres mysql
 docker compose down
 ```
 
-Each keeps its data in memory and skips the work that makes writes survive a crash: Postgres runs with `fsync`, `synchronous_commit` and `full_page_writes` off, and MySQL and MariaDB flush their logs once a second, with no doublewrite buffer and no binary log. A test database is thrown away, so nothing in it needs to survive. Twice, a whole CI run went slow and a MySQL file's setup passed what was then a 10-second hook timeout (#806). Its test files ran up to sixteen times slower than on the rerun, which points to the runner's disk. In memory, a file's setup also takes less than half as long. The projects on a server now allow 30 seconds for it.
+Each keeps its data in memory and skips the work that makes writes survive a crash: Postgres runs with `fsync`, `synchronous_commit` and `full_page_writes` off, and MySQL and MariaDB flush their logs once a second, with no doublewrite buffer and no binary log. A test database is thrown away, so nothing in it needs to survive. In memory, a stalled disk can't slow the tests, and a MySQL file's setup takes less than half as long. The projects on a server allow a file's setup 30 seconds, since a whole CI run can still go slow (#806).
 
 The MySQL and MariaDB servers all listen on 3306, so run one at a time, or give MariaDB another port with `MARIADB_PORT`. A container stopped with `docker compose down` loses its data.
 

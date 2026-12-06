@@ -86,6 +86,7 @@ export class DurationSequencer extends BaseSequencer {
   /**
    * The longest recorded files first. Vitest's own order needs its cache of earlier runs, which a
    * CI runner doesn't have, so its slowest file could start last and keep its shard waiting (#806).
+   * A local run follows the record too, so it no longer starts with the files that failed last.
    */
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
     return longestFirst(this.#timed(files)).map(({ file }) => file.spec);
