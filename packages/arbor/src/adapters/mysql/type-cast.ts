@@ -1,4 +1,4 @@
-// How MySQL's and MariaDB's values read as the core keeps them (#697): dates, times and decimals as their text, JSON as its text, integers as numbers while they're safe, and doubles as the number their text says (#784).
+// How MySQL's and MariaDB's values read as the core keeps them (#697): dates, times and decimals as their text, JSON as its text, integers as numbers while they're safe, and doubles and floats as the number their text says (#784).
 import type { TypeCast } from "./mysql2.ts";
 
 /** Types read as their own text: the core reads a zoneless datetime as UTC, and a decimal exactly. */
@@ -17,7 +17,7 @@ function integer(text: string | null): number | bigint | null {
 /** Types read as the number their text says: mysql2's own parser reads some numbers a digit off (#784). */
 const asNumber = new Set(["DOUBLE", "FLOAT"]);
 
-/** A double's number, from the text MySQL sends, which has every digit. */
+/** A double's or a float's number, from the text MySQL sends, which has every digit. */
 function double(text: string | null): number | null {
   return text === null ? null : Number(text);
 }
