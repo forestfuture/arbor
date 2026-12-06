@@ -5,7 +5,7 @@ import { DeleteRestriction } from "./errors.ts";
 import { addFailure } from "./errors-collection.ts";
 import { humanAttributeName } from "./error-messages.ts";
 import { destroyingThrough } from "./destroyed-through.ts";
-import { prepareDestroy, refusalError, stagesOf, type Claimed } from "./lifecycle.ts";
+import { prepareDestroy, refusalError, type Claimed } from "./lifecycle.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
 import type { Scoped } from "./relation.ts";
@@ -13,7 +13,7 @@ import { statementParts, type Statement } from "./statement.ts";
 import { preparedWrites } from "./prepared-writes.ts";
 import { resolveAssociation, type ResolvedAssociation } from "./resolved-association.ts";
 import { joinRecordsOf } from "./through-writes.ts";
-import { combine, stageOf, statementWrite, type Stage } from "./unit-of-work.ts";
+import { combine, stageOf, stagesOf, statementWrite, type Stage } from "./unit-of-work.ts";
 
 /**
  * What an owner's `dependent:` associations add to its destroy, or why they refuse it: the
