@@ -26,27 +26,42 @@ conformance:pg left out: set DATABASE_URL to a Postgres server's connection stri
 
 A run filtered with `--project` to other projects prints nothing. A run filtered to a left-out project prints its line, then ends with Vitest's `No test files found`. CI's test shards set `DATABASE_URL` and `MYSQL_URL`, and its `mariadb` job `MARIADB_URL`, so every database project runs there. A local pass with these lines didn't touch that database, and `vp run coverage` falls short of the branch-coverage floor without Postgres and MySQL. So `vp run validate` first checks that the servers `DATABASE_URL` and `MYSQL_URL` name answer, and stops at once when either doesn't. It also notes when the local MySQL isn't the newest one CI runs. The server-gated projects are listed in `vite.config.ts`, and `tests/support/left-out-projects.ts` prints the lines.
 
+## The servers in compose.yml
+
+`compose.yml` holds every server CI tests against, each pinned by digest: `postgres` (17), `mysql` (9.7), `mysql-8.4`, `mariadb-10.11` and `mariadb-12.3`. Start one with Docker, and stop them all when you're done:
+
+```sh
+docker compose up --detach --wait postgres mysql
+docker compose down
+```
+
+Each keeps its data in memory and skips the work that makes writes survive a crash: Postgres runs with `fsync`, `synchronous_commit` and `full_page_writes` off, and MySQL and MariaDB flush their logs once a second, with no doublewrite buffer and no binary log. A test database is thrown away, so nothing in it needs to survive. Twice, a whole CI run went slow and a MySQL file's setup passed what was then a 10-second hook timeout (#806). Its test files ran up to sixteen times slower than on the rerun, which points to the runner's disk. In memory, a file's setup also takes less than half as long. The projects on a server now allow 30 seconds for it.
+
+The MySQL and MariaDB servers all listen on 3306, so run one at a time, or give MariaDB another port with `MARIADB_PORT`. A container stopped with `docker compose down` loses its data.
+
+In CI, each job that tests a server starts it with `scripts/databases.sh start` before installing anything, so the server pulls and starts while setup-vp runs. A GitHub service container would start before the job's first step, with the job waiting on it. `scripts/databases.sh wait` then waits for it just before the tests that need it, and a job that fails prints the servers' logs.
+
 ## Postgres
 
 Any Postgres 17 server works. Its database is emptied by the tests, so give them one of their own:
 
 ```sh
-docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=active_record_test postgres:17
+docker compose up --detach --wait postgres
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/active_record_test vp test
 ```
 
-CI runs it as a service container in each test shard, pinned by digest in `.github/workflows/ci.yml`. It keeps its data in memory (`--tmpfs /var/lib/postgresql/data`), so a stalled disk can't slow its tests. The MySQL and MariaDB servers in the `test`, `mysql` and `mariadb` jobs do the same.
+CI runs it in each test shard.
 
 ## MySQL
 
 MySQL 8.4 or later works. Each test file creates a database of its own on the server, named `arbor_` and a random suffix, and drops it when it's done, so `MYSQL_URL` needs a user that can create and drop databases. Its own database is only where the tests connect first:
 
 ```sh
-docker run --rm -d -p 3306:3306 -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -e MYSQL_DATABASE=arbor_test mysql:9.7
+docker compose up --detach --wait mysql
 MYSQL_URL=mysql://root@127.0.0.1:3306/arbor_test vp test
 ```
 
-CI runs MySQL 9.7 as a service container in each test shard, and its `mysql` job runs the two MySQL projects on MySQL 8.4, the oldest the `/mysql` adapter supports. Its `static` job runs MySQL 8.4 too, for the packed `/mysql` entry in workerd and under Bun: Hyperdrive lists MySQL only to 8.x. Each is pinned by digest in `.github/workflows/ci.yml`. In the test shards and the `mysql` and `mariadb` jobs, the server keeps its data in memory (`--tmpfs /var/lib/mysql`). Twice, a whole run went slow and a file's setup passed its 10-second hook timeout (#806). Its test files ran up to sixteen times slower than on the rerun, which points to the runner's disk. In memory, a file's setup also takes less than half as long.
+CI runs MySQL 9.7 in each test shard, and its `mysql` job runs the MySQL projects on MySQL 8.4, the oldest the `/mysql` adapter supports. Its `static` job runs MySQL 8.4 too, for the packed `/mysql` entry in workerd and under Bun: Hyperdrive lists MySQL only to 8.x.
 
 `tests/workerd/mysql.test.ts` and `tests/bun/mysql.test.ts` run with `MYSQL_URL` set and are skipped without it. The workerd file reaches the server through Miniflare's local Hyperdrive, as `wrangler dev` runs a binding's `localConnectionString`. Local Hyperdrive needs a password, so the file creates a user with one on the server, and drops it when it's done: `MYSQL_URL`'s user needs `CREATE USER` too.
 
@@ -55,11 +70,11 @@ CI runs MySQL 9.7 as a service container in each test shard, and its `mysql` job
 MariaDB 10.11 or later works, through the same `/mysql` adapter, which asks the server's `VERSION()` when it first connects. As with MySQL, each test file creates and drops a database of its own:
 
 ```sh
-docker run --rm -d -p 3307:3306 -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=arbor_test mariadb:12.3
+MARIADB_PORT=3307 docker compose up --detach --wait mariadb-12.3
 MARIADB_URL=mysql://root@127.0.0.1:3307/arbor_test vp test --project conformance:mariadb --project integration:mysql
 ```
 
-`integration:mysql` runs on `MYSQL_URL`'s server when it's set, so leave `MYSQL_URL` unset to run it on MariaDB. If another server already listens on the port, pick another: a MySQL there answers the tests instead, and fails them in ways that look like MariaDB's. CI's `mariadb` job runs both projects on MariaDB 10.11 and 12.3, each pinned by digest, and `check` merges their results with the shards'.
+`integration:mysql` runs on `MYSQL_URL`'s server when it's set, so leave `MYSQL_URL` unset to run it on MariaDB. If another server already listens on the port, pick another: a MySQL there answers the tests instead, and fails them in ways that look like MariaDB's. CI's `mariadb` job runs both projects on MariaDB 10.11 and 12.3, and `check` merges their results with the shards'.
 
 ## SQLite on other Node versions
 
