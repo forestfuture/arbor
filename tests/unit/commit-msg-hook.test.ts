@@ -564,6 +564,26 @@ describe("the commit-msg hook on a message with no body", () => {
     expect(output).toBe("");
   });
 
+  test.each(["fixup! Edit the README (#1)\n", "squash! Edit the README (#1)\n"])(
+    "passes a commit git folds into another: %j",
+    (message) => {
+      const { status, output } = runHookEditingTheReadme(message);
+
+      expect(status).toBe(0);
+      expect(output).toBe("");
+    },
+  );
+
+  test.each(["Merge branch 'other'\n", "Fixup! Edit the README (#1)\n", "fixup!Edit the README\n"])(
+    "refuses a title alone that only looks like git's own: %j",
+    (message) => {
+      const { status, output } = runHookEditingTheReadme(message);
+
+      expect(status).toBe(1);
+      expect(output).toContain("Commit message has no body:");
+    },
+  );
+
   test("passes a body of one short line", () => {
     const { status, output } = runHookEditingTheReadme("Edit the README (#1)\n\nWhy.\n");
 

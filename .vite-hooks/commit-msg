@@ -112,8 +112,11 @@ fi
 
 # A message holds a body: what changed and why, after the title. See
 # "Commit messages" in docs/agents/workflow.md. git's own merge commit,
-# made while MERGE_HEAD names the commit being merged, needs none.
+# made while MERGE_HEAD names the commit being merged, needs none, nor
+# does a commit git rebase --autosquash folds into another, titled as
+# git commit --fixup or --squash titles it.
 needs_body=yes
+case "$title" in 'fixup! '* | 'squash! '*) needs_body=no ;; esac
 if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
   needs_body=no
 fi
