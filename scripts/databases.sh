@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Starts compose.yml's database servers for a CI job in the background, so the job's setup runs while they pull and start, then waits for them when its tests need them (#806).
+#
+#   scripts/databases.sh start <service>...  starts them, and returns at once
+#   scripts/databases.sh wait                waits until they answer, and fails if one doesn't
+#   scripts/databases.sh logs                prints their logs, for a job that failed
+set -euo pipefail
+
+compose=(docker compose --file "$(dirname "$0")/../compose.yml")
+state="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/arbor-databases"
+
+case "${1:-}" in
+  start)
+    shift
+    mkdir -p "$state"
+    rm -f "$state/status"
+    # Detached from this step, which ends at once: the runner stops it when the job ends.
+    nohup bash -c 'state=$1; shift; "$@" >"$state/log" 2>&1; echo $? >"$state/status"' start "$state" \
+      "${compose[@]}" up --detach --wait --wait-timeout 240 "$@" >/dev/null 2>&1 &
+    ;;
+  wait)
+    # compose's own --wait-timeout ends the wait when a server never answers.
+    until [ -f "$state/status" ]; do sleep 1; done
+    cat "$state/log"
+    exit "$(cat "$state/status")"
+    ;;
+  logs)
+    "${compose[@]}" logs --no-color --timestamps
+    ;;
+  *)
+    echo "Usage: $0 start <service>... | wait | logs" >&2
+    exit 2
+    ;;
+esac

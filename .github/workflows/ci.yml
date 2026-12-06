@@ -25,16 +25,6 @@ jobs:
   # MySQL only to 8.x.
   static:
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-          MYSQL_DATABASE: arbor_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test
     steps:
@@ -45,6 +35,8 @@ jobs:
           # expression: `main && 0 || 1` would always give 1.
           fetch-depth: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') && 1 || 0 }}
           persist-credentials: false
+      # The databases first, in the background: they pull and start while setup-vp installs (#806).
+      - run: scripts/databases.sh start mysql-8.4
       - uses: ./.github/actions/setup-vp
       # Both packages: the core first, since the D1 adapter's types are built against its.
       - run: vp run build
@@ -67,6 +59,7 @@ jobs:
       # Each tarball holds exactly its files: the core with its docs for agents (llms-full.txt and
       # its skill) and the `arbor` command, and the D1 adapter with its plugin for the command.
       - run: vp run check:package
+      - run: scripts/databases.sh wait
       # The packed package, bundled by Wrangler as an app's Worker is, in workerd (#10): on D1, and
       # /mysql through local Hyperdrive. It needs the build above, so it runs here rather than in
       # the test shards.
@@ -92,6 +85,9 @@ jobs:
         working-directory: site
       - run: wrangler deploy --dry-run --config redirect/active-record.wrangler.jsonc
         working-directory: site
+      # A server's own log, for a failure its client's error doesn't explain.
+      - if: failure()
+        run: scripts/databases.sh logs
 
   # The tests, in 4 shards that run at once (#365). Each saves its results and coverage as a blob
   # report for check to merge; the coverage floor applies to the merged coverage, not a shard's.
@@ -101,32 +97,9 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    # The Postgres projects (conformance:pg and the PostgreSQL adapter's own tests) run against it,
-    # through DATABASE_URL, and the MySQL projects against the newest MySQL, through MYSQL_URL;
-    # without them, they're left out (#269, #697).
-    services:
-      postgres:
-        image: postgres:17@sha256:748a18a54d3842d43bc156f0840d78029b8d349e0feca98c12b9c4ce3404a6b3
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: active_record_test
-        ports:
-          - 5432:5432
-        # --tmpfs: data in memory, so a stalled disk can't slow the tests (#806, test-databases.md).
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-          --tmpfs /var/lib/postgresql/data
-      mysql:
-        image: mysql:9.7@sha256:c9a3824e69ce61f18b2573ec26639904bd83e772e922439523729983d0d12330
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-          MYSQL_DATABASE: arbor_test
-        ports:
-          - 3306:3306
-        # --tmpfs: data in memory, so a stalled disk can't slow the tests (#806, test-databases.md).
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
-          --tmpfs /var/lib/mysql
+    # The Postgres projects (conformance:pg and the PostgreSQL adapter's own tests) run against
+    # compose.yml's postgres, through DATABASE_URL, and the MySQL projects against its newest MySQL,
+    # through MYSQL_URL; without them, they're left out (#269, #697).
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/active_record_test
       MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test
@@ -134,7 +107,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The databases first, in the background: they pull and start while setup-vp installs (#806).
+      - run: scripts/databases.sh start postgres mysql
       - uses: ./.github/actions/setup-vp
+      - run: scripts/databases.sh wait
       # The blob saves the results for check; github-actions names each failing test in this log, on
       # the pull request's files, and in the run's summary, since the blob prints nothing (#402).
       - run: vp test --shard=${{ matrix.shard }}/4 --coverage --coverage.thresholds.branches=0 --reporter=blob --outputFile.blob=blob/shard-${{ matrix.shard }}.json --reporter=github-actions
@@ -148,6 +124,9 @@ jobs:
           path: blob/
           retention-days: 1
           overwrite: true
+      # A server's own log, for a failure its client's error doesn't explain.
+      - if: failure()
+        run: scripts/databases.sh logs
 
   # The SQLite projects on the /sqlite floor, Node 24.16.0, and on the newest LTS, Node 26 (#671,
   # #695). The rest of the suite, these projects included, runs on .node-version in the shards.
@@ -210,26 +189,20 @@ jobs:
   # run them on the newest, 9.7.
   mysql:
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-          MYSQL_DATABASE: arbor_test
-        ports:
-          - 3306:3306
-        # --tmpfs: data in memory, so a stalled disk can't slow the tests (#806, test-databases.md).
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
-          --tmpfs /var/lib/mysql
     env:
       MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The databases first, in the background: they pull and start while setup-vp installs (#806).
+      - run: scripts/databases.sh start mysql-8.4
       - uses: ./.github/actions/setup-vp
+      - run: scripts/databases.sh wait
       - run: vp test --project conformance:mysql --project integration:mysql --project better-auth:mysql
+      # A server's own log, for a failure its client's error doesn't explain.
+      - if: failure()
+        run: scripts/databases.sh logs
 
   # The MariaDB projects on MariaDB 10.11, the oldest the /mysql adapter supports, and on 12.3, the
   # newest (#698), each on its own server. MARIADB_URL alone names it, so integration:mysql runs
@@ -239,28 +212,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image:
-          - mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
-          - mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
-    services:
-      mariadb:
-        image: ${{ matrix.image }}
-        env:
-          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
-          MARIADB_DATABASE: arbor_test
-        ports:
-          - 3306:3306
-        # --tmpfs: data in memory, so a stalled disk can't slow the tests (#806, test-databases.md).
-        options: >-
-          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
-          --tmpfs /var/lib/mysql
+        # compose.yml's services, each pinned by digest there.
+        service: [mariadb-10.11, mariadb-12.3]
     env:
       MARIADB_URL: mysql://root@127.0.0.1:3306/arbor_test
+      SERVICE: ${{ matrix.service }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The databases first, in the background: they pull and start while setup-vp installs (#806).
+      - run: scripts/databases.sh start "$SERVICE"
       - uses: ./.github/actions/setup-vp
+      - run: scripts/databases.sh wait
       - run: vp test --project conformance:mariadb --project integration:mysql --project better-auth:mariadb --coverage --coverage.thresholds.branches=0 --reporter=blob --outputFile.blob=blob/mariadb-${{ strategy.job-index }}.json --reporter=github-actions
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -269,6 +233,9 @@ jobs:
           path: blob/
           retention-days: 1
           overwrite: true
+      # A server's own log, for a failure its client's error doesn't explain.
+      - if: failure()
+        run: scripts/databases.sh logs
 
   # The ruleset's required check, and what later jobs wait on: every test passed, and branch
   # coverage of the library and command line, merged from the shards, is above its floor
