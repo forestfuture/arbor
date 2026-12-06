@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 import { SLOW_RUNS, SLOW_TIMEOUT } from "../support/properties.ts";
-import { realLists, unsigned } from "../support/reals.ts";
+import { realLists, withoutNegativeZero } from "../support/reals.ts";
 
 class Sample extends Model.define({ id: { type: "integer", null: false }, ratio: "real" }) {
   static table = "samples";
@@ -53,7 +53,7 @@ describe(
           const { rows, listed, unlisted, inList } = await written(numbers, write);
 
           const read = await samples().order({ id: "asc" }).pluck("ratio");
-          expect(read.map(unsigned)).toEqual(numbers.map(unsigned));
+          expect(read.map(withoutNegativeZero)).toEqual(numbers.map(withoutNegativeZero));
 
           const found = await Promise.all(
             numbers.map((ratio) => samples().where({ ratio }).pluck("id")),
