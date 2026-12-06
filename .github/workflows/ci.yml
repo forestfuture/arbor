@@ -107,8 +107,7 @@ jobs:
           MYSQL_DATABASE: arbor_test
         ports:
           - 3306:3306
-        # Data in memory: each MySQL test file creates its tables, and disk syncs could push one
-        # file's setup past its hook timeout (#806).
+        # --tmpfs: data in memory, so a stalled disk can't slow the tests (#806, test-databases.md).
         options: >-
           --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
           --tmpfs /var/lib/mysql
@@ -197,8 +196,7 @@ jobs:
           MYSQL_DATABASE: arbor_test
         ports:
           - 3306:3306
-        # Data in memory: each MySQL test file creates its tables, and disk syncs could push one
-        # file's setup past its hook timeout (#806).
+        # --tmpfs: data in memory, so a stalled disk can't slow the tests (#806, test-databases.md).
         options: >-
           --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
           --tmpfs /var/lib/mysql
@@ -230,8 +228,7 @@ jobs:
           MARIADB_DATABASE: arbor_test
         ports:
           - 3306:3306
-        # Data in memory: each MySQL test file creates its tables, and disk syncs could push one
-        # file's setup past its hook timeout (#806).
+        # --tmpfs: data in memory, so a stalled disk can't slow the tests (#806, test-databases.md).
         options: >-
           --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
           --tmpfs /var/lib/mysql
