@@ -12,11 +12,17 @@ state="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/arbor-databases"
 case "${1:-}" in
   start)
     shift
+    # With none named, compose would start them all, and four of them listen on 3306.
+    if [ "$#" -eq 0 ]; then
+      echo "Name the services to start: postgres, mysql, mysql-8.4, mariadb-10.11 or mariadb-12.3" >&2
+      exit 2
+    fi
     mkdir -p "$state"
     rm -f "$state/status"
-    # Detached from this step, which ends at once: the runner stops it when the job ends.
-    nohup bash -c 'state=$1; shift; "$@" >"$state/log" 2>&1; echo $? >"$state/status"' start "$state" \
-      "${compose[@]}" up --detach --wait --wait-timeout 240 "$@" >/dev/null 2>&1 &
+    # Detached from this step, which ends at once: the runner stops it when the job ends. The
+    # status is written whole, then moved into place, so wait never reads half of it.
+    nohup bash -c 'state=$1; shift; "$@" >"$state/log" 2>&1; echo $? >"$state/status.tmp"; mv "$state/status.tmp" "$state/status"' \
+      start "$state" "${compose[@]}" up --detach --wait --wait-timeout 240 "$@" >/dev/null 2>&1 &
     ;;
   wait)
     # compose's --wait-timeout bounds a server that never answers, but not a pull that stalls
