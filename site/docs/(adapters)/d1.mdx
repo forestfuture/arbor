@@ -140,7 +140,7 @@ It lists each column that holds a value Arbor can’t read. Any column can hold 
 
 Keep such ids in a `TEXT` column. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to text or integer keys in other tables. Assign and look up each id as text, such as `"1234567890123456789"`.
 
-Digit text in an `INTEGER` column is stored as an integer again, so the column’s type has to change. Rebuild the table, and each table that references it, as [Changing a column’s type](./change-a-table#changing-a-columns-type) shows, copying each id with `CAST(id AS TEXT)`.
+Digit text in an `INTEGER` column is stored as an integer again, so the column’s type has to change. Rebuild the table as [Changing a column’s type](./change-a-table#changing-a-columns-type) shows. Rebuild each table that references it the same way. Copy each id with `CAST(id AS TEXT)`.
 
 In the generated schema, a `TEXT` key gets `generateId: true`, so a record built without an id gets a random UUID. When every id comes from elsewhere, turn that off in the Model:
 
