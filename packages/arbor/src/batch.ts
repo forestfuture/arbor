@@ -8,7 +8,7 @@ import { IncompatibleRelation, RecordNotSaved } from "./errors.ts";
 import { prepareDestroy, prepareSave, refusalError, type Claimed } from "./lifecycle.ts";
 import { RecordStatement, recordStatementParts } from "./record-statement.ts";
 import { linksOf, state } from "./record-state.ts";
-import { runAfter, stagesOf, writeAll, type PreparedWrite } from "./unit-of-work.ts";
+import { asOneBatch, runAfter, writeAll, type PreparedWrite } from "./unit-of-work.ts";
 import { pinBefore, pinClaimed, type DatabaseExecutor, type Executor } from "./executor.ts";
 import { modelOf, type Model } from "./model.ts";
 import { dependentsElsewhere } from "./dependents.ts";
@@ -170,16 +170,16 @@ async function recordEntry(
     ? prepareSave(record, claimed, context)
     : prepareDestroy(record, claimed));
   if (plan.status !== "ready") throw refusalError(record, plan, kind);
+  const batched = asOneBatch(plan);
   // Records on another database a callback brought in, refused before anything is written.
-  if (plan.before.length + plan.after.length > 0) {
+  if (batched.status === "elsewhere") {
     throw writesElsewhere(needs, record, "writes records on another database", kind);
   }
-  const stages = stagesOf(plan);
-  if (stages.length > 1) {
+  if (batched.status === "staged") {
     const { name } = record.constructor;
     throw new RecordNotSaved(
       `${name} can't be saved in a batch with the new records it autosaves: one of them needs a key D1 only generates when a record is written (the ${name}'s, or a new record it points at). Generate keys in code, or save it on its own`,
     );
   }
-  return { writes: () => stages.flatMap((stage) => stage.writes()), result: () => record };
+  return { writes: batched.writes, result: () => record };
 }
