@@ -8,7 +8,7 @@ import {
 } from "./around-callbacks.ts";
 import { runLoadedCallbacks } from "./load-callbacks.ts";
 import { isAssociationValid } from "./associated-validation.ts";
-import { contextsOf, type ValidationContexts } from "./validation-context.ts";
+import { contextOf, listOf, type ValidationContexts } from "./validation-context.ts";
 import { requireKnownContexts } from "./listed-contexts.ts";
 import { newPass, whileValidating, type ValidationPass } from "./validation-pass.ts";
 import { enumValidations } from "./enum-values.ts";
@@ -152,8 +152,9 @@ export async function validation(
   pass: ValidationPass = newPass(),
   context?: ValidationContexts,
 ): Promise<Validity> {
-  const contexts = contextsOf(record, context ?? pass.customContexts);
-  return whileValidating(pass, record, contexts, async () => {
+  const recordContext = contextOf(record, context ?? pass.customContext);
+  const contexts = listOf(recordContext);
+  return whileValidating(pass, record, recordContext, async () => {
     const recordState = record[state];
     recordState.errors[clearErrors]();
     recordState.abortReason = undefined;

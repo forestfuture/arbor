@@ -1,10 +1,15 @@
-// A through association (#59): its declaration checked, the source association it reaches its records by, and the writes it refuses.
+// A through association (#59): its declaration checked (an association's target a Model class), the source association it reaches its records by, and the writes it refuses.
 import { associationsOf } from "./association-fields.ts";
 import type { AssociationDefinition } from "./associations.ts";
 import { InvalidModel, ReadonlyAssociation } from "./errors.ts";
 import { singularize } from "./inflections.ts";
-import { isModelClass, type ModelClass } from "./model.ts";
+import { Model, type ModelClass } from "./model.ts";
 import { isOnDifferentDatabases, type ResolvedAssociation } from "./resolved-association.ts";
+
+/** Whether `value` is a Model class: an association's target must be one. */
+export function isModelClass(value: unknown): value is ModelClass {
+  return typeof value === "function" && value.prototype instanceof Model;
+}
 
 /**
  * The name of a through association's source: the association of `via`, the Model it goes
