@@ -14,7 +14,7 @@ function integer(text: string | null): number | bigint | null {
   return Number.isSafeInteger(value) ? value : BigInt(text);
 }
 
-/** Types read as the number their text says: mysql2's own parser reads some a digit off (#784). */
+/** Types read as the number their text says: mysql2's own parser reads some numbers a digit off (#784). */
 const asNumber = new Set(["DOUBLE", "FLOAT"]);
 
 /** A double's number, from the text MySQL sends, which has every digit. */
