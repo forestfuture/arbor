@@ -8,7 +8,7 @@ export type DatetimeText = "iso" | "zonelessUtc";
 
 /**
  * A datetime attribute's stored cell, bound: its ISO text, which MySQL's driver sends in the form
- * MySQL's writer's `datetimeText` names, and the other drivers as it is. `toSql()` and
+ * MySQL's writer's `datetimeText` names, and Arbor's other drivers as it is. `toSql()` and
  * `boundValue` read the ISO text.
  */
 export class DatetimeCell {
