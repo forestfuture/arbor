@@ -11,8 +11,9 @@ class Reading extends Model.define({
   static table = "readings";
 }
 
-// MySQL sends a double's or a float's every digit as text, and mysql2's own parser reads some
-// numbers with 16 digits a digit off (#784).
+// MySQL sends a double's or a float's every digit as text, and mysql2's own parser before 3.25.0
+// reads some numbers with 16 digits a digit off (#784). From 3.25.0 these pass without the
+// adapter's typeCast too.
 describe("the MySQL adapter's doubles and floats", () => {
   let database: MysqlDatabase;
   const readings = () => connect(database.url).model(Reading);
