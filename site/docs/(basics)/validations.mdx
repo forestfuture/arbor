@@ -14,6 +14,7 @@ seo:
 | read why a record is invalid          | `record.errors.fullMessages()`, `errors.get("email")`             |
 | run a rule only when creating         | `on: "create"`                                                    |
 | run rules for a step of your own      | `static validationContexts = ["signup"] as const`, `on: "signup"` |
+| check the context a rule runs in      | `record.validationContext`                                        |
 | validate an association’s records too | `this.validatesAssociated("tracks")`                              |
 | add an error yourself                 | `record.errors.add("base", "…")`, in a validation callback        |
 | change a message                      | `message: "…"`, or `this.errorMessages({ blank: "…" })`           |
@@ -178,6 +179,14 @@ Rules without `on` run in every context. A context you pass takes the place of `
 List contexts on each Model. A Model’s subclass shares its list, and an abstract base class can’t have one.
 :::
 
+### Reading the context
+
+A rule’s `if` and a validation callback can read the context the record is being validated in, from `validationContext`. `Member` checks a password’s length when a member is created or signs up, and on an update only when the password changes:
+
+<include>/_excerpts/pages/validations/examples/reading-context.mdx</include>
+
+`validationContext` is the context you passed, which is a list when you passed a list, or else `"create"` or `"update"`. It’s `undefined` when the record isn’t being validated, such as in `beforeSave`.
+
 ### Validating associated records in a context
 
 When you pass a context of your own, the records validated with the owner are validated in it too. These are the records checked by `validatesAssociated`, and the records [saved with their owner](./autosaving#saving-a-graph). With `"create"` or `"update"`, each record uses its own: a new record is validated in `"create"` even when its owner is updated. A list that holds a context of your own reaches them whole, so `["create", "signup"]` runs the `on: "create"` rules of related records that are already saved, too.
@@ -190,7 +199,7 @@ Rails accepts any context name, so a misspelled one quietly runs none of its rul
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
-`valid?(:signup)` is `isValid("signup")`, `save(context: :signup)` is `save({ context: "signup" })`, and `except_on:` is `exceptOn`.
+`valid?(:signup)` is `isValid("signup")`, `save(context: :signup)` is `save({ context: "signup" })`, `except_on:` is `exceptOn`, and `validation_context` is `validationContext`.
 
 </Callout>
 

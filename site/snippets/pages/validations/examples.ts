@@ -45,6 +45,14 @@ export async function signingUp() {
   return member;
 }
 
+export async function changingEmail() {
+  // #region reading-context
+  const member = await Member.findByOrThrow({ email: "jane@example.com" });
+  member.email = "jane@example.org";
+  await member.save(); // validated in "update", without checking the password's length
+  // #endregion reading-context
+}
+
 export async function confirming() {
   // #region confirmation
   const form = { email: "jane@example.com", emailConfirmation: "jane@exmaple.com" };
