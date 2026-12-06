@@ -4,7 +4,8 @@
 import { databaseExecutor } from "../../packages/arbor/src/database.ts";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
-import { hydrate, type ModelClass } from "../../packages/arbor/src/model.ts";
+import type { ModelClass } from "../../packages/arbor/src/model.ts";
+import { hydrate } from "../../packages/arbor/src/new-records.ts";
 
 const ROWS = 10_000;
 const RUNS = 40;

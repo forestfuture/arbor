@@ -6,7 +6,7 @@
 import { startMiniflare } from "../../tests/support/miniflare.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 import { databaseExecutor } from "../../packages/arbor/src/database.ts";
-import { hydrate } from "../../packages/arbor/src/model.ts";
+import { hydrate } from "../../packages/arbor/src/new-records.ts";
 import { Author, schema } from "./models.ts";
 
 const ROWS = 10_000;
