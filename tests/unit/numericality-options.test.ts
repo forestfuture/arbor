@@ -166,6 +166,17 @@ describe("numericality: in", () => {
     );
   });
 
+  test("shows an end that's a filtered attribute's value as [FILTERED]", async () => {
+    const secretRange = {
+      numericality: {
+        in: (item: ItemRecord) => (item.secret === null ? null : between(1, item.secret)),
+      },
+    };
+    expect(await errorsFor(secretRange, { quantity: 9, secret: 5 }, ["quantity"])).toEqual([
+      "quantity in: must be in 1..[FILTERED]",
+    ]);
+  });
+
   test("throws TypeError for a start of another kind, even past the end", async () => {
     const mixed = { numericality: { in: () => between<number | string>("ten", 20) } };
     await expect(errorsFor(mixed, { quantity: 21 }, ["quantity"])).rejects.toThrow(
