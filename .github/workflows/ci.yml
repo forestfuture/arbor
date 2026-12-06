@@ -40,9 +40,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # On main, the whole history: the site built below is the one deployed, and its pages'
-          # "last updated" dates come from git history.
-          fetch-depth: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 0 || 1 }}
+          # On main, the whole history (0): the site built below is the one deployed, and its pages'
+          # "last updated" dates come from git history. Written with main last, since 0 is falsy in
+          # an expression: `main && 0 || 1` would always give 1.
+          fetch-depth: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') && 1 || 0 }}
           persist-credentials: false
       - uses: ./.github/actions/setup-vp
       # Both packages: the core first, since the D1 adapter's types are built against its.
