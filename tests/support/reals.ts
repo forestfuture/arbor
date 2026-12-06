@@ -24,4 +24,4 @@ export const realLists = fc.uniqueArray(fc.oneof(scaled, doubles), {
 });
 
 /** `number`, with -0 as 0: D1 and SQLite store -0 as 0, where Postgres and MySQL keep it. */
-export const unsigned = (number: number | null) => (number === 0 ? 0 : number);
+export const withoutNegativeZero = (number: number | null) => (number === 0 ? 0 : number);

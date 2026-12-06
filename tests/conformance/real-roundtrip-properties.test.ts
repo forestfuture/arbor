@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 import { SLOW_RUNS, SLOW_TIMEOUT } from "../support/properties.ts";
-import { realLists, unsigned } from "../support/reals.ts";
+import { realLists, withoutNegativeZero } from "../support/reals.ts";
 
 class Sample extends Model.define({ id: { type: "integer", null: false }, ratio: "real" }) {
   static table = "samples";
@@ -28,15 +28,19 @@ describe("a real attribute, saved and read back through the database", () => {
           await samples().create({ id: index + 1, ratio });
         }
         const ids = numbers.map((_, index) => index + 1);
-        const expected = numbers.map(unsigned);
+        const expected = numbers.map(withoutNegativeZero);
 
         const found = await samples().find(ids);
-        expect(found.map(({ ratio }) => unsigned(ratio))).toEqual(expected);
+        expect(found.map(({ ratio }) => withoutNegativeZero(ratio))).toEqual(expected);
         const plucked = await samples().order({ id: "asc" }).pluck("ratio");
-        expect(plucked.map(unsigned)).toEqual(expected);
+        expect(plucked.map(withoutNegativeZero)).toEqual(expected);
         // A calculation's column is the database's own, not the attribute's.
-        expect(unsigned(await samples().maximum("ratio"))).toBe(unsigned(Math.max(...numbers)));
-        expect(unsigned(await samples().minimum("ratio"))).toBe(unsigned(Math.min(...numbers)));
+        expect(withoutNegativeZero(await samples().maximum("ratio"))).toBe(
+          withoutNegativeZero(Math.max(...numbers)),
+        );
+        expect(withoutNegativeZero(await samples().minimum("ratio"))).toBe(
+          withoutNegativeZero(Math.min(...numbers)),
+        );
       }),
       SLOW_RUNS,
     );
