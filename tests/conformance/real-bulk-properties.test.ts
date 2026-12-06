@@ -47,7 +47,7 @@ describe(
       return { rows, listed, unlisted, inList: listed.map(({ ratio }) => ratio) };
     }
 
-    test("is found by its number", async () => {
+    test("is read back, and found, by its number", async () => {
       await fc.assert(
         fc.asyncProperty(realLists, writes, async (numbers, write) => {
           const { rows, listed, unlisted, inList } = await written(numbers, write);
