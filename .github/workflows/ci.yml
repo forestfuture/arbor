@@ -40,6 +40,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # On main, the whole history: the site built below is the one deployed, and its pages'
+          # "last updated" dates come from git history.
+          fetch-depth: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 0 || 1 }}
           persist-credentials: false
       - uses: ./.github/actions/setup-vp
       # Both packages: the core first, since the D1 adapter's types are built against its.
@@ -50,6 +53,16 @@ jobs:
       - run: vp run knip
       # The documentation site builds, with no dead links.
       - run: vp run docs:build
+      # On main, the site docs-deploy publishes once the checks pass (#806): built here, with no
+      # secrets, rather than again in a job of its own.
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: site/dist
+          include-hidden-files: true # .well-known/, the agent skills and catalogs
+          if-no-files-found: error
+          retention-days: 1
       # Each tarball holds exactly its files: the core with its docs for agents (llms-full.txt and
       # its skill) and the `arbor` command, and the D1 adapter with its plugin for the command.
       - run: vp run check:package
@@ -317,42 +330,18 @@ jobs:
           release: true
       - run: pnpm --dir packages/arbor pack --out "$RUNNER_TEMP/arbor.tgz"
 
-  # The documentation site deploys in two jobs (#243), only from main and only once the checks above
-  # have passed. The build runs the site's whole dependency tree, so it gets no secrets; the deploy
-  # gets the token, and runs only a pinned Wrangler. Both share one queue, so an older run's build
-  # can't finish after a newer run's deploy and put back the older site.
-  docs-build:
-    needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: docs
-      cancel-in-progress: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # the pages' "last updated" dates come from git history
-          persist-credentials: false
-      - uses: ./.github/actions/setup-vp
-      - run: vp run docs:build
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: docs-site
-          path: site/dist
-          include-hidden-files: true # .well-known/, the agent skills and catalogs
-          if-no-files-found: error
-          retention-days: 1
-
-  # Deploys the guide to arbor.forestfuture.dev (site/wrangler.jsonc), the docs.forestfuture.dev
+  # The documentation site deploys only from main, and only once the checks above have passed
+  # (#243). The static job builds it, running the site's whole dependency tree with no secrets
+  # (#806); this job gets the token, and runs only a pinned Wrangler. Deploys share one queue,
+  # so a newer run's deploy cancels an older one still running.
+  #
+  # It deploys the guide to arbor.forestfuture.dev (site/wrangler.jsonc), the docs.forestfuture.dev
   # library list (site/host/wrangler.jsonc, whose page is committed, not built), and the redirects
   # from the guide's old hosts, d1-record.forestfuture.dev and active-record.forestfuture.dev
   # (site/redirect/). It never installs the workspace: Wrangler comes from tools/docs-deploy,
   # which has a lockfile of its own, installed frozen with install scripts off.
   docs-deploy:
-    needs: docs-build
-    # Repeated, so the token job never follows a wider docs-build condition.
+    needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
