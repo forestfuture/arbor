@@ -83,11 +83,15 @@ function rangeOf(given: unknown, subject: ValidationSubject): Range {
   return { start: start!, end: end!, excludesEnd: parts.operator === "betweenExcludingEnd" };
 }
 
-/** Whether `value` falls in `range`, each end compared as `comparison` compares a bound. */
+/**
+ * Whether `value` falls in `range`, each end compared as `comparison` compares a bound: both
+ * always, so an end of another kind throws whatever the value.
+ */
 function isInRange(value: unknown, range: Range, subject: ValidationSubject): boolean {
+  const fromStart = orderAgainst(value, range.start, subject);
   const fromEnd = orderAgainst(value, range.end, subject);
   const beforeEnd = range.excludesEnd ? fromEnd < 0 : fromEnd <= 0;
-  return beforeEnd && orderAgainst(value, range.start, subject) >= 0;
+  return fromStart >= 0 && beforeEnd;
 }
 
 /** `in`'s failure, its range shown as `1..10`, or `1...10` without its end. */

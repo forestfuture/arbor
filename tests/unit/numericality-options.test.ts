@@ -166,6 +166,13 @@ describe("numericality: in", () => {
     );
   });
 
+  test("throws TypeError for a start of another kind, even past the end", async () => {
+    const mixed = { numericality: { in: () => between<number | string>("ten", 20) } };
+    await expect(errorsFor(mixed, { quantity: 21 }, ["quantity"])).rejects.toThrow(
+      'Item: "quantity" (a number) can\'t be compared with a string',
+    );
+  });
+
   test("allowNull skips it", async () => {
     expect(await errorsFor({ ...rules, allowNull: true }, {})).toEqual([]);
   });
