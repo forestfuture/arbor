@@ -193,6 +193,24 @@ export function stagesOf({ before, stages, after }: Ready): Stage[] {
   return [...before, ...stages, ...after];
 }
 
+/** Whether a plan is one batch: its writes, built when the batch is, or why it isn't. */
+type OneBatch =
+  | { status: "one"; writes: () => PreparedWrite[] }
+  | { status: "elsewhere" }
+  | { status: "staged" };
+
+/**
+ * Whether `plan` can be written as one atomic batch on its record's database, with others'
+ * writes: not if it writes records on another database (`elsewhere`), nor if its own writes
+ * take more than one stage, because a record needs a key D1 only generates when another is
+ * written (`staged`).
+ */
+export function asOneBatch({ stages, before, after }: Ready): OneBatch {
+  if (before.length + after.length > 0) return { status: "elsewhere" };
+  if (stages.length > 1) return { status: "staged" };
+  return { status: "one", writes: () => stages.flatMap((stage) => stage.writes()) };
+}
+
 /**
  * Writes `stages` one after another, each as one atomic batch on its database, then runs the
  * written writes' after-callbacks in order, then their commit callbacks. Each group's database
