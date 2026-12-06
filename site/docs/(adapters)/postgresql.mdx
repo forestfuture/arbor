@@ -115,7 +115,19 @@ SELECT string_agg(query, ' UNION ALL ') FROM checks
 
 It lists each `bigint` column that holds a value Arbor can’t read. It can read every row of those tables, so run it on a replica or at a quiet time.
 
-Keep such ids in a `text` column, rather than `numeric`. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to the text keys of other tables. Assign and look up each id as text, such as `"1234567890123456789"`. To change a column and the foreign keys that reference it, drop each constraint first, then add it back:
+Keep such ids in a `text` column, rather than `numeric`. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to the text keys of other tables. Assign and look up each id as text, such as `"1234567890123456789"`.
+
+:::note
+An identity key can’t become text, and a `serial` key would go on taking numbers from its sequence. Drop its identity or its default first:
+
+```sql
+ALTER TABLE accounts ALTER COLUMN id DROP IDENTITY IF EXISTS;
+ALTER TABLE accounts ALTER COLUMN id DROP DEFAULT;
+```
+
+:::
+
+To change a column and the foreign keys that reference it, drop each constraint first, then add it back:
 
 ```sql
 ALTER TABLE events DROP CONSTRAINT events_account_id_fkey;
@@ -137,16 +149,6 @@ export class Account extends ApplicationRecord {
   } as const;
 }
 ```
-
-:::note
-An identity or `serial` key can’t become text as it is. Drop its identity or its default first:
-
-```sql
-ALTER TABLE accounts ALTER COLUMN id DROP IDENTITY IF EXISTS;
-ALTER TABLE accounts ALTER COLUMN id DROP DEFAULT;
-```
-
-:::
 
 :::note
 A `text` column sorts as text, so `"10"` comes before `"9"`. Positive ids of the same length sort as their numbers do.
