@@ -226,3 +226,33 @@ describe("numericality: odd and even", () => {
     expect(await errorsFor(rules, {})).toEqual([]);
   });
 });
+
+// numericality's options are typed against the Model's record (#395).
+describe("numericality's option types", () => {
+  test("a function bound reads the Model's attributes, and in takes between", () => {
+    class Order extends Model.define({
+      id: { type: "integer", null: false },
+      total: "real",
+      creditLimit: "real",
+    }) {
+      static table = "orders";
+      static {
+        this.validates("total", {
+          numericality: {
+            lessThanOrEqualTo: (order) => order.creditLimit,
+            in: (order) => between(0, order.creditLimit ?? 0),
+            odd: true,
+          },
+        });
+        // @ts-expect-error "limit" isn't one of Order's attributes
+        this.validates("total", { numericality: { lessThan: (order) => order.limit } });
+        // @ts-expect-error in takes between(start, end), not a list
+        this.validates("total", { numericality: { in: [1, 10] } });
+        // @ts-expect-error a bound is a number, not a Date
+        this.validates("total", { numericality: { greaterThan: new Date() } });
+      }
+    }
+
+    expect(Order.name).toBe("Order");
+  });
+});
