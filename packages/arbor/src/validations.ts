@@ -51,7 +51,7 @@ export interface ValidationOptions<R = never, X extends string = ValidationConte
   inclusion?: ValueList;
   /** Not one of these values ("is reserved"); null passes unless the list holds it. */
   exclusion?: ValueList;
-  numericality?: boolean | NumericalityOptions;
+  numericality?: boolean | NumericalityOptions<R>;
   /**
    * Bounds the value must meet: numbers, strings (in JavaScript's order) or Dates (by time).
    */
