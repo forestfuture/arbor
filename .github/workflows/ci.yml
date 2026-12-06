@@ -107,8 +107,11 @@ jobs:
           MYSQL_DATABASE: arbor_test
         ports:
           - 3306:3306
+        # Data in memory: each MySQL test file creates its tables, and disk syncs could push one
+        # file's setup past its hook timeout (#806).
         options: >-
           --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
+          --tmpfs /var/lib/mysql
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/active_record_test
       MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test
@@ -194,8 +197,11 @@ jobs:
           MYSQL_DATABASE: arbor_test
         ports:
           - 3306:3306
+        # Data in memory: each MySQL test file creates its tables, and disk syncs could push one
+        # file's setup past its hook timeout (#806).
         options: >-
           --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
+          --tmpfs /var/lib/mysql
     env:
       MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test
     steps:
@@ -224,8 +230,11 @@ jobs:
           MARIADB_DATABASE: arbor_test
         ports:
           - 3306:3306
+        # Data in memory: each MySQL test file creates its tables, and disk syncs could push one
+        # file's setup past its hook timeout (#806).
         options: >-
           --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
+          --tmpfs /var/lib/mysql
     env:
       MARIADB_URL: mysql://root@127.0.0.1:3306/arbor_test
     steps:
