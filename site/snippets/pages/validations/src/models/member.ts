@@ -13,7 +13,7 @@ export class Member extends ApplicationRecord {
     this.validates("password", {
       length: { minimum: 6 },
       allowNull: true,
-      if: (member) => member.validationContext !== "update" || member.willSaveChangeTo("password"),
+      if: (member) => !member.isValidatingIn("update") || member.willSaveChangeTo("password"),
     });
     this.validates("inviteCode", { presence: true, on: "signup" });
   }

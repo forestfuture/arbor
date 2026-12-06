@@ -14,7 +14,7 @@ seo:
 | read why a record is invalid          | `record.errors.fullMessages()`, `errors.get("email")`             |
 | run a rule only when creating         | `on: "create"`                                                    |
 | run rules for a step of your own      | `static validationContexts = ["signup"] as const`, `on: "signup"` |
-| check the context a rule runs in      | `record.validationContext`                                        |
+| check the context a rule runs in      | `record.isValidatingIn("signup")`                                 |
 | validate an association’s records too | `this.validatesAssociated("tracks")`                              |
 | add an error yourself                 | `record.errors.add("base", "…")`, in a validation callback        |
 | change a message                      | `message: "…"`, or `this.errorMessages({ blank: "…" })`           |
@@ -179,14 +179,16 @@ Rules without `on` run in every context. A context you pass takes the place of `
 List contexts on each Model. A Model’s subclass shares its list, and an abstract base class can’t have one.
 :::
 
-### Reading the context
+### Checking the context
 
-Read `validationContext` in a rule’s `if` or a validation callback, as `Member` does to check a password’s length on an update only when the password changes:
+Call `isValidatingIn` in a rule’s `if` or a validation callback, as `Member` does to check a password’s length on an update only when the password changes:
 
 <include>/_excerpts/pages/validations/examples/reading-context.mdx</include>
 
+`isValidatingIn("signup")` is true while the record is validated in `"signup"`, or in a list that holds it. It’s false while the record isn’t being validated, such as in `beforeSave`.
+
 :::note
-`validationContext` is the context you passed, which is a list when you passed a list, or else `"create"` or `"update"`. It’s `undefined` while the record isn’t being validated, such as in `beforeSave`.
+To read the context itself, use `validationContext`. It’s the context you passed, which is a list when you passed a list, or else `"create"` or `"update"`. A check such as `=== "signup"` misses a list, so use `isValidatingIn` for checks.
 :::
 
 ### Validating associated records in a context
@@ -201,7 +203,7 @@ Rails accepts any context name, so a misspelled one quietly runs none of its rul
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
-`valid?(:signup)` is `isValid("signup")`, `save(context: :signup)` is `save({ context: "signup" })`, `except_on:` is `exceptOn`, and `validation_context` is `validationContext`.
+`valid?(:signup)` is `isValid("signup")`, `save(context: :signup)` is `save({ context: "signup" })`, `except_on:` is `exceptOn`, and `validation_context` is `validationContext`. Check it with `isValidatingIn("signup")`, which also finds a context in a list, where `validation_context == :signup` doesn’t.
 
 </Callout>
 
