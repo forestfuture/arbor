@@ -613,6 +613,13 @@ describe("the commit-msg hook on whether a message has a body", () => {
     expect(output).toBe("");
   });
 
+  test("passes a line directly after the title as a body", () => {
+    const { status, output } = runHookEditingTheReadme("Edit the README (#1)\nWhy.\n");
+
+    expect(status).toBe(0);
+    expect(output).toBe("");
+  });
+
   test("passes a body of one short line", () => {
     const { status, output } = runHookEditingTheReadme("Edit the README (#1)\n\nWhy.\n");
 
