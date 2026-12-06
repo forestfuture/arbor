@@ -53,7 +53,7 @@ describe("an upsert's onDuplicate (#531)", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("users");
     await harness.exec(
@@ -263,7 +263,7 @@ describe("an upsert's updatedAt with onDuplicate (#531)", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("users");
     await users().insert({ id: 1, email: "a@example.com", age: 30, updatedAt: past });

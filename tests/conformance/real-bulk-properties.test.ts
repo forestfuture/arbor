@@ -30,7 +30,7 @@ describe(
     beforeAll(async () => {
       harness = await openHarness();
     });
-    afterAll(() => harness.dispose());
+    afterAll(() => harness?.dispose());
 
     /** Rows holding `numbers`, keyed 1, 2, …, written by `write`, and those a list can hold. */
     async function written(numbers: readonly number[], write: "insertAll" | "upsertAll") {

@@ -24,7 +24,7 @@ describe("a JSON attribute, saved and read back through the database", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("is the value that was saved, key for key", { timeout: SLOW_TIMEOUT }, async () => {
     await fc.assert(

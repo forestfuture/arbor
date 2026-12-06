@@ -18,7 +18,7 @@ describe("a real attribute, saved and read back through the database", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("is the number that was saved", { timeout: SLOW_TIMEOUT }, async () => {
     await fc.assert(

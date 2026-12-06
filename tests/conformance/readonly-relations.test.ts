@@ -46,7 +46,7 @@ describe("readonly() Relations (#358)", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("volumes", "shelves");
     await harness.exec("INSERT INTO shelves (id, name) VALUES (1, 'Fiction'), (2, 'Poetry')");

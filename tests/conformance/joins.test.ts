@@ -22,7 +22,7 @@ describe("joins", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     queries.length = 0;
     await harness.reset("comments", "posts", "profiles", "users");

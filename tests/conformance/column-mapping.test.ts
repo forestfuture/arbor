@@ -20,7 +20,7 @@ describe("column mapping", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.exec("DELETE FROM accounts");
     await harness.exec(`INSERT INTO accounts (id, is_active, external_account_id, html_url, user_id, sha256_hash, person_identifier)

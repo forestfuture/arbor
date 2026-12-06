@@ -46,7 +46,7 @@ describe("count(attribute), for any Relation", { timeout: SLOW_TIMEOUT }, () => 
       );
     }
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const relations = fc
     .record({

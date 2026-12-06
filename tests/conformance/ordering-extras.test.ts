@@ -29,7 +29,7 @@ describe("ordering extras", () => {
            (3, 'a@example.com', 'admin'),
            (4, 'D@example.com', NULL)`);
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("reorder replaces the order so far, and reorder() removes it", async () => {
     const users = harness.connect().model(User);

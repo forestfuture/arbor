@@ -45,7 +45,7 @@ describe("column(), its typed values and incoming() given as a value (#539)", ()
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("json_docs");
     await harness.exec(`INSERT INTO json_docs (id, folder_id, settings) VALUES (1, 7, '{"a":1}')`);

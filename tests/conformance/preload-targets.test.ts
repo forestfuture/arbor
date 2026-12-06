@@ -35,7 +35,7 @@ describe("Models reached only through includes", () => {
     await harness.exec("INSERT INTO posts (id, user_id, title) VALUES (10, 1, 'First')");
     await harness.exec("INSERT INTO comments (id, post_id, body) VALUES (1, 10, 'Nice')");
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("get their association methods, lazy and preloaded", async () => {
     const [owner] = await harness.connect().model(Owner).includes({ entries: "remarks" }).toArray();

@@ -32,7 +32,7 @@ describe("scopes", () => {
            (3, 'c@example.com', 'admin',  FALSE, '2026-04-01T00:00:00.000Z'),
            (4, 'd@example.com', 'admin',  TRUE, '2026-05-01T00:00:00.000Z')`);
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   afterEach(() => {
     vi.useRealTimers();
   });

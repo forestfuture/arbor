@@ -24,7 +24,7 @@ describe("json attributes: values JSON can't write, and cells that aren't JSON (
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("json_docs", "json_folders");
   });

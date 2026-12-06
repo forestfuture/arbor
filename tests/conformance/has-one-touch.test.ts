@@ -198,7 +198,7 @@ describe("a hasOne's touch (#497)", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     heard.length = 0;
     await harness.reset("stickers", "messages", "discussions", "forums");

@@ -214,7 +214,7 @@ describe("an association through another", () => {
     harness = await openHarness();
     database = harness.connect({ onQuery: (event) => void queries.push(event) });
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("assignments", "projects", "comments", "profiles", "posts", "users");
     await harness.exec(

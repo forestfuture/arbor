@@ -31,7 +31,7 @@ describe("relation composition", () => {
            (3, 'c@example.com', 'author', 0),
            (4, 'd@example.com', 'admin',  1)`);
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("or matches rows matching either relation's conditions, each side grouped", async () => {
     const users = harness.connect().model(User).order({ id: "asc" });

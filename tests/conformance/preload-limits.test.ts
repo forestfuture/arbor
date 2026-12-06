@@ -43,7 +43,7 @@ describe("preloading for a limited query", () => {
       "INSERT INTO notes (id, notebook_id, body) VALUES ('n3', 'c', 'On c'), ('n2', 'b', 'On b'), ('n1', 'a', 'On a')",
     );
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("a limit with no order preloads for the records it found, in key order", async () => {
     const found = await notebooks().limit(2).includes("notes").toArray();

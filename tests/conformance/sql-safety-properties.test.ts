@@ -83,7 +83,7 @@ describe("a text value of any content, in a query", { timeout: SLOW_TIMEOUT }, (
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   /**
    * One test's own connection to the samples table, and the statements its model ran. A property

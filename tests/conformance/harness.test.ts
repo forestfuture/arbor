@@ -13,7 +13,7 @@ describe("the conformance harness", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("exec runs SQL with ? placeholders and resolves to its rows", async () => {
     await harness.exec("INSERT INTO users (id, email) VALUES (?, ?)", [1, "a@example.com"]);

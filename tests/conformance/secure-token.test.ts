@@ -49,7 +49,7 @@ describe("a secure token", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
   const stored = async () => (await harness.exec("SELECT auth_token, invite_code FROM members"))[0];

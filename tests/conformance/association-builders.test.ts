@@ -91,7 +91,7 @@ describe("building and setting hasOne and belongsTo", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     log.length = 0;
     await harness.reset("comments", "posts", "profiles", "users", "accounts", "api_keys");

@@ -89,7 +89,7 @@ describe("joins with scopes", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("comments", "posts", "profiles", "users");
     await harness.exec(

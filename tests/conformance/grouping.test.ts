@@ -42,7 +42,7 @@ describe("group (#345)", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const events: QueryEvent[] = [];
   const reviews = () => harness.connect({ onQuery: (event) => events.push(event) }).model(Review);

@@ -28,7 +28,7 @@ describe("an upsert matching on another index keeps a clashing row's primary key
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("users");
     await harness.exec(
@@ -62,7 +62,7 @@ describe("an upsert matching on another index refuses to update the primary key 
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("named in updateOnly, or by an alias", async () => {
     for (const updateOnly of ["id", "key"] as const) {

@@ -55,7 +55,7 @@ describe("a mixed-type link", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("replies", "topics");
     await harness.exec("INSERT INTO topics (id) VALUES (1), (2), (9)");
@@ -152,7 +152,7 @@ describe("a counter cache over a mixed-type link", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("replies", "topics");
     await harness.exec("INSERT INTO topics (id, replies_count) VALUES (1, 0), (2, 0), (9, 0)");

@@ -38,7 +38,7 @@ describe("where, for a value of any shape", { timeout: SLOW_TIMEOUT }, () => {
         (3, '', 42, 2, 1, NULL),
         (4, NULL, NULL, NULL, NULL, NULL)`);
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   /** What assigning `value` gives, or that it was refused: the cast a condition shares. */
   function assigned(attribute: Attribute, value: unknown): { value: unknown } | "refused" {

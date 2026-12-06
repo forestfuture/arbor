@@ -31,7 +31,7 @@ describe("datetimes stored by other tools (#73)", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("entries", "stamps");
   });

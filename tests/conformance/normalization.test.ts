@@ -90,7 +90,7 @@ describe("a normalized attribute's conditions", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
   const emails = (members: readonly { email: string }[]) =>
@@ -251,7 +251,7 @@ describe("a normalized attribute's written values", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const members = () => harness.connect().model(Member);
   const storedEmails = async () =>
@@ -324,7 +324,7 @@ describe("a record loaded with a value stored before its normalization", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
 
@@ -434,7 +434,7 @@ describe("a lookup by a key copied from a record", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
 
@@ -525,7 +525,7 @@ describe("a polymorphic link's type", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
   const storedTypes = async () =>

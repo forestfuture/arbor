@@ -55,7 +55,7 @@ describe("uuid attributes", () => {
   beforeAll(async () => {
     harness = await openHarness({ schema: "uuids" });
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("devices");
     await harness.exec("INSERT INTO devices (id, name) VALUES (?, ?)", [phoneId, "phone"]);

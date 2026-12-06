@@ -47,7 +47,7 @@ describe("rewriting queries (#350)", () => {
            (4, 'd@example.com', NULL, 50)`);
     await harness.exec("INSERT INTO posts (id, user_id, title) VALUES (10, 1, 'A'), (11, 2, 'B')");
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const users = () => harness.connect().model(User);
 
