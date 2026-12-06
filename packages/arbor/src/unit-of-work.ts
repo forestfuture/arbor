@@ -1,4 +1,4 @@
-// Writing prepared writes as one atomic batch, then committing each and running its callbacks, or telling each it failed; and a save's or destroy's stages, each such a batch on its database.
+// Writing prepared writes as one atomic batch, then committing each and running its callbacks, or telling each it failed; and a save's or destroy's plan: its stages, each such a batch on its database, and the order they're written in.
 import type { Compiled } from "./compiler.ts";
 import type { StatementResult } from "./driver.ts";
 import { pinBefore, type Executor } from "./executor.ts";
@@ -171,6 +171,26 @@ export function afterLinking(stage: Stage, first: () => void): Stage {
       return stage.writes();
     },
   };
+}
+
+/**
+ * A prepared save or destroy, ready to write: stages written one after another, each as one
+ * atomic batch. Its own `stages` are on its record's database, and there's more than one only
+ * when autosaved records need a key D1 generates for their new owner, so they can't be written
+ * in the same batch. Records on another database (#228) are separate writes on theirs: `before`
+ * its stages (the new records it points at, its dependents), or `after` them (the records built
+ * through it).
+ */
+export interface Ready {
+  status: "ready";
+  stages: Stage[];
+  before: Stage[];
+  after: Stage[];
+}
+
+/** A plan's stages in the order they're written. */
+export function stagesOf({ before, stages, after }: Ready): Stage[] {
+  return [...before, ...stages, ...after];
 }
 
 /**

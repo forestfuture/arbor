@@ -11,14 +11,7 @@ import {
   unlink,
   type Linked,
 } from "./autosave.ts";
-import {
-  prepareDestroy,
-  prepareWrites,
-  stagesOf,
-  type Claimed,
-  type Ready,
-  type SavePlan,
-} from "./lifecycle.ts";
+import { prepareDestroy, prepareWrites, type Claimed, type SavePlan } from "./lifecycle.ts";
 import { isReportedInvalid } from "./associated-validation.ts";
 import { validityOf, type ValidationPass } from "./validation-pass.ts";
 import { prepareLeaving } from "./dependents.ts";
@@ -26,7 +19,15 @@ import { addFailure } from "./errors-collection.ts";
 import type { Model } from "./model.ts";
 import { state } from "./record-state.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
-import { afterLinking, combine, inGroup, stageOf, type Stage } from "./unit-of-work.ts";
+import {
+  afterLinking,
+  combine,
+  inGroup,
+  stageOf,
+  stagesOf,
+  type Ready,
+  type Stage,
+} from "./unit-of-work.ts";
 
 /** A save that won't be written: a record it autosaves was refused. */
 type Refusal = Exclude<SavePlan, Ready>;

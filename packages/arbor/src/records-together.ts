@@ -6,12 +6,11 @@ import {
   prepareSave,
   refusalError,
   type DestroyPlan,
-  type Ready,
   type SavePlan,
 } from "./lifecycle.ts";
 import type { Model } from "./model.ts";
 import { linksOf } from "./record-state.ts";
-import { combine, inGroup, runStages, type Stage } from "./unit-of-work.ts";
+import { combine, inGroup, runStages, type Ready, type Stage } from "./unit-of-work.ts";
 
 /**
  * Destroys `records` as one write, callbacks and dependents included: if one refuses, it throws,
