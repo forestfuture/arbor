@@ -37,8 +37,9 @@ describe("the MySQL adapter's doubles and floats", () => {
     expect(await readings().order({ id: "asc" }).pluck("value")).toEqual(values);
   });
 
-  // A FLOAT with a display width is sent with its width's decimals: 9.007280349731445 here.
-  test("a FLOAT reads as the float MySQL holds", async () => {
+  // A display width, deprecated but still taken, sends a FLOAT with its width's decimals:
+  // 9.007280349731445 here. A plain FLOAT is sent as its shortest text, which mysql2 reads exactly.
+  test("a FLOAT with a display width reads as the float MySQL holds", async () => {
     await readings().create({ id: 1, gauge: 9.00728 });
 
     expect((await readings().find(1)).gauge).toBe(Math.fround(9.00728));
