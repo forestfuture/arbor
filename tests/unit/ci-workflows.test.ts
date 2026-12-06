@@ -290,8 +290,9 @@ describe("CI's docs deploy", () => {
     const job = jobs().get("static") ?? "";
 
     expect(job).toContain("- run: vp run docs:build\n");
-    expect(job).toMatch(
-      /fetch-depth: \$\{\{ github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && 0 \|\| 1 \}\}/,
+    // 0 is falsy in an expression, so main's 0 must come last: `main && 0 || 1` always gives 1.
+    expect(job).toContain(
+      "fetch-depth: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') && 1 || 0 }}",
     );
     expect(job).toMatch(
       /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\n\s+uses: actions\/upload-artifact@[0-9a-f]{40}/,
