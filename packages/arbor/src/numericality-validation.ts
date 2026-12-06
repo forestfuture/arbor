@@ -3,14 +3,22 @@ import { comparisonFailures, type ComparisonOptions } from "./comparison-validat
 import type { Failure } from "./errors-collection.ts";
 import type { ValidationSubject } from "./validations.ts";
 
-export interface NumericalityOptions {
+/**
+ * A `numericality` bound: a number, or a function of the record (`(order) => order.limit`) that
+ * returns one, or a decimal's text, or null to skip the bound.
+ * @unnamed
+ */
+type NumericalityBound<R> = number | ((record: R) => number | string | null);
+
+/** The options of a `numericality` rule. `R` is the record type a function bound takes. */
+export interface NumericalityOptions<R = never> {
   onlyInteger?: boolean;
-  greaterThan?: number;
-  greaterThanOrEqualTo?: number;
-  lessThan?: number;
-  lessThanOrEqualTo?: number;
-  equalTo?: number;
-  otherThan?: number;
+  greaterThan?: NumericalityBound<R>;
+  greaterThanOrEqualTo?: NumericalityBound<R>;
+  lessThan?: NumericalityBound<R>;
+  lessThanOrEqualTo?: NumericalityBound<R>;
+  equalTo?: NumericalityBound<R>;
+  otherThan?: NumericalityBound<R>;
 }
 
 /**
@@ -29,7 +37,7 @@ function wholenessOf(value: unknown, { isDecimal }: ValidationSubject): boolean 
  */
 export function numericalityFailures(
   value: unknown,
-  rule: true | NumericalityOptions,
+  rule: true | NumericalityOptions<never>,
   subject: ValidationSubject,
 ): Failure[] {
   const isWhole = wholenessOf(value, subject);

@@ -6,24 +6,31 @@ const fields = {
   id: { type: "integer", null: false },
   quantity: "real",
   price: "decimal",
+  limit: "real",
+  secret: "real",
+  cap: "decimal",
 } as const;
 
 /** An Item's record, as a rule's function bound reads it. */
 interface ItemRecord {
   quantity: number | null;
   price: string | null;
+  limit: number | null;
+  secret: number | null;
+  cap: string | null;
 }
 
 /** The errors a quantity and price get from `rules` on each, as "attribute type: message". */
 async function errorsFor(
   rules: ValidationOptions<ItemRecord, "create" | "update">,
-  values: { quantity?: number | null; price?: string | null },
+  values: Partial<ItemRecord>,
+  validated: readonly ("quantity" | "price")[] = ["quantity", "price"],
 ): Promise<string[]> {
   class Item extends Model.define(fields) {
     static table = "items";
+    static override filterAttributes = ["secret"];
     static {
-      this.validates("quantity", rules);
-      this.validates("price", rules);
+      for (const attribute of validated) this.validates(attribute, rules);
     }
   }
   const item = connect({} as never)
@@ -66,5 +73,47 @@ describe("numericality: equalTo and otherThan", () => {
   test("allowNull skips both", async () => {
     const rules = { numericality: { equalTo: 5, otherThan: 0 }, allowNull: true };
     expect(await errorsFor(rules, {})).toEqual([]);
+  });
+});
+
+// A bound can be a function of the record, as comparison's can (#395).
+describe("numericality: a bound from the record", () => {
+  const rules = { numericality: { lessThanOrEqualTo: (item: ItemRecord) => item.limit } };
+
+  test("passes a value within the record's bound", async () => {
+    expect(await errorsFor(rules, { quantity: 3, price: "3", limit: 3 })).toEqual([]);
+  });
+
+  test("fails a value past the record's bound", async () => {
+    expect(await errorsFor(rules, { quantity: 4, price: "3.5", limit: 3 })).toEqual([
+      "quantity lessThanOrEqualTo: must be less than or equal to 3",
+      "price lessThanOrEqualTo: must be less than or equal to 3",
+    ]);
+  });
+
+  test("skips a bound the function returns null for", async () => {
+    expect(await errorsFor(rules, { quantity: 4, price: "4", limit: null })).toEqual([]);
+  });
+
+  test("compares a decimal with another decimal's text, exactly", async () => {
+    const capRules = { numericality: { lessThan: (item: ItemRecord) => item.cap } };
+    expect(await errorsFor(capRules, { price: "2.49", cap: "2.50" }, ["price"])).toEqual([]);
+    expect(await errorsFor(capRules, { price: "2.50", cap: "2.5" }, ["price"])).toEqual([
+      "price lessThan: must be less than 2.5",
+    ]);
+  });
+
+  test("throws for a number against a decimal's text, as comparison does", async () => {
+    const capRules = { numericality: { lessThan: (item: ItemRecord) => item.cap } };
+    await expect(errorsFor(capRules, { quantity: 1, cap: "2.50" }, ["quantity"])).rejects.toThrow(
+      'Item: "quantity" (a number) can\'t be compared with a string',
+    );
+  });
+
+  test("shows a filtered attribute's value as [FILTERED]", async () => {
+    const secretRules = { numericality: { otherThan: (item: ItemRecord) => item.secret } };
+    expect(await errorsFor(secretRules, { quantity: 7, price: "8", secret: 7 })).toEqual([
+      "quantity otherThan: must be other than [FILTERED]",
+    ]);
   });
 });
