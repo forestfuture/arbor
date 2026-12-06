@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { Model, type ValidationOptions } from "../../packages/arbor/src/index.ts";
+import { between, gte, Model, type ValidationOptions } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 
 const fields = {
@@ -115,5 +115,52 @@ describe("numericality: a bound from the record", () => {
     expect(await errorsFor(secretRules, { quantity: 7, price: "8", secret: 7 })).toEqual([
       "quantity otherThan: must be other than [FILTERED]",
     ]);
+  });
+});
+
+// in: a range made by between, shown as start..end (#395).
+describe("numericality: in", () => {
+  const rules = { numericality: { in: between(1, 10) } };
+
+  test("passes a value in the range, both ends included", async () => {
+    expect(await errorsFor(rules, { quantity: 1, price: "10.0" })).toEqual([]);
+    expect(await errorsFor(rules, { quantity: 5.5, price: "1" })).toEqual([]);
+  });
+
+  test("fails a value outside the range, showing it as 1..10", async () => {
+    expect(await errorsFor(rules, { quantity: 0.5, price: "10.01" })).toEqual([
+      "quantity in: must be in 1..10",
+      "price in: must be in 1..10",
+    ]);
+  });
+
+  test("excludeEnd leaves the end out, shown as 1...10", async () => {
+    const excluding = { numericality: { in: between(1, 10, { excludeEnd: true }) } };
+    expect(await errorsFor(excluding, { quantity: 9.99, price: "10" })).toEqual([
+      "price in: must be in 1...10",
+    ]);
+  });
+
+  test("takes a range from the record, skipped when it returns null", async () => {
+    const fromRecord = {
+      numericality: {
+        in: (item: ItemRecord) => (item.limit === null ? null : between(0, item.limit)),
+      },
+    };
+    expect(await errorsFor(fromRecord, { quantity: 4, price: "3", limit: 3 })).toEqual([
+      "quantity in: must be in 0..3",
+    ]);
+    expect(await errorsFor(fromRecord, { quantity: 4, price: "3", limit: null })).toEqual([]);
+  });
+
+  test("throws TypeError for a comparison that isn't a range", async () => {
+    const notRange = { numericality: { in: gte(1) } };
+    await expect(errorsFor(notRange, { quantity: 1 }, ["quantity"])).rejects.toThrow(
+      'Item: numericality\'s "in" on "quantity" takes between(start, end)',
+    );
+  });
+
+  test("allowNull skips it", async () => {
+    expect(await errorsFor({ ...rules, allowNull: true }, {})).toEqual([]);
   });
 });

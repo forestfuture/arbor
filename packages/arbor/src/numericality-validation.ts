@@ -1,5 +1,12 @@
 // The `numericality` validator: a number, or a decimal attribute's text, against its options (#395).
-import { comparisonFailures, type ComparisonOptions } from "./comparison-validation.ts";
+import {
+  type Comparable,
+  comparisonFailures,
+  type ComparisonOptions,
+  orderAgainst,
+  shownBound,
+} from "./comparison-validation.ts";
+import { Comparison, comparisonParts } from "./comparisons.ts";
 import type { Failure } from "./errors-collection.ts";
 import type { ValidationSubject } from "./validations.ts";
 
@@ -19,6 +26,57 @@ export interface NumericalityOptions<R = never> {
   lessThanOrEqualTo?: NumericalityBound<R>;
   equalTo?: NumericalityBound<R>;
   otherThan?: NumericalityBound<R>;
+  /**
+   * A range the value must be in, made by `between`: `between(1, 10)` includes both ends, and
+   * `{ excludeEnd: true }` leaves out the end. Or a function of the record that returns one, or
+   * null to skip it.
+   */
+  in?: Comparison<number> | ((record: R) => Comparison<number | string> | null);
+}
+
+/** A range's ends, and whether it leaves out its end. */
+interface Range {
+  start: Comparable;
+  end: Comparable;
+  excludesEnd: boolean;
+}
+
+/** The ends of `in`'s range, throwing `TypeError` for anything `between` didn't make. */
+function rangeOf(given: unknown, subject: ValidationSubject): Range {
+  const parts = given instanceof Comparison ? given[comparisonParts] : undefined;
+  if (parts?.operator !== "between" && parts?.operator !== "betweenExcludingEnd") {
+    const model = subject.record.constructor.name;
+    throw new TypeError(
+      `${model}: numericality's "in" on "${subject.attribute}" takes between(start, end)`,
+    );
+  }
+  const [start, end] = parts.values as Comparable[];
+  return { start: start!, end: end!, excludesEnd: parts.operator === "betweenExcludingEnd" };
+}
+
+/** Whether `value` falls in `range`, each end compared as `comparison` compares a bound. */
+function isInRange(value: unknown, range: Range, subject: ValidationSubject): boolean {
+  const fromEnd = orderAgainst(value, range.end, subject);
+  const beforeEnd = range.excludesEnd ? fromEnd < 0 : fromEnd <= 0;
+  return beforeEnd && orderAgainst(value, range.start, subject) >= 0;
+}
+
+/** `in`'s failure, its range shown as `1..10`, or `1...10` without its end. */
+function rangeFailures(
+  value: unknown,
+  given: NumericalityOptions<never>["in"],
+  subject: ValidationSubject,
+): Failure[] {
+  const fromRecord = typeof given === "function";
+  const range = fromRecord ? given(subject.record as never) : given;
+  if (range === null || range === undefined) return [];
+  const { start, end, excludesEnd } = rangeOf(range, subject);
+  if (isInRange(value, { start, end, excludesEnd }, subject)) return [];
+  const [shownStart, shownEnd] = [start, end].map((bound) =>
+    shownBound(bound, subject, fromRecord),
+  );
+  const count = `${shownStart}${excludesEnd ? "..." : ".."}${shownEnd}`;
+  return [{ type: "in", values: { count } }];
 }
 
 /**
@@ -44,5 +102,8 @@ export function numericalityFailures(
   if (isWhole === undefined) return [{ type: "notANumber" }];
   const options = rule === true ? {} : rule;
   if (options.onlyInteger && !isWhole) return [{ type: "notAnInteger" }];
-  return comparisonFailures(value, options as ComparisonOptions<unknown>, subject);
+  return [
+    ...comparisonFailures(value, options as ComparisonOptions<unknown>, subject),
+    ...rangeFailures(value, options.in, subject),
+  ];
 }
