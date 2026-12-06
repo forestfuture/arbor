@@ -333,7 +333,7 @@ A contract behavior an **Adapter** keeps its database's own semantics for, such 
 _Avoid_: Quirk, known difference, incompatibility, bug
 
 **Writer**:
-What turns a **SQL tree** into SQL text and its bound values (ADR-0026), and names how a datetime is sent, and a real in a JSON value. There's one for each family of databases, which its **Adapter**s share: SQLite (D1, and SQLite outside Workers), Postgres (Postgres, PGlite and Hyperdrive), and MySQL, whose MariaDB writer extends MySQL's.
+What turns a **SQL tree** into SQL text and its bound values (ADR-0026), and names how a datetime is sent, and how a real is sent in a JSON value. There's one for each family of databases, which its **Adapter**s share: SQLite (D1, and SQLite outside Workers), Postgres (Postgres, PGlite and Hyperdrive), and MySQL, whose MariaDB writer extends MySQL's.
 _Avoid_: Dialect, compiler
 
 **Read-back**:
