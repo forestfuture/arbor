@@ -105,7 +105,7 @@ describe("text matches", () => {
     for (const [id, label] of labels) await samples.insert({ id, label });
     await harness.connect().model(User).insert({ id: 1, email: "Jane@Example.com" });
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("contains, startsWith and endsWith match their text anywhere, first or last", async () => {
     const samples = harness.connect().model(Sample);

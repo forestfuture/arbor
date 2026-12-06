@@ -27,7 +27,7 @@ describe("a bulk write through a Relation's conditions", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("posts", "users");
     await harness.exec(

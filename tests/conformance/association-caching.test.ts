@@ -65,7 +65,7 @@ describe("caching lazily loaded associations", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("posts", "profiles", "users");
     await harness.exec(

@@ -20,7 +20,7 @@ describe("a bare date beside an integer-stored column in a fragment (#149)", () 
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.exec("DELETE FROM guarded_stamps");
   });

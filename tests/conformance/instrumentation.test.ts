@@ -19,7 +19,7 @@ describe("instrumentation", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("a successful statement reports its sql, params, duration and the database's meta", async () => {
     const queries: QueryEvent[] = [];

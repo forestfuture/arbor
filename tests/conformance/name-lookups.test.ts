@@ -17,7 +17,7 @@ describe("a name that every object inherits isn't an attribute or association", 
     user = await users().create({ id: 1, email: "jane@example.com" });
     await user.update({ email: "jane@example.org" });
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   // includes checks its names when it's called, as for any name that isn't an association.
   test.each(inherited)("includes(%j) is UnknownAssociation", (name) => {

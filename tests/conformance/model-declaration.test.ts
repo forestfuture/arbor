@@ -15,7 +15,7 @@ describe("model declaration", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("a model without a table uses the one inferred from its class name", async () => {
     class User extends Model.define({ id: "integer", email: "string" }) {}

@@ -37,7 +37,7 @@ let harness: Harness;
 beforeAll(async () => {
   harness = await openHarness();
 });
-afterAll(() => harness.dispose());
+afterAll(() => harness?.dispose());
 beforeEach(() => {
   logged.length = 0;
   quiet.length = 0;

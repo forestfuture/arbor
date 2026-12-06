@@ -80,7 +80,7 @@ describe("autosave: records built through a hasMany are saved with their owner",
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     log.length = 0;
     await harness.reset("comments", "posts", "users", "accounts", "api_keys");

@@ -15,7 +15,7 @@ describe("ordering and pagination", () => {
            (3, 'c@example.com', 'member', '2026-02-01T00:00:00.000Z'),
            (4, 'd@example.com', 'admin',  '2026-04-01T00:00:00.000Z')`);
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("order sorts by each key in turn, and repeated calls append", async () => {
     const users = harness.connect().model(User);

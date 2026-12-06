@@ -91,7 +91,7 @@ describe("read-only records (#358)", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     heard.length = 0;
     await harness.reset("volumes", "shelves");

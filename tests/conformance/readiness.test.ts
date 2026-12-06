@@ -47,7 +47,7 @@ describe("a Model is ready however it's first reached", () => {
     await harness.exec("INSERT INTO posts (id, user_id, title) VALUES (10, 1, 'Hello')");
     await harness.exec("INSERT INTO comments (id, post_id, body) VALUES (100, 10, 'Hm.')");
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("a Model reached only through an association has its own association accessors", async () => {
     const post = await harness.connect().model(Post).find(10);

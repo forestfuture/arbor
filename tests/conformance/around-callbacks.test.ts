@@ -213,7 +213,7 @@ describe("around callbacks", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("posts", "users");
     log.length = 0;

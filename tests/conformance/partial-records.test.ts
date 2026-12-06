@@ -10,7 +10,7 @@ describe("partial records", () => {
     harness = await openHarness();
     await harness.exec("INSERT INTO users (id, email, role) VALUES (1, 'a@example.com', 'admin')");
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("select loads only the chosen attributes, plus the primary key", async () => {
     const [user] = await harness.connect().model(User).select("email").toArray();

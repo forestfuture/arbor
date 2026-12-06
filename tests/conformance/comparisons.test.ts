@@ -29,7 +29,7 @@ describe("comparison conditions", () => {
       await users.insert({ id, email: `u${id}@example.com`, age, createdAt: day(created) });
     }
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("gt, gte, lt and lte compare an attribute with a value", async () => {
     const users = harness.connect().model(User);

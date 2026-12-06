@@ -61,7 +61,7 @@ describe("polymorphic associations", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("remarks", "photos", "comments", "posts", "profiles", "users");
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");

@@ -20,7 +20,7 @@ describe("timestamps", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.exec("DELETE FROM api_keys");
   });

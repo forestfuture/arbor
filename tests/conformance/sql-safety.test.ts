@@ -21,7 +21,7 @@ describe("SQL safety", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.exec("DELETE FROM users");
     await harness.exec(`INSERT INTO users (id, email, created_at) VALUES

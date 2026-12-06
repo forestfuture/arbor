@@ -64,7 +64,7 @@ describe("rollback callbacks", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("posts", "users");
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'taken@example.com')");

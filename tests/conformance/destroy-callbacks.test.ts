@@ -36,7 +36,7 @@ describe("destroy callbacks", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.exec("DELETE FROM users");
     delete hooks.beforeDestroy;

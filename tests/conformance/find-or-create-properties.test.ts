@@ -93,7 +93,7 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
       ]),
     );
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const methods = [
     "findOrCreateBy",

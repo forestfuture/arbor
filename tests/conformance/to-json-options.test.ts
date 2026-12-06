@@ -124,7 +124,7 @@ describe("toJSON options", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("comments", "remarks", "photos", "posts", "profiles", "members", "users");
     await harness.exec(

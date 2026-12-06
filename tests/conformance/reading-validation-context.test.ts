@@ -119,7 +119,7 @@ let harness: Harness;
 beforeAll(async () => {
   harness = await openHarness();
 });
-afterAll(() => harness.dispose());
+afterAll(() => harness?.dispose());
 beforeEach(async () => {
   seen.length = 0;
   await harness.reset("posts", "users");

@@ -92,7 +92,7 @@ describe("a token for a purpose", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
   const create = (email: string, inviteCode: string | null = null) =>

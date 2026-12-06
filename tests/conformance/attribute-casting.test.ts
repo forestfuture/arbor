@@ -48,7 +48,7 @@ describe("values assigned to attributes are cast to the attribute's type (#81)",
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("samples", "api_keys");
   });

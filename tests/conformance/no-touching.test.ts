@@ -128,7 +128,7 @@ describe("noTouching (#496)", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     heard.length = 0;
     await harness.reset("stickers", "messages", "discussions", "forums");

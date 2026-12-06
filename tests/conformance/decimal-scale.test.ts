@@ -17,7 +17,7 @@ describe("a decimal's precision and scale", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("ledger_lines");
   });

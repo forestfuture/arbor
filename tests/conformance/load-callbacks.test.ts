@@ -130,7 +130,7 @@ describe("afterFind and afterInitialize", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("pins", "cards", "boards", "posts", "profiles", "users");
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");

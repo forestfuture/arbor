@@ -41,7 +41,7 @@ describe("an upsert's updateOnly (#36)", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("users");
     await harness.exec(

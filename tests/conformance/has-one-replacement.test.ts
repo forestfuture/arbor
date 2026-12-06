@@ -114,7 +114,7 @@ describe("replacing a hasOne's record", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     log.length = 0;
     transactions.length = 0;

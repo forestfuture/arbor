@@ -56,7 +56,7 @@ describe("a link by a key a record holds as an object", () => {
   beforeAll(async () => {
     harness = await openHarness();
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   beforeEach(async () => {
     await harness.reset("lessons", "courses");

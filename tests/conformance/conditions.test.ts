@@ -25,7 +25,7 @@ describe("conditions", () => {
            (3, 'c@example.com', NULL,     0),
            (4, 'd@example.com', 'admin',  1)`);
   });
-  afterAll(() => harness.dispose());
+  afterAll(() => harness?.dispose());
 
   test("an array value matches any of its values", async () => {
     const users = harness.connect().model(User);
