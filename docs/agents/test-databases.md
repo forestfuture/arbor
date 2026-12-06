@@ -35,7 +35,7 @@ docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=act
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/active_record_test vp test
 ```
 
-CI runs it as a service container in each test shard, pinned by digest in `.github/workflows/ci.yml`.
+CI runs it as a service container in each test shard, pinned by digest in `.github/workflows/ci.yml`. It keeps its data in memory (`--tmpfs /var/lib/postgresql/data`), as CI's MySQL servers do, so a stalled disk can't slow its tests.
 
 ## MySQL
 

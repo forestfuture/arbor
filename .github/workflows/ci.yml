@@ -98,8 +98,10 @@ jobs:
           POSTGRES_DB: active_record_test
         ports:
           - 5432:5432
+        # --tmpfs: data in memory, so a stalled disk can't slow the tests (#806, test-databases.md).
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+          --tmpfs /var/lib/postgresql/data
       mysql:
         image: mysql:9.7@sha256:c9a3824e69ce61f18b2573ec26639904bd83e772e922439523729983d0d12330
         env:
