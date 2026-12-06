@@ -1,5 +1,6 @@
 // The `numericality` validator: a number, or a decimal attribute's text, against its options (#395).
 import {
+  boundOf,
   type Comparable,
   comparisonFailures,
   type ComparisonOptions,
@@ -100,15 +101,14 @@ function rangeFailures(
   given: NumericalityOptions<never>["in"],
   subject: ValidationSubject,
 ): Failure[] {
-  const fromRecord = typeof given === "function";
-  const range = fromRecord ? given(subject.record as never) : given;
-  if (range === null || range === undefined) return [];
-  const { start, end, excludesEnd } = rangeOf(range, subject);
-  if (isInRange(value, { start, end, excludesEnd }, subject)) return [];
-  const [shownStart, shownEnd] = [start, end].map((bound) =>
-    shownBound(bound, subject, fromRecord),
+  const range = boundOf(given, subject);
+  if (range === undefined) return [];
+  const ends = rangeOf(range.bound, subject);
+  if (isInRange(value, ends, subject)) return [];
+  const [start, end] = [ends.start, ends.end].map((bound) =>
+    shownBound(bound, subject, range.fromRecord),
   );
-  const count = `${shownStart}${excludesEnd ? "..." : ".."}${shownEnd}`;
+  const count = `${start}${ends.excludesEnd ? "..." : ".."}${end}`;
   return [{ type: "in", values: { count } }];
 }
 
