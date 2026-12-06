@@ -25,22 +25,18 @@ export interface ComparisonOptions<R = never> {
 /** -1, 0 or 1; NaN when the two don't order (NaN, or an invalid Date), so only `otherThan` holds. */
 type Order = number;
 
-/** @internal The bounds `numericality` shares: error type, and whether the value's order meets it. */
-export const RANGE_CHECKS = [
+/** Each bound's error type, and whether the value's order meets it. */
+const ORDER_CHECKS = [
   ["greaterThan", (order: Order) => order > 0],
   ["greaterThanOrEqualTo", (order: Order) => order >= 0],
   ["lessThan", (order: Order) => order < 0],
   ["lessThanOrEqualTo", (order: Order) => order <= 0],
-] as const;
-
-const ORDER_CHECKS = [
-  ...RANGE_CHECKS,
   ["equalTo", (order: Order) => order === 0],
   ["otherThan", (order: Order) => order !== 0],
 ] as const;
 
-/** @internal Where `a` falls against `b`: Dates by their time, numbers and strings as `<` orders them. */
-export function orderOf(a: Comparable, b: Comparable): Order {
+/** Where `a` falls against `b`: Dates by their time, numbers and strings as `<` orders them. */
+function orderOf(a: Comparable, b: Comparable): Order {
   const left = a instanceof Date ? a.getTime() : a;
   const right = b instanceof Date ? b.getTime() : b;
   if (left < right) return -1;
