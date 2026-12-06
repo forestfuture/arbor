@@ -58,3 +58,28 @@ export const wranglerJsonc = `{
   "name": "app",
   "d1_databases": [{ "binding": "DB", "database_name": "app-db", "database_id": "x" }],
 }`;
+
+/** The tables a Model test's project starts with: users and posts. */
+export const usersMigration = {
+  "migrations/0001.sql":
+    "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL);" +
+    "CREATE TABLE posts (id INTEGER PRIMARY KEY, title TEXT);",
+};
+
+/** A Model file's first line: the import of the base class the command writes. */
+export const base = 'import { ApplicationRecord } from "./application-record";\n';
+
+/**
+ * Makes, with `project`, a project whose schema and base class were generated, with these Model
+ * files added.
+ */
+export function withModelsIn(project: (files: Record<string, string>) => string) {
+  return async (models: Record<string, string>, migrations = usersMigration): Promise<string> => {
+    const cwd = project({ "wrangler.jsonc": wranglerJsonc, ...migrations });
+    await run(cwd);
+    for (const [path, source] of Object.entries(models)) {
+      writeFileSync(join(cwd, "src/models", path), source);
+    }
+    return cwd;
+  };
+}
