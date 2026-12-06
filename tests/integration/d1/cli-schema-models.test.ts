@@ -5,32 +5,17 @@ import {
   generatedSchema,
   run,
   schemaProjects,
-  wranglerJsonc,
   writeMigration,
+  base,
+  withModelsIn,
 } from "../../support/schema-project.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
 const project = schemaProjects();
+const withModels = withModelsIn(project);
 const scratch = scratchDirs();
 
 describe("arbor schema, with Models", () => {
-  /** A project whose schema and base class were generated, with these Model files added. */
-  async function withModels(models: Record<string, string>, migrations = usersMigration) {
-    const cwd = project({ "wrangler.jsonc": wranglerJsonc, ...migrations });
-    await run(cwd);
-    for (const [path, source] of Object.entries(models)) {
-      writeFileSync(join(cwd, "src/models", path), source);
-    }
-    return cwd;
-  }
-
-  const usersMigration = {
-    "migrations/0001.sql":
-      "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL);" +
-      "CREATE TABLE posts (id INTEGER PRIMARY KEY, title TEXT);",
-  };
-  const base = 'import { ApplicationRecord } from "./application-record";\n';
-
   test("with Models but no migrations folder, says so and keeps the schema", async () => {
     const cwd = await withModels({
       "user.ts": `${base}export class User extends ApplicationRecord {}\n`,
