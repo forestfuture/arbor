@@ -124,8 +124,8 @@ describe("a context given to isValid or save", () => {
   });
 });
 
-describe("outside validation", () => {
-  test("it's undefined before validation, in beforeSave, and after", async () => {
+describe("validationContext outside validation", () => {
+  test("is undefined before validation, in beforeSave, and after", async () => {
     const member = harness.connect().model(Member).build({ email: "jane@example.com" });
     expect(member.validationContext).toBeUndefined();
 
@@ -134,7 +134,7 @@ describe("outside validation", () => {
     expect(member.validationContext).toBeUndefined();
   });
 
-  test("it's undefined after a validation that throws", async () => {
+  test("is undefined after a validation that throws", async () => {
     class Faulty extends Model.define({ id: { type: "integer", null: false }, email: "string" }) {
       static table = "users";
 
