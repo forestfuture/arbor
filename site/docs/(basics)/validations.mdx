@@ -181,11 +181,13 @@ List contexts on each Model. A Model’s subclass shares its list, and an abstra
 
 ### Reading the context
 
-A rule’s `if` and a validation callback can read the context the record is being validated in, from `validationContext`. `Member` checks a password’s length when a member is created or signs up, and on an update only when the password changes:
+Read `validationContext` in a rule’s `if` or a validation callback, as `Member` does to check a password’s length on an update only when the password changes:
 
 <include>/_excerpts/pages/validations/examples/reading-context.mdx</include>
 
-`validationContext` is the context you passed, which is a list when you passed a list, or else `"create"` or `"update"`. It’s `undefined` when the record isn’t being validated, such as in `beforeSave`.
+:::note
+`validationContext` is the context you passed, which is a list when you passed a list, or else `"create"` or `"update"`. It’s `undefined` while the record isn’t being validated, such as in `beforeSave`.
+:::
 
 ### Validating associated records in a context
 
