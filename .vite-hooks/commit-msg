@@ -111,9 +111,14 @@ elif [ "$length" -gt 60 ]; then
 fi
 
 # A message holds a body: what changed and why, after the title. See
-# "Commit messages" in docs/agents/workflow.md.
+# "Commit messages" in docs/agents/workflow.md. git's own merge commit,
+# made while MERGE_HEAD names the commit being merged, needs none.
+needs_body=yes
+if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+  needs_body=no
+fi
 body=$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/p' | sed 1d)
-if [ -z "$body" ]; then
+if [ "$needs_body" = yes ] && [ -z "$body" ]; then
   echo "Commit message has no body: say what changed and why, after a blank line."
   echo 'See "Commit messages" in docs/agents/workflow.md.'
   refused=yes

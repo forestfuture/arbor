@@ -38,20 +38,38 @@ function git(dir: string, ...args: string[]): void {
   if (result.status !== 0) throw new Error(String(result.stderr));
 }
 
-/**
- * Commits `before` in a new repository with `config` set, stages `after` on
- * top of it, and runs the hook on `message` as git would: what it prints,
- * its status, and the message as it leaves it. It runs in a UTF-8 locale.
- */
-function runHook(before: Files, after: Files, message: Message, config: GitConfig = {}) {
+/** Writes `files` in the repository at dir and commits them. */
+function commit(dir: string, files: Files, title: string): void {
+  write(dir, files);
+  git(dir, "add", ".");
+  git(dir, "commit", "-q", "--no-gpg-sign", "-m", title);
+}
+
+/** A new repository with `config` set, holding one commit of a README and `files`. */
+function newRepository(files: Files = {}, config: GitConfig = {}): string {
   const dir = mkdtempSync(join(tmpdir(), "commit-msg-hook-"));
   git(dir, "init", "-q");
   for (const [key, value] of Object.entries(config)) git(dir, "config", key, value);
-  write(dir, { "README.md": "x\n", ...before });
-  git(dir, "add", ".");
-  git(dir, "commit", "-q", "--no-gpg-sign", "-m", "Start");
+  commit(dir, { "README.md": "x\n", ...files }, "Start");
+  return dir;
+}
+
+/**
+ * Commits `before` in a new repository with `config` set, stages `after` on
+ * top of it, and runs the hook on `message` as git would.
+ */
+function runHook(before: Files, after: Files, message: Message, config: GitConfig = {}) {
+  const dir = newRepository(before, config);
   write(dir, after);
   git(dir, "add", ...Object.keys(after));
+  return runHookIn(dir, message);
+}
+
+/**
+ * Runs the hook on `message` in the repository at dir, as git would: what it
+ * prints, its status, and the message as it leaves it. It runs in a UTF-8 locale.
+ */
+function runHookIn(dir: string, message: Message) {
   writeFileSync(join(dir, ".git", "COMMIT_EDITMSG"), message);
   // A UTF-8 locale, where bash's [[:space:]] matches a non-breaking space and
   // ${#line} counts characters; dash, Linux's sh, does neither in any locale.
@@ -532,6 +550,18 @@ describe("the commit-msg hook on a message with no body", () => {
     expect(status).toBe(1);
     expect(output).toContain("Commit title is 73 characters");
     expect(output).toContain("Commit message has no body:");
+  });
+
+  test("passes git's own merge commit", () => {
+    const dir = newRepository();
+    git(dir, "checkout", "-q", "-b", "other");
+    commit(dir, { "OTHER.md": "y\n" }, "Add OTHER.md");
+    git(dir, "checkout", "-q", "-");
+    git(dir, "merge", "-q", "--no-ff", "--no-commit", "other");
+    const { status, output } = runHookIn(dir, "Merge branch 'other'\n\n# Why the merge.\n");
+
+    expect(status).toBe(0);
+    expect(output).toBe("");
   });
 
   test("passes a body of one short line", () => {
