@@ -63,6 +63,8 @@ export const builtInMessages: ErrorMessages = {
   equalTo: "must be equal to %{count}",
   otherThan: "must be other than %{count}",
   in: "must be in %{count}",
+  odd: "must be odd",
+  even: "must be even",
   passwordTooLong: "is too long",
   restrictDependentDestroy: {
     hasOne: "Cannot delete record because a dependent %{record} exists",

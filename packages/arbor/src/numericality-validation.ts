@@ -32,6 +32,35 @@ export interface NumericalityOptions<R = never> {
    * null to skip it.
    */
   in?: Comparison<number> | ((record: R) => Comparison<number | string> | null);
+  /** The value's whole part is odd: 3.5 is odd. */
+  odd?: boolean;
+  /** The value's whole part is even: 4.5 is even. */
+  even?: boolean;
+}
+
+/**
+ * Whether the whole part of a number, or of a decimal's text, is odd: undefined for one that has
+ * none (`±Infinity`), which is neither odd nor even.
+ */
+function isOdd(value: number | string): boolean | undefined {
+  if (typeof value === "string") {
+    const whole = value.split(".")[0]!;
+    return Number(whole.at(-1)) % 2 === 1;
+  }
+  return Number.isFinite(value) ? Math.trunc(value) % 2 !== 0 : undefined;
+}
+
+/** `odd`'s and `even`'s failures, for a value whose whole part isn't what they ask for. */
+function parityFailures(
+  value: number | string,
+  { odd, even }: NumericalityOptions<never>,
+): Failure[] {
+  if (!odd && !even) return [];
+  const isValueOdd = isOdd(value);
+  const failures: Failure[] = [];
+  if (odd && isValueOdd !== true) failures.push({ type: "odd" });
+  if (even && isValueOdd !== false) failures.push({ type: "even" });
+  return failures;
 }
 
 /** A range's ends, and whether it leaves out its end. */
@@ -105,5 +134,6 @@ export function numericalityFailures(
   return [
     ...comparisonFailures(value, options as ComparisonOptions<unknown>, subject),
     ...rangeFailures(value, options.in, subject),
+    ...parityFailures(value as number | string, options),
   ];
 }
