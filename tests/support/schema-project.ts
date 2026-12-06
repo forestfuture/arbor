@@ -60,7 +60,7 @@ export const wranglerJsonc = `{
 }`;
 
 /** The tables a Model test's project starts with: users and posts. */
-export const usersMigration = {
+const usersMigration = {
   "migrations/0001.sql":
     "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL);" +
     "CREATE TABLE posts (id INTEGER PRIMARY KEY, title TEXT);",
