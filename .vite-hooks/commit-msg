@@ -27,12 +27,10 @@ trailer='^[A-Za-z]+(-[A-Za-z]+)*-by: '
 # between its words, which it keeps: a bullet's or a numbered item's
 # following lines line up under its text. Lines that aren't prose are
 # left as written, and the check below refuses one past 72: a line
-# indented four spaces or a tab, as code is, a quoted line, a trailer
-# such as Co-authored-by: (a word ending in -by and a colon), and a line
-# with a word too long for a line. A
-# line that holds a URL is left too. Characters are counted, not bytes:
-# in the C locale awk counts bytes, so it drops UTF-8's continuation
-# bytes first.
+# indented four spaces or a tab, as code is, a quoted line, a trailer,
+# and a line with a word too long for a line. A line that holds a URL is
+# left too. Characters are counted, not bytes: in the C locale awk
+# counts bytes, so it drops UTF-8's continuation bytes first.
 trap 'rm -f "$1.wrapping"' EXIT
 wrapped=$(awk -v c="$comment" -v trailer="$trailer" '
   function characters(text, copy) {
