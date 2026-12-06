@@ -514,6 +514,32 @@ describe("the commit-msg hook on a message with no body", () => {
     expect(output).toContain("Commit message has no body:");
     expect(output).toContain("what changed and why");
   });
+
+  test.each([
+    ["a comment", "Edit the README (#1)\n\n# Why it changed.\n"],
+    ["git commit -v's diff", `Edit the README (#1)\n\n${verboseDiff}`],
+    ["blank lines", "Edit the README (#1)\n\n \n\t\n"],
+  ])("refuses a title followed only by %s", (_what, message) => {
+    const { status, output } = runHookEditingTheReadme(message);
+
+    expect(status).toBe(1);
+    expect(output).toContain("Commit message has no body:");
+  });
+
+  test("refuses a long title with no body, naming both", () => {
+    const { status, output } = runHookEditingTheReadme(`${lineOfWords(73)}\n`);
+
+    expect(status).toBe(1);
+    expect(output).toContain("Commit title is 73 characters");
+    expect(output).toContain("Commit message has no body:");
+  });
+
+  test("passes a body of one short line", () => {
+    const { status, output } = runHookEditingTheReadme("Edit the README (#1)\n\nWhy.\n");
+
+    expect(status).toBe(0);
+    expect(output).toBe("");
+  });
 });
 
 describe("the commit-msg hook on invisible characters", () => {
