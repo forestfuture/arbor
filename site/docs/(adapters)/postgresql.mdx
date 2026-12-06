@@ -97,6 +97,35 @@ Queries you send at once with `Promise.all` inside one `withDatabase` call also 
 
 A `bigint` column reads as a number. A value past `Number.MAX_SAFE_INTEGER` throws a `TypeError` naming its attribute, rather than reading as a number that’s slightly wrong. For exact numbers of any size, use a `numeric` column and a [`decimal`](./attribute-types#storing-exact-numbers-days-and-times) attribute, which keeps every digit.
 
+Most `bigint` columns, such as sequence keys and counters, never get near that limit. Ids made elsewhere can pass it, such as snowflake ids or ids from another service. To check a database before you use Arbor with it, run this in `psql`:
+
+```sql
+SELECT string_agg(format(
+  'SELECT %L AS "column" FROM %I.%I HAVING max(%I) > 9007199254740991 OR min(%I) < -9007199254740991',
+  table_schema || '.' || table_name || '.' || column_name,
+  table_schema, table_name, column_name, column_name), ' UNION ALL ')
+FROM information_schema.columns
+WHERE data_type = 'bigint'
+  AND table_schema NOT IN ('pg_catalog', 'information_schema')
+\gexec
+```
+
+It lists each `bigint` column that holds a value Arbor can’t read. An empty list means no `bigint` column is too large.
+
+Keep such ids in a `text` column. It reads as a `string` attribute, which keeps every digit and writes to JSON without loss. Assign and look up each id as text, such as `"1234567890123456789"`. To change a column and the foreign keys that reference it, drop each constraint first, then add it back:
+
+```sql
+ALTER TABLE events DROP CONSTRAINT events_account_id_fkey;
+ALTER TABLE accounts ALTER COLUMN id TYPE text;
+ALTER TABLE events ALTER COLUMN account_id TYPE text;
+ALTER TABLE events ADD CONSTRAINT events_account_id_fkey
+  FOREIGN KEY (account_id) REFERENCES accounts (id);
+```
+
+:::note
+A `text` column sorts as text, so `"10"` comes before `"9"`. Ids of the same length sort as their numbers do.
+:::
+
 ## Placeholders
 
 `onQuery` and `toSql()` show the SQL Postgres runs, with `$1`, `$2`, and so on where D1 shows `?`.
