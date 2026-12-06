@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { Model } from "../../packages/arbor/src/index.ts";
+import { hasMany, Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
 /** What each `Member` read as its validation context, and where. */
@@ -27,6 +27,37 @@ class Member extends Model.define({
     this.afterValidation((member) => {
       seen.push(["afterValidation", member.validationContext]);
     });
+    this.beforeSave((member) => {
+      seen.push(["beforeSave", member.validationContext]);
+    });
+  }
+}
+
+class Chapter extends Model.define({
+  id: { type: "integer", null: false },
+  userId: { type: "integer", null: false },
+  title: { type: "string", null: false },
+}) {
+  static table = "posts";
+
+  static {
+    this.afterValidation((chapter) => {
+      seen.push([`chapter ${chapter.title}`, chapter.validationContext]);
+    });
+  }
+}
+
+class Novelist extends Model.define({
+  id: { type: "integer", null: false },
+  email: "string",
+}) {
+  static table = "users";
+  static validationContexts = ["publish"] as const;
+
+  chapters = hasMany(Chapter, { foreignKey: "userId" });
+
+  static {
+    this.validatesAssociated("chapters");
   }
 }
 
@@ -62,6 +93,84 @@ describe("validationContext", () => {
       ["beforeValidation", "update"],
       ["if", "update"],
       ["afterValidation", "update"],
+    ]);
+  });
+});
+
+describe("a context given to isValid or save", () => {
+  test("reads as it was given: one context", async () => {
+    const member = harness.connect().model(Member).build({ email: "jane@example.com" });
+
+    await member.isValid("signup");
+    expect(seen).toContainEqual(["if", "signup"]);
+  });
+
+  test("reads as it was given: a list", async () => {
+    const member = harness.connect().model(Member).build({ email: "jane@example.com" });
+
+    await member.isValid(["create", "signup"]);
+    expect(seen).toContainEqual(["if", ["create", "signup"]]);
+  });
+
+  test("save and saveOrThrow validate in it", async () => {
+    const member = harness.connect().model(Member).build({ email: "jane@example.com" });
+
+    await member.save({ context: "signup" });
+    await member.saveOrThrow({ context: ["update", "signup"] });
+    expect(seen.filter(([where]) => where === "afterValidation")).toEqual([
+      ["afterValidation", "signup"],
+      ["afterValidation", ["update", "signup"]],
+    ]);
+  });
+});
+
+describe("outside validation", () => {
+  test("it's undefined before validation, in beforeSave, and after", async () => {
+    const member = harness.connect().model(Member).build({ email: "jane@example.com" });
+    expect(member.validationContext).toBeUndefined();
+
+    await member.save({ context: "signup" });
+    expect(seen).toContainEqual(["beforeSave", undefined]);
+    expect(member.validationContext).toBeUndefined();
+  });
+
+  test("it's undefined after a validation that throws", async () => {
+    class Faulty extends Model.define({ id: { type: "integer", null: false }, email: "string" }) {
+      static table = "users";
+
+      static {
+        this.beforeValidation(() => {
+          throw new Error("broken");
+        });
+      }
+    }
+    const faulty = harness.connect().model(Faulty).build({ email: "jane@example.com" });
+
+    await expect(faulty.isValid()).rejects.toThrow("broken");
+    expect(faulty.validationContext).toBeUndefined();
+  });
+});
+
+describe("the records validated with a record", () => {
+  test("read a custom context as given", async () => {
+    const novelist = harness.connect().model(Novelist).build({ email: "jane@example.com" });
+    novelist.chapters().build({ title: "One" });
+
+    await novelist.isValid(["create", "publish"]);
+    expect(seen).toEqual([["chapter One", ["create", "publish"]]]);
+  });
+
+  test('read their own "create" or "update" when the owner is given neither', async () => {
+    await harness.exec("INSERT INTO users (id, email) VALUES (1, ?)", ["jane@example.com"]);
+    await harness.exec("INSERT INTO posts (id, user_id, title) VALUES (1, 1, ?)", ["Saved"]);
+    const novelist = await harness.connect().model(Novelist).find(1);
+    await novelist.chapters().toArray();
+    novelist.chapters().build({ title: "New" });
+
+    await novelist.isValid("update");
+    expect(seen).toEqual([
+      ["chapter Saved", "update"],
+      ["chapter New", "create"],
     ]);
   });
 });
