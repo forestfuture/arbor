@@ -141,7 +141,7 @@ It lists each `BIGINT` column that holds a value Arbor can’t read. It can read
 
 Keep such ids in a `VARCHAR(64) COLLATE utf8mb4_bin` column, rather than `DECIMAL`. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to text, integer, or uuid keys in other tables. The binary collation compares ids exactly. Assign and look up each id as text, such as `"1234567890123456789"`.
 
-To change a column and the foreign keys that reference it, drop each constraint first, then add it back. `SHOW CREATE TABLE events` shows each constraint’s name:
+To change a column and the foreign keys that reference it, drop each constraint first, then add it back:
 
 ```sql
 ALTER TABLE events DROP FOREIGN KEY fk_events_account_id;
@@ -151,7 +151,7 @@ ALTER TABLE events ADD CONSTRAINT fk_events_account_id
   FOREIGN KEY (account_id) REFERENCES accounts (id);
 ```
 
-`MODIFY` replaces the whole definition, so it drops an `AUTO_INCREMENT` and keeps only what you write. Repeat `NOT NULL` and any default the column needs.
+`SHOW CREATE TABLE events` shows each constraint’s name. `MODIFY` replaces the column’s whole definition, so repeat `NOT NULL` and any default it needs.
 
 In the generated schema, a `VARCHAR` key gets `generateId: true`, so a record built without an id gets a random UUID. When every id comes from elsewhere, turn that off in the Model:
 
