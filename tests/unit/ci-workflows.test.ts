@@ -224,7 +224,7 @@ describe("CI's SQLite job", () => {
   });
 });
 
-// The oldest Node the arbor command runs on D1, beside the .node-version the shards run (#719).
+// The oldest Node the arbor command runs on D1, beside the .node-version the test job's shards run (#719).
 describe("CI's D1 Node floor job", () => {
   const job = () =>
     new Map(partsOf(join(github, "workflows/ci.yml")).jobs).get("d1-node-floor") ?? "";
@@ -300,7 +300,7 @@ describe("CI's docs deploy", () => {
     expect(job).toContain("name: docs-site");
   });
 
-  test("docs-deploy waits for check and deploys that artifact, with no build of its own", () => {
+  test("docs-deploy waits for check and deploys the docs-site artifact, with no build of its own", () => {
     const job = jobs().get("docs-deploy") ?? "";
 
     expect(jobs().has("docs-build")).toBe(false);
