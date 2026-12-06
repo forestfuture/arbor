@@ -88,6 +88,13 @@ message=$(awk -v c="$comment" '
   index($0, c) == 1 { next }
   { print }' "$1")
 
+# git refuses an empty message itself, unless git commit
+# --allow-empty-message allows it, so the hook leaves one to git. As for
+# git, a message that holds nothing but Signed-off-by: lines is empty.
+if [ -z "$(printf '%s\n' "$message" | sed -e '/^Signed-off-by: /d' -e '/[^[:space:]]/!d')" ]; then
+  exit 0
+fi
+
 # How many characters $1 holds. wc -c counts bytes, so this drops UTF-8's
 # continuation bytes first.
 character_count() {
@@ -118,11 +125,8 @@ fi
 # "Commit messages" in docs/agents/workflow.md. git's own merge commit,
 # made while MERGE_HEAD names the commit being merged, needs none, nor
 # does a commit git rebase --autosquash folds into another, titled as
-# git commit --fixup or --squash titles it. Nor does an empty message,
-# which git refuses itself, unless git commit --allow-empty-message
-# allows it.
+# git commit --fixup or --squash titles it.
 needs_body=yes
-[ -n "$title" ] || needs_body=no
 case "$title" in 'fixup! '* | 'squash! '*) needs_body=no ;; esac
 if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
   needs_body=no

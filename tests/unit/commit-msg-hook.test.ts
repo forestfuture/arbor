@@ -141,6 +141,13 @@ describe("the commit-msg hook on a commit that only adds tests", () => {
     expect(output).toContain('say "guard" in the body');
   });
 
+  test("says nothing when the message is empty, leaving it to git", () => {
+    const { status, output } = runHookAddingATest("# Please enter the commit message.\n");
+
+    expect(status).toBe(0);
+    expect(output).toBe("");
+  });
+
   test("warns when guard is only part of a longer word", () => {
     const { output } = runHookAddingATest(
       "Test finding none (#1)\n\nA safeguard for empty tables.\n",
@@ -606,6 +613,7 @@ describe("the commit-msg hook on whether a message has a body", () => {
   test.each([
     ["nothing", ""],
     ["comments alone", "# Please enter the commit message.\n"],
+    ["a sign-off alone", "\n\nSigned-off-by: Sam <sam@example.com>\n# Please enter it.\n"],
   ])("leaves a message of %s to git", (_what, message) => {
     const { status, output } = runHookEditingTheReadme(message);
 
