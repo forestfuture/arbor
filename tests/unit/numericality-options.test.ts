@@ -109,7 +109,7 @@ describe("numericality: a bound from the record", () => {
     ]);
   });
 
-  test("throws for a number against a decimal's text, as comparison does", async () => {
+  test("throws for a number attribute against a decimal's text", async () => {
     const capRules = { numericality: { lessThan: (item: ItemRecord) => item.cap } };
     await expect(errorsFor(capRules, { quantity: 1, cap: "2.50" }, ["quantity"])).rejects.toThrow(
       'Item: "quantity" (a number) can\'t be compared with a string',
