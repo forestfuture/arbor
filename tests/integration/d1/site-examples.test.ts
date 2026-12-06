@@ -358,3 +358,36 @@ describe("Multiple databases: each Model on its own binding", () => {
     expect(await messages()).toEqual([{ message: "jane@example.com signed up" }]);
   });
 });
+
+describe("Schema changes: changing a column's type", () => {
+  const tables = new URL(
+    "../../../site/snippets/guide/change-column-type-tables.sql",
+    import.meta.url,
+  );
+  const migration = new URL("../../../site/snippets/guide/change-column-type.sql", import.meta.url);
+
+  test("the rebuild keeps the rows of a table that other rows reference", async () => {
+    const { db: binding, dispose } = await createTestDatabase(tables);
+    onTestFinished(dispose);
+    await binding.batch([
+      binding.prepare(
+        "INSERT INTO products VALUES ('p1', 'Lamp', '1250', '2026-01-02T00:00:00.000Z', '2026-01-02T00:00:00.000Z')",
+      ),
+      binding.prepare("INSERT INTO line_items VALUES ('l1', 'p1', 2)"),
+    ]);
+
+    // Applied as Wrangler applies a migration: its statements in one batch.
+    const statements = readFileSync(migration, "utf8")
+      .split(/;\s*$/m)
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+    await binding.batch(statements.map((statement) => binding.prepare(statement)));
+
+    const { results } = await binding
+      .prepare(
+        "SELECT line_items.id, typeof(products.price_cents) AS type FROM line_items JOIN products ON products.id = line_items.product_id",
+      )
+      .all();
+    expect(results).toEqual([{ id: "l1", type: "integer" }]);
+  });
+});
