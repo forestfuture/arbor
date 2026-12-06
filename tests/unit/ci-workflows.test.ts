@@ -339,6 +339,17 @@ describe("CI's test databases", () => {
   });
 });
 
+describe("CI's runs", () => {
+  const settings = () => partsOf(join(github, "workflows/ci.yml")).settings;
+
+  // Each push to main has its run's id for its group, so none cancels another, and each deploys.
+  test("a new push to a pull request cancels the one before, but a push to main runs to the end", () => {
+    expect(settings()).toContain(
+      "concurrency:\n  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}\n  cancel-in-progress: true\n",
+    );
+  });
+});
+
 // The site is built once, by static, with no secrets; docs-deploy only deploys it (#243, #806).
 describe("CI's docs deploy", () => {
   test("static builds the site on main and uploads it, from the whole history", () => {
