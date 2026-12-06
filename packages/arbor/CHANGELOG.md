@@ -1,5 +1,25 @@
 # @forestfuture/arbor
 
+## 0.17.0
+
+### Minor Changes
+
+- [#780](https://github.com/forestfuture/arbor/pull/780) [`cf8b992`](https://github.com/forestfuture/arbor/commit/cf8b992203fbd0c8d2d28d170f8bc662978aa7ca) Thanks [@christopherstyles](https://github.com/christopherstyles)! - `findOrCreateBy`, `findOrCreateByOrThrow` and `findOrInitializeBy` cast their attributes before the find, so a value the attribute can't take, such as `"abc"` for an integer, throws a `TypeError` before anything is sent, as `createOrFindBy` already did. A number given for a string attribute now throws even when a row holds its digits, since the new record couldn't take it. All five methods now refuse such a value even for a key a hasMany sets: `user.posts().findOrCreateBy({ userId: "abc" })` used to find nothing and then create a post with the owner's key, and `createOrFindBy` created it straight away. A `column()` or `incoming()` given to the three that find first now says to give the value itself, as `createOrFindBy` already did.
+
+- [#789](https://github.com/forestfuture/arbor/pull/789) [`92ee334`](https://github.com/forestfuture/arbor/commit/92ee334743c993b0e69e83ce487411064064348c) Thanks [@christopherstyles](https://github.com/christopherstyles)! - For adapters, a writer now says how a datetime is sent, as it says how a real is sent in a JSON value. `SqlWriter` has `datetimeText`, `"iso"` by default and `"zonelessUtc"` on `MysqlWriter`. `Adapter` no longer has `datetimeText`, and `MysqlWriter`'s static `datetimeText` is gone, so an adapter built on `MysqlWriter` no longer sets one. Before, one that left it out sent its bulk rows' datetimes as ISO text, which MySQL refused. Apps see no change.
+
+### Patch Changes
+
+- [#776](https://github.com/forestfuture/arbor/pull/776) [`e99db38`](https://github.com/forestfuture/arbor/commit/e99db38b3c3a2cdc1e1b308eec9991b223eb060d) Thanks [@christopherstyles](https://github.com/christopherstyles)! - On D1, reads started together, as in one `Promise.all`, now go in one `batch()`: one round trip instead of one each. A preload's and a page's queries join the batch. Each read still gets its own records, or its own error, and `onQuery` hears each as before. A read on its own goes straight to D1 with no wait, and a write is never batched with reads. `connect(env.DB, { batchReads: false })` sends each read on its own, and `withSession` takes the option too.
+
+- [#791](https://github.com/forestfuture/arbor/pull/791) [`e462966`](https://github.com/forestfuture/arbor/commit/e462966403bb7317eb37379d3d770c67c4af3c17) Thanks [@christopherstyles](https://github.com/christopherstyles)! - On MySQL and MariaDB, a `real` attribute, `pluck` and a calculation read every `DOUBLE` and `FLOAT` exactly, with any mysql2 version. mysql2 before 3.25.0 read some numbers with 16 digits a digit off, such as `984.1509887336941` as `984.150988733694`, though MySQL sent every digit.
+
+- [#788](https://github.com/forestfuture/arbor/pull/788) [`f8a9494`](https://github.com/forestfuture/arbor/commit/f8a9494a9b8e6cd9978ebd7600e36ffc94e111a8) Thanks [@christopherstyles](https://github.com/christopherstyles)! - On MySQL before 9.5, `insertAll`, `upsertAll`, and a list condition such as `where({ ratio: [0.25, ratio] })` keep a `real` attribute's number exact. MySQL's JSON parser rounded many numbers with 16 or 17 digits, or a large exponent, so a bulk write could store `0.9103171217409103` as `0.9103171217409104`, and a list could miss the row holding it. Such a real is now sent as its text, so `onQuery` shows it as text in the bound JSON value. The MySQL page now says how a `json` attribute's numbers round on those servers. For adapters, `SqlWriter` has `realsInJson`, how a bulk write's rows carry a real: `"number"` by default, and `"text"` on `MysqlWriter`, which sends a list's reals the same way.
+
+- [#770](https://github.com/forestfuture/arbor/pull/770) [`a2909ca`](https://github.com/forestfuture/arbor/commit/a2909ca8c5fe1523983d0523c87c932bc624ea24) Thanks [@christopherstyles](https://github.com/christopherstyles)! - More of the types the library's methods take can be imported by name. `@forestfuture/arbor` exports `ModelClass`, `BelongsToOptions`, `HasManyOptions`, `HasOneTouchOptions`, `ToPolymorphicOptions`, `ChangeOptions`, `CounterOptions` and `NormalizeOptions`. `@forestfuture/arbor/d1` exports `SessionHandler`, the function `withSession` runs. `@forestfuture/arbor/cli` exports `ColumnType` and `DecimalDigits`.
+
+- [#779](https://github.com/forestfuture/arbor/pull/779) [`5b42baf`](https://github.com/forestfuture/arbor/commit/5b42baf24d39577abd26bb5dbce67872583d3108) Thanks [@christopherstyles](https://github.com/christopherstyles)! - On `/sqlite`, an attribute stored in a column named `__proto__` reads its value, on node:sqlite and better-sqlite3 alike, where before it failed to cast. `arbor schema` writes a column named `__proto__` as an attribute, which the Model then refuses by name at `db.model`, where before the column vanished without a word. In `arbor console`, a Model exported as `__proto__` is a name in scope like any other.
+
 ## 0.16.0
 
 ### Minor Changes
