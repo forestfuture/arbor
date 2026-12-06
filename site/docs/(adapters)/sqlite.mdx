@@ -87,7 +87,7 @@ WITH columns AS (
     '"' || replace(m.name, '"', '""') || '"' AS t,
     '"' || replace(p.name, '"', '""') || '"' AS c
   FROM sqlite_schema AS m JOIN pragma_table_info(m.name) AS p
-  WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'
+  WHERE m.type = 'table' AND m.name NOT GLOB 'sqlite_*'
 )
 SELECT group_concat(
   'SELECT ' || quote(tbl || '.' || col) || ' AS "column" WHERE EXISTS (SELECT 1 FROM ' || t ||
