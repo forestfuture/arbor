@@ -12,6 +12,11 @@ const commandTestTimeout = 15_000;
 const betterAuthTestTimeout = 30_000;
 const betterAuthHookTimeout = 60_000;
 
+// A test file on a database server first creates its own database and the fixture's tables. That
+// takes under a second, but a run that's slow throughout (a stalled runner) has pushed it past
+// Vitest's 10 s hook default (#806).
+const serverHookTimeout = 30_000;
+
 // The same suite on Postgres (#269), and the Postgres adapter's own tests: the server DATABASE_URL
 // names, as CI provides. Without it, they're left out, and the run says so (#695).
 const postgres: ServerProjects = {
@@ -25,6 +30,7 @@ const postgres: ServerProjects = {
         include: ["tests/conformance/**/*.test.ts"],
         setupFiles: ["tests/support/conformance-setup.ts"],
         provide: { adapter: "pg" },
+        hookTimeout: serverHookTimeout,
       },
     },
     // Better Auth's adapter test suite through /better-auth on Postgres (#747).
@@ -45,6 +51,7 @@ const postgres: ServerProjects = {
         name: "integration:pg",
         include: ["tests/integration/pg/**/*.test.ts"],
         testTimeout: commandTestTimeout,
+        hookTimeout: serverHookTimeout,
       },
     },
   ],
@@ -63,6 +70,7 @@ const mysql: ServerProjects = {
         include: ["tests/conformance/**/*.test.ts"],
         setupFiles: ["tests/support/conformance-setup.ts"],
         provide: { adapter: "mysql" },
+        hookTimeout: serverHookTimeout,
       },
     },
     {
@@ -90,6 +98,7 @@ const mariadb: ServerProjects = {
         include: ["tests/conformance/**/*.test.ts"],
         setupFiles: ["tests/support/conformance-setup.ts"],
         provide: { adapter: "mariadb" },
+        hookTimeout: serverHookTimeout,
       },
     },
     {
@@ -117,6 +126,7 @@ const mysqlAdapter: ServerProjects = {
         name: "integration:mysql",
         include: ["tests/integration/mysql/**/*.test.ts"],
         testTimeout: commandTestTimeout,
+        hookTimeout: serverHookTimeout,
       },
     },
   ],
