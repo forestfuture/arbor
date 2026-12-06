@@ -10,6 +10,10 @@ export class Member extends ApplicationRecord {
   static {
     this.validates("email", { format: /@/, confirmation: true });
     this.validates("password", { presence: true, on: "create" });
+    this.validates("password", {
+      length: { minimum: 6 },
+      if: (member) => member.validationContext !== "update" || member.willSaveChangeTo("password"),
+    });
     this.validates("inviteCode", { presence: true, on: "signup" });
   }
 }

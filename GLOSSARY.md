@@ -197,7 +197,7 @@ An attribute declared `readonly: true`, written when its **Record** is created a
 _Avoid_: Immutable attribute, write-once attribute
 
 **Validation context**:
-The occasion a record is validated for, which picks the rules declared `on` it (or `exceptOn` it) that run: `"create"` while the record is new, `"update"` once it's saved, or a name the app gives `isValid(context)` or `save({ context })` in their place. A Model lists the names it gives in `static validationContexts`.
+The occasion a record is validated for, which picks the rules declared `on` it (or `exceptOn` it) that run: `"create"` while the record is new, `"update"` once it's saved, or a name the app gives `isValid(context)` or `save({ context })` in their place. A Model lists the names it gives in `static validationContexts`. While it's validated, a record reads its context, as given, from `validationContext`.
 _Avoid_: Context (on its own, which a **Database** isn't either), scenario, validation group
 
 **Database**:
