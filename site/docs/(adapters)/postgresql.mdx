@@ -139,6 +139,16 @@ export class Account extends ApplicationRecord {
 ```
 
 :::note
+An identity or `serial` key can’t become text as it is. Drop its identity or its default first:
+
+```sql
+ALTER TABLE accounts ALTER COLUMN id DROP IDENTITY IF EXISTS;
+ALTER TABLE accounts ALTER COLUMN id DROP DEFAULT;
+```
+
+:::
+
+:::note
 A `text` column sorts as text, so `"10"` comes before `"9"`. Positive ids of the same length sort as their numbers do.
 :::
 
