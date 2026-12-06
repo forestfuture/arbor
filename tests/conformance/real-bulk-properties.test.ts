@@ -3,13 +3,11 @@ import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 import { SLOW_RUNS, SLOW_TIMEOUT } from "../support/properties.ts";
+import { realLists, unsigned } from "../support/reals.ts";
 
 class Sample extends Model.define({ id: { type: "integer", null: false }, ratio: "real" }) {
   static table = "samples";
 }
-
-/** Any finite double: a real attribute refuses NaN and Infinity. */
-const doubles = fc.double({ noNaN: true, noDefaultInfinity: true });
 
 /**
  * Whether a list condition can hold `number`: not a whole number past 2^53, which SQLite's list
@@ -21,8 +19,7 @@ const isListable = (number: number) => !(Number.isInteger(number) && !Number.isS
 const writes = fc.constantFrom("insertAll", "upsertAll");
 
 // A bulk write's rows and a list's numbers are bound as one JSON value, which MySQL's JSON parser
-// rounds a double in before 9.5 (#775). Each number is checked by the rows conditions find, not
-// read back: MySQL's text protocol reads some doubles a digit off (#784).
+// rounds a double in before 9.5 (#775). Each number is read back, and found by its conditions.
 describe(
   "a real attribute, written in bulk or matched in a list",
   { timeout: SLOW_TIMEOUT },
@@ -50,16 +47,13 @@ describe(
       return { rows, listed, unlisted, inList: listed.map(({ ratio }) => ratio) };
     }
 
-    const numberLists = fc.uniqueArray(doubles, {
-      minLength: 1,
-      maxLength: 4,
-      comparator: "SameValueZero",
-    });
-
     test("is found by its number", async () => {
       await fc.assert(
-        fc.asyncProperty(numberLists, writes, async (numbers, write) => {
+        fc.asyncProperty(realLists, writes, async (numbers, write) => {
           const { rows, listed, unlisted, inList } = await written(numbers, write);
+
+          const read = await samples().order({ id: "asc" }).pluck("ratio");
+          expect(read.map(unsigned)).toEqual(numbers.map(unsigned));
 
           const found = await Promise.all(
             numbers.map((ratio) => samples().where({ ratio }).pluck("id")),
@@ -80,7 +74,7 @@ describe(
 
     test("is deleted by a list holding its number", async () => {
       await fc.assert(
-        fc.asyncProperty(numberLists, writes, async (numbers, write) => {
+        fc.asyncProperty(realLists, writes, async (numbers, write) => {
           const { unlisted, inList } = await written(numbers, write);
 
           await samples().where({ ratio: inList }).deleteAll();
