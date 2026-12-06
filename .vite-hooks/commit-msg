@@ -27,15 +27,19 @@ case "$comment" in '' | [Aa][Uu][Tt][Oo]) comment='#' ;; esac
 # line that holds a URL is left too. Characters are counted, not bytes:
 # in the C locale awk counts bytes, so it drops UTF-8's continuation
 # bytes first.
+# A trailer, such as Co-authored-by: or Signed-off-by:, as an extended
+# regular expression: a word ending in -by, then a colon and a space.
+trailer='^[A-Za-z]+(-[A-Za-z]+)*-by: '
+
 trap 'rm -f "$1.wrapping"' EXIT
-wrapped=$(awk -v c="$comment" '
+wrapped=$(awk -v c="$comment" -v trailer="$trailer" '
   function characters(text, copy) {
     copy = text
     gsub(/[\200-\277]/, "", copy)
     return length(copy)
   }
   function prose(line) {
-    return line !~ /^(\t|    | *>|[A-Za-z]+(-[A-Za-z]+)*-by: )/ && line !~ /:\/\//
+    return line !~ /^(\t|    | *>)/ && line !~ trailer && line !~ /:\/\//
   }
   function wrap(line, lead, hang, rest, count, words, gaps, i, out) {
     match(line, /^ *(([-*+]|[0-9]+[.)]) +)?/)
@@ -126,7 +130,7 @@ fi
 # A trailer such as Signed-off-by: says who, not what or why, so the body
 # is the lines after the title but the trailers.
 body=$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/p' |
-  sed -E '1d; /^[A-Za-z]+(-[A-Za-z]+)*-by: /d')
+  sed -E "1d; /$trailer/d")
 if [ "$needs_body" = yes ] && [ -z "$body" ]; then
   echo "Commit message has no body: say what changed and why, after a blank line."
   echo 'See "Commit messages" in docs/agents/workflow.md.'
