@@ -1,16 +1,11 @@
 // Validators (`presence`, `length`, `uniqueness`, …) and running them on a record.
-import {
-  comparisonFailures,
-  orderOf,
-  RANGE_CHECKS,
-  type ComparisonOptions,
-} from "./comparison-validation.ts";
+import { comparisonFailures, type ComparisonOptions } from "./comparison-validation.ts";
 import { isBlank } from "./blank.ts";
-import { orderDecimal } from "./decimal-values.ts";
 import { addFailure, fullMessageOf, type Errors, type Failure } from "./errors-collection.ts";
 import { InvalidModel, StrictValidationFailed } from "./errors.ts";
 import { humanAttributeName } from "./error-messages.ts";
 import { attributeOf, columnOf } from "./metadata.ts";
+import { numericalityFailures, type NumericalityOptions } from "./numericality-validation.ts";
 import {
   isInContext,
   type ValidationContext,
@@ -22,14 +17,6 @@ export interface LengthOptions {
   minimum?: number;
   maximum?: number;
   is?: number;
-}
-
-export interface NumericalityOptions {
-  onlyInteger?: boolean;
-  greaterThan?: number;
-  greaterThanOrEqualTo?: number;
-  lessThan?: number;
-  lessThanOrEqualTo?: number;
 }
 
 /**
@@ -192,41 +179,8 @@ const inclusion: Check = (value, { inclusion: rule }) =>
 const exclusion: Check = (value, { exclusion: rule }) =>
   rule !== undefined && isListed(rule, value) ? [{ type: "exclusion" }] : [];
 
-/** A value `numericality` checks: whether it's whole, and where it falls against a bound. */
-interface Numeric {
-  isInteger: boolean;
-  orderTo: (bound: number) => number;
-}
-
-/**
- * A number, or a decimal attribute's text (#391), compared exactly with a bound as a decimal; any
- * other value, a numeric string included, is undefined: not a number.
- */
-function numericOf(value: unknown, { isDecimal }: ValidationSubject): Numeric | undefined {
-  if (isDecimal && typeof value === "string") {
-    // A finite number is always a decimal, so a bound orders as a number or as NaN.
-    return { isInteger: !value.includes("."), orderTo: (bound) => orderDecimal(value, bound)! };
-  }
-  if (typeof value !== "number" || Number.isNaN(value)) return undefined;
-  return { isInteger: Number.isInteger(value), orderTo: (bound) => orderOf(value, bound) };
-}
-
-/** Only numbers pass, and a decimal's text; a numeric string like "12" is not a number. */
-const numericality: Check = (value, { numericality: rule }, subject) => {
-  if (rule === undefined || rule === false) return [];
-  const numeric = numericOf(value, subject);
-  if (numeric === undefined) return [{ type: "notANumber" }];
-  const options = rule === true ? {} : rule;
-  if (options.onlyInteger && !numeric.isInteger) {
-    return [{ type: "notAnInteger" }];
-  }
-  return RANGE_CHECKS.flatMap(([type, holds]) => {
-    const bound = options[type];
-    return bound === undefined || holds(numeric.orderTo(bound))
-      ? []
-      : [{ type, values: { count: bound } }];
-  });
-};
+const numericality: Check = (value, { numericality: rule }, subject) =>
+  rule === undefined || rule === false ? [] : numericalityFailures(value, rule, subject);
 
 const comparison: Check = (value, { comparison: rule }, subject) =>
   rule === undefined ? [] : comparisonFailures(value, rule as ComparisonOptions<unknown>, subject);

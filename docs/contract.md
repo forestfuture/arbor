@@ -1624,7 +1624,7 @@ Locales: #211.
 _Portable._
 
 _Guide:_ [validations](<../site/docs/(basics)/validations.mdx>).
-_Code:_ `arbor/src/validations.ts`, `arbor/src/associated-validation.ts`, `arbor/src/blank.ts`, `arbor/src/comparison-validation.ts`.
+_Code:_ `arbor/src/validations.ts`, `arbor/src/associated-validation.ts`, `arbor/src/blank.ts`, `arbor/src/comparison-validation.ts`, `arbor/src/numericality-validation.ts`.
 
 Declared in `static {}` with `this.validates(attribute, rules)`.
 The attribute name and the `if` callback's record are typed against the Model.

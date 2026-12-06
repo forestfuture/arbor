@@ -83,10 +83,10 @@ export { withDatabase } from "./current-database.ts";
 export type { DatabaseSchema, TableSchema, TableSchemas } from "./generated-model.ts";
 export { defineSchema } from "./define-schema.ts";
 export type { Comparable, ComparisonBound, ComparisonOptions } from "./comparison-validation.ts";
+export type { NumericalityOptions } from "./numericality-validation.ts";
 export type {
   AssociatedValidationOptions,
   LengthOptions,
-  NumericalityOptions,
   UniquenessOptions,
   ValidationOptions,
 } from "./validations.ts";
