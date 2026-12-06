@@ -584,6 +584,25 @@ describe("the commit-msg hook on a message with no body", () => {
     },
   );
 
+  test("refuses a body of trailers alone", () => {
+    const { status, output } = runHookEditingTheReadme(
+      "Edit the README (#1)\n\nSigned-off-by: Sam <sam@example.com>\nCo-authored-by: Kim <kim@example.com>\n",
+    );
+
+    expect(status).toBe(1);
+    expect(output).toContain("Commit message has no body:");
+  });
+
+  test.each([
+    ["a trailer after it", "Why.\n\nSigned-off-by: Sam <sam@example.com>\n"],
+    ["a hyphenated word and a colon", "Follow-up: why.\n"],
+  ])("passes a body with %s", (_what, body) => {
+    const { status, output } = runHookEditingTheReadme(`Edit the README (#1)\n\n${body}`);
+
+    expect(status).toBe(0);
+    expect(output).toBe("");
+  });
+
   test("passes a body of one short line", () => {
     const { status, output } = runHookEditingTheReadme("Edit the README (#1)\n\nWhy.\n");
 
