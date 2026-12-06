@@ -85,10 +85,11 @@ function incomparable(subject: ValidationSubject, value: string, bound: string):
 }
 
 /**
- * Where a value falls against a bound, throwing `TypeError` for two that can't be compared. A
- * decimal attribute's text compares exactly with a number or decimal text, as a number (#391).
+ * @internal Where a value falls against a bound, throwing `TypeError` for two that can't be
+ * compared. A decimal attribute's text compares exactly with a number or decimal text, as a
+ * number (#391).
  */
-function orderAgainst(value: unknown, bound: Comparable, subject: ValidationSubject): Order {
+export function orderAgainst(value: unknown, bound: Comparable, subject: ValidationSubject): Order {
   if (!(subject.isDecimal && typeof value === "string")) {
     requireComparable(value, bound, subject);
     return orderOf(value as Comparable, bound);
@@ -100,6 +101,15 @@ function orderAgainst(value: unknown, bound: Comparable, subject: ValidationSubj
     throw incomparable(subject, "a decimal", described);
   }
   return order;
+}
+
+/** @internal A bound as `%{count}` shows it, hiding a function's result that's a filtered value. */
+export function shownBound(
+  bound: Comparable,
+  subject: ValidationSubject,
+  fromRecord: boolean,
+): string | number {
+  return fromRecord ? shownFromRecord(bound, subject) : shown(bound);
 }
 
 /**
@@ -120,6 +130,6 @@ export function comparisonFailures(
     if (bound === null || bound === undefined) return [];
     return holds(orderAgainst(value, bound, subject))
       ? []
-      : [{ type, values: { count: fromRecord ? shownFromRecord(bound, subject) : shown(bound) } }];
+      : [{ type, values: { count: shownBound(bound, subject, fromRecord) } }];
   });
 }
