@@ -115,7 +115,7 @@ SELECT string_agg(query, ' UNION ALL ') FROM checks
 
 It lists each `bigint` column that holds a value Arbor can’t read. It can read every row of those tables, so run it on a replica or at a quiet time.
 
-Keep such ids in a `text` column. It reads as a `string` attribute, which keeps every digit and writes to JSON without loss. Assign and look up each id as text, such as `"1234567890123456789"`. To change a column and the foreign keys that reference it, drop each constraint first, then add it back:
+Keep such ids in a `text` column, rather than `numeric`. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to the text keys of other tables. Assign and look up each id as text, such as `"1234567890123456789"`. To change a column and the foreign keys that reference it, drop each constraint first, then add it back:
 
 ```sql
 ALTER TABLE events DROP CONSTRAINT events_account_id_fkey;
