@@ -92,8 +92,8 @@ const servers = [
 
 /** The newest MySQL CI runs, as "9.7", from the images compose.yml pins. */
 function newestCiMysql() {
-  const servers = readFileSync(new URL("../compose.yml", import.meta.url), "utf8");
-  const versions = [...servers.matchAll(/image: mysql:(\d+)\.(\d+)/g)].map(([, major, minor]) => [
+  const compose = readFileSync(new URL("../compose.yml", import.meta.url), "utf8");
+  const versions = [...compose.matchAll(/image: mysql:(\d+)\.(\d+)/g)].map(([, major, minor]) => [
     Number(major),
     Number(minor),
   ]);
