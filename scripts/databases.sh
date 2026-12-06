@@ -19,8 +19,17 @@ case "${1:-}" in
       "${compose[@]}" up --detach --wait --wait-timeout 240 "$@" >/dev/null 2>&1 &
     ;;
   wait)
-    # compose's own --wait-timeout ends the wait when a server never answers.
-    until [ -f "$state/status" ]; do sleep 1; done
+    # compose's --wait-timeout bounds a server that never answers, but not a pull that stalls
+    # before it, so the wait has a deadline of its own: a stuck job would run for hours.
+    deadline=$((SECONDS + 300))
+    until [ -f "$state/status" ]; do
+      if [ "$SECONDS" -ge "$deadline" ]; then
+        cat "$state/log" 2>/dev/null || true
+        echo "The databases didn't start within 5 minutes" >&2
+        exit 1
+      fi
+      sleep 1
+    done
     cat "$state/log"
     exit "$(cat "$state/status")"
     ;;
