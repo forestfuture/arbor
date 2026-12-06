@@ -39,7 +39,9 @@ export function inContext(
   on: ValidationContexts,
 ): (record: Model) => unknown {
   const narrowed = (record: Model) =>
-    isInContext(record[state].validationContexts, { on }) ? callback(record) : undefined;
+    isInContext(listOf(record[state].validationContext ?? []), { on })
+      ? callback(record)
+      : undefined;
   callbackContexts.set(narrowed, listOf(on));
   return narrowed;
 }
@@ -56,22 +58,21 @@ export interface SaveOptions {
 }
 
 /**
- * The contexts a record is validated in: those given, or else `"create"` while it's new and
- * `"update"` once it's saved.
+ * The context a record is validated in: the one given, or list, or else `"create"` while it's new
+ * and `"update"` once it's saved.
  */
-export function contextsOf(record: Model, given?: ValidationContexts): readonly string[] {
-  if (given !== undefined) return listOf(given);
-  return [record[state].isNew ? "create" : "update"];
+export function contextOf(record: Model, given?: ValidationContexts): ValidationContexts {
+  return given ?? (record[state].isNew ? "create" : "update");
 }
 
 /**
- * The contexts given, as a list, if any is custom: not `"create"` or `"update"`. Only such a context
- * reaches the records validated with a record.
+ * The context given, if it is or holds a custom one: not `"create"` or `"update"`. Only such a
+ * context reaches the records validated with a record.
  */
-export function customContextsOf(given?: ValidationContexts): readonly string[] | undefined {
+export function customContextOf(given?: ValidationContexts): ValidationContexts | undefined {
   if (given === undefined) return undefined;
-  const contexts = listOf(given);
-  return contexts.some((context) => !BUILT_IN_CONTEXTS.includes(context)) ? contexts : undefined;
+  const isCustom = listOf(given).some((context) => !BUILT_IN_CONTEXTS.includes(context));
+  return isCustom ? given : undefined;
 }
 
 /** The context names a rule's `on` or `exceptOn` gives. */

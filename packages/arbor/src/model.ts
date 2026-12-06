@@ -571,6 +571,15 @@ export class Model extends ReadonlyMarks {
   }
 
   /**
+   * The validation context the record is being validated in, as given (`"signup"`, or a list), or
+   * else `"create"` while it's new and `"update"` once it's saved; `undefined` while it isn't being
+   * validated (#421).
+   */
+  get validationContext(): ValidationContexts | undefined {
+    return this[state].validationContext;
+  }
+
+  /**
    * Runs every validation, filling `errors` from scratch; `true` if there are none. A context
    * (`"signup"`), or several, replaces the record's own: `"create"` while it's new, `"update"`
    * once it's saved. Rules declared `on` another context don't run.
@@ -873,11 +882,6 @@ export type ModelBaseFor<
   }) &
   Omit<B, "prototype"> &
   EnumStatics<A>;
-
-/** Whether `value` is a Model class: an association's target must be one. */
-export function isModelClass(value: unknown): value is ModelClass {
-  return typeof value === "function" && value.prototype instanceof Model;
-}
 
 /** A record's Model: its class. */
 export function modelOf(record: Model): ModelClass {

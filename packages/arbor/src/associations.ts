@@ -9,17 +9,10 @@ import {
   polymorphicBelongsToAccessor,
 } from "./association-writers.ts";
 import { inferenceHint, type Inference } from "./foreign-keys.ts";
-import {
-  isModelClass,
-  Model,
-  modelOf,
-  type AttributesOf,
-  type ModelClass,
-  type ScopesOf,
-} from "./model.ts";
+import { Model, modelOf, type AttributesOf, type ModelClass, type ScopesOf } from "./model.ts";
 import { checkPolymorphic } from "./polymorphic-checks.ts";
 import { verifyModel } from "./verify-model.ts";
-import { checkThrough } from "./through-associations.ts";
+import { checkThrough, isModelClass } from "./through-associations.ts";
 import { checkInverseOf } from "./inverse-associations.ts";
 import { throughCollection, throughCollectionMethods } from "./through-writes.ts";
 import { state } from "./record-state.ts";

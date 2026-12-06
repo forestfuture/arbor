@@ -2,7 +2,7 @@
 import { validation, type Claimed, type Validity } from "./lifecycle.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
-import { customContextsOf, type ValidationContexts } from "./validation-context.ts";
+import { customContextOf, type ValidationContexts } from "./validation-context.ts";
 
 /**
  * One validation of a record, and of the records validated with it at every level: what each
@@ -18,10 +18,10 @@ export interface ValidationPass {
   /** The associations `validatesAssociated` reported invalid, by owner: autosave doesn't again. */
   readonly reportedInvalid: Map<Model, Set<string>>;
   /**
-   * The custom contexts the pass's records are validated in (#51), if it has any; otherwise each
-   * is validated in its own, `"create"` or `"update"`.
+   * The custom context the pass's records are validated in, as given (#51), if it has one;
+   * otherwise each is validated in its own, `"create"` or `"update"`.
    */
-  readonly customContexts: readonly string[] | undefined;
+  readonly customContext: ValidationContexts | undefined;
 }
 
 /**
@@ -30,7 +30,7 @@ export interface ValidationPass {
  */
 export function newPass(context?: ValidationContexts): ValidationPass {
   return {
-    customContexts: customContextsOf(context),
+    customContext: customContextOf(context),
     validities: new Map(),
     inProgress: new Set(),
     rowsInProgress: new Map(),
@@ -38,21 +38,22 @@ export function newPass(context?: ValidationContexts): ValidationPass {
   };
 }
 
-/** Runs `validate` with `record` marked as being validated in `pass`, in `contexts` (#51). */
+/** Runs `validate` with `record` marked as being validated in `pass`, in `context` (#51). */
 export async function whileValidating<T>(
   pass: ValidationPass,
   record: Model,
-  contexts: readonly string[],
+  context: ValidationContexts,
   validate: () => Promise<T>,
 ): Promise<T> {
   const row = rowOf(record);
   pass.inProgress.add(record);
   if (row) rowsOf(pass, row.model).add(row.key);
-  record[state].validationContexts = contexts;
+  const outer = record[state].validationContext;
+  record[state].validationContext = context;
   try {
     return await validate();
   } finally {
-    record[state].validationContexts = [];
+    record[state].validationContext = outer;
     pass.inProgress.delete(record);
     if (row) rowsOf(pass, row.model).delete(row.key);
   }

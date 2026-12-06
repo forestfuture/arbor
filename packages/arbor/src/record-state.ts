@@ -12,6 +12,7 @@ import { digestOf } from "./secure-passwords.ts";
 import { generateTokens } from "./secure-tokens.ts";
 import { attributeOf, initialValues, type AttributeDefinition } from "./metadata.ts";
 import type { ChangeOptions, Model, ModelClass } from "./model.ts";
+import type { ValidationContexts } from "./validation-context.ts";
 
 /** @internal The hidden slot where a Record keeps its `RecordState`. */
 export const state = Symbol("state");
@@ -70,8 +71,8 @@ export class RecordState {
   isReadonly = false;
   /** Whether its last save created it (#351). */
   isPreviouslyNew = false;
-  /** The contexts it's being validated in, while it is (#51). */
-  validationContexts: readonly string[] = [];
+  /** The context it's being validated in, as given, while it is (#51, #421). */
+  validationContext: ValidationContexts | undefined = undefined;
 
   constructor(model: ModelClass) {
     this.#model = model;
