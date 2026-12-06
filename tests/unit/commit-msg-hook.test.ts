@@ -327,7 +327,7 @@ describe("the commit-msg hook on a commit's title", () => {
 
   test("shows a refused title's backslashes as written", () => {
     const title = `${lineOfWords(70)} a\\c b \\n c`;
-    const { output } = runHookEditingTheReadme(`${title}\n`);
+    const { output } = runHookEditingTheReadme(`${title}\n\nWhy.\n`);
 
     expect(output).toContain(`  ${title}\n`);
   });
