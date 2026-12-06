@@ -524,7 +524,7 @@ describe("the commit-msg hook on a commit's body", () => {
   });
 });
 
-describe("the commit-msg hook on a message with no body", () => {
+describe("the commit-msg hook on whether a message has a body", () => {
   test("refuses a title alone, asking for what changed and why", () => {
     const { status, output } = runHookEditingTheReadme("Edit the README (#1)\n");
 
