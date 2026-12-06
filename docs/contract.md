@@ -405,6 +405,7 @@ class User extends ApplicationRecord.define({
     - (MySQL) So does a `BIGINT` cell past `Number.MAX_SAFE_INTEGER`, which mysql2 reads as its digits (#697).
     - (SQLite) So does an integer cell past `Number.MAX_SAFE_INTEGER`: the adapter reads integers as BigInts (node:sqlite's `setReadBigInts`, better-sqlite3's `safeIntegers`) and a safe one as a number, and binds a safe integer as a BigInt on both drivers, so `3` is stored as an integer, never as the real `3.0`, and a boolean as 1 or 0.
       Each adapter reads its database's values as the core keeps them (booleans as 1 and 0, times as ISO text, JSON as its text), the PostgreSQL adapter through type parsers given per query, so the app's own `pg` keeps its defaults.
+    - (MySQL) A `DOUBLE` or `FLOAT` cell reads as the number its text says, every digit of it, where mysql2's own parser reads some a digit off, such as `984.1509887336941` as `984.150988733694` (#784).
     - A `json` cell that isn't JSON throws the same `TypeError` when the record loads (`find`, a list, `reload`, a preload) or `pluck` reads it, instead of the parser's `SyntaxError`, and fails the list it's in.
       The cell is shown as an assigned value is, hidden for a filtered attribute.
   - Unlike Rails, which casts `"12abc"` to `12`, `1.7` to `1`, `5` to `"5"`, any other non-blank string to `true`, and `""` to `nil`: Arbor refuses each, so a value from JSON, a form or a query string is never read as something it isn't.
