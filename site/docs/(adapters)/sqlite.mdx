@@ -105,7 +105,7 @@ sqlite3 storage/development.sqlite3 < check.sql | sqlite3 storage/development.sq
 
 It lists each column that holds a value Arbor can’t read. Any SQLite column can hold an integer, so it checks them all. A column without an index reads its whole table, so run it on a copy of a large database.
 
-Keep such ids in a `TEXT` column. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to text or integer keys in other tables. Assign and look up each id as text, such as `"1234567890123456789"`.
+Keep such ids in a `TEXT` column. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to text, integer, or uuid keys in other tables. Assign and look up each id as text, such as `"1234567890123456789"`.
 
 Digit text in an `INTEGER` column is stored as an integer again, so the column’s type has to change. Rebuild the table as [Changing a column’s type](./change-a-table#changing-a-columns-type) shows. Rebuild each table that references it the same way. Copy each id with `CAST(id AS TEXT)`.
 
