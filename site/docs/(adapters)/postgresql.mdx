@@ -100,13 +100,16 @@ A `bigint` column reads as a number. A value past `Number.MAX_SAFE_INTEGER` thro
 Sequence keys and counters never get near that limit. Ids made elsewhere can pass it, such as snowflake ids or ids from another service. To check a database before you use Arbor with it, run this in `psql`:
 
 ```sql
-SELECT string_agg(format(
-  'SELECT %L AS "column" FROM %I.%I HAVING max(%I) > 9007199254740991 OR min(%I) < -9007199254740991',
-  table_schema || '.' || table_name || '.' || column_name,
-  table_schema, table_name, column_name, column_name), ' UNION ALL ')
-FROM information_schema.columns
-WHERE data_type = 'bigint'
-  AND table_schema NOT IN ('pg_catalog', 'information_schema')
+WITH checks AS (
+  SELECT format(
+    'SELECT %L AS "column" FROM %I.%I HAVING max(%I) > 9007199254740991 OR min(%I) < -9007199254740991',
+    table_schema || '.' || table_name || '.' || column_name,
+    table_schema, table_name, column_name, column_name) AS query
+  FROM information_schema.columns
+  WHERE data_type = 'bigint'
+    AND table_schema NOT IN ('pg_catalog', 'information_schema')
+)
+SELECT string_agg(query, ' UNION ALL ') FROM checks
 \gexec
 ```
 
