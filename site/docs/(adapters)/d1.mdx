@@ -113,29 +113,30 @@ Sequence keys and counters never get near that limit. Ids made elsewhere can pas
 
 ```sql check.sql
 WITH columns AS (
-  SELECT m.name AS tbl, p.name AS col,
-    '"' || replace(m.name, '"', '""') || '"' AS t,
-    '"' || replace(p.name, '"', '""') || '"' AS c
+  SELECT m.name AS table_name, p.name AS column_name,
+    '"' || replace(m.name, '"', '""') || '"' AS quoted_table,
+    '"' || replace(p.name, '"', '""') || '"' AS quoted_column
   FROM sqlite_schema AS m JOIN pragma_table_info(m.name) AS p
   WHERE m.type = 'table' AND m.name NOT GLOB 'sqlite_*' AND m.name NOT GLOB '_cf_*'
 )
-SELECT group_concat(
-  'SELECT ' || quote(tbl || '.' || col) || ' AS "column" WHERE EXISTS (SELECT 1 FROM ' || t ||
-  ' WHERE typeof(' || c || ') = ''integer'' AND (' || c || ' > 9007199254740991 OR ' || c ||
-  ' < -9007199254740991))',
-  ' UNION ALL ') AS statement
+SELECT coalesce(group_concat(
+  'SELECT ' || quote(table_name || '.' || column_name) || ' AS "column" WHERE EXISTS (SELECT 1 FROM ' ||
+  quoted_table || ' WHERE typeof(' || quoted_column || ') = ''integer'' AND (' || quoted_column ||
+  ' > 9007199254740991 OR ' || quoted_column || ' < -9007199254740991));',
+  char(10)), 'SELECT NULL AS "column" WHERE 0;') AS statements
 FROM columns;
 ```
 
-It writes one statement that checks every column. Save that statement, then run it:
+It writes one statement for each column. Save them, then run them:
 
 ```sh
-npx wrangler d1 execute my-app-db --remote --file check.sql --json \
-  | jq -r '.[0].results[0].statement' > statement.sql
-npx wrangler d1 execute my-app-db --remote --file statement.sql
+npx wrangler d1 execute my-app-db --remote --command "$(cat check.sql)" --json \
+  | jq -r '.[0].results[0].statements' > statements.sql
+npx wrangler d1 execute my-app-db --remote --command "$(cat statements.sql)" --json \
+  | jq -r '.[].results[].column'
 ```
 
-It lists each column that holds a value Arbor can’t read. Any column can hold an integer, so it checks them all. It reads every row of the database, which counts toward your D1 reads.
+It lists each column that holds a value Arbor can’t read. Any column can hold an integer, so it checks them all. A column without an index reads its whole table, and those reads count toward your D1 reads.
 
 Keep such ids in a `TEXT` column. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to text or integer keys in other tables. Assign and look up each id as text, such as `"1234567890123456789"`.
 
