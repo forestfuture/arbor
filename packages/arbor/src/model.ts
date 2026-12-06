@@ -2,7 +2,7 @@
 import { enumValuesOf } from "./enum-values.ts";
 import type { EnumMapping, EnumValues } from "./enum-values.ts";
 import type { EnumMethods, EnumStatics } from "./enum-methods.ts";
-import type { Executor, QueryListener } from "./executor.ts";
+import type { QueryListener } from "./executor.ts";
 import type {
   AttributeProperties,
   AttributeDefinition,
@@ -26,7 +26,6 @@ import {
   type SecurePasswordMethods,
   type WithSecurePasswords,
 } from "./secure-passwords.ts";
-import { runLoadedCallbacks } from "./load-callbacks.ts";
 import { type GivenOptions, recordJSON, type ToJSONOptions } from "./record-json.ts";
 import { AssociationNotLoaded, RecordNotDestroyed } from "./errors.ts";
 import {
@@ -36,7 +35,7 @@ import {
   saveLifecycle,
   validateRecord,
 } from "./lifecycle.ts";
-import { associationOf, newRecord, readAssociation } from "./association-fields.ts";
+import { associationOf, readAssociation } from "./association-fields.ts";
 import { defineModelName } from "./table-names.ts";
 import {
   hasSettledAttributes,
@@ -891,33 +890,4 @@ export function modelOf(record: Model): ModelClass {
 /** The record's primary key value. */
 export function primaryKeyOf(record: Model): unknown {
   return record[state].read(modelOf(record).primaryKey);
-}
-
-/** Builds a persisted record of `model` from a row, running its `afterFind` and `afterInitialize`. */
-export function hydrate<M extends Model>(
-  model: ModelClass<M>,
-  row: Record<string, unknown>,
-  executor: Executor,
-): M {
-  const record = newRecord(model);
-  record[state].belongTo(executor);
-  record[state].loadRow(row);
-  runLoadedCallbacks(record);
-  return record;
-}
-
-/**
- * A new, unsaved record. Every attribute reads as null until assigned; defaults are
- * evaluated now and count as assigned, and so are the given attributes.
- */
-export function buildRecord<M extends Model>(
-  model: ModelClass<M>,
-  attributes: Record<string, unknown>,
-  executor: Executor,
-  kept: Record<string, unknown> = {},
-): M {
-  const record = newRecord(model);
-  record[state].belongTo(executor);
-  record[state].build(attributes, kept);
-  return record;
 }

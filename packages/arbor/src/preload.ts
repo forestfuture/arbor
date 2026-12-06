@@ -5,7 +5,8 @@ import type { CompiledSql } from "./compiler.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import { databaseNow, type Executor } from "./executor.ts";
 import { selectFor, sendTogether, type Rows } from "./load.ts";
-import { hydrate, type Model, type ModelClass } from "./model.ts";
+import type { Model, ModelClass } from "./model.ts";
+import { hydrate } from "./new-records.ts";
 import {
   hasPageOrDistinct,
   LinkedTo,

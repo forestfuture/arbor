@@ -14,7 +14,8 @@ import {
 } from "./has-one-replacement.ts";
 import { pointBackAtOwner } from "./point-back-at-owner.ts";
 import { runBuiltCallbacks } from "./load-callbacks.ts";
-import { buildRecord, type Model } from "./model.ts";
+import type { Model } from "./model.ts";
+import { buildRecord } from "./new-records.ts";
 import { state } from "./record-state.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
 

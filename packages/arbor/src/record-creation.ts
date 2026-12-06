@@ -2,7 +2,8 @@
 import { RecordNotUnique } from "./errors.ts";
 import { runBuiltCallbacks } from "./load-callbacks.ts";
 import { refuseThenable } from "./thenables.ts";
-import { buildRecord, type AttributesOf, type Model, type ModelClass } from "./model.ts";
+import type { AttributesOf, Model, ModelClass } from "./model.ts";
+import { buildRecord } from "./new-records.ts";
 import type { OwnedCollection } from "./owned-collection.ts";
 import { state } from "./record-state.ts";
 import { builtRecordValues, requireSavedOwner, type RelationState } from "./relation-state.ts";
