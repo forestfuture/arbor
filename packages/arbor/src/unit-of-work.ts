@@ -200,10 +200,10 @@ type OneBatch =
   | { status: "staged" };
 
 /**
- * Whether `plan` can be written as one atomic batch on its record's database, with others'
- * writes: not if it writes records on another database (`elsewhere`), nor if its own writes
- * take more than one stage, because a record needs a key D1 only generates when another is
- * written (`staged`).
+ * Whether `plan` can be written in a `db.batch`, alongside the batch's other entries, as one
+ * atomic write on its record's database. It can't if it writes records on another database
+ * (`elsewhere`), or if its own writes take more than one stage, because a record needs a key D1
+ * only generates when another record is written (`staged`).
  */
 export function asOneBatch({ stages, before, after }: Ready): OneBatch {
   if (before.length + after.length > 0) return { status: "elsewhere" };
