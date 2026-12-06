@@ -153,3 +153,28 @@ describe("a Model's validation contexts", () => {
     );
   });
 });
+
+describe("a record's validationContext", () => {
+  test("is a context, a list of them, or undefined, and can't be assigned", () => {
+    const note = db.model(Note).build({ body: "Hi" });
+
+    expectTypeOf(note.validationContext).toEqualTypeOf<ValidationContexts | undefined>();
+    expect(() => {
+      // @ts-expect-error it's read-only
+      note.validationContext = "create";
+    }).toThrow(TypeError);
+  });
+
+  test("an attribute can't be named validationContext", () => {
+    class Step extends Model.define({ id: "integer", validationContext: "string" }) {
+      static table = "steps";
+    }
+
+    expect(() => db.model(Step)).toThrow(
+      new InvalidModel(
+        'Step declares an attribute "validationContext", which is the name of a record method ' +
+          "or property; rename the attribute and map it with { column }",
+      ),
+    );
+  });
+});
