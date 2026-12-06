@@ -62,8 +62,9 @@ import {
   inGroup,
   runStages,
   stageOf,
+  stagesOf,
   type PreparedWrite,
-  type Stage,
+  type Ready,
 } from "./unit-of-work.ts";
 import { runValidations, type UniquenessOptions } from "./validations.ts";
 import { hashPasswords, passwordConfirmations, passwordFailures } from "./secure-passwords.ts";
@@ -187,28 +188,8 @@ function validationsOf(record: Model) {
   ];
 }
 
-/**
- * A prepared save or destroy, ready to write: stages written one after another, each as one
- * atomic batch. Its own `stages` are on its record's database, and there's more than one only
- * when autosaved records need a key D1 generates for their new owner, so they can't be written
- * in the same batch. Records on another database (#228) are separate writes on theirs: `before`
- * its stages (the new records it points at, its dependents), or `after` them (the records built
- * through it).
- */
-export interface Ready {
-  status: "ready";
-  stages: Stage[];
-  before: Stage[];
-  after: Stage[];
-}
-
 /** A plan with nothing to write: its record is already part of the write. */
 const nothing: Ready = { status: "ready", stages: [], before: [], after: [] };
-
-/** A plan's stages in the order they're written. */
-export function stagesOf({ before, stages, after }: Ready): Stage[] {
-  return [...before, ...stages, ...after];
-}
 
 /** A save, prepared: every before-callback has run, autosaved records' included. */
 export type SavePlan =

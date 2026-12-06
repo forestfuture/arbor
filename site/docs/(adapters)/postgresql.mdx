@@ -97,6 +97,63 @@ Queries you send at once with `Promise.all` inside one `withDatabase` call also 
 
 A `bigint` column reads as a number. A value past `Number.MAX_SAFE_INTEGER` throws a `TypeError` naming its attribute, rather than reading as a number that’s slightly wrong. For exact numbers of any size, use a `numeric` column and a [`decimal`](./attribute-types#storing-exact-numbers-days-and-times) attribute, which keeps every digit.
 
+Sequence keys and counters never get near that limit. Ids made elsewhere can pass it, such as snowflake ids or ids from another service. To check a database before you use Arbor with it, run this in `psql`:
+
+```sql
+WITH checks AS (
+  SELECT format(
+    'SELECT %L AS "column" FROM %I.%I HAVING max(%I) > 9007199254740991 OR min(%I) < -9007199254740991',
+    table_schema || '.' || table_name || '.' || column_name,
+    table_schema, table_name, column_name, column_name) AS query
+  FROM information_schema.columns
+  WHERE data_type = 'bigint'
+    AND table_schema NOT IN ('pg_catalog', 'information_schema')
+)
+SELECT string_agg(query, ' UNION ALL ') FROM checks
+\gexec
+```
+
+It lists each `bigint` column that holds a value Arbor can’t read. It can read every row of those tables, so run it on a replica or at a quiet time.
+
+Keep such ids in a `text` column, rather than `numeric`. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to text, integer, or uuid keys in other tables. Assign and look up each id as text, such as `"1234567890123456789"`.
+
+:::note
+An identity key can’t become text, and a `serial` key would go on taking numbers from its sequence. Drop its identity or its default first:
+
+```sql
+ALTER TABLE accounts ALTER COLUMN id DROP IDENTITY IF EXISTS;
+ALTER TABLE accounts ALTER COLUMN id DROP DEFAULT;
+```
+
+:::
+
+To change a column and the foreign keys that reference it, drop each constraint first, then add it back:
+
+```sql
+ALTER TABLE events DROP CONSTRAINT events_account_id_fkey;
+ALTER TABLE accounts ALTER COLUMN id TYPE text;
+ALTER TABLE events ALTER COLUMN account_id TYPE text;
+ALTER TABLE events ADD CONSTRAINT events_account_id_fkey
+  FOREIGN KEY (account_id) REFERENCES accounts (id);
+```
+
+In the generated schema, a `text` key gets `generateId: true`, so a record built without an id gets a random UUID. When every id comes from elsewhere, turn that off in the Model:
+
+```ts
+// src/models/account.ts
+import { ApplicationRecord } from "./application-record";
+
+export class Account extends ApplicationRecord {
+  static override attributes = {
+    id: { generateId: false },
+  } as const;
+}
+```
+
+:::note
+A `text` column sorts as text, so `"10"` comes before `"9"`. Positive ids of the same length sort as their numbers do.
+:::
+
 ## Placeholders
 
 `onQuery` and `toSql()` show the SQL Postgres runs, with `$1`, `$2`, and so on where D1 shows `?`.
