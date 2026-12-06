@@ -167,6 +167,12 @@ jobs:
   # (#719). The shards run them on .node-version.
   d1-node-floor:
     runs-on: ubuntu-latest
+    # In two shards, which DurationSequencer splits by recorded time: in one job, these projects
+    # were the slowest job on a pull request (#806).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       VP_NODE_VERSION: "22.12.0"
     steps:
@@ -182,7 +188,7 @@ jobs:
           version="$(vp exec node --version)"
           echo "$version"
           test "$version" = "v$VP_NODE_VERSION"
-      - run: vp test --project conformance:d1 --project integration:d1 --project better-auth:d1
+      - run: vp test --shard=${{ matrix.shard }}/2 --project conformance:d1 --project integration:d1 --project better-auth:d1
 
   # The MySQL projects on MySQL 8.4, the oldest the /mysql adapter supports (#697). The shards
   # run them on the newest, 9.7.
