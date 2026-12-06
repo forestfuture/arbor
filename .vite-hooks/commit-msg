@@ -16,6 +16,12 @@ comment=$(git config --get-regexp '^core\.comment(char|string)$' | tail -n 1 | c
 # git reads auto in any case.
 case "$comment" in '' | [Aa][Uu][Tt][Oo]) comment='#' ;; esac
 
+# A trailer, such as Co-authored-by: or Signed-off-by:, as an extended
+# regular expression: a word ending in -by, then a colon and a space.
+# Both awk -v and sed read it, so it holds no backslash, which awk -v
+# would take as an escape, and no /, which would end sed's address.
+trailer='^[A-Za-z]+(-[A-Za-z]+)*-by: '
+
 # Commit bodies wrap at 72, since git shows them as written. A body line
 # of prose past 72 is wrapped here, in the message file, at the spaces
 # between its words, which it keeps: a bullet's or a numbered item's
@@ -27,10 +33,6 @@ case "$comment" in '' | [Aa][Uu][Tt][Oo]) comment='#' ;; esac
 # line that holds a URL is left too. Characters are counted, not bytes:
 # in the C locale awk counts bytes, so it drops UTF-8's continuation
 # bytes first.
-# A trailer, such as Co-authored-by: or Signed-off-by:, as an extended
-# regular expression: a word ending in -by, then a colon and a space.
-trailer='^[A-Za-z]+(-[A-Za-z]+)*-by: '
-
 trap 'rm -f "$1.wrapping"' EXIT
 wrapped=$(awk -v c="$comment" -v trailer="$trailer" '
   function characters(text, copy) {
