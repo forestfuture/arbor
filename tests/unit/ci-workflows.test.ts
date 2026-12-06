@@ -237,12 +237,13 @@ describe("CI's D1 Node floor job", () => {
     expect(job()).toContain("vp exec node --version");
   });
 
-  test("runs the D1 projects, and only them", () => {
+  test("runs the D1 projects, and only them, in two shards (#806)", () => {
     const runs = [...job().matchAll(/^\s+- run: (vp test.*)$/gm)].map(([, run]) => run);
 
     expect(runs).toEqual([
-      "vp test --project conformance:d1 --project integration:d1 --project better-auth:d1",
+      "vp test --shard=${{ matrix.shard }}/2 --project conformance:d1 --project integration:d1 --project better-auth:d1",
     ]);
+    expect(job()).toMatch(/matrix:\n\s+shard: \[1, 2\]\n/);
   });
 });
 
@@ -266,6 +267,46 @@ describe("CI's MySQL databases", () => {
     expect(runs).toEqual([
       "vp test --project conformance:mysql --project integration:mysql --project better-auth:mysql",
     ]);
+  });
+});
+
+// A stalled runner disk once slowed a whole MySQL run past its hook timeouts (#806).
+describe("CI's test databases", () => {
+  const jobs = () => new Map(partsOf(join(github, "workflows/ci.yml")).jobs);
+
+  test("keep their data in memory in the jobs that run the database projects", () => {
+    for (const name of ["test", "mysql", "mariadb"]) {
+      expect(jobs().get(name), name).toContain("--tmpfs /var/lib/mysql\n");
+    }
+    expect(jobs().get("test")).toContain("--tmpfs /var/lib/postgresql/data\n");
+  });
+});
+
+// The site is built once, by static, with no secrets; docs-deploy only deploys it (#243, #806).
+describe("CI's docs deploy", () => {
+  const jobs = () => new Map(partsOf(join(github, "workflows/ci.yml")).jobs);
+
+  test("static builds the site on main and uploads it, from the whole history", () => {
+    const job = jobs().get("static") ?? "";
+
+    expect(job).toContain("- run: vp run docs:build\n");
+    expect(job).toMatch(
+      /fetch-depth: \$\{\{ github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && 0 \|\| 1 \}\}/,
+    );
+    expect(job).toMatch(
+      /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\n\s+uses: actions\/upload-artifact@[0-9a-f]{40}/,
+    );
+    expect(job).toContain("name: docs-site");
+  });
+
+  test("docs-deploy waits for check and deploys that artifact, with no build of its own", () => {
+    const job = jobs().get("docs-deploy") ?? "";
+
+    expect(jobs().has("docs-build")).toBe(false);
+    expect(job).toContain("needs: check\n");
+    expect(job).toContain("name: docs-site");
+    expect(job).not.toContain("docs:build");
+    expect(job).not.toContain("setup-vp");
   });
 });
 
