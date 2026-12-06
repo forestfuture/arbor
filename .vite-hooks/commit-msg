@@ -120,7 +120,10 @@ case "$title" in 'fixup! '* | 'squash! '*) needs_body=no ;; esac
 if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
   needs_body=no
 fi
-body=$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/p' | sed 1d)
+# A trailer such as Signed-off-by: says who, not what or why, so the body
+# is the lines after the title but the trailers.
+body=$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/p' |
+  sed -E '1d; /^[A-Za-z]+(-[A-Za-z]+)*-by: /d')
 if [ "$needs_body" = yes ] && [ -z "$body" ]; then
   echo "Commit message has no body: say what changed and why, after a blank line."
   echo 'See "Commit messages" in docs/agents/workflow.md.'
