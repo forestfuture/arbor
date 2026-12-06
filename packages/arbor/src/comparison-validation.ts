@@ -112,6 +112,27 @@ export function shownBound(
   return fromRecord ? shownFromRecord(bound, subject) : shown(bound);
 }
 
+/** A rule's bound, and whether a function of the record gave it. */
+interface GivenBound<T> {
+  bound: T;
+  fromRecord: boolean;
+}
+
+/**
+ * @internal A rule's bound as given, or as a function of the record returns it: undefined when
+ * there's none, or the function returns null.
+ */
+export function boundOf<T>(
+  given: T | ((record: never) => T | null | undefined) | undefined,
+  subject: ValidationSubject,
+): GivenBound<T> | undefined {
+  const fromRecord = typeof given === "function";
+  const bound = fromRecord
+    ? (given as (record: object) => T | null | undefined)(subject.record)
+    : (given as T | undefined);
+  return bound === null || bound === undefined ? undefined : { bound, fromRecord };
+}
+
 /**
  * @internal The failures of a value against each bound of `rule`, in `ORDER_CHECKS`' order: `blank` once
  * for a blank value (null, or only whitespace), and none for a bound that's null.
@@ -124,10 +145,9 @@ export function comparisonFailures(
   const bounds = ORDER_CHECKS.filter(([type]) => rule[type] !== undefined);
   if (isBlank(value)) return bounds.length === 0 ? [] : [{ type: "blank" }];
   return bounds.flatMap(([type, holds]) => {
-    const given = rule[type];
-    const fromRecord = typeof given === "function";
-    const bound = fromRecord ? given(subject.record) : given;
-    if (bound === null || bound === undefined) return [];
+    const given = boundOf(rule[type], subject);
+    if (given === undefined) return [];
+    const { bound, fromRecord } = given;
     return holds(orderAgainst(value, bound, subject))
       ? []
       : [{ type, values: { count: shownBound(bound, subject, fromRecord) } }];
