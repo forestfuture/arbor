@@ -1,6 +1,7 @@
-# Checks a commit's message: the length of its title, that its body is
-# wrapped at 72 (it wraps a line that can wrap), that it holds no invisible
-# character, and that a tests-only commit says its tests are guards.
+# Checks a commit's message: the length of its title, that it has a body,
+# that its body is wrapped at 72 (it wraps a line that can wrap), that it
+# holds no invisible character, and that a tests-only commit says its
+# tests are guards.
 
 # The C locale, as dash has in any: [[:space:]] means ASCII whitespace, as
 # for git, ${#x} counts bytes, and sed reads a byte that isn't UTF-8.
@@ -107,6 +108,15 @@ if [ "$length" -gt 72 ]; then
   refused=yes
 elif [ "$length" -gt 60 ]; then
   echo "Warning: commit title is $length characters; aim for 50 or less."
+fi
+
+# A message holds a body: what changed and why, after the title. See
+# "Commit messages" in docs/agents/workflow.md.
+body=$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/p' | sed 1d)
+if [ -z "$body" ]; then
+  echo "Commit message has no body: say what changed and why, after a blank line."
+  echo 'See "Commit messages" in docs/agents/workflow.md.'
+  refused=yes
 fi
 
 # A body line still past 72, which couldn't wrap, is listed, so one amend

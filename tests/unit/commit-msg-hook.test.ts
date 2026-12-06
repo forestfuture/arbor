@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { codePointName, invisibleCharacters } from "../support/invisible-characters.ts";
 
-// The commit-msg hook: its title length check, its wrapping of the body at 72, read past git's comments, its refusal of invisible characters, and its guard warning (#322, #329, #386, #605, #620).
+// The commit-msg hook: its title length check, its refusal of a message with no body, its wrapping of the body at 72, read past git's comments, its refusal of invisible characters, and its guard warning (#322, #329, #386, #605, #620, #787).
 const hook = new URL("../../.vite-hooks/commit-msg", import.meta.url).pathname;
 
 /** Each file's text, or null for a file to delete. */
@@ -93,7 +93,7 @@ describe("the commit-msg hook on a commit that only adds tests", () => {
   });
 
   test.each([
-    "Guard finding none (#1)\n",
+    "Guard finding none (#1)\n\nCovers the empty table.\n",
     "Test finding none (#1)\n\nA GUARD: it passed on its first run.\n",
   ])("says nothing when the message says guard: %j", (message) => {
     const { status, output } = runHookAddingATest(message);
@@ -103,8 +103,8 @@ describe("the commit-msg hook on a commit that only adds tests", () => {
   });
 
   test.each([
-    ["a comment", "Test finding none (#1)\n\n# guard\n"],
-    ["git commit -v's diff", `Test finding none (#1)\n\n${verboseDiff}`],
+    ["a comment", "Test finding none (#1)\n\nCovers the empty table.\n# guard\n"],
+    ["git commit -v's diff", `Test finding none (#1)\n\nCovers the empty table.\n${verboseDiff}`],
   ])("warns when guard is only in %s", (_where, message) => {
     const { output } = runHookAddingATest(message);
 
@@ -112,8 +112,11 @@ describe("the commit-msg hook on a commit that only adds tests", () => {
   });
 
   test.each([
-    ["a comment", "Test finding none (#1)\n\n; guard\n"],
-    ["git commit -v's diff", `Test finding none (#1)\n\n${verboseDiff.replaceAll("# ", "; ")}`],
+    ["a comment", "Test finding none (#1)\n\nCovers the empty table.\n; guard\n"],
+    [
+      "git commit -v's diff",
+      `Test finding none (#1)\n\nCovers the empty table.\n${verboseDiff.replaceAll("# ", "; ")}`,
+    ],
   ])("warns when guard is only in %s with ; as git's comment character", (_where, message) => {
     const { output } = runHookAddingATest(message, { "core.commentChar": ";" });
 
@@ -132,14 +135,16 @@ describe("the commit-msg hook on a commit that only adds tests", () => {
     const { output } = runHook(
       { 'tests/unit/a"b.test.ts': oneTest },
       { 'tests/unit/a"b.test.ts': twoTests },
-      "Test finding none (#1)\n",
+      "Test finding none (#1)\n\nCovers the empty table.\n",
     );
 
     expect(output).toContain('say "guard" in the body');
   });
 
   test("warns when git colors its diffs", () => {
-    const { output } = runHookAddingATest("Test finding none (#1)\n", { "color.diff": "always" });
+    const { output } = runHookAddingATest("Test finding none (#1)\n\nCovers the empty table.\n", {
+      "color.diff": "always",
+    });
 
     expect(output).toContain('say "guard" in the body');
   });
@@ -148,7 +153,7 @@ describe("the commit-msg hook on a commit that only adds tests", () => {
     const { output } = runHook(
       { "tests/unit/café.test.ts": oneTest },
       { "tests/unit/café.test.ts": twoTests },
-      "Test finding none (#1)\n",
+      "Test finding none (#1)\n\nCovers the empty table.\n",
       { "core.quotePath": "true" },
     );
 
@@ -163,7 +168,7 @@ describe("the commit-msg hook on a commit that adds tests and other files", () =
       const { status, output } = runHook(
         { "tests/unit/a.test.ts": oneTest },
         { "tests/unit/a.test.ts": twoTests, [path]: "export {};\n" },
-        "Find none (#1)\n",
+        "Find none (#1)\n\nFinds none in an empty table.\n",
       );
 
       expect(status).toBe(0);
@@ -178,7 +183,7 @@ describe("the commit-msg hook on a commit that renames or moves tests", () => {
     const { output } = runHook(
       { "tests/unit/a.test.ts": oneTest },
       { "tests/unit/a.test.ts": renamed },
-      "Name the finder test (#1)\n",
+      "Name the finder test (#1)\n\nIt finds one record.\n",
     );
 
     expect(output).toBe("");
@@ -188,7 +193,7 @@ describe("the commit-msg hook on a commit that renames or moves tests", () => {
     const { output } = runHook(
       { "tests/unit/a.test.ts": twoTests },
       { "tests/unit/a.test.ts": oneTest, "tests/unit/b.test.ts": twoTests.replace(oneTest, "") },
-      "Move the empty-table test (#1)\n",
+      "Move the empty-table test (#1)\n\nIt has a file of its own.\n",
     );
 
     expect(output).toBe("");
@@ -198,7 +203,7 @@ describe("the commit-msg hook on a commit that renames or moves tests", () => {
     const { output } = runHook(
       { "packages/arbor/src/finders.test.ts": oneTest },
       { "packages/arbor/src/finders.test.ts": null, "tests/unit/finders.test.ts": oneTest },
-      "Move the finder test (#1)\n",
+      "Move the finder test (#1)\n\nTests live under tests/.\n",
     );
 
     expect(output).toBe("");
@@ -238,7 +243,7 @@ function unwrappableLine(length: number): string {
 describe("the commit-msg hook on a commit's title", () => {
   test("skips a long comment line that opens with git's comment character", () => {
     const { status, output } = runHookEditingTheReadme(
-      `; ${"x".repeat(80)}\nEdit the README (#1)\n`,
+      `; ${"x".repeat(80)}\nEdit the README (#1)\n\nWhy.\n`,
       semicolonComments,
     );
 
@@ -261,7 +266,7 @@ describe("the commit-msg hook on a commit's title", () => {
     ["commentString", "//", { "core.commentChar": ";", "core.commentString": "//" }],
   ])("skips comment lines in %s's %s when git reads it last", (_key, comment, config) => {
     const { status, output } = runHookEditingTheReadme(
-      `${comment} ${"x".repeat(80)}\nEdit the README (#1)\n`,
+      `${comment} ${"x".repeat(80)}\nEdit the README (#1)\n\nWhy.\n`,
       config,
     );
 
@@ -271,7 +276,7 @@ describe("the commit-msg hook on a commit's title", () => {
 
   test("skips a long # comment line when commentChar is AUTO", () => {
     const { status, output } = runHookEditingTheReadme(
-      `# ${"x".repeat(80)}\nEdit the README (#1)\n`,
+      `# ${"x".repeat(80)}\nEdit the README (#1)\n\nWhy.\n`,
       { "core.commentChar": "AUTO" },
     );
 
@@ -284,7 +289,7 @@ describe("the commit-msg hook on a commit's title", () => {
     ["trailing spaces, which git strips", `${lineOfWords(72)}   `],
     ["a carriage return, which git strips", `${lineOfWords(72)}\r`],
   ])("passes a 72-character title with %s", (_what, title) => {
-    const { status, output } = runHookEditingTheReadme(`${title}\n`);
+    const { status, output } = runHookEditingTheReadme(`${title}\n\nWhy.\n`);
 
     expect(title.trimEnd()).toHaveLength(72);
     expect(status).toBe(0);
@@ -292,7 +297,10 @@ describe("the commit-msg hook on a commit's title", () => {
   });
 
   test("reads a title that opens with a byte that isn't UTF-8", () => {
-    const message = Buffer.concat([Buffer.from([0xff]), Buffer.from("Edit the README (#1)\n")]);
+    const message = Buffer.concat([
+      Buffer.from([0xff]),
+      Buffer.from("Edit the README (#1)\n\nWhy.\n"),
+    ]);
     const { status, output } = runHookEditingTheReadme(message);
 
     expect(status).toBe(0);
@@ -308,7 +316,7 @@ describe("the commit-msg hook on a commit's title", () => {
 
   test("skips a long # comment line by default", () => {
     const { status, output } = runHookEditingTheReadme(
-      `# ${"x".repeat(80)}\nEdit the README (#1)\n`,
+      `# ${"x".repeat(80)}\nEdit the README (#1)\n\nWhy.\n`,
     );
 
     expect(status).toBe(0);
@@ -468,8 +476,8 @@ describe("the commit-msg hook on a commit's body", () => {
   });
 
   test.each([
-    ["a comment", `Edit the README (#1)\n\n# ${lineOfWords(80)}\n`],
-    ["git commit -v's diff", `Edit the README (#1)\n\n${verboseDiff}+${lineOfWords(80)}\n`],
+    ["a comment", `Edit the README (#1)\n\nWhy.\n# ${lineOfWords(80)}\n`],
+    ["git commit -v's diff", `Edit the README (#1)\n\nWhy.\n${verboseDiff}+${lineOfWords(80)}\n`],
   ])("skips a long line in %s", (_where, message) => {
     const { status, output } = runHookEditingTheReadme(message);
 
@@ -498,9 +506,19 @@ describe("the commit-msg hook on a commit's body", () => {
   });
 });
 
+describe("the commit-msg hook on a message with no body", () => {
+  test("refuses a title alone, asking for what changed and why", () => {
+    const { status, output } = runHookEditingTheReadme("Edit the README (#1)\n");
+
+    expect(status).toBe(1);
+    expect(output).toContain("Commit message has no body:");
+    expect(output).toContain("what changed and why");
+  });
+});
+
 describe("the commit-msg hook on invisible characters", () => {
   test("refuses one in the title, naming it and showing its line", () => {
-    const { status, output } = runHookEditingTheReadme("Edit the\u00a0README (#1)\n");
+    const { status, output } = runHookEditingTheReadme("Edit the\u00a0README (#1)\n\nWhy.\n");
 
     expect(status).toBe(1);
     expect(output).toContain("Commit message holds an invisible character, U+00A0, in this line:");
@@ -547,7 +565,9 @@ describe("the commit-msg hook on invisible characters", () => {
   });
 
   test("passes the typographic characters a message may hold", () => {
-    const { status, output } = runHookEditingTheReadme("Edit the README’s — “intro” (#1)\n");
+    const { status, output } = runHookEditingTheReadme(
+      "Edit the README’s — “intro” (#1)\n\nWhy.\n",
+    );
 
     expect(status).toBe(0);
     expect(output).toBe("");
