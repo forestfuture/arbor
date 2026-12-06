@@ -58,8 +58,8 @@ export interface SaveOptions {
 }
 
 /**
- * The context a record is validated in: the one given, or list, or else `"create"` while it's new
- * and `"update"` once it's saved.
+ * The context a record is validated in, as given (a name or a list); when none is given,
+ * `"create"` while it's new and `"update"` once it's saved.
  */
 export function contextOf(record: Model, given?: ValidationContexts): ValidationContexts {
   return given ?? (record[state].isNew ? "create" : "update");

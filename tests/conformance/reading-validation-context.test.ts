@@ -47,6 +47,33 @@ class Chapter extends Model.define({
   }
 }
 
+class Booking extends Model.define({
+  id: { type: "integer", null: false },
+  userId: { type: "integer", null: false },
+  title: { type: "string", null: false },
+}) {
+  static table = "posts";
+  static validationContexts = ["signup"] as const;
+
+  static {
+    this.validates("title", {
+      presence: true,
+      unless: (booking) => {
+        seen.push(["unless", booking.validationContext]);
+        return false;
+      },
+    });
+    this.validates("id", {
+      comparison: {
+        greaterThan: (booking) => {
+          seen.push(["comparison", booking.validationContext]);
+          return 0;
+        },
+      },
+    });
+  }
+}
+
 class Novelist extends Model.define({
   id: { type: "integer", null: false },
   email: "string",
@@ -59,6 +86,17 @@ class Novelist extends Model.define({
   static {
     this.validatesAssociated("chapters");
   }
+}
+
+/** A Novelist without validatesAssociated: its chapters are validated only as they're autosaved. */
+class Author extends Model.define({
+  id: { type: "integer", null: false },
+  email: "string",
+}) {
+  static table = "users";
+  static validationContexts = ["publish"] as const;
+
+  chapters = hasMany(Chapter, { foreignKey: "userId" });
 }
 
 let harness: Harness;
@@ -151,7 +189,27 @@ describe("validationContext outside validation", () => {
   });
 });
 
+describe("a rule's functions", () => {
+  test("read it in unless and a comparison's bound", async () => {
+    const booking = harness.connect().model(Booking).build({ id: 1, userId: 1, title: "Hi" });
+
+    await booking.isValid("signup");
+    expect(seen).toEqual([
+      ["unless", "signup"],
+      ["comparison", "signup"],
+    ]);
+  });
+});
+
 describe("the records validated with a record", () => {
+  test("read a custom context as given when they're autosaved", async () => {
+    const author = harness.connect().model(Author).build({ email: "jane@example.com" });
+    author.chapters().build({ title: "One" });
+
+    await author.save({ context: "publish" });
+    expect(seen).toContainEqual(["chapter One", "publish"]);
+  });
+
   test("read a custom context as given", async () => {
     const novelist = harness.connect().model(Novelist).build({ email: "jane@example.com" });
     novelist.chapters().build({ title: "One" });
