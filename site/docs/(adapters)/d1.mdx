@@ -129,13 +129,15 @@ SELECT coalesce(group_concat(
 FROM columns;
 ```
 
-It writes one statement for each column. Save them, then run them:
+It writes one statement for each column that can hold an integer. Save them in parts of 200, then run each part:
 
 ```sh
 npx wrangler d1 execute my-app-db --remote --command "$(cat check.sql)" --json \
-  | jq -r '.[0].results[0].statements' > statements.sql
-npx wrangler d1 execute my-app-db --remote --command "$(cat statements.sql)" --json \
-  | jq -r '.[].results[].column'
+  | jq -r '.[0].results[0].statements' | split -l 200 - statements-
+for part in statements-*; do
+  npx wrangler d1 execute my-app-db --remote --command "$(cat "$part")" --json \
+    | jq -r '.[].results[].column'
+done
 ```
 
 It lists each column that holds a value Arbor can’t read. A text column turns an integer into text, so the check skips those. It can read each table once for each column it checks, which counts toward your D1 usage.
