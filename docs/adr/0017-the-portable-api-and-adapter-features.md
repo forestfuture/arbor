@@ -12,7 +12,7 @@ Adapters promise the same API and contract behavior, not identical results. Each
 
 - **Allowed differences are written down.** The conformance suite holds the list, and each adapter's docs repeat it.
 - **Raw `sql` fragments aren't portable** (ADR-0006). A fragment using one database's functions stays there.
-- **Atomicity differs in one place.** With keys the database assigns, a save with autosaves writes in stages on D1, and a failed stage leaves the earlier ones written. Postgres can run the stages in one transaction. Keys made in code (ADR-0013) stay the way to get an atomic save everywhere.
+- **A save in stages isn't atomic on any adapter.** With keys the database assigns, a save with autosaves writes in stages, and a failed stage leaves the earlier ones written. Postgres and MySQL could run the stages in one transaction, but the portable API doesn't, so a save behaves the same everywhere. Keys made in code (ADR-0013) stay the way to get an atomic save.
 - **A Postgres batch gets its own client.** On a shared client, a concurrent write joins the batch's transaction, reports success, and is lost in a rollback.
 - **A `/sqlite` batch is synchronous** (#692): its writes run in one `BEGIN IMMEDIATE` … `COMMIT`, and a group of reads in one `BEGIN` … `COMMIT`, so nothing else on the process's one connection runs inside either, and no transaction is held across an await.
 - **A `/mysql` batch is a transaction on a connection of its own** (#697), as on Postgres: `START TRANSACTION` … `COMMIT`, rolled back on any error, and a deadlock isn't tried again. MySQL's rows are read back inside it, and its stale guard is checked before its `COMMIT` (ADR-0024).
