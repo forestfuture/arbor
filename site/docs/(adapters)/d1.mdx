@@ -118,6 +118,8 @@ WITH columns AS (
     '"' || replace(p.name, '"', '""') || '"' AS quoted_column
   FROM sqlite_schema AS m JOIN pragma_table_info(m.name) AS p
   WHERE m.type = 'table' AND m.name NOT GLOB 'sqlite_*' AND m.name NOT GLOB '_cf_*'
+    AND (upper(p.type) GLOB '*INT*' OR NOT (upper(p.type) GLOB '*CHAR*'
+      OR upper(p.type) GLOB '*CLOB*' OR upper(p.type) GLOB '*TEXT*'))
 )
 SELECT coalesce(group_concat(
   'SELECT ' || quote(table_name || '.' || column_name) || ' AS "column" WHERE EXISTS (SELECT 1 FROM ' ||
@@ -136,7 +138,7 @@ npx wrangler d1 execute my-app-db --remote --command "$(cat statements.sql)" --j
   | jq -r '.[].results[].column'
 ```
 
-It lists each column that holds a value Arbor can’t read. Any column can hold an integer, so it checks them all. A column without an index reads its whole table, and those reads count toward your D1 reads.
+It lists each column that holds a value Arbor can’t read. A text column turns an integer into text, so the check skips those. It can read each table once for each column it checks, which counts toward your D1 usage.
 
 Keep such ids in a `TEXT` column. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to text, integer, or uuid keys in other tables. Assign and look up each id as text, such as `"1234567890123456789"`.
 

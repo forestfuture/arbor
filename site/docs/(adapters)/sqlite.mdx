@@ -88,6 +88,8 @@ WITH columns AS (
     '"' || replace(p.name, '"', '""') || '"' AS quoted_column
   FROM sqlite_schema AS m JOIN pragma_table_info(m.name) AS p
   WHERE m.type = 'table' AND m.name NOT GLOB 'sqlite_*'
+    AND (upper(p.type) GLOB '*INT*' OR NOT (upper(p.type) GLOB '*CHAR*'
+      OR upper(p.type) GLOB '*CLOB*' OR upper(p.type) GLOB '*TEXT*'))
 )
 SELECT coalesce(group_concat(
   'SELECT ' || quote(table_name || '.' || column_name) || ' AS "column" WHERE EXISTS (SELECT 1 FROM ' ||
@@ -97,13 +99,13 @@ SELECT coalesce(group_concat(
 FROM columns;
 ```
 
-It writes one statement for each column. Run them against the same file:
+It writes one statement for each column that can hold an integer. Run them against the same file:
 
 ```sh
 sqlite3 storage/development.sqlite3 < check.sql | sqlite3 storage/development.sqlite3
 ```
 
-It lists each column that holds a value Arbor can’t read. Any SQLite column can hold an integer, so it checks them all. A column without an index reads its whole table, so run it on a copy of a large database.
+It lists each column that holds a value Arbor can’t read. A text column turns an integer into text, so the check skips those. It can read each table once for each column it checks, so run it on a copy of a large database.
 
 Keep such ids in a `TEXT` column. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to text, integer, or uuid keys in other tables. Assign and look up each id as text, such as `"1234567890123456789"`.
 
