@@ -40,15 +40,16 @@ export interface NumericalityOptions<R = never> {
 }
 
 /**
- * Whether the whole part of a number, or of a decimal's text, is odd: undefined for one that has
- * none (`±Infinity`), which is neither odd nor even.
+ * Whether the whole part of a number, or of a decimal's text, is odd or even: undefined for one
+ * that has none (`±Infinity`), which is neither.
  */
-function isOdd(value: number | string): boolean | undefined {
+function parityOf(value: number | string): "odd" | "even" | undefined {
   if (typeof value === "string") {
     const whole = value.split(".")[0]!;
-    return Number(whole.at(-1)) % 2 === 1;
+    return Number(whole.at(-1)) % 2 === 1 ? "odd" : "even";
   }
-  return Number.isFinite(value) ? Math.trunc(value) % 2 !== 0 : undefined;
+  if (!Number.isFinite(value)) return undefined;
+  return Math.trunc(value) % 2 === 0 ? "even" : "odd";
 }
 
 /** `odd`'s and `even`'s failures, for a value whose whole part isn't what they ask for. */
@@ -57,10 +58,10 @@ function parityFailures(
   { odd, even }: NumericalityOptions<never>,
 ): Failure[] {
   if (!odd && !even) return [];
-  const isValueOdd = isOdd(value);
+  const parity = parityOf(value);
   const failures: Failure[] = [];
-  if (odd && isValueOdd !== true) failures.push({ type: "odd" });
-  if (even && isValueOdd !== false) failures.push({ type: "even" });
+  if (odd && parity !== "odd") failures.push({ type: "odd" });
+  if (even && parity !== "even") failures.push({ type: "even" });
   return failures;
 }
 
