@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run of the one before, whose results no longer count.
+# Each push to main gets a group of its own, so it runs to the end: it deploys the docs (#806).
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   # Formatting, lint and type checks, in a job of their own: the type-aware lint takes minutes on
   # a runner, as long as the static job below, so the two run at once.
