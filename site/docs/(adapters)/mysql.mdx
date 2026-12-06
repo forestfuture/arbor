@@ -151,7 +151,7 @@ ALTER TABLE events ADD CONSTRAINT fk_events_account_id
   FOREIGN KEY (account_id) REFERENCES accounts (id);
 ```
 
-`SHOW CREATE TABLE events` shows each constraint’s name. `MODIFY` replaces the column’s whole definition, so repeat `NOT NULL` and any default it needs.
+Run `SHOW CREATE TABLE` on each referencing table to find its constraints’ names. `MODIFY` replaces the column’s whole definition, so repeat `NOT NULL` and any default it needs.
 
 In the generated schema, a `VARCHAR` key gets `generateId: true`, so a record built without an id gets a random UUID. When every id comes from elsewhere, turn that off in the Model:
 
