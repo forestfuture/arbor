@@ -119,6 +119,57 @@ A `datetime` attribute is stored in a `DATETIME` column as UTC, with no zone, an
 
 A `BIGINT` column reads as a number. A value past `Number.MAX_SAFE_INTEGER` throws a `TypeError` naming its attribute, rather than reading as a number that’s slightly wrong. For exact numbers of any size, use a `DECIMAL` column and a [`decimal`](./attribute-types#storing-exact-numbers-days-and-times) attribute.
 
+Sequence keys and counters never get near that limit. Ids made elsewhere can pass it, such as snowflake ids or ids from another service. To check a database before you use Arbor with it, run this in the `mysql` client, connected to that database:
+
+```sql
+SET SESSION group_concat_max_len = 1000000;
+SELECT COALESCE(GROUP_CONCAT(
+  CONCAT(
+    'SELECT ', QUOTE(CONCAT(TABLE_NAME, '.', COLUMN_NAME)), ' AS `column` FROM `',
+    REPLACE(TABLE_NAME, '`', '``'), '` HAVING MAX(`', REPLACE(COLUMN_NAME, '`', '``'),
+    '`) > 9007199254740991 OR MIN(`', REPLACE(COLUMN_NAME, '`', '``'), '`) < -9007199254740991')
+  SEPARATOR ' UNION ALL '), 'SELECT NULL AS `column` FROM DUAL WHERE FALSE')
+INTO @checks
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE() AND DATA_TYPE = 'bigint';
+PREPARE checks FROM @checks;
+EXECUTE checks;
+DEALLOCATE PREPARE checks;
+```
+
+It lists each `BIGINT` column that holds a value Arbor can’t read. It can read every row of those tables, so run it on a replica or at a quiet time.
+
+Keep such ids in a `VARCHAR(64) COLLATE utf8mb4_bin` column, rather than `DECIMAL`. It reads as a `string` attribute, which keeps every digit, writes to JSON without loss, and links to text, integer, or uuid keys in other tables. The binary collation compares ids exactly. Assign and look up each id as text, such as `"1234567890123456789"`.
+
+To change a column and the foreign keys that reference it, drop each constraint first, then add it back. `SHOW CREATE TABLE events` shows each constraint’s name:
+
+```sql
+ALTER TABLE events DROP FOREIGN KEY fk_events_account_id;
+ALTER TABLE accounts MODIFY id VARCHAR(64) COLLATE utf8mb4_bin NOT NULL;
+ALTER TABLE events MODIFY account_id VARCHAR(64) COLLATE utf8mb4_bin;
+ALTER TABLE events ADD CONSTRAINT fk_events_account_id
+  FOREIGN KEY (account_id) REFERENCES accounts (id);
+```
+
+`MODIFY` replaces the whole definition, so it drops an `AUTO_INCREMENT` and keeps only what you write. Repeat `NOT NULL` and any default the column needs.
+
+In the generated schema, a `VARCHAR` key gets `generateId: true`, so a record built without an id gets a random UUID. When every id comes from elsewhere, turn that off in the Model:
+
+```ts
+// src/models/account.ts
+import { ApplicationRecord } from "./application-record";
+
+export class Account extends ApplicationRecord {
+  static override attributes = {
+    id: { generateId: false },
+  } as const;
+}
+```
+
+:::note
+A text column sorts as text, so `"10"` comes before `"9"`. Positive ids of the same length sort as their numbers do.
+:::
+
 ## Bound parameters
 
 A statement binds at most 65,535 values. The adapter binds lists and a bulk insert’s rows as one JSON value, as on D1, so `where({ id: [...] })` and `insertAll` work with any number of values. `onQuery` shows each `real` in that value as text, which MySQL reads exactly. A statement longer than your server’s `max_allowed_packet` fails with MySQL’s own error.
