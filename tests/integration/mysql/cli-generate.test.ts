@@ -148,6 +148,23 @@ describe("the generators, on /mysql", () => {
     expect(rows).toEqual([{ place: "café" }]);
   });
 
+  test("g migration adds a text column with a default, which the rows a table has take (#679)", async () => {
+    const cwd = project();
+    await generate(cwd, ["model", "Person"], { timestamps: false });
+    await migrate(cwd);
+    await database.pool.query("INSERT INTO people (id) VALUES ('1')");
+    vi.setSystemTime(new Date("2026-11-08T09:05:04Z"));
+
+    await generate(cwd, ["migration", "AddBioToPeople", "bio:text!=none"]);
+    await migrate(cwd);
+
+    const [rows] = await database.pool.query("SELECT bio FROM people");
+    expect(rows).toEqual([{ bio: "none" }]);
+    expect(read(cwd, "src/db/schema.ts")).toContain(
+      'bio: { type: "string", null: false, default: () => "none" },',
+    );
+  });
+
   test("a default's backslashes are kept as written, not read as escapes", async () => {
     const cwd = project();
     await generate(cwd, ["model", "Path", "dir:string=C:\\", "note:text=a\\nb"], {
