@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  onTestFinished,
-  test,
-} from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, onTestFinished, test } from "vite-plus/test";
 import {
   batch,
   column,
@@ -96,8 +88,8 @@ describe("statements", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     log.length = 0;
     await harness.reset("comments", "posts", "users", "api_keys", "accounts");

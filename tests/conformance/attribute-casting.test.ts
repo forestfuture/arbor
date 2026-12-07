@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   batch,
   belongsTo,
@@ -47,8 +47,8 @@ describe("values assigned to attributes are cast to the attribute's type (#81)",
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.reset("samples", "api_keys");
   });

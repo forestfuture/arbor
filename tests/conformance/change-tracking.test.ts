@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { MissingAttribute, Model, RecordDestroyed } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 import { untyped } from "../support/untyped.ts";
@@ -57,8 +57,8 @@ describe("change tracking", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.reset("users", "api_keys");
     await harness.exec("INSERT INTO users (id, email, role) VALUES (1, 'a@example.com', 'member')");

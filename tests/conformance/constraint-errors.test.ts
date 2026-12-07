@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   belongsTo,
   CheckViolation,
@@ -42,8 +42,8 @@ describe("constraint errors", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.reset("posts", "users", "products");
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'taken@example.com')");

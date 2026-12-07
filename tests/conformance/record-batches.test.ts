@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   abort,
   hasMany,
@@ -73,8 +73,8 @@ describe("saving and destroying records in a batch", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     log.length = 0;
     await harness.reset("posts", "users", "api_keys", "accounts");
@@ -281,8 +281,8 @@ describe("a validation context in a batch", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(() => harness.reset("posts", "users"));
 
   test("b.save validates its record in the context given", async () => {

@@ -1,7 +1,6 @@
 // A throwaway /mysql project for the command's tests: its package.json lists the library and mysql2, its tsconfig finds this repo's packages, and arbor.jsonc declares its databases.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { libraryPaths } from "./library-paths.ts";
+import { writeFiles } from "./scratch.ts";
 
 const source = (path: string) => [new URL(`../../packages/${path}`, import.meta.url).pathname];
 
@@ -37,9 +36,6 @@ export function writeMysqlProject(
     "arbor.jsonc": JSON.stringify({ databases: onMysql(databases) }, null, 2),
     ...files,
   };
-  for (const [path, text] of Object.entries(all)) {
-    mkdirSync(dirname(join(cwd, path)), { recursive: true });
-    writeFileSync(join(cwd, path), text);
-  }
+  writeFiles(cwd, all);
   return cwd;
 }

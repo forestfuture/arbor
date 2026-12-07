@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   abort,
   AbortAfterPersistence,
@@ -121,8 +121,8 @@ describe("touch (#50)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
 
   const events: QueryEvent[] = [];
   const db = () => harness.connect({ onQuery: (event) => events.push(event) });

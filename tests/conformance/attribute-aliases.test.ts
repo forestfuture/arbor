@@ -3,15 +3,7 @@
    type are defined when the Model's attributes resolve. */
 // Attribute aliases (#509): another name for an attribute, which reads, writes and queries it.
 import { inspect } from "node:util";
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  expectTypeOf,
-  test,
-} from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, expectTypeOf, test } from "vite-plus/test";
 import { Model, column, sql, type TableAttributes } from "../../packages/arbor/src/index.ts";
 import { d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
@@ -95,8 +87,8 @@ describe("an attribute alias", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
 
   const events: QueryEvent[] = [];
   const db = () => harness.connect({ onQuery: (event) => events.push(event) });

@@ -1,11 +1,10 @@
 // A throwaway Postgres project for the command's tests: its package.json lists the library and pg, its tsconfig finds this repo's packages, and arbor.jsonc declares its databases; the schemas its databases are on, and migrating them.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterAll } from "vite-plus/test";
 import { runMigrate } from "../../packages/arbor/cli/migrate/command.ts";
 import { libraryPaths } from "./library-paths.ts";
 import { openPgSchema, type PgSchema } from "./pg.ts";
+import { writeFiles } from "./scratch.ts";
 
 const source = (path: string) => [new URL(`../../packages/${path}`, import.meta.url).pathname];
 
@@ -44,10 +43,7 @@ export function writePgProject(
     "arbor.jsonc": JSON.stringify({ databases: onPg(databases) }, null, 2),
     ...files,
   };
-  for (const [path, text] of Object.entries(all)) {
-    mkdirSync(dirname(join(cwd, path)), { recursive: true });
-    writeFileSync(join(cwd, path), text);
-  }
+  writeFiles(cwd, all);
   return cwd;
 }
 

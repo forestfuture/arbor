@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import {
   IncompatibleRelation,
   Model,
@@ -25,13 +25,15 @@ describe("relation composition", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec(`INSERT INTO users (id, email, role, suspended) VALUES
            (1, 'a@example.com', 'admin',  0),
            (2, 'b@example.com', 'member', 1),
            (3, 'c@example.com', 'author', 0),
            (4, 'd@example.com', 'admin',  1)`);
   });
-  afterAll(() => harness.dispose());
 
   test("or matches rows matching either relation's conditions, each side grouped", async () => {
     const users = harness.connect().model(User).order({ id: "asc" });

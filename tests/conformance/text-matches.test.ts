@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import {
   column,
   contains,
@@ -101,11 +101,13 @@ describe("text matches", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     const samples = harness.connect().model(Sample);
     for (const [id, label] of labels) await samples.insert({ id, label });
     await harness.connect().model(User).insert({ id: 1, email: "Jane@Example.com" });
   });
-  afterAll(() => harness.dispose());
 
   test("contains, startsWith and endsWith match their text anywhere, first or last", async () => {
     const samples = harness.connect().model(Sample);

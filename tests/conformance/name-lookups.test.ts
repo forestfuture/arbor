@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { batch, UnknownAssociation, UnknownAttribute } from "../../packages/arbor/src/index.ts";
 import { User } from "../fixtures/models/user.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -14,10 +14,12 @@ describe("a name that every object inherits isn't an attribute or association", 
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     user = await users().create({ id: 1, email: "jane@example.com" });
     await user.update({ email: "jane@example.org" });
   });
-  afterAll(() => harness.dispose());
 
   // includes checks its names when it's called, as for any name that isn't an association.
   test.each(inherited)("includes(%j) is UnknownAssociation", (name) => {

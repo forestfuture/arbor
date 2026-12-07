@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import {
   column,
   ArborError,
@@ -14,8 +14,8 @@ describe("model declaration", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
 
   test("a model without a table uses the one inferred from its class name", async () => {
     class User extends Model.define({ id: "integer", email: "string" }) {}

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { AssociationNotLoaded, IncompatibleRelation } from "../../packages/arbor/src/index.ts";
 import { Post } from "../fixtures/models/post.ts";
 import { Profile } from "../fixtures/models/profile.ts";
@@ -13,8 +13,8 @@ describe("preloading with includes", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     queries.length = 0;
     await harness.reset("comments", "posts", "profiles", "users");

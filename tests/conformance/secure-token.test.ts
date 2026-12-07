@@ -2,7 +2,7 @@
    declarations arbor schema generates, which merge from another file: the accessors they
    type are defined when the Model's attributes resolve. */
 // Secure tokens (#355): a random token, generated for a new record, and regenerated on request.
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { Model, RecordInvalid, type TableAttributes } from "../../packages/arbor/src/index.ts";
 import { d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -48,8 +48,8 @@ describe("a secure token", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
 
   const db = () => harness.connect();
   const stored = async () => (await harness.exec("SELECT auth_token, invite_code FROM members"))[0];

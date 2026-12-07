@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { belongsTo, hasMany, Model, sql } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -36,6 +36,9 @@ describe("preloading for a limited query", () => {
 
   beforeAll(async () => {
     harness = await openHarness({ schema: "generated-ids" });
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec(
       "INSERT INTO notebooks (id, title, color) VALUES ('c', 'C', 'red'), ('b', 'B', 'red'), ('a', 'A', 'red')",
     );
@@ -43,7 +46,6 @@ describe("preloading for a limited query", () => {
       "INSERT INTO notes (id, notebook_id, body) VALUES ('n3', 'c', 'On c'), ('n2', 'b', 'On b'), ('n1', 'a', 'On a')",
     );
   });
-  afterAll(() => harness.dispose());
 
   test("a limit with no order preloads for the records it found, in key order", async () => {
     const found = await notebooks().limit(2).includes("notes").toArray();

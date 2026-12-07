@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 import { SLOW_RUNS, SLOW_TIMEOUT } from "../support/properties.ts";
@@ -29,8 +29,8 @@ describe(
 
     beforeAll(async () => {
       harness = await openHarness();
+      return () => harness.dispose();
     });
-    afterAll(() => harness.dispose());
 
     /** Rows holding `numbers`, keyed 1, 2, …, written by `write`, and those a list can hold. */
     async function written(numbers: readonly number[], write: "insertAll" | "upsertAll") {

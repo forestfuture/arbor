@@ -12,6 +12,12 @@ const commandTestTimeout = 15_000;
 const betterAuthTestTimeout = 30_000;
 const betterAuthHookTimeout = 60_000;
 
+// A test file's setup that starts a workerd, or creates a database and the fixture's tables on a
+// server, takes a second or two, but a loaded machine has pushed it past Vitest's 10 s hook
+// default: several workerds at once (#538), or a stalled runner (#806). Other projects keep the
+// default, so a setup that grows slow there still fails.
+const slowSetupHookTimeout = 30_000;
+
 // The same suite on Postgres (#269), and the Postgres adapter's own tests: the server DATABASE_URL
 // names, as CI provides. Without it, they're left out, and the run says so (#695).
 const postgres: ServerProjects = {
@@ -25,6 +31,7 @@ const postgres: ServerProjects = {
         include: ["tests/conformance/**/*.test.ts"],
         setupFiles: ["tests/support/conformance-setup.ts"],
         provide: { adapter: "pg" },
+        hookTimeout: slowSetupHookTimeout,
       },
     },
     // Better Auth's adapter test suite through /better-auth on Postgres (#747).
@@ -45,6 +52,7 @@ const postgres: ServerProjects = {
         name: "integration:pg",
         include: ["tests/integration/pg/**/*.test.ts"],
         testTimeout: commandTestTimeout,
+        hookTimeout: slowSetupHookTimeout,
       },
     },
   ],
@@ -63,6 +71,7 @@ const mysql: ServerProjects = {
         include: ["tests/conformance/**/*.test.ts"],
         setupFiles: ["tests/support/conformance-setup.ts"],
         provide: { adapter: "mysql" },
+        hookTimeout: slowSetupHookTimeout,
       },
     },
     {
@@ -90,6 +99,7 @@ const mariadb: ServerProjects = {
         include: ["tests/conformance/**/*.test.ts"],
         setupFiles: ["tests/support/conformance-setup.ts"],
         provide: { adapter: "mariadb" },
+        hookTimeout: slowSetupHookTimeout,
       },
     },
     {
@@ -117,6 +127,7 @@ const mysqlAdapter: ServerProjects = {
         name: "integration:mysql",
         include: ["tests/integration/mysql/**/*.test.ts"],
         testTimeout: commandTestTimeout,
+        hookTimeout: slowSetupHookTimeout,
       },
     },
   ],
@@ -173,9 +184,9 @@ export default defineConfig({
           provide: { adapter: "d1" },
           // Each file starts its own workerd, so a loaded machine (a CI shard running several with
           // coverage, or several local runs at once) slows every D1 statement and can push a test
-          // past Vitest's 5 s default and its harness setup past the 10 s hook default (#538).
+          // past Vitest's 5 s default (#538).
           testTimeout: 15_000,
-          hookTimeout: 30_000,
+          hookTimeout: slowSetupHookTimeout,
         },
       },
       {

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { User } from "../fixtures/models/user.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -9,13 +9,15 @@ describe("ordering and pagination", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec(`INSERT INTO users (id, email, role, created_at) VALUES
            (1, 'a@example.com', 'member', '2026-03-01T00:00:00.000Z'),
            (2, 'b@example.com', 'admin',  '2026-01-01T00:00:00.000Z'),
            (3, 'c@example.com', 'member', '2026-02-01T00:00:00.000Z'),
            (4, 'd@example.com', 'admin',  '2026-04-01T00:00:00.000Z')`);
   });
-  afterAll(() => harness.dispose());
 
   test("order sorts by each key in turn, and repeated calls append", async () => {
     const users = harness.connect().model(User);

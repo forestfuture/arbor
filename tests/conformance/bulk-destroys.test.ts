@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   abort,
   belongsTo,
@@ -95,8 +95,8 @@ describe("destroying many records", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.reset("comments", "posts", "users");
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");

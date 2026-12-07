@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { between, gte, Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 import { untyped } from "../support/untyped.ts";
@@ -30,8 +30,8 @@ describe("datetimes stored by other tools (#73)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.reset("entries", "stamps");
   });

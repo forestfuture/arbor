@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   column,
   IncompatibleRelation,
@@ -39,8 +39,8 @@ describe("a typed value in an sql fragment (#142)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     shared = harness.connect();
     await harness.reset("stamps", "typed_samples");

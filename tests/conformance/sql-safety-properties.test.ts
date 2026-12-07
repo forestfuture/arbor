@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model, sql } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, providedAdapter, type Harness } from "../support/harness.ts";
@@ -82,8 +82,8 @@ describe("a text value of any content, in a query", { timeout: SLOW_TIMEOUT }, (
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
 
   /**
    * One test's own connection to the samples table, and the statements its model ran. A property

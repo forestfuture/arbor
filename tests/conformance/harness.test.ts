@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -12,8 +12,8 @@ describe("the conformance harness", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
 
   test("exec runs SQL with ? placeholders and resolves to its rows", async () => {
     await harness.exec("INSERT INTO users (id, email) VALUES (?, ?)", [1, "a@example.com"]);

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   abort,
   belongsTo,
@@ -111,8 +111,8 @@ describe("writing through an association through another", () => {
   beforeAll(async () => {
     harness = await openHarness();
     database = harness.connect({ onQuery: (event) => void queries.push(event) });
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.reset("assignments", "projects", "users");
     await harness.exec(

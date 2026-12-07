@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run of the one before, whose results no longer count.
+# Each push to main gets a group of its own, so it runs to the end: it deploys the docs (#806).
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   # Formatting, lint and type checks, in a job of their own: the type-aware lint takes minutes on
   # a runner, as long as the static job below, so the two run at once.
@@ -25,22 +31,18 @@ jobs:
   # MySQL only to 8.x.
   static:
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-          MYSQL_DATABASE: arbor_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # On main, the whole history (0): the site built below is the one deployed, and its pages'
+          # "last updated" dates come from git history. main's 0 comes last, since 0 is falsy in an
+          # expression: `main && 0 || 1` would always give 1.
+          fetch-depth: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') && 1 || 0 }}
           persist-credentials: false
+      # The databases first, in the background: they pull and start while setup-vp installs (#806).
+      - run: scripts/databases.sh start mysql-8.4
       - uses: ./.github/actions/setup-vp
       # Both packages: the core first, since the D1 adapter's types are built against its.
       - run: vp run build
@@ -50,9 +52,20 @@ jobs:
       - run: vp run knip
       # The documentation site builds, with no dead links.
       - run: vp run docs:build
+      # On main, the site docs-deploy publishes once the checks pass (#806): built here, with no
+      # secrets, rather than again in a job of its own.
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: site/dist
+          include-hidden-files: true # .well-known/, the agent skills and catalogs
+          if-no-files-found: error
+          retention-days: 1
       # Each tarball holds exactly its files: the core with its docs for agents (llms-full.txt and
       # its skill) and the `arbor` command, and the D1 adapter with its plugin for the command.
       - run: vp run check:package
+      - run: scripts/databases.sh wait
       # The packed package, bundled by Wrangler as an app's Worker is, in workerd (#10): on D1, and
       # /mysql through local Hyperdrive. It needs the build above, so it runs here rather than in
       # the test shards.
@@ -78,6 +91,9 @@ jobs:
         working-directory: site
       - run: wrangler deploy --dry-run --config redirect/active-record.wrangler.jsonc
         working-directory: site
+      # A server's own log, for a failure its client's error doesn't explain.
+      - if: failure()
+        run: scripts/databases.sh logs
 
   # The tests, in 4 shards that run at once (#365). Each saves its results and coverage as a blob
   # report for check to merge; the coverage floor applies to the merged coverage, not a shard's.
@@ -87,28 +103,9 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    # The Postgres projects (conformance:pg and the PostgreSQL adapter's own tests) run against it,
-    # through DATABASE_URL, and the MySQL projects against the newest MySQL, through MYSQL_URL;
-    # without them, they're left out (#269, #697).
-    services:
-      postgres:
-        image: postgres:17@sha256:748a18a54d3842d43bc156f0840d78029b8d349e0feca98c12b9c4ce3404a6b3
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: active_record_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-      mysql:
-        image: mysql:9.7@sha256:c9a3824e69ce61f18b2573ec26639904bd83e772e922439523729983d0d12330
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-          MYSQL_DATABASE: arbor_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
+    # The Postgres projects (conformance:pg and the PostgreSQL adapter's own tests) run against
+    # compose.yml's postgres, through DATABASE_URL, and the MySQL projects against its newest MySQL,
+    # through MYSQL_URL; without them, they're left out (#269, #697).
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/active_record_test
       MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test
@@ -116,7 +113,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: scripts/databases.sh start postgres mysql
       - uses: ./.github/actions/setup-vp
+      - run: scripts/databases.sh wait
       # The blob saves the results for check; github-actions names each failing test in this log, on
       # the pull request's files, and in the run's summary, since the blob prints nothing (#402).
       - run: vp test --shard=${{ matrix.shard }}/4 --coverage --coverage.thresholds.branches=0 --reporter=blob --outputFile.blob=blob/shard-${{ matrix.shard }}.json --reporter=github-actions
@@ -130,6 +129,8 @@ jobs:
           path: blob/
           retention-days: 1
           overwrite: true
+      - if: failure()
+        run: scripts/databases.sh logs
 
   # The SQLite projects on the /sqlite floor, Node 24.16.0, and on the newest LTS, Node 26 (#671,
   # #695). The rest of the suite, these projects included, runs on .node-version in the shards.
@@ -162,9 +163,15 @@ jobs:
 
   # The D1 projects, the command's tests on D1 among them, on Node 22.12.0, the oldest the arbor
   # command runs on D1: the oldest the locked Wrangler 4.161 supports, now that D1 needs no node:sqlite
-  # (#719). The shards run them on .node-version.
+  # (#719). The test job's shards run them on .node-version.
   d1-node-floor:
     runs-on: ubuntu-latest
+    # In two shards, which DurationSequencer splits by recorded time: in one job, these projects
+    # were the slowest job on a pull request (#806).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       VP_NODE_VERSION: "22.12.0"
     steps:
@@ -180,30 +187,24 @@ jobs:
           version="$(vp exec node --version)"
           echo "$version"
           test "$version" = "v$VP_NODE_VERSION"
-      - run: vp test --project conformance:d1 --project integration:d1 --project better-auth:d1
+      - run: vp test --shard=${{ matrix.shard }}/2 --project conformance:d1 --project integration:d1 --project better-auth:d1
 
   # The MySQL projects on MySQL 8.4, the oldest the /mysql adapter supports (#697). The shards
   # run them on the newest, 9.7.
   mysql:
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
-        env:
-          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-          MYSQL_DATABASE: arbor_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: scripts/databases.sh start mysql-8.4
       - uses: ./.github/actions/setup-vp
+      - run: scripts/databases.sh wait
       - run: vp test --project conformance:mysql --project integration:mysql --project better-auth:mysql
+      - if: failure()
+        run: scripts/databases.sh logs
 
   # The MariaDB projects on MariaDB 10.11, the oldest the /mysql adapter supports, and on 12.3, the
   # newest (#698), each on its own server. MARIADB_URL alone names it, so integration:mysql runs
@@ -213,26 +214,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image:
-          - mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
-          - mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
-    services:
-      mariadb:
-        image: ${{ matrix.image }}
-        env:
-          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
-          MARIADB_DATABASE: arbor_test
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 20
+        # compose.yml's services, each pinned by digest there.
+        service: [mariadb-10.11, mariadb-12.3]
     env:
       MARIADB_URL: mysql://root@127.0.0.1:3306/arbor_test
+      SERVICE: ${{ matrix.service }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: scripts/databases.sh start "$SERVICE"
       - uses: ./.github/actions/setup-vp
+      - run: scripts/databases.sh wait
       - run: vp test --project conformance:mariadb --project integration:mysql --project better-auth:mariadb --coverage --coverage.thresholds.branches=0 --reporter=blob --outputFile.blob=blob/mariadb-${{ strategy.job-index }}.json --reporter=github-actions
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -241,6 +234,8 @@ jobs:
           path: blob/
           retention-days: 1
           overwrite: true
+      - if: failure()
+        run: scripts/databases.sh logs
 
   # The ruleset's required check, and what later jobs wait on: every test passed, and branch
   # coverage of the library and command line, merged from the shards, is above its floor
@@ -303,42 +298,18 @@ jobs:
           release: true
       - run: pnpm --dir packages/arbor pack --out "$RUNNER_TEMP/arbor.tgz"
 
-  # The documentation site deploys in two jobs (#243), only from main and only once the checks above
-  # have passed. The build runs the site's whole dependency tree, so it gets no secrets; the deploy
-  # gets the token, and runs only a pinned Wrangler. Both share one queue, so an older run's build
-  # can't finish after a newer run's deploy and put back the older site.
-  docs-build:
-    needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: docs
-      cancel-in-progress: true
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # the pages' "last updated" dates come from git history
-          persist-credentials: false
-      - uses: ./.github/actions/setup-vp
-      - run: vp run docs:build
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: docs-site
-          path: site/dist
-          include-hidden-files: true # .well-known/, the agent skills and catalogs
-          if-no-files-found: error
-          retention-days: 1
-
-  # Deploys the guide to arbor.forestfuture.dev (site/wrangler.jsonc), the docs.forestfuture.dev
+  # The documentation site deploys only from main, and only once the checks above have passed
+  # (#243). The static job builds it, running the site's whole dependency tree with no secrets
+  # (#806); this job gets the token, and runs only a pinned Wrangler. Deploys share one queue,
+  # so a newer run's deploy cancels an older one still running.
+  #
+  # It deploys the guide to arbor.forestfuture.dev (site/wrangler.jsonc), the docs.forestfuture.dev
   # library list (site/host/wrangler.jsonc, whose page is committed, not built), and the redirects
   # from the guide's old hosts, d1-record.forestfuture.dev and active-record.forestfuture.dev
   # (site/redirect/). It never installs the workspace: Wrangler comes from tools/docs-deploy,
   # which has a lockfile of its own, installed frozen with install scripts off.
   docs-deploy:
-    needs: docs-build
-    # Repeated, so the token job never follows a wider docs-build condition.
+    needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:

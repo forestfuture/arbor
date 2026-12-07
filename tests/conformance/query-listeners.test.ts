@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { batch, Model, NotNullViolation, withDatabase } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -36,8 +36,8 @@ class Quiet extends User {
 let harness: Harness;
 beforeAll(async () => {
   harness = await openHarness();
+  return () => harness.dispose();
 });
-afterAll(() => harness.dispose());
 beforeEach(() => {
   logged.length = 0;
   quiet.length = 0;

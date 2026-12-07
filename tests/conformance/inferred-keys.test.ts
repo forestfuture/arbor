@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { belongsTo, hasMany, hasOne, Model } from "../../packages/arbor/src/index.ts";
 import { Post } from "../fixtures/models/post.ts";
 import { Profile } from "../fixtures/models/profile.ts";
@@ -33,8 +33,8 @@ describe("inferred foreign keys", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.reset("posts", "profiles", "users");
     await harness.exec(

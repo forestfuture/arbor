@@ -4,7 +4,6 @@
 // Secure passwords (#355): a virtual password, kept in the table only as its digest.
 import { inspect } from "node:util";
 import {
-  afterAll,
   afterEach,
   beforeAll,
   beforeEach,
@@ -67,8 +66,8 @@ describe("a secure password", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
 
   const events: QueryEvent[] = [];
   const db = () => harness.connect({ onQuery: (event) => events.push(event) });

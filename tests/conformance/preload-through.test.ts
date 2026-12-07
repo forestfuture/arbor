@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { belongsTo, hasMany, hasOne, Model } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -64,8 +64,8 @@ describe("preloading an association through another", () => {
   beforeAll(async () => {
     harness = await openHarness();
     database = harness.connect({ onQuery: (event) => void queries.push(event) });
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.reset("assignments", "projects", "profiles", "comments", "posts", "users");
     await harness.exec(

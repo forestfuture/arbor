@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Post } from "../fixtures/models/post.ts";
 import { openHarness, providedAdapter, type Harness } from "../support/harness.ts";
 import { SLOW_RUNS, SLOW_TIMEOUT } from "../support/properties.ts";
@@ -29,6 +29,9 @@ describe("exists(), for any Relation", { timeout: SLOW_TIMEOUT }, () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");
     for (const [id, title, published] of POSTS) {
       await harness.exec("INSERT INTO posts (id, user_id, title, published) VALUES (?, 1, ?, ?)", [
@@ -38,7 +41,6 @@ describe("exists(), for any Relation", { timeout: SLOW_TIMEOUT }, () => {
       ]);
     }
   });
-  afterAll(() => harness.dispose());
 
   const relations = fc
     .record({

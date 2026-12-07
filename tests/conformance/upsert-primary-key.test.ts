@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -27,8 +27,8 @@ describe("an upsert matching on another index keeps a clashing row's primary key
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.reset("users");
     await harness.exec(
@@ -61,8 +61,8 @@ describe("an upsert matching on another index refuses to update the primary key 
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
 
   test("named in updateOnly, or by an alias", async () => {
     for (const updateOnly of ["id", "key"] as const) {

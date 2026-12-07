@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  expectTypeOf,
-  test,
-} from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, expectTypeOf, test } from "vite-plus/test";
 import { Model, UnknownAttribute } from "../../packages/arbor/src/index.ts";
 import { User } from "../fixtures/models/user.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -18,8 +10,8 @@ describe("Model.permit", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.exec("DELETE FROM users");
   });

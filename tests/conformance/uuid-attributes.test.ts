@@ -1,12 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  expectTypeOf,
-  test,
-} from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, expectTypeOf, test } from "vite-plus/test";
 import { gt, Model, RecordNotFound, type TableAttributes } from "../../packages/arbor/src/index.ts";
 import { d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -54,8 +46,8 @@ describe("uuid attributes", () => {
 
   beforeAll(async () => {
     harness = await openHarness({ schema: "uuids" });
+    return () => harness.dispose();
   });
-  afterAll(() => harness.dispose());
   beforeEach(async () => {
     await harness.reset("devices");
     await harness.exec("INSERT INTO devices (id, name) VALUES (?, ?)", [phoneId, "phone"]);

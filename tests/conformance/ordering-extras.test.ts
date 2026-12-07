@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import {
   column,
   IncompatibleRelation,
@@ -23,13 +23,15 @@ describe("ordering extras", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec(`INSERT INTO users (id, email, role) VALUES
            (1, 'b@example.com', 'member'),
            (2, 'C@example.com', NULL),
            (3, 'a@example.com', 'admin'),
            (4, 'D@example.com', NULL)`);
   });
-  afterAll(() => harness.dispose());
 
   test("reorder replaces the order so far, and reorder() removes it", async () => {
     const users = harness.connect().model(User);
