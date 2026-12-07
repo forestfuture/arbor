@@ -355,7 +355,7 @@ On MySQL and MariaDB, an override in the Model still comes first. Otherwise each
 | `BINARY`, `VARBINARY`, the `BLOB` types                     | `binary`                                    |
 | anything else (`BIT`, `SET`, spatial types)                 | `string`, with a note                       |
 
-Names, `NOT NULL`, and `CHECK (column IN (…))` work as on D1. A `CHAR` or `VARCHAR` key gets `generateId: true` unless it has a literal default, and an `AUTO_INCREMENT` key is left to MySQL. Literal defaults are copied, and expressions such as `CURRENT_TIMESTAMP(6)` are left to MySQL. MySQL keeps a `TEXT` column’s default as an expression, and its text is copied when it’s plain ASCII. Any other is left to MySQL, which garbles it in its catalog, so a new record shows `null` for it until it’s saved and reloaded. MariaDB keeps it as a literal, which is copied. Views and `schema_migrations` are left out.
+Names, `NOT NULL`, and `CHECK (column IN (…))` work as on D1. A `CHAR` or `VARCHAR` key gets `generateId: true` unless it has a literal default, and an `AUTO_INCREMENT` key is left to MySQL. Literal defaults are copied, and so is a string written as an expression, such as a `TEXT` column’s `DEFAULT ('none')` or a JSON column’s `DEFAULT ('[]')`. Other expressions, such as `CURRENT_TIMESTAMP(6)`, are left to MySQL. Views and `schema_migrations` are left out.
 
 ## `arbor g model` and `g migration`
 

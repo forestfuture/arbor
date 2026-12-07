@@ -212,6 +212,10 @@ A second `arbor migrate` at the same time is refused, through a lock named for t
 
 `arbor schema` reads your schema from the database your `url` names, so a local server needs to be running. Run [`arbor migrate`](./command-line#arbor-migrate) first. MySQL’s column types decide the attributes, as [Mapping MySQL’s columns](./command-line#mapping-mysqls-columns) shows. A column’s name never does.
 
+:::note
+MySQL garbles text past ASCII in a default it keeps as an expression, as it keeps a `text` column’s. So `arbor schema` leaves a default such as `café` to MySQL, and a new record shows `null` for it until it’s saved. MariaDB keeps the default as written, and your Models have it.
+:::
+
 ## Generated migrations
 
 The generators write every name in backticks and end each table with `DEFAULT CHARSET=utf8mb4`. A key made in code is `CHAR(36)`, and `--id integer` gives a `BIGINT AUTO_INCREMENT` key. A `string` column is `VARCHAR(255)`, since MySQL can’t index a `TEXT` column without a length. For longer text, use a `text` column, which is `LONGTEXT`.
