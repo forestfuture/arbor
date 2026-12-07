@@ -4,24 +4,22 @@ import { describe, expect, test } from "vite-plus/test";
 import { watchSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import {
   generatedSchema,
-  run,
+  runMigrated,
   schemaProjects,
   watchPoll,
-  base,
-  withModelsIn,
+  importBase,
 } from "../../support/schema-project.ts";
 
-const project = schemaProjects();
-const withModels = withModelsIn(project);
+const { withModels } = schemaProjects();
 
 describe("arbor schema, with Models", () => {
   test("a Model whose table the migrations don't make fails, and the last good file is kept", async () => {
     const cwd = await withModels({
-      "account.ts": `${base}export class Account extends ApplicationRecord {}\n`,
+      "account.ts": `${importBase}export class Account extends ApplicationRecord {}\n`,
     });
     const before = generatedSchema(cwd);
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(1);
     expect(output).toBe(
@@ -34,7 +32,7 @@ describe("arbor schema, with Models", () => {
   test("a Model file that can't be loaded is reported by its file", async () => {
     const cwd = await withModels({ "user.ts": "export class User extends {}\n" });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(1);
     expect(output).toMatch(
@@ -44,13 +42,13 @@ describe("arbor schema, with Models", () => {
 
   test("an override of an attribute the table doesn't have is reported by its file", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {
   static override attributes = { emial: "string" } as const;
 }
 `,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect([code, output]).toEqual([
       1,
@@ -60,13 +58,13 @@ describe("arbor schema, with Models", () => {
 
   test("a virtual attribute is accepted, and the schema types it through the Model (#356)", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {
   static override attributes = { termsOfService: { type: "boolean", virtual: true } } as const;
 }
 `,
     });
 
-    const { code } = await run(cwd);
+    const { code } = await runMigrated(cwd);
 
     expect(code).toBe(0);
     expect(generatedSchema(cwd)).toContain(
@@ -77,13 +75,13 @@ describe("arbor schema, with Models", () => {
 
   test("a virtual attribute named like a column is reported by its file (#356)", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {
   static override attributes = { email: { type: "string", virtual: true } } as const;
 }
 `,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect([code, output]).toEqual([
       1,
@@ -94,13 +92,13 @@ describe("arbor schema, with Models", () => {
 
   test("a secure password without a digest column is reported by its file (#355)", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {
   static override attributes = { password: { securePassword: true } } as const;
 }
 `,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect([code, output]).toEqual([
       1,
@@ -111,13 +109,13 @@ describe("arbor schema, with Models", () => {
 
   test("a secure token is accepted, and the schema types it through the Model (#355)", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {
   static override attributes = { email: { secureToken: true } } as const;
 }
 `,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect([code, output]).toEqual([0, "Wrote src/db/schema.ts (2 tables) from migrations/"]);
     expect(generatedSchema(cwd)).not.toContain("secureToken");
@@ -125,13 +123,13 @@ describe("arbor schema, with Models", () => {
 
   test("an attribute alias is accepted, and left out of the schema (#509)", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {
   static override attributes = { login: { aliasOf: "email" } } as const;
 }
 `,
     });
 
-    const { code } = await run(cwd);
+    const { code } = await runMigrated(cwd);
 
     expect(code).toBe(0);
     expect(generatedSchema(cwd)).not.toContain("login");
@@ -139,13 +137,13 @@ describe("arbor schema, with Models", () => {
 
   test("an alias of a name that isn't an attribute is reported by its file (#509)", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {
   static override attributes = { login: { aliasOf: "mail" } } as const;
 }
 `,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect([code, output]).toEqual([
       1,
@@ -156,10 +154,10 @@ describe("arbor schema, with Models", () => {
 
   test("a Model exported as the default is refused, asking for a named export", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export default class User extends ApplicationRecord {}\n`,
+      "user.ts": `${importBase}export default class User extends ApplicationRecord {}\n`,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(1);
     expect(output).toBe(
@@ -170,11 +168,11 @@ describe("arbor schema, with Models", () => {
 
   test("a missing schema file is written again, with the Models that import it", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {}\n`,
+      "user.ts": `${importBase}export class User extends ApplicationRecord {}\n`,
     });
     rmSync(join(cwd, "src/db/schema.ts"));
 
-    const { code } = await run(cwd);
+    const { code } = await runMigrated(cwd);
 
     expect(code).toBe(0);
     expect(generatedSchema(cwd)).toContain('  models: { User: "users" },');
@@ -182,14 +180,14 @@ describe("arbor schema, with Models", () => {
 
   test("a Model whose name isn't an identifier is refused, since its name is written as code", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {
   static override table = "users";
   static { Object.defineProperty(this, "name", { value: "User Account" }); }
 }
 `,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(1);
     expect(output).toBe(
@@ -201,11 +199,11 @@ describe("arbor schema, with Models", () => {
 
   test("--check with no schema file writes nothing, and says it's out of date", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {}\n`,
+      "user.ts": `${importBase}export class User extends ApplicationRecord {}\n`,
     });
     rmSync(join(cwd, "src/db"), { recursive: true });
 
-    const { code, output } = await run(cwd, { check: true });
+    const { code, output } = await runMigrated(cwd, { check: true });
 
     expect([code, output]).toEqual([1, "src/db/schema.ts is out of date: run `arbor schema`"]);
     expect(existsSync(join(cwd, "src/db"))).toBe(false);
@@ -215,10 +213,10 @@ describe("arbor schema, with Models", () => {
     const cwd = await withModels({});
     writeFileSync(
       join(cwd, "src/models/user.ts"),
-      `${base}export class User extends ApplicationRecord {}\n`,
+      `${importBase}export class User extends ApplicationRecord {}\n`,
     );
 
-    const { code, output } = await run(cwd, { check: true });
+    const { code, output } = await runMigrated(cwd, { check: true });
 
     expect([code, output]).toEqual([1, "src/db/schema.ts is out of date: run `arbor schema`"]);
   });
@@ -231,7 +229,7 @@ describe("arbor schema, with Models", () => {
       .poll(() => {
         writeFileSync(
           join(cwd, "src/models/user.ts"),
-          `${base}export class User extends ApplicationRecord {}\n`,
+          `${importBase}export class User extends ApplicationRecord {}\n`,
         );
         return generatedSchema(cwd);
       }, watchPoll)

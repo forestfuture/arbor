@@ -1,35 +1,54 @@
 // Throwaway D1 projects for the schema command's tests, and the command run on them once they're migrated, as `arbor migrate` leaves them.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runSchema } from "../../packages/arbor/cli/schema/command.ts";
 import { withD1Config } from "./d1-config.ts";
 import { migrateLocalD1 } from "./local-d1.ts";
-import { scratchDirs } from "./scratch.ts";
+import { scratchDirs, writeFiles } from "./scratch.ts";
 
 export const noConfig =
   "No arbor.jsonc here, which names the project's databases and their adapter: run `npx arbor init` to write one";
 
+/** The tables a Model test's project starts with: users and posts. */
+const usersMigration = {
+  "migrations/0001.sql":
+    "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL);" +
+    "CREATE TABLE posts (id INTEGER PRIMARY KEY, title TEXT);",
+};
+
 /**
- * Makes throwaway projects, where their Models find this repo's library, removed when the test
- * file finishes. Call once at the top of the file.
+ * Throwaway projects, where their Models find this repo's library, removed when the test file
+ * finishes. Call once at the top of the file.
+ *
+ * - `project(files)` writes these files, with an arbor.jsonc beside each Wrangler config naming
+ *   its bindings on D1 (unless the files hold one).
+ * - `withModels(models)` makes a project whose schema and base class were generated from
+ *   `migrations` (users and posts, unless given), with these Model files added to src/models.
  */
-export function schemaProjects(): (files: Record<string, string>) => string {
+export function schemaProjects() {
   const scratch = scratchDirs();
-  return (files) => {
+  const project = (files: Record<string, string>): string => {
     const dir = scratch("schema-");
-    for (const [path, content] of Object.entries(withD1Config(files))) {
-      mkdirSync(join(dir, path, ".."), { recursive: true });
-      writeFileSync(join(dir, path), content);
-    }
+    writeFiles(dir, withD1Config(files));
     return dir;
   };
+  const withModels = async (
+    models: Record<string, string>,
+    migrations = usersMigration,
+  ): Promise<string> => {
+    const cwd = project({ "wrangler.jsonc": wranglerJsonc, ...migrations });
+    await runMigrated(cwd);
+    writeFiles(join(cwd, "src/models"), models);
+    return cwd;
+  };
+  return { project, withModels };
 }
 
 /**
  * Runs the command, collecting what it prints, once the project's local D1s are migrated, as
  * `arbor migrate` leaves them; a project whose config can't be loaded is left as it is.
  */
-export async function run(cwd: string, options: Parameters<typeof runSchema>[0] = {}) {
+export async function runMigrated(cwd: string, options: Parameters<typeof runSchema>[0] = {}) {
   await migrateLocalD1(cwd).catch(() => {});
   const output: string[] = [];
   const code = await runSchema({ cwd, ...options }, (line) => output.push(line));
@@ -59,27 +78,5 @@ export const wranglerJsonc = `{
   "d1_databases": [{ "binding": "DB", "database_name": "app-db", "database_id": "x" }],
 }`;
 
-/** The tables a Model test's project starts with: users and posts. */
-const usersMigration = {
-  "migrations/0001.sql":
-    "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL);" +
-    "CREATE TABLE posts (id INTEGER PRIMARY KEY, title TEXT);",
-};
-
 /** A Model file's first line: the import of the base class the command writes. */
-export const base = 'import { ApplicationRecord } from "./application-record";\n';
-
-/**
- * Makes, with `project`, a project whose schema and base class were generated, with these Model
- * files added.
- */
-export function withModelsIn(project: (files: Record<string, string>) => string) {
-  return async (models: Record<string, string>, migrations = usersMigration): Promise<string> => {
-    const cwd = project({ "wrangler.jsonc": wranglerJsonc, ...migrations });
-    await run(cwd);
-    for (const [path, source] of Object.entries(models)) {
-      writeFileSync(join(cwd, "src/models", path), source);
-    }
-    return cwd;
-  };
-}
+export const importBase = 'import { ApplicationRecord } from "./application-record";\n';

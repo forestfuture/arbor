@@ -5,14 +5,14 @@ import { watchSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { migrateLocalD1 } from "../../support/local-d1.ts";
 import {
   generatedSchema,
-  run,
+  runMigrated,
   schemaProjects,
   watchPoll,
   wranglerJsonc,
   writeMigration,
 } from "../../support/schema-project.ts";
 
-const project = schemaProjects();
+const { project } = schemaProjects();
 
 describe("arbor schema", () => {
   // The schema is read through the project's own Wrangler, so D1 needs no node:sqlite (#719).
@@ -29,7 +29,7 @@ describe("arbor schema", () => {
         id === "node:sqlite" ? undefined : builtin(id)) as never);
     onTestFinished(() => noSqlite.mockRestore());
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect({ code, output }).toEqual({
       code: 0,
@@ -47,9 +47,9 @@ describe("arbor schema", () => {
       "migrations/0002_add_bio.sql": "ALTER TABLE users ADD COLUMN bio TEXT;",
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
-    const schema = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
+    const schema = generatedSchema(cwd);
     expect(code).toBe(0);
     expect(output).toBe(
       "Wrote src/db/schema.ts (1 table) from migrations/\nWrote src/models/application-record.ts",
@@ -75,8 +75,8 @@ migrations_table = "seen"
       "db/migrate/0001_create.sql": "CREATE TABLE posts (id INTEGER PRIMARY KEY);",
     });
 
-    expect((await run(cwd)).code).toBe(0);
-    const schema = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
+    expect((await runMigrated(cwd)).code).toBe(0);
+    const schema = generatedSchema(cwd);
     expect(schema).toContain("from db/migrate/");
     expect(schema).toContain("export const posts");
     expect(schema).not.toContain("export const seen");
@@ -94,7 +94,7 @@ migrations_table = "seen"
       "analytics-migrations/0001.sql": "CREATE TABLE events (id INTEGER PRIMARY KEY);",
     });
 
-    expect((await run(cwd)).code).toBe(0);
+    expect((await runMigrated(cwd)).code).toBe(0);
     expect(readFileSync(join(cwd, "src/db/DB.ts"), "utf8")).toContain("export const users");
     expect(readFileSync(join(cwd, "src/db/ANALYTICS.ts"), "utf8")).toContain("export const events");
     expect(existsSync(join(cwd, "src/db/schema.ts"))).toBe(false);
@@ -117,7 +117,7 @@ migrations_table = "seen"
       "migrations/0001.sql": "CREATE TABLE events (id INTEGER PRIMARY KEY);",
       "analytics-migrations/0001.sql": "CREATE TABLE events (id INTEGER PRIMARY KEY);",
     });
-    await run(cwd);
+    await runMigrated(cwd);
     writeFileSync(
       join(cwd, "src/models/event.ts"),
       'import { DbRecord } from "./db-record";\nexport class Event extends DbRecord {}\n',
@@ -128,7 +128,7 @@ migrations_table = "seen"
         'export class AnalyticsEvent extends AnalyticsRecord {\n  static override modelName = "Event";\n}\n',
     );
 
-    expect((await run(cwd)).code).toBe(0);
+    expect((await runMigrated(cwd)).code).toBe(0);
     expect(readFileSync(join(cwd, "src/db/DB.ts"), "utf8")).toContain(
       '  models: { Event: "events" },',
     );
@@ -142,12 +142,12 @@ migrations_table = "seen"
       "wrangler.jsonc": wranglerJsonc,
       "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
     });
-    await run(cwd);
+    await runMigrated(cwd);
     rmSync(join(cwd, "src/models"), { recursive: true });
 
-    expect((await run(cwd, { check: true })).output).toBe("src/db/schema.ts is up to date");
+    expect((await runMigrated(cwd, { check: true })).output).toBe("src/db/schema.ts is up to date");
     expect(existsSync(join(cwd, "src/models"))).toBe(false);
-    expect((await run(cwd)).output).toBe(
+    expect((await runMigrated(cwd)).output).toBe(
       "src/db/schema.ts is up to date (1 table)\nWrote src/models/application-record.ts",
     );
   });
@@ -162,11 +162,11 @@ migrations_table = "seen"
         '{ "d1_databases": [{ "binding": "DB" }, { "binding": "db", "migrations_dir": "other" }] }',
     });
 
-    expect((await run(named)).output).toContain("Wrote src/models/my-db-record.ts");
+    expect((await runMigrated(named)).output).toContain("Wrote src/models/my-db-record.ts");
     expect(readFileSync(join(named, "src/models/logs2-record.ts"), "utf8")).toContain(
       "export abstract class Logs2Record extends Model {",
     );
-    expect(await run(shared)).toEqual({
+    expect(await runMigrated(shared)).toEqual({
       code: 1,
       output: "The bindings DB and db would share the base class DbRecord; rename one",
     });
@@ -179,13 +179,13 @@ migrations_table = "seen"
       "src/db/schema/index.ts": "export * from './users';",
     });
 
-    expect(await run(cwd)).toEqual({
+    expect(await runMigrated(cwd)).toEqual({
       code: 1,
       output:
         "src/db/schema.ts would take over imports of the folder src/db/schema/ (an import of schema finds the file first), so it isn't written; choose another file with --out, such as --out src/db/arbor.ts\nWrote nothing to src/db/schema.ts",
     });
     expect(existsSync(join(cwd, "src/db/schema.ts"))).toBe(false);
-    expect((await run(cwd, { out: "src/db/arbor.ts" })).code).toBe(0);
+    expect((await runMigrated(cwd, { out: "src/db/arbor.ts" })).code).toBe(0);
   });
 
   test("a file Arbor didn't write is never replaced", async () => {
@@ -196,12 +196,12 @@ migrations_table = "seen"
       "src/db/schema.ts": drizzle,
     });
 
-    expect(await run(cwd)).toEqual({
+    expect(await runMigrated(cwd)).toEqual({
       code: 1,
       output:
         "src/db/schema.ts wasn't written by arbor schema (it has no \"Generated by\" header), so it's left as it is; choose another file with --out, such as --out src/db/arbor.ts\nKept src/db/schema.ts as it was",
     });
-    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toBe(drizzle);
+    expect(generatedSchema(cwd)).toBe(drizzle);
   });
 
   test("the base class is written once, then it's the app's: never overwritten", async () => {
@@ -209,11 +209,11 @@ migrations_table = "seen"
       "wrangler.jsonc": wranglerJsonc,
       "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
     });
-    await run(cwd);
+    await runMigrated(cwd);
     writeFileSync(join(cwd, "src/models/application-record.ts"), "// edited\n");
     writeFileSync(join(cwd, "migrations/0002.sql"), "ALTER TABLE users ADD COLUMN name TEXT;");
 
-    const { output } = await run(cwd);
+    const { output } = await runMigrated(cwd);
 
     expect(output).toBe("Wrote src/db/schema.ts (1 table) from migrations/");
     expect(readFileSync(join(cwd, "src/models/application-record.ts"), "utf8")).toBe("// edited\n");
@@ -225,7 +225,7 @@ migrations_table = "seen"
       "sql/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
     });
 
-    expect((await run(cwd, { out: "app/schema.ts", migrations: "sql" })).code).toBe(0);
+    expect((await runMigrated(cwd, { out: "app/schema.ts", migrations: "sql" })).code).toBe(0);
     const schema = readFileSync(join(cwd, "app/schema.ts"), "utf8");
     expect(schema).toContain("from sql/");
     expect(schema).toContain("export const users");
@@ -239,13 +239,13 @@ migrations_table = "seen"
       "wrangler.jsonc": wranglerJsonc,
       "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
     });
-    await run(cwd);
+    await runMigrated(cwd);
     const path = join(cwd, "src/db/schema.ts");
     writeFileSync(path, readFileSync(path, "utf8").replaceAll("  ", "    ").replaceAll('"', "'"));
 
-    const current = await run(cwd, { check: true });
+    const current = await runMigrated(cwd, { check: true });
     writeFileSync(join(cwd, "migrations/0002.sql"), "ALTER TABLE users ADD COLUMN name TEXT;");
-    const stale = await run(cwd, { check: true });
+    const stale = await runMigrated(cwd, { check: true });
 
     expect(current).toEqual({ code: 0, output: "src/db/schema.ts is up to date" });
     expect(stale.code).toBe(1);
@@ -257,7 +257,7 @@ migrations_table = "seen"
       "wrangler.jsonc": wranglerJsonc,
       "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
     });
-    await run(cwd);
+    await runMigrated(cwd);
     const before = generatedSchema(cwd);
     const output: string[] = [];
     const stop = await watchSchema({ cwd }, (line) => output.push(line));

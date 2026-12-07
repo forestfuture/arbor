@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
@@ -7,13 +7,13 @@ import { migrateLocalD1 } from "../../support/local-d1.ts";
 import {
   generatedSchema,
   noConfig,
-  run,
+  runMigrated,
   schemaProjects,
   wranglerJsonc,
   writeMigration,
 } from "../../support/schema-project.ts";
 
-const project = schemaProjects();
+const { project } = schemaProjects();
 
 describe("arbor schema", () => {
   test("migrations apply in the order of their leading numbers, as Wrangler applies them", async () => {
@@ -23,7 +23,7 @@ describe("arbor schema", () => {
       "migrations/10_add_bio.sql": "ALTER TABLE users ADD COLUMN bio TEXT;",
     });
 
-    const { code } = await run(cwd);
+    const { code } = await runMigrated(cwd);
 
     expect(code).toBe(0);
     expect(generatedSchema(cwd)).toContain('  bio: "string",');
@@ -36,7 +36,7 @@ describe("arbor schema", () => {
       "migrations/0001_create_users.sql": "CREATE TABLE users (id TEXT PRIMARY KEY);",
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(0);
     expect(output.split("\n")[0]).toBe(
@@ -47,12 +47,12 @@ describe("arbor schema", () => {
   test("no Wrangler config, or no D1 database in it, says so", async () => {
     const config = { "arbor.jsonc": d1Config("DB") };
 
-    expect(await run(project({ "readme.md": "" }))).toEqual({ code: 1, output: noConfig });
-    expect(await run(project(config))).toEqual({
+    expect(await runMigrated(project({ "readme.md": "" }))).toEqual({ code: 1, output: noConfig });
+    expect(await runMigrated(project(config))).toEqual({
       code: 1,
       output: "No wrangler.jsonc, wrangler.json or wrangler.toml beside arbor.jsonc",
     });
-    expect(await run(project({ ...config, "wrangler.jsonc": "{}" }))).toEqual({
+    expect(await runMigrated(project({ ...config, "wrangler.jsonc": "{}" }))).toEqual({
       code: 1,
       output: "arbor.jsonc names DB, which isn't in wrangler.jsonc's d1_databases",
     });
@@ -62,13 +62,15 @@ describe("arbor schema", () => {
     const config = { "arbor.jsonc": d1Config("DB") };
 
     expect(
-      await run(project({ ...config, "wrangler.jsonc": '{ /* never closed "d1_databases": [] }' })),
+      await runMigrated(
+        project({ ...config, "wrangler.jsonc": '{ /* never closed "d1_databases": [] }' }),
+      ),
     ).toEqual({
       code: 1,
       output: "wrangler.jsonc couldn't be read: Unterminated /* comment",
     });
     expect(
-      await run(
+      await runMigrated(
         project({ ...config, "wrangler.jsonc": '{ "d1_databases": [{ "database_name": "x" }] }' }),
       ),
     ).toEqual({
@@ -86,7 +88,10 @@ migrations_dir = "db\\u002Fmigrate"
       "db/migrate/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
     });
 
-    expect(await run(cwd)).toMatchObject({ code: 0, output: expect.stringMatching(/^Wrote/) });
+    expect(await runMigrated(cwd)).toMatchObject({
+      code: 0,
+      output: expect.stringMatching(/^Wrote/),
+    });
   });
 
   test("reads nested migrations through the config's migrations_pattern", async () => {
@@ -97,9 +102,9 @@ migrations_dir = "db\\u002Fmigrate"
       "migrations/0002_bio/notes.md": "Not a migration.",
     });
 
-    const { code } = await run(cwd);
+    const { code } = await runMigrated(cwd);
 
-    const schema = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
+    const schema = generatedSchema(cwd);
     expect(code).toBe(0);
     expect(schema).toContain('  bio: "string",');
   });
@@ -112,7 +117,7 @@ migrations_dir = "db\\u002Fmigrate"
         "CREATE TABLE posts (id INTEGER PRIMARY KEY, published_at INTEGER);\n--> statement-breakpoint\nCREATE INDEX i ON posts (published_at);",
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(0);
     expect(output.split("\n").slice(2)).toEqual([
@@ -131,7 +136,7 @@ migrations_dir = "db\\u002Fmigrate"
         'CREATE TABLE "Post" ("id" INTEGER NOT NULL PRIMARY KEY, "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);',
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(0);
     expect(output).toContain(
@@ -146,7 +151,7 @@ migrations_dir = "db\\u002Fmigrate"
         "CREATE TABLE posts (id INTEGER PRIMARY KEY, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP);",
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(0);
     expect(output).not.toContain("date text");
@@ -160,9 +165,9 @@ migrations_dir = "db\\u002Fmigrate"
         "CREATE TABLE posts (id INTEGER PRIMARY KEY, published_at INTEGER);",
     });
 
-    const first = await run(cwd);
-    const again = await run(cwd);
-    const checked = await run(cwd, { check: true });
+    const first = await runMigrated(cwd);
+    const again = await runMigrated(cwd);
+    const checked = await runMigrated(cwd, { check: true });
 
     expect(first.output).toContain("Note: posts.published_at");
     expect(again.output).toBe("src/db/schema.ts is up to date (1 table)");
@@ -175,7 +180,7 @@ migrations_dir = "db\\u002Fmigrate"
       "migrations/0000_init/migration.sql": "CREATE TABLE posts (id INTEGER PRIMARY KEY);",
     });
 
-    expect((await run(cwd)).output).toBe(`Wrote src/db/schema.ts (0 tables) from migrations/
+    expect((await runMigrated(cwd)).output).toBe(`Wrote src/db/schema.ts (0 tables) from migrations/
 Wrote src/models/application-record.ts
 Note: migrations/ has its migrations in folders, as Drizzle writes them; set migrations_pattern to "migrations/*/migration.sql" in wrangler.jsonc, so they're read`);
   });
@@ -201,7 +206,7 @@ Note: migrations/ has its migrations in folders, as Drizzle writes them; set mig
       "wrangler.jsonc": wranglerJsonc,
       "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
     });
-    await run(cwd);
+    await runMigrated(cwd);
     writeMigration(cwd, "ALTER TABLE users ADD COLUMN name TEXT;");
     writeFileSync(join(cwd, "migrations/0003.sql"), "CREATE TABLE tags (id INTEGER PRIMARY KEY);");
     const output: string[] = [];
@@ -228,7 +233,7 @@ Note: migrations/ has its migrations in folders, as Drizzle writes them; set mig
     await migrateLocalD1(cwd);
     rmSync(join(cwd, "migrations/0002.sql"));
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect([code, output.split("\n").at(-1)]).toEqual([
       0,
@@ -242,11 +247,11 @@ Note: migrations/ has its migrations in folders, as Drizzle writes them; set mig
       "wrangler.jsonc": wranglerJsonc,
       "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
     });
-    await run(cwd);
+    await runMigrated(cwd);
     const first = generatedSchema(cwd);
     writeMigration(cwd, "CREATE INDEX users_id ON users (id);");
 
-    const { output } = await run(cwd);
+    const { output } = await runMigrated(cwd);
 
     expect(first.split("\n").slice(0, 3)).toEqual([
       "// Generated by `arbor schema` from migrations/ — don't edit.",
