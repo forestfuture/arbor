@@ -126,6 +126,19 @@ describe("the column syntax", () => {
     ]);
   });
 
+  test("a text column can't be indexed or sized, so :index, :unique and braces are refused (#679)", () => {
+    expect(parseColumns(["body:text:index", "summary:text!=none:unique", "note:text{10}"])).toEqual(
+      {
+        ok: false,
+        errors: [
+          "body:text:index: a text column can't have an index, as MySQL can't index one; use string",
+          "summary:text!=none:unique: a text column can't have an index, as MySQL can't index one; use string",
+          "note:text{10}: only a decimal takes a precision and scale, as decimal{10,2}",
+        ],
+      },
+    );
+  });
+
   test("a default may hold a colon; only :unique or :index at the end is an index", () => {
     expect(columns("starts:string=09:00", "tag:string=a:b:unique")).toEqual([
       { name: "starts", type: "string", notNull: false, index: "none", default: "09:00" },
