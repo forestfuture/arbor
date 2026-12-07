@@ -148,6 +148,22 @@ describe("the generators, on /mysql", () => {
     expect(rows).toEqual([{ place: "café" }]);
   });
 
+  test("a default's backslashes are kept as written, not read as escapes", async () => {
+    const cwd = project();
+    await generate(cwd, ["model", "Path", "dir:string=C:\\", "note:text=a\\nb"], {
+      timestamps: false,
+    });
+
+    await migrate(cwd);
+
+    await database.pool.query("INSERT INTO paths (id) VALUES ('1')");
+    const [rows] = await database.pool.query("SELECT dir, note FROM paths");
+    expect(rows).toEqual([{ dir: "C:\\", note: "a\\nb" }]);
+    const schema = read(cwd, "src/db/schema.ts");
+    expect(schema).toContain(String.raw`dir: { type: "string", default: () => "C:\\" },`);
+    expect(schema).toContain(String.raw`note: { type: "string", default: () => "a\\nb" },`);
+  });
+
   test("--id integer gives the table a key MySQL makes", async () => {
     const cwd = project();
 

@@ -66,8 +66,12 @@ const mysql: MigrationDialect = {
   // A string no index needs holds any length, as a `text` column's and Better Auth's tokens can
   // be: up to 4 GB, where TEXT holds 64 KB (#679).
   unlimitedString: "LONGTEXT",
-  // LONGTEXT takes a default only as an expression, in parentheses.
-  defaultOf: (literal, column) => (column.unlimited === true ? `(${literal})` : literal),
+  defaultOf: (literal, column) => {
+    // MySQL reads a backslash in a string as an escape, so one written is doubled to stay itself.
+    const sql = literal.replaceAll("\\", "\\\\");
+    // LONGTEXT takes a default only as an expression, in parentheses.
+    return column.unlimited === true ? `(${sql})` : sql;
+  },
   tableOptions: " DEFAULT CHARSET=utf8mb4",
   // MariaDB ignores a REFERENCES in a column's definition.
   foreignKeyName,
