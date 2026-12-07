@@ -165,7 +165,7 @@ describe("the generators, on /mysql", () => {
     );
   });
 
-  test("a default's backslashes are kept as written, not read as escapes", async () => {
+  test("a default's backslashes are kept as written, not read as escapes (#679)", async () => {
     const cwd = project();
     await generate(cwd, ["model", "Path", "dir:string=C:\\", "note:text=a\\nb"], {
       timestamps: false,
