@@ -105,6 +105,31 @@ describe("a migrated MySQL database's tables", () => {
     ]);
   });
 
+  test("a string written as an expression default is read as the column's literal (#679)", async () => {
+    const { tables } = await tablesOf(`
+      CREATE TABLE settings (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        body LONGTEXT DEFAULT ('it''s C:\\\\'),
+        tags JSON DEFAULT ('[]'),
+        count INT DEFAULT ('5'),
+        starts_at DATETIME(6) DEFAULT ('2026-01-02 03:04:05'),
+        today DATE DEFAULT (CURRENT_DATE),
+        place LONGTEXT DEFAULT ('café')
+      ) DEFAULT CHARSET=utf8mb4`);
+
+    const mariadb = integrationServer() === "MARIADB_URL";
+    expect(tables[0]!.attributes).toEqual({
+      id: { type: "integer", null: false },
+      body: { type: "string", default: { literal: "it's C:\\" } },
+      tags: { type: "json", default: { literal: [] } },
+      count: { type: "integer", default: { literal: 5 } },
+      startsAt: { type: "datetime", default: { date: "2026-01-02T03:04:05.000Z" } },
+      today: { type: "date" },
+      // MySQL's catalog garbles text past ASCII in an expression, so it stays with the server.
+      place: mariadb ? { type: "string", default: { literal: "café" } } : { type: "string" },
+    });
+  });
+
   test("an ENUM, or a column checked IN a list of strings, is a generated enum (#64)", async () => {
     const { tables } = await tablesOf(`
       CREATE TABLE posts (
