@@ -1,9 +1,8 @@
 // A throwaway /sqlite project for the command's tests: its package.json lists the library, its tsconfig finds this repo's packages, and arbor.jsonc declares its databases; and running `arbor migrate` on it.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { runMigrate } from "../../packages/arbor/cli/migrate/command.ts";
 import { libraryPaths } from "./library-paths.ts";
+import { writeFiles } from "./scratch.ts";
 
 const source = (path: string) => [new URL(`../../packages/${path}`, import.meta.url).pathname];
 
@@ -37,10 +36,7 @@ export function writeSqliteProject(
     "arbor.jsonc": JSON.stringify({ databases: onSqlite(databases) }, null, 2),
     ...files,
   };
-  for (const [path, text] of Object.entries(all)) {
-    mkdirSync(dirname(join(cwd, path)), { recursive: true });
-    writeFileSync(join(cwd, path), text);
-  }
+  writeFiles(cwd, all);
   return cwd;
 }
 

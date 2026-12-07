@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll } from "vite-plus/test";
 
 // Inside tests/ (gitignored): a project there finds this repo's node_modules, as an app finds its own.
@@ -22,4 +22,12 @@ export function scratchDirs() {
     made.push(dir);
     return dir;
   };
+}
+
+/** Writes each of `files` (its path in `dir`, and its text), making the folders they need. */
+export function writeFiles(dir: string, files: Record<string, string>): void {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
 }
