@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, providedAdapter, type Harness } from "../support/harness.ts";
 import { comparable, jsonValues } from "../support/json-values.ts";
@@ -23,8 +23,8 @@ describe("a JSON attribute, saved and read back through the database", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   test("is the value that was saved, key for key", { timeout: SLOW_TIMEOUT }, async () => {
     await fc.assert(

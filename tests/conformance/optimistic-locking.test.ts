@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { belongsTo, hasMany, Model, StaleRecord } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -71,8 +71,8 @@ describe("optimistic locking", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const events: QueryEvent[] = [];
   const db = () => harness.connect({ onQuery: (event) => events.push(event) });

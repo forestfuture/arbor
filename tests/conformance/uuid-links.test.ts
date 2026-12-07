@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { belongsTo, hasMany, Model, withDatabase } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -91,8 +91,8 @@ describe("uuid links", () => {
 
   beforeAll(async () => {
     harness = await openHarness({ schema: "uuids" });
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("devices", "readings");
     await harness.exec("INSERT INTO devices (id, name) VALUES (?, ?)", [phoneId, "phone"]);

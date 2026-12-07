@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   column,
   IncompatibleRelation,
@@ -41,8 +41,8 @@ describe("group (#345)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const events: QueryEvent[] = [];
   const reviews = () => harness.connect({ onQuery: (event) => events.push(event) }).model(Review);

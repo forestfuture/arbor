@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { belongsTo, hasMany, InvalidModel, Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -43,11 +43,13 @@ describe("a Model is ready however it's first reached", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'jane@example.com')");
     await harness.exec("INSERT INTO posts (id, user_id, title) VALUES (10, 1, 'Hello')");
     await harness.exec("INSERT INTO comments (id, post_id, body) VALUES (100, 10, 'Hm.')");
   });
-  afterAll(() => harness?.dispose());
 
   test("a Model reached only through an association has its own association accessors", async () => {
     const post = await harness.connect().model(Post).find(10);

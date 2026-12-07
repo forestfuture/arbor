@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { RecordNotFound, SoleRecordExceeded } from "../../packages/arbor/src/index.ts";
 import { User } from "../fixtures/models/user.ts";
@@ -11,8 +11,8 @@ describe("pick, ids, sole and the OrThrow finders (#349)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("posts", "users");
     events.length = 0;

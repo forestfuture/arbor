@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 import { SLOW_RUNS, SLOW_TIMEOUT } from "../support/properties.ts";
@@ -31,6 +31,9 @@ describe("where, for a value of any shape", { timeout: SLOW_TIMEOUT }, () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.reset("samples");
     await harness.exec(`INSERT INTO samples (id, label, quantity, ratio, enabled, stamp) VALUES
         (1, '1', 1, 1.5, 1, '2026-01-01T00:00:00.000Z'),
@@ -38,7 +41,6 @@ describe("where, for a value of any shape", { timeout: SLOW_TIMEOUT }, () => {
         (3, '', 42, 2, 1, NULL),
         (4, NULL, NULL, NULL, NULL, NULL)`);
   });
-  afterAll(() => harness?.dispose());
 
   /** What assigning `value` gives, or that it was refused: the cast a condition shares. */
   function assigned(attribute: Attribute, value: unknown): { value: unknown } | "refused" {

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   column,
   defineType,
@@ -80,8 +80,8 @@ describe("calculations (#344)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const events: QueryEvent[] = [];
   const reviews = () => harness.connect({ onQuery: (event) => events.push(event) }).model(Review);

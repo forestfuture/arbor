@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { column, sql } from "../../packages/arbor/src/index.ts";
 import { Post } from "../fixtures/models/post.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -16,6 +16,9 @@ describe("an order that can't change the answer isn't sent (#215)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");
     for (let id = 1; id <= POSTS; id++) {
       const title = `Post ${String(POSTS - id).padStart(2, "0")}`;
@@ -23,7 +26,6 @@ describe("an order that can't change the answer isn't sent (#215)", () => {
     }
     await harness.exec("UPDATE posts SET created_at = '2026-01-01T00:00:00.000Z' WHERE id <= 10");
   });
-  afterAll(() => harness?.dispose());
 
   test("exists() finds the last row, and nothing past it, with or without a limit", async () => {
     expect(await ordered().offset(POSTS).exists()).toBe(false);
@@ -76,12 +78,14 @@ describe("exists() with distinct() and an offset reads the rows toArray() would 
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");
     await harness.exec(
       "INSERT INTO posts (id, user_id, title) VALUES (1, 1, 'A'), (2, 1, 'B'), (3, 1, 'B')",
     );
   });
-  afterAll(() => harness?.dispose());
 
   test("a distinct select past an offset finds the distinct rows left", async () => {
     const pastFirst = titles().distinct().offset(1);
@@ -123,12 +127,14 @@ describe("count(attribute) after distinct() counts within the limit and offset (
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");
     await harness.exec(
       "INSERT INTO posts (id, user_id, title) VALUES (1, 1, 'A'), (2, 1, 'A'), (3, 1, 'B')",
     );
   });
-  afterAll(() => harness?.dispose());
 
   test("past an offset, it counts the distinct values left", async () => {
     expect(await posts().select("title").distinct().offset(1).count("title")).toBe(1);

@@ -3,16 +3,7 @@
    type are defined when the Model's attributes resolve. */
 // Signed ids (#517): a record's primary key, signed with the app's secret, found again only by a
 // token the secret signed, for the same purpose, before it expires.
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-  vi,
-} from "vite-plus/test";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import {
   hasMany,
   InvalidModel,
@@ -111,8 +102,8 @@ describe("a signed id", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
   const create = (email: string, inviteCode: string | null = null) =>

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   abort,
   AssociationNotLoaded,
@@ -129,8 +129,8 @@ describe("afterFind and afterInitialize", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("pins", "cards", "boards", "posts", "profiles", "users");
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");

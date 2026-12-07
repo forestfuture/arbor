@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { belongsTo, hasMany, Model, type QueryEvent } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -54,8 +54,8 @@ describe("a mixed-type link", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("replies", "topics");
     await harness.exec("INSERT INTO topics (id) VALUES (1), (2), (9)");
@@ -151,8 +151,8 @@ describe("a counter cache over a mixed-type link", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("replies", "topics");
     await harness.exec("INSERT INTO topics (id, replies_count) VALUES (1, 0), (2, 0), (9, 0)");

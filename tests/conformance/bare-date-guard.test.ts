@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { column, incoming, Model, sql } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 import { fragment } from "../support/fragments.ts";
@@ -19,8 +19,8 @@ describe("a bare date beside an integer-stored column in a fragment (#149)", () 
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.exec("DELETE FROM guarded_stamps");
   });

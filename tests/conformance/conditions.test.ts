@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model, sql } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -19,13 +19,15 @@ describe("conditions", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec(`INSERT INTO users (id, email, role, suspended) VALUES
            (1, 'a@example.com', 'admin',  0),
            (2, 'b@example.com', 'member', 1),
            (3, 'c@example.com', NULL,     0),
            (4, 'd@example.com', 'admin',  1)`);
   });
-  afterAll(() => harness?.dispose());
 
   test("an array value matches any of its values", async () => {
     const users = harness.connect().model(User);

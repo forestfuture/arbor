@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import {
   belongsTo,
   column,
@@ -40,6 +40,9 @@ describe("rewriting queries (#350)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec(`INSERT INTO users (id, email, role, age) VALUES
            (1, 'a@example.com', 'admin', 30),
            (2, 'b@example.com', 'member', 40),
@@ -47,7 +50,6 @@ describe("rewriting queries (#350)", () => {
            (4, 'd@example.com', NULL, 50)`);
     await harness.exec("INSERT INTO posts (id, user_id, title) VALUES (10, 1, 'A'), (11, 2, 'B')");
   });
-  afterAll(() => harness?.dispose());
 
   const users = () => harness.connect().model(User);
 

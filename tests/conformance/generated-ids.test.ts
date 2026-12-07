@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { hasMany, InvalidModel, Model, RecordNotUnique } from "../../packages/arbor/src/index.ts";
 import { d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
@@ -90,8 +90,8 @@ describe("generated ids", () => {
 
   beforeAll(async () => {
     harness = await openHarness({ schema: "generated-ids" });
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.exec("DELETE FROM notes");
     await harness.exec("DELETE FROM notebooks");
@@ -290,8 +290,8 @@ describe("a generated id and change tracking", () => {
 
   beforeAll(async () => {
     harness = await openHarness({ schema: "generated-ids" });
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   test("a generated id isn't a change, as a default isn't", () => {
     const note = harness.connect().model(Note).build({ body: "Hi" });

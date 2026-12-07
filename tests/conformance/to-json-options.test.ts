@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   AssociationNotLoaded,
   belongsTo,
@@ -123,8 +123,8 @@ describe("toJSON options", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("comments", "remarks", "photos", "posts", "profiles", "members", "users");
     await harness.exec(
