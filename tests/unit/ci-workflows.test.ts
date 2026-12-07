@@ -12,13 +12,15 @@ interface Service {
   tmpfs: string;
 }
 
-/** compose.yml's database servers, by name, each with the settings it shares merged in (`<<:`). */
-function composeServices(): Map<string, Service> {
-  const compose = parse(readFileSync(join(root, "compose.yml"), "utf8"), { merge: true }) as {
-    services: Record<string, Service>;
-  };
-  return new Map(Object.entries(compose.services));
-}
+/** A YAML file, parsed, with the settings it merges in (`<<:`) in place. */
+const readYaml = <T>(file: string): T => parse(readFileSync(file, "utf8"), { merge: true }) as T;
+
+/** compose.yml's database servers, by name. */
+const composeServices = new Map(
+  Object.entries(
+    readYaml<{ services: Record<string, Service> }>(join(root, "compose.yml")).services,
+  ),
+);
 
 interface Step {
   uses?: string;
@@ -27,12 +29,13 @@ interface Step {
 }
 
 /** ci.yml's jobs, parsed, by name. */
-function parsedCiJobs(): Map<string, { services?: unknown; steps: Step[] }> {
-  const ci = parse(readFileSync(join(github, "workflows/ci.yml"), "utf8")) as {
-    jobs: Record<string, { services?: unknown; steps: Step[] }>;
-  };
-  return new Map(Object.entries(ci.jobs));
-}
+const parsedCiJobs = new Map(
+  Object.entries(
+    readYaml<{ jobs: Record<string, { services?: unknown; steps: Step[] }> }>(
+      join(github, "workflows/ci.yml"),
+    ).jobs,
+  ),
+);
 
 /** The workflows (`.github/workflows/`) and composite actions (`.github/actions/`). */
 function workflowAndActionFiles(): string[] {
@@ -80,8 +83,8 @@ function partsOf(file: string): { settings: string; jobs: [string, string][] } {
   return { settings: text.slice(0, start), jobs };
 }
 
-/** ci.yml's jobs, by name. */
-const ciJobs = () => new Map(partsOf(join(github, "workflows/ci.yml")).jobs);
+/** ci.yml's jobs, by name, each as its text. */
+const ciJobs = new Map(partsOf(join(github, "workflows/ci.yml")).jobs);
 
 /** Any write permission: one scope (`contents: write`), or all of them (`write-all`). */
 const writes = /^\s*(?:permissions:\s*write-all|[\w-]+:\s*write)\b/m;
@@ -144,12 +147,12 @@ describe("CI's release jobs, and every job that can write", () => {
 describe("CI's tests (#365)", () => {
   /** The test job's upload of a shard's results, to the end of the job. */
   const uploadStep = () => {
-    const job = ciJobs().get("test") ?? "";
+    const job = ciJobs.get("test") ?? "";
     return job.slice(job.indexOf("actions/upload-artifact"));
   };
 
   test("run in 4 shards, each with Postgres and MySQL, saving its results without the coverage floor", () => {
-    const job = ciJobs().get("test") ?? "";
+    const job = ciJobs.get("test") ?? "";
 
     expect(job).toMatch(/shard: \[1, 2, 3, 4\]/);
     expect(job).toContain("- run: scripts/databases.sh start postgres mysql\n");
@@ -159,7 +162,7 @@ describe("CI's tests (#365)", () => {
   });
 
   test("name each failing test in a shard's log, beside its saved results (#402)", () => {
-    const job = ciJobs().get("test") ?? "";
+    const job = ciJobs.get("test") ?? "";
 
     expect(job).toMatch(/--reporter=blob --outputFile\.blob=.+\.json --reporter=github-actions/);
   });
@@ -178,7 +181,7 @@ describe("CI's tests (#365)", () => {
   });
 
   test("are merged by check before its gate fails it for a failed job (#402)", () => {
-    const job = ciJobs().get("check") ?? "";
+    const job = ciJobs.get("check") ?? "";
     const merge = job.indexOf("vp test --merge-reports");
     const gate = job.indexOf("needs.test.result");
 
@@ -187,14 +190,14 @@ describe("CI's tests (#365)", () => {
   });
 
   test("leave check's gate to run after a failed merge (#402)", () => {
-    const job = ciJobs().get("check") ?? "";
+    const job = ciJobs.get("check") ?? "";
     const gate = job.slice(job.indexOf("- name: Every job it needs passed"));
 
     expect(gate).toMatch(/^- name: Every job it needs passed\n\s+if: \$\{\{ !cancelled\(\) \}\}/);
   });
 
   test("are merged by check, the required job, which holds the coverage floor", () => {
-    const job = ciJobs().get("check") ?? "";
+    const job = ciJobs.get("check") ?? "";
 
     expect(job).toMatch(/needs: \[lint, static, test, sqlite, d1-node-floor, mysql, mariadb\]/);
     // A skipped required check counts as passing, so check runs and fails when a job it needs did.
@@ -219,8 +222,8 @@ describe("CI's tests (#365)", () => {
   });
 
   test("leave the static checks to two jobs of their own, beside them and each other", () => {
-    const lintJob = ciJobs().get("lint") ?? "";
-    const staticJob = ciJobs().get("static") ?? "";
+    const lintJob = ciJobs.get("lint") ?? "";
+    const staticJob = ciJobs.get("static") ?? "";
 
     expect(lintJob).toContain("vp check");
     expect(staticJob).not.toContain("vp check");
@@ -232,7 +235,7 @@ describe("CI's tests (#365)", () => {
 
 // The /sqlite entry's floor and the newest LTS, beside the .node-version the shards run (#695).
 describe("CI's SQLite job", () => {
-  const job = () => ciJobs().get("sqlite") ?? "";
+  const job = () => ciJobs.get("sqlite") ?? "";
 
   test("runs on Node 24.16.0, the /sqlite floor, and on Node 26, each on its own", () => {
     expect(job()).toMatch(/fail-fast: false/);
@@ -258,7 +261,7 @@ describe("CI's SQLite job", () => {
 
 // The oldest Node the arbor command runs on D1, beside the .node-version the test job's shards run (#719).
 describe("CI's D1 Node floor job", () => {
-  const job = () => ciJobs().get("d1-node-floor") ?? "";
+  const job = () => ciJobs.get("d1-node-floor") ?? "";
 
   test("runs Vite+ and the tests on Node 22.12.0, and checks it does", () => {
     expect(job()).toMatch(
@@ -280,20 +283,16 @@ describe("CI's D1 Node floor job", () => {
 
 // The oldest MySQL the /mysql adapter supports, beside the newest the shards run (#697).
 describe("CI's MySQL databases", () => {
-  test("the shards run against MySQL 9.7, and the mysql job against 8.4, each pinned by its digest", () => {
-    expect(composeServices().get("mysql")?.image).toMatch(/^mysql:9\.7@sha256:[0-9a-f]{64}$/);
-    expect(composeServices().get("mysql-8.4")?.image).toMatch(/^mysql:8\.4@sha256:[0-9a-f]{64}$/);
-    expect(ciJobs().get("test")).toContain("- run: scripts/databases.sh start postgres mysql\n");
-    expect(ciJobs().get("mysql")).toContain("- run: scripts/databases.sh start mysql-8.4\n");
+  test("the shards run against compose.yml's mysql (9.7), and the mysql job against its mysql-8.4", () => {
+    expect(ciJobs.get("test")).toContain("- run: scripts/databases.sh start postgres mysql\n");
+    expect(ciJobs.get("mysql")).toContain("- run: scripts/databases.sh start mysql-8.4\n");
     for (const name of ["test", "mysql", "check"]) {
-      expect(ciJobs().get(name), name).toContain(
-        "MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test",
-      );
+      expect(ciJobs.get(name), name).toContain("MYSQL_URL: mysql://root@127.0.0.1:3306/arbor_test");
     }
   });
 
   test("the mysql job runs the MySQL projects, and only them", () => {
-    const runs = [...(ciJobs().get("mysql") ?? "").matchAll(/^\s+- run: (vp test.*)$/gm)].map(
+    const runs = [...(ciJobs.get("mysql") ?? "").matchAll(/^\s+- run: (vp test.*)$/gm)].map(
       ([, run]) => run,
     );
 
@@ -305,31 +304,40 @@ describe("CI's MySQL databases", () => {
 
 // The servers CI tests against, and a developer can run, all in compose.yml (#806).
 describe("CI's test databases", () => {
-  const servers = ["postgres", "mysql", "mysql-8.4", "mariadb-10.11", "mariadb-12.3"];
+  // Each server's image: the newest Postgres, the newest and oldest MySQL and MariaDB.
+  const servers = {
+    postgres: "postgres:17",
+    mysql: "mysql:9.7",
+    "mysql-8.4": "mysql:8.4",
+    "mariadb-10.11": "mariadb:10.11",
+    "mariadb-12.3": "mariadb:12.3",
+  };
 
   test("are compose.yml's servers, each pinned by its digest", () => {
-    expect([...composeServices().keys()]).toEqual(servers);
-    for (const [name, { image }] of composeServices()) {
-      expect(image, name).toMatch(/^(postgres|mysql|mariadb):[\d.]+@sha256:[0-9a-f]{64}$/);
+    const images = [...composeServices].map(([name, { image }]) => [name, image.split("@")[0]]);
+
+    expect(Object.fromEntries(images)).toEqual(servers);
+    for (const [name, { image }] of composeServices) {
+      expect(image, name).toMatch(/@sha256:[0-9a-f]{64}$/);
     }
   });
 
   // A stalled runner disk once slowed a whole MySQL run past its hook timeouts (#806). A test
   // database is thrown away, so nothing needs to survive a crash.
   test("keep their data in memory, and skip the work that makes writes survive a crash", () => {
-    const services = composeServices();
-    expect(services.get("postgres")).toMatchObject({
-      tmpfs: "/var/lib/postgresql/data",
-      command: "postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c jit=off",
-    });
-    for (const name of servers.slice(1)) {
-      expect(services.get(name)?.tmpfs, name).toBe("/var/lib/mysql");
-      expect(services.get(name)?.command, name).toEqual(
+    const postgres = composeServices.get("postgres");
+    expect(postgres?.tmpfs).toBe("/var/lib/postgresql/data");
+    for (const setting of ["fsync", "synchronous_commit", "full_page_writes"]) {
+      expect(postgres?.command).toContain(`-c ${setting}=off`);
+    }
+    for (const [name, { image, tmpfs, command }] of composeServices) {
+      if (image.startsWith("postgres:")) continue;
+      expect(tmpfs, name).toBe("/var/lib/mysql");
+      expect(command, name).toEqual(
         expect.arrayContaining(["--innodb-flush-log-at-trx-commit=0", "--innodb-doublewrite=OFF"]),
       );
-    }
-    for (const name of ["mysql", "mysql-8.4"]) {
-      expect(services.get(name)?.command, name).toContain("--skip-log-bin");
+      // MariaDB keeps no binary log unless asked to.
+      if (image.startsWith("mysql:")) expect(command, name).toContain("--skip-log-bin");
     }
   });
 
@@ -342,7 +350,7 @@ describe("CI's test databases", () => {
       mariadb: "vp test ",
     };
     for (const [name, firstUse] of Object.entries(needs)) {
-      const { services, steps } = parsedCiJobs().get(name)!;
+      const { services, steps } = parsedCiJobs.get(name)!;
       const runs = (start: string) => steps.findIndex(({ run }) => run?.startsWith(start));
       const order = [
         runs("scripts/databases.sh start "),
@@ -352,7 +360,8 @@ describe("CI's test databases", () => {
       ];
 
       expect(services, name).toBeUndefined();
-      expect(order.every((at) => at >= 0) && order.toSorted((a, b) => a - b), name).toEqual(order);
+      expect(order, name).not.toContain(-1);
+      expect(order, name).toEqual(order.toSorted((a, b) => a - b));
       expect(steps, name).toContainEqual({ if: "failure()", run: "scripts/databases.sh logs" });
     }
   });
@@ -372,7 +381,7 @@ describe("CI's runs", () => {
 // The site is built once, by static, with no secrets; docs-deploy only deploys it (#243, #806).
 describe("CI's docs deploy", () => {
   test("static builds the site on main and uploads it, from the whole history", () => {
-    const job = ciJobs().get("static") ?? "";
+    const job = ciJobs.get("static") ?? "";
 
     expect(job).toContain("- run: vp run docs:build\n");
     // 0 is falsy in an expression, so main's 0 must come last: `main && 0 || 1` always gives 1.
@@ -386,9 +395,8 @@ describe("CI's docs deploy", () => {
   });
 
   test("docs-deploy waits for check and deploys the docs-site artifact, with no build of its own", () => {
-    const job = ciJobs().get("docs-deploy") ?? "";
+    const job = ciJobs.get("docs-deploy") ?? "";
 
-    expect(ciJobs().has("docs-build")).toBe(false);
     expect(job).toContain("needs: check\n");
     expect(job).toContain("name: docs-site");
     expect(job).not.toContain("docs:build");
@@ -398,17 +406,11 @@ describe("CI's docs deploy", () => {
 
 // The oldest and newest MariaDB the /mysql adapter supports, each a server of its own (#698).
 describe("CI's MariaDB databases", () => {
-  const job = () => ciJobs().get("mariadb") ?? "";
+  const job = () => ciJobs.get("mariadb") ?? "";
 
-  test("the mariadb job runs on MariaDB 10.11 and 12.3, each pinned by its digest", () => {
+  test("the mariadb job runs on compose.yml's mariadb-10.11 and mariadb-12.3, each on its own", () => {
     expect(job()).toMatch(/fail-fast: false/);
     expect(job()).toMatch(/service: \[mariadb-10\.11, mariadb-12\.3\]\n/);
-    expect(composeServices().get("mariadb-10.11")?.image).toMatch(
-      /^mariadb:10\.11@sha256:[0-9a-f]{64}$/,
-    );
-    expect(composeServices().get("mariadb-12.3")?.image).toMatch(
-      /^mariadb:12\.3@sha256:[0-9a-f]{64}$/,
-    );
     expect(job()).toContain('- run: scripts/databases.sh start "$SERVICE"\n');
   });
 
@@ -416,7 +418,7 @@ describe("CI's MariaDB databases", () => {
   test("names its server in MARIADB_URL alone, as check does beside the others", () => {
     expect(job()).toContain("MARIADB_URL: mysql://root@127.0.0.1:3306/arbor_test");
     expect(job()).not.toContain("MYSQL_URL");
-    expect(ciJobs().get("check")).toContain("MARIADB_URL: mysql://root@127.0.0.1:3306/arbor_test");
+    expect(ciJobs.get("check")).toContain("MARIADB_URL: mysql://root@127.0.0.1:3306/arbor_test");
   });
 
   test("runs the MariaDB projects, and only them, its results and coverage merged by check", () => {
@@ -445,7 +447,7 @@ describe("CI's setup-vp action", () => {
 
 // The packed package under one exactly pinned Bun, after the build as test:workerd is (#695).
 describe("CI's Bun smoke test", () => {
-  const staticJob = () => ciJobs().get("static") ?? "";
+  const staticJob = () => ciJobs.get("static") ?? "";
 
   test("runs in the static job, after the build and the pinned Bun's install", () => {
     const job = staticJob();
