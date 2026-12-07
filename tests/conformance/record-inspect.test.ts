@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { hasMany, Model } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -81,8 +81,8 @@ describe("inspect", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("samples", "posts", "users");
   });

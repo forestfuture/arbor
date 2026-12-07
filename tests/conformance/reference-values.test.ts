@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { column, defineType, gte, incoming, Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -44,8 +44,8 @@ describe("column(), its typed values and incoming() given as a value (#539)", ()
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("json_docs");
     await harness.exec(`INSERT INTO json_docs (id, folder_id, settings) VALUES (1, 7, '{"a":1}')`);

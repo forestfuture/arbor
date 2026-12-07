@@ -3,16 +3,7 @@
    type are defined when the Model's attributes resolve. */
 // Tokens for a purpose (#517): `generatesTokenFor` declares one, signed with the app's secret,
 // that finds its record until it expires or a value it depends on changes.
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-  vi,
-} from "vite-plus/test";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import {
   InvalidModel,
   InvalidToken,
@@ -91,8 +82,8 @@ describe("a token for a purpose", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
   const create = (email: string, inviteCode: string | null = null) =>

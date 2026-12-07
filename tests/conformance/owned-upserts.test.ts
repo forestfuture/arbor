@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   batch,
   belongsTo,
@@ -49,8 +49,8 @@ describe("upserting through an owner's hasMany (#451)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("badges", "posts", "users");
     await harness.exec(
@@ -270,8 +270,8 @@ describe("upserting through a polymorphic hasMany (#451)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("remarks", "photos", "posts", "users");
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   belongsTo,
   defineType,
@@ -141,8 +141,8 @@ describe("a key linked to a Unix time", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const events: QueryEvent[] = [];
   const db = () => harness.connect({ onQuery: (event) => events.push(event) });

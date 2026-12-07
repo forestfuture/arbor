@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { MissingAttribute } from "../../packages/arbor/src/index.ts";
 import { User } from "../fixtures/models/user.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -8,9 +8,11 @@ describe("partial records", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec("INSERT INTO users (id, email, role) VALUES (1, 'a@example.com', 'admin')");
   });
-  afterAll(() => harness?.dispose());
 
   test("select loads only the chosen attributes, plus the primary key", async () => {
     const [user] = await harness.connect().model(User).select("email").toArray();

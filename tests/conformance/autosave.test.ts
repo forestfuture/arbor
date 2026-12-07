@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   hasMany,
   Model,
@@ -79,8 +79,8 @@ describe("autosave: records built through a hasMany are saved with their owner",
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     log.length = 0;
     await harness.reset("comments", "posts", "users", "accounts", "api_keys");

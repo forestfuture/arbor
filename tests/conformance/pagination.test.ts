@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   belongsTo,
   hasMany,
@@ -45,8 +45,8 @@ describe("paginate", () => {
   beforeAll(async () => {
     // Read backwards for a descending order, its index gives tied rows in reverse key order.
     harness = await openHarness({ schema: "paginated" });
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("posts", "users");
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");

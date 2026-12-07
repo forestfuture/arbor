@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vite-plus/test";
 import { Model, sql } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -26,13 +26,15 @@ describe("scopes", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec(`INSERT INTO users (id, email, role, is_active, created_at) VALUES
            (1, 'a@example.com', 'admin',  TRUE, '2026-01-01T00:00:00.000Z'),
            (2, 'b@example.com', 'member', TRUE, '2026-03-01T00:00:00.000Z'),
            (3, 'c@example.com', 'admin',  FALSE, '2026-04-01T00:00:00.000Z'),
            (4, 'd@example.com', 'admin',  TRUE, '2026-05-01T00:00:00.000Z')`);
   });
-  afterAll(() => harness?.dispose());
   afterEach(() => {
     vi.useRealTimers();
   });

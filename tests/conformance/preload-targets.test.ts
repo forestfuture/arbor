@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { belongsTo, hasMany, InvalidModel, Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -31,11 +31,13 @@ describe("Models reached only through includes", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.exec("INSERT INTO users (id, email) VALUES (1, 'a@example.com')");
     await harness.exec("INSERT INTO posts (id, user_id, title) VALUES (10, 1, 'First')");
     await harness.exec("INSERT INTO comments (id, post_id, body) VALUES (1, 10, 'Nice')");
   });
-  afterAll(() => harness?.dispose());
 
   test("get their association methods, lazy and preloaded", async () => {
     const [owner] = await harness.connect().model(Owner).includes({ entries: "remarks" }).toArray();

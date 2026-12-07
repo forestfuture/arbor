@@ -1,6 +1,6 @@
 // Normalizations (#354) against a real database: conditions are normalized as assigned values are,
 // and an association's link to its owner isn't.
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   belongsTo,
   between,
@@ -89,8 +89,8 @@ describe("a normalized attribute's conditions", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
   const emails = (members: readonly { email: string }[]) =>
@@ -250,8 +250,8 @@ describe("a normalized attribute's written values", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const members = () => harness.connect().model(Member);
   const storedEmails = async () =>
@@ -323,8 +323,8 @@ describe("a record loaded with a value stored before its normalization", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
 
@@ -433,8 +433,8 @@ describe("a lookup by a key copied from a record", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
 
@@ -524,8 +524,8 @@ describe("a polymorphic link's type", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const db = () => harness.connect();
   const storedTypes = async () =>

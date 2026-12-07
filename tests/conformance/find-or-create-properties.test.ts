@@ -1,5 +1,5 @@
 import fc from "fast-check";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model, UnknownAttribute } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -82,6 +82,9 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     await harness.reset("samples");
     await harness.exec(
       `INSERT INTO samples (id, label, quantity, settings) VALUES ${seeded.map(() => "(?, ?, ?, ?)").join(", ")}`,
@@ -93,7 +96,6 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
       ]),
     );
   });
-  afterAll(() => harness?.dispose());
 
   const methods = [
     "findOrCreateBy",

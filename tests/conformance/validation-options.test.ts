@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   ArborError,
   belongsTo,
@@ -57,8 +57,8 @@ let harness: Harness;
 
 beforeAll(async () => {
   harness = await openHarness();
+  return () => harness.dispose();
 });
-afterAll(() => harness?.dispose());
 beforeEach(() => harness.reset("posts", "profiles", "users"));
 
 describe("unless", () => {

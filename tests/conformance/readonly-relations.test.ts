@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   belongsTo,
   hasMany,
@@ -45,8 +45,8 @@ describe("readonly() Relations (#358)", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
   beforeEach(async () => {
     await harness.reset("volumes", "shelves");
     await harness.exec("INSERT INTO shelves (id, name) VALUES (1, 'Fiction'), (2, 'Poetry')");

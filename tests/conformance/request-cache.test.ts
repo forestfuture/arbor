@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import type { AnyDatabase } from "../../packages/arbor/src/database.ts";
 import type { Driver } from "../../packages/arbor/src/driver.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
@@ -22,8 +22,8 @@ describe("the request cache", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
   });
-  afterAll(() => harness?.dispose());
 
   const events: QueryEvent[] = [];
   const db = () => harness.connect({ onQuery: (event) => events.push(event) });

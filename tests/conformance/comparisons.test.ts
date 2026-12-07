@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { between, gt, gte, lt, lte, Model } from "../../packages/arbor/src/index.ts";
 import { User } from "../fixtures/models/user.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -19,6 +19,9 @@ describe("comparison conditions", () => {
 
   beforeAll(async () => {
     harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeAll(async () => {
     const users = harness.connect().model(User);
     for (const [id, age, created] of [
       [1, 12, 1],
@@ -29,7 +32,6 @@ describe("comparison conditions", () => {
       await users.insert({ id, email: `u${id}@example.com`, age, createdAt: day(created) });
     }
   });
-  afterAll(() => harness?.dispose());
 
   test("gt, gte, lt and lte compare an attribute with a value", async () => {
     const users = harness.connect().model(User);
