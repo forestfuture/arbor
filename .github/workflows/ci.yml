@@ -113,7 +113,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The databases first, in the background: they pull and start while setup-vp installs (#806).
       - run: scripts/databases.sh start postgres mysql
       - uses: ./.github/actions/setup-vp
       - run: scripts/databases.sh wait
@@ -130,7 +129,6 @@ jobs:
           path: blob/
           retention-days: 1
           overwrite: true
-      # A server's own log, for a failure its client's error doesn't explain.
       - if: failure()
         run: scripts/databases.sh logs
 
@@ -201,12 +199,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The databases first, in the background: they pull and start while setup-vp installs (#806).
       - run: scripts/databases.sh start mysql-8.4
       - uses: ./.github/actions/setup-vp
       - run: scripts/databases.sh wait
       - run: vp test --project conformance:mysql --project integration:mysql --project better-auth:mysql
-      # A server's own log, for a failure its client's error doesn't explain.
       - if: failure()
         run: scripts/databases.sh logs
 
@@ -227,7 +223,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # The databases first, in the background: they pull and start while setup-vp installs (#806).
       - run: scripts/databases.sh start "$SERVICE"
       - uses: ./.github/actions/setup-vp
       - run: scripts/databases.sh wait
@@ -239,7 +234,6 @@ jobs:
           path: blob/
           retention-days: 1
           overwrite: true
-      # A server's own log, for a failure its client's error doesn't explain.
       - if: failure()
         run: scripts/databases.sh logs
 

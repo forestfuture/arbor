@@ -14,7 +14,8 @@ case "${1:-}" in
     shift
     # With none named, compose would start them all, and four of them listen on 3306.
     if [ "$#" -eq 0 ]; then
-      echo "Name the services to start: postgres, mysql, mysql-8.4, mariadb-10.11 or mariadb-12.3" >&2
+      echo "Name the services to start, from compose.yml's:" >&2
+      "${compose[@]}" config --services >&2
       exit 2
     fi
     mkdir -p "$state"

@@ -12,9 +12,8 @@ type AdapterSuite = typeof normalTestSuite;
 export async function runAdapterSuite(suite: AdapterSuite): Promise<void> {
   const database = await openBetterAuthDatabase();
   afterAll(() => database.harness.dispose());
-  const { db } = database;
   const { execute } = await testAdapter({
-    adapter: () => arborAdapter({ models: {}, database: db }),
+    adapter: () => arborAdapter({ models: {}, database: database.db }),
     runMigrations: (options) => database.runMigrations(options),
     tests: [suite({ disableTests: disableTestsFor(database.adapter) })],
   });
