@@ -64,6 +64,21 @@ describe("the generators, on Postgres", () => {
     );
   });
 
+  test("a text column is TEXT, read as a string with its default (#679)", async () => {
+    const cwd = await project();
+
+    await generate(cwd, ["model", "Post", "body:text!", "summary:text=none"]);
+
+    expect(read(cwd, "migrations/20261108090503_create_posts.sql")).toContain(
+      "  body TEXT NOT NULL,\n  summary TEXT DEFAULT 'none',\n",
+    );
+    await migratePgProject(cwd);
+    expect(await runSchema({ cwd }, () => {})).toBe(0);
+    const schema = read(cwd, "src/db/schema.ts");
+    expect(schema).toContain('body: { type: "string", null: false },');
+    expect(schema).toContain('summary: { type: "string", default: () => "none" },');
+  });
+
   test("a reference takes its table's key type, as the migrated database declares it", async () => {
     const cwd = await project();
     await generate(cwd, ["model", "Order", "total:integer"], { integerId: true });
