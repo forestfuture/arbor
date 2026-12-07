@@ -210,7 +210,7 @@ CREATE INDEX index_line_items_on_order_id ON line_items (order_id);
     );
   });
 
-  test("a text column is TEXT, as a string is (#679)", () => {
+  test("a text column is TEXT on D1 and SQLite (#679)", () => {
     expect(sqlFor("CreatePosts", ["body:text!", "summary:text=none"], { timestamps: false })).toBe(
       `CREATE TABLE posts (
   id TEXT PRIMARY KEY NOT NULL,
