@@ -355,7 +355,7 @@ On MySQL and MariaDB, an override in the Model still comes first. Otherwise each
 | `BINARY`, `VARBINARY`, the `BLOB` types                     | `binary`                                    |
 | anything else (`BIT`, `SET`, spatial types)                 | `string`, with a note                       |
 
-Names, `NOT NULL`, and `CHECK (column IN (…))` work as on D1. A `CHAR` or `VARCHAR` key gets `generateId: true` unless it has a literal default, and an `AUTO_INCREMENT` key is left to MySQL. Literal defaults are copied, and expressions such as `CURRENT_TIMESTAMP(6)` are left to MySQL. Views and `schema_migrations` are left out.
+Names, `NOT NULL`, and `CHECK (column IN (…))` work as on D1. A `CHAR` or `VARCHAR` key gets `generateId: true` unless it has a literal default, and an `AUTO_INCREMENT` key is left to MySQL. Literal defaults are copied, and expressions such as `CURRENT_TIMESTAMP(6)` are left to MySQL. MySQL keeps a `TEXT` column’s default as an expression, and its text is copied when it’s plain ASCII. Any other is left to MySQL, which garbles it in its catalog, so a new record shows `null` for it until it’s saved and reloaded. MariaDB keeps it as a literal, which is copied. Views and `schema_migrations` are left out.
 
 ## `arbor g model` and `g migration`
 
@@ -382,6 +382,7 @@ npx arbor g migration <Name> [columns] [options]
 | Type                   | D1 and SQLite                     | Postgres           | MySQL             |
 | ---------------------- | --------------------------------- | ------------------ | ----------------- |
 | `string` (the default) | `TEXT`                            | `TEXT`             | `VARCHAR(255)`    |
+| `text`                 | `TEXT`                            | `TEXT`             | `LONGTEXT`        |
 | `integer`              | `INTEGER`                         | `BIGINT`           | `BIGINT`          |
 | `real`                 | `REAL`                            | `DOUBLE PRECISION` | `DOUBLE`          |
 | `decimal`              | `DECIMAL`                         | `NUMERIC`          | `DECIMAL(65, 30)` |
@@ -404,14 +405,16 @@ The key `g model` writes:
 Timestamps are `created_at` and `updated_at`, `NOT NULL`, as `DATETIME` on D1 and SQLite, `TIMESTAMPTZ` on Postgres, and `DATETIME(6)` on MySQL. A MySQL table ends with `DEFAULT CHARSET=utf8mb4`.
 
 - **`!`** makes the column `NOT NULL`. A `references` column is `NOT NULL` in a new table, and can be `NULL` when added to an existing one.
-- **`=value`** is a literal default, for `string`, `integer`, `real`, `decimal`, `boolean`, `date`, and `time` columns (`=draft`, `=0`, `=1.5`, `=true`, `=2026-01-02`, `=09:00`).
+- **`=value`** is a literal default, for `string`, `text`, `integer`, `real`, `decimal`, `boolean`, `date`, and `time` columns (`=draft`, `=0`, `=1.5`, `=true`, `=2026-01-02`, `=09:00`).
 - **`{precision,scale}`** after `decimal` gives a decimal’s size: `'price:decimal{10,2}'` writes `DECIMAL(10, 2)` on D1, SQLite, and MySQL and `NUMERIC(10, 2)` on Postgres, and `decimal{6}` a precision alone. Quote it, so the shell doesn’t expand the braces.
-- **`:unique`** adds a unique index, and **`:index`** an index, named like `index_products_on_sku`.
+- **`:unique`** adds a unique index, and **`:index`** an index, named like `index_products_on_sku`. A `text` column can’t have one, since MySQL can’t index it, so use `string` for a column you index.
 - **Names** can be written `priceCents` or `price_cents`; columns are always snake_case. Names the database reserves (`order`, `group`, and on Postgres `user`) are quoted. On MySQL, every name is quoted, in backticks.
 
 <Callout type="info" title="Beyond Rails" icon="/ruby.svg">
 
 `=value` is Arbor’s own addition: Rails’ generators can’t give a column a default.
+
+A `text` column is `LONGTEXT` on MySQL, which holds up to 4 GB, where Rails writes a `TEXT` that holds 64 KB.
 
 </Callout>
 

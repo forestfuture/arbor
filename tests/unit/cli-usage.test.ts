@@ -11,9 +11,9 @@ const help = `Usage:
   arbor console (or c)                Open a console on your database, with your Models
   arbor migrate                       Apply pending migrations locally, then write src/db/schema.ts
 
-Columns are name:type, where the type is string (the default), integer, real, boolean,
-datetime, json or references; then ! for NOT NULL, =value for a default, and :unique or
-:index for an index. For example: email:string!:unique active:boolean!=false user:references
+Columns are name:type, where the type is string (the default), text, integer, real,
+boolean, datetime, json or references; then ! for NOT NULL, =value for a default, and :unique
+or :index for an index. For example: email:string!:unique active:boolean!=false user:references
 
 Options for init:
   --adapter <name>    The adapter, when the project could use several, or nothing says which;
