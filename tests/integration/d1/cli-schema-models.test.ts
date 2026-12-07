@@ -3,26 +3,24 @@ import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import {
   generatedSchema,
-  run,
+  runMigrated,
   schemaProjects,
   writeMigration,
-  base,
-  withModelsIn,
+  importBase,
 } from "../../support/schema-project.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
-const project = schemaProjects();
-const withModels = withModelsIn(project);
+const { withModels } = schemaProjects();
 const scratch = scratchDirs();
 
 describe("arbor schema, with Models", () => {
   test("with Models but no migrations folder, says so and keeps the schema", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {}\n`,
+      "user.ts": `${importBase}export class User extends ApplicationRecord {}\n`,
     });
     rmSync(join(cwd, "migrations"), { recursive: true });
 
-    expect(await run(cwd)).toEqual({
+    expect(await runMigrated(cwd)).toEqual({
       code: 1,
       output: "No migrations folder at migrations/\nKept src/db/schema.ts as it was",
     });
@@ -30,15 +28,15 @@ describe("arbor schema, with Models", () => {
 
   test("lists the Models it finds, and adds each one's attributes to its class", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {}\n`,
-      "post.ts": `${base}export class Post extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {}\n`,
+      "post.ts": `${importBase}export class Post extends ApplicationRecord {
   static { this.validates("title", { presence: true }); }
 }
 export class FeaturedPost extends Post {}
 `,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     const schema = generatedSchema(cwd);
     expect([code, output]).toEqual([0, "Wrote src/db/schema.ts (2 tables) from migrations/"]);
@@ -53,13 +51,13 @@ export class FeaturedPost extends Post {}
   // way is a link (/tmp on macOS), so the stand-in schema is evaluated under its real path.
   test("lists its Models when schema.ts isn't there yet, run through a link to the project", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {}\n`,
+      "user.ts": `${importBase}export class User extends ApplicationRecord {}\n`,
     });
     rmSync(join(cwd, "src/db/schema.ts"));
     const linked = join(scratch("link-"), "app");
     symlinkSync(cwd, linked);
 
-    const { code } = await run(linked);
+    const { code } = await runMigrated(linked);
 
     expect(code).toBe(0);
     expect(generatedSchema(cwd)).toContain('  models: { User: "users" },');
@@ -67,13 +65,13 @@ export class FeaturedPost extends Post {}
 
   test("lists a Model by its modelName, and adds its attributes to its class", async () => {
     const cwd = await withModels({
-      "writer.ts": `${base}export class Writer extends ApplicationRecord {
+      "writer.ts": `${importBase}export class Writer extends ApplicationRecord {
   static override modelName = "User";
 }
 `,
     });
 
-    await run(cwd);
+    await runMigrated(cwd);
 
     const schema = generatedSchema(cwd);
     expect(schema).toContain('  models: { User: "users" },');
@@ -84,13 +82,13 @@ export class FeaturedPost extends Post {}
 
   test("a modelName that isn't a string fails, and the last good file is kept", async () => {
     const cwd = await withModels({
-      "writer.ts": `${base}export class Writer extends ApplicationRecord {
+      "writer.ts": `${importBase}export class Writer extends ApplicationRecord {
   static override modelName = 1 as unknown as string;
 }
 `,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(1);
     expect(output).toBe(
@@ -101,14 +99,14 @@ export class FeaturedPost extends Post {}
 
   test("two Models with one modelName fail, and the last good file is kept", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {}\n`,
-      "writer.ts": `${base}export class Writer extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {}\n`,
+      "writer.ts": `${importBase}export class Writer extends ApplicationRecord {
   static override modelName = "User";
 }
 `,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(1);
     expect(output).toBe(
@@ -120,16 +118,16 @@ export class FeaturedPost extends Post {}
 
   test("--check reports the schema out of date once a Model's enum changes (#340)", async () => {
     const enumOf = (names: string) =>
-      `${base}export class User extends ApplicationRecord {
+      `${importBase}export class User extends ApplicationRecord {
   static override attributes = { email: { enum: [${names}] } } as const;
 }
 `;
     const cwd = await withModels({ "user.ts": enumOf('"sent"') });
-    await run(cwd);
-    const current = await run(cwd, { check: true });
+    await runMigrated(cwd);
+    const current = await runMigrated(cwd, { check: true });
     writeFileSync(join(cwd, "src/models/user.ts"), enumOf('"sent", "bounced"'));
 
-    const stale = await run(cwd, { check: true });
+    const stale = await runMigrated(cwd, { check: true });
 
     expect(current.code).toBe(0);
     expect(stale).toEqual({
@@ -141,7 +139,7 @@ export class FeaturedPost extends Post {}
   test("a Model whose override is a custom type is found, and the schema is written (#20)", async () => {
     const cwd = await withModels({
       "user.ts": `import { defineType } from "@forestfuture/arbor";
-${base}const address = defineType({
+${importBase}const address = defineType({
   storedAs: "string",
   cast: (input: unknown) => ({ address: String(input) }),
   serialize: (value) => value.address,
@@ -153,7 +151,7 @@ export class User extends ApplicationRecord {
 `,
     });
 
-    const { code } = await run(cwd);
+    const { code } = await runMigrated(cwd);
 
     expect(code).toBe(0);
     expect(generatedSchema(cwd)).toContain('models: { User: "users" }');
@@ -161,16 +159,16 @@ export class User extends ApplicationRecord {
 
   test("an enum whose method names clash fails, and the last good file is kept (#340)", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {
   static override attributes = { email: { enum: ["first", "second"] } } as const;
 }
 `,
-      "step.ts": `${base}export class Step extends ApplicationRecord {
+      "step.ts": `${importBase}export class Step extends ApplicationRecord {
   static override table = "users";
   static override attributes = { email: { enum: ["then"] } } as const;
 }
 `,
-      "writer.ts": `${base}export class Writer extends ApplicationRecord {
+      "writer.ts": `${importBase}export class Writer extends ApplicationRecord {
   static override table = "users";
   static override attributes = { email: { enum: ["sent"] } } as const;
   static override sent = this.scope((q) => q.where({ email: "sent" }));
@@ -178,7 +176,7 @@ export class User extends ApplicationRecord {
 `,
     });
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(1);
     expect(output).toBe(
@@ -200,13 +198,13 @@ export class User extends ApplicationRecord {
     );
     writeFileSync(
       join(cwd, "src/models/task.ts"),
-      `${base}export class Task extends ApplicationRecord {
+      `${importBase}export class Task extends ApplicationRecord {
   static override attributes = { state: { enum: true } } as const;
 }
 `,
     );
 
-    expect((await run(cwd)).code).toBe(0);
+    expect((await runMigrated(cwd)).code).toBe(0);
 
     const schema = generatedSchema(cwd);
     expect(schema).toContain(
@@ -223,13 +221,13 @@ export class User extends ApplicationRecord {
           "CREATE TABLE tasks (id INTEGER PRIMARY KEY, state TEXT CHECK (state IN ('open')));",
       },
     );
-    const current = await run(cwd, { check: true });
+    const current = await runMigrated(cwd, { check: true });
     writeMigration(
       cwd,
       "DROP TABLE tasks; CREATE TABLE tasks (id INTEGER PRIMARY KEY, state TEXT CHECK (state IN ('open', 'done')));",
     );
 
-    const stale = await run(cwd, { check: true });
+    const stale = await runMigrated(cwd, { check: true });
 
     expect(current.code).toBe(0);
     expect(stale).toEqual({
@@ -241,11 +239,11 @@ export class User extends ApplicationRecord {
   test("a generated enum whose turned-on methods clash fails, saying how to fix it (#64)", async () => {
     const cwd = await withModels(
       {
-        "task.ts": `${base}export class Task extends ApplicationRecord {
+        "task.ts": `${importBase}export class Task extends ApplicationRecord {
   static override attributes = { state: { enum: true } } as const;
 }
 `,
-        "plain.ts": `${base}export class Plain extends ApplicationRecord {
+        "plain.ts": `${importBase}export class Plain extends ApplicationRecord {
   static override table = "tasks";
 }
 `,
@@ -256,7 +254,7 @@ export class User extends ApplicationRecord {
       },
     );
 
-    const { code, output } = await run(cwd);
+    const { code, output } = await runMigrated(cwd);
 
     expect(code).toBe(1);
     expect(output).toBe(
@@ -268,13 +266,13 @@ export class User extends ApplicationRecord {
 
   test("enum: true on a column the database doesn't restrict fails (#64)", async () => {
     const cwd = await withModels({
-      "user.ts": `${base}export class User extends ApplicationRecord {
+      "user.ts": `${importBase}export class User extends ApplicationRecord {
   static override attributes = { email: { enum: true } } as const;
 }
 `,
     });
 
-    expect(await run(cwd)).toEqual({
+    expect(await runMigrated(cwd)).toEqual({
       code: 1,
       output:
         'src/models/user.ts: User.email has no enum from the database to turn on; list its names instead (enum: ["…", …])\n' +
@@ -284,7 +282,7 @@ export class User extends ApplicationRecord {
 
   test("doesn't list classes Models are built on, or Models declaring their own attributes", async () => {
     const cwd = await withModels({
-      "shared.ts": `${base}export abstract class Shared extends ApplicationRecord {
+      "shared.ts": `${importBase}export abstract class Shared extends ApplicationRecord {
   static override abstract = true;
 }
 export class User extends Shared {}
@@ -292,7 +290,7 @@ export class Visit extends ApplicationRecord.define({ id: "integer" }) {}
 `,
     });
 
-    await run(cwd);
+    await runMigrated(cwd);
 
     expect(generatedSchema(cwd)).toContain('  models: { User: "users" },');
   });

@@ -1,9 +1,9 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
-import { cli } from "../../../packages/arbor/cli/adapters/d1/plugin.ts";
-import { migrateProjects, migrated } from "../../support/migrate-project.ts";
+import { migrateProjects, migrated, shopDb, tablesIn } from "../../support/migrate-project.ts";
+import { generatedSchema } from "../../support/schema-project.ts";
 
 const project = migrateProjects();
 
@@ -15,29 +15,7 @@ describe("migrate", () => {
     const { code, printed } = await migrated(cwd);
 
     expect([code, printed]).toEqual([0, expect.stringContaining("0001_create_users.sql")]);
-    const opened = await cli.open(
-      cwd,
-      {
-        binding: "DB",
-        entry: { binding: "DB", database_name: "shop", database_id: "local-shop" },
-        configFile: join(cwd, "wrangler.jsonc"),
-        migrationsDir: join(cwd, "migrations"),
-        migrationsTable: "d1_migrations",
-      },
-      { remote: false },
-    );
-    if (typeof opened === "string") throw new Error(opened);
-    try {
-      const binding = opened.binding as {
-        prepare(sql: string): { all(): Promise<{ results: unknown[] }> };
-      };
-      const { results } = await binding
-        .prepare("SELECT name FROM sqlite_master WHERE name = 'users'")
-        .all();
-      expect(results).toEqual([{ name: "users" }]);
-    } finally {
-      await opened.dispose();
-    }
+    expect(await tablesIn(cwd, shopDb, "migrations")).toEqual(["users"]);
   }, 120_000);
 
   test("then writes the schema, as arbor schema does", async () => {
@@ -52,9 +30,7 @@ describe("migrate", () => {
         "Wrote src/models/application-record.ts",
       ],
     ]);
-    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toContain(
-      "// Latest migration: 0001_create_users.sql\n",
-    );
+    expect(generatedSchema(cwd)).toContain("// Latest migration: 0001_create_users.sql\n");
   }, 120_000);
 
   test("has nothing to do the second time, and leaves the schema as it is", async () => {
@@ -66,7 +42,7 @@ describe("migrate", () => {
 
     expect([code, lines]).toEqual([0, []]);
     expect(printed).not.toContain("0001_create_users.sql │");
-    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).toBe("// Edited\n");
+    expect(generatedSchema(cwd)).toBe("// Edited\n");
   }, 120_000);
 
   test("says why it can't write the schema of a database it migrated, and exits 1", async () => {
@@ -90,7 +66,7 @@ describe("migrate", () => {
       join(cwd, "migrations/0002_add_name_to_users.sql"),
       "ALTER TABLE users ADD COLUMN name TEXT;\n",
     );
-    const committed = readFileSync(join(cwd, "src/db/schema.ts"), "utf8");
+    const committed = generatedSchema(cwd);
 
     const stale = await migrated(cwd, { check: true });
     const written: string[] = [];
@@ -103,7 +79,7 @@ describe("migrate", () => {
     ]);
     expect(stale.printed).toContain("0002_add_name_to_users.sql");
     expect(written).toEqual(["Wrote src/db/schema.ts (1 table) from migrations/"]);
-    expect(readFileSync(join(cwd, "src/db/schema.ts"), "utf8")).not.toBe(committed);
+    expect(generatedSchema(cwd)).not.toBe(committed);
     expect([current.code, current.lines]).toEqual([0, ["src/db/schema.ts is up to date"]]);
   }, 120_000);
 

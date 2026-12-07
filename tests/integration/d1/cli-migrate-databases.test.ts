@@ -1,13 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { cli } from "../../../packages/arbor/cli/adapters/d1/plugin.ts";
-import { migrateProjects, migrated } from "../../support/migrate-project.ts";
+import { migrateProjects, migrated, shopDb, tablesIn } from "../../support/migrate-project.ts";
 
 const project = migrateProjects();
 
-/** The two D1 databases of `twoDatabases`, as its Wrangler config declares them. */
-const shopDb = { binding: "DB", database_name: "shop", database_id: "local-shop" };
+/** The second D1 database of `twoDatabases`, beside shopDb, as its Wrangler config declares it. */
 const logsDb = { binding: "LOGS", database_name: "logs", database_id: "local-logs" };
 
 /**
@@ -26,32 +24,6 @@ function twoDatabases(logsEntry: Record<string, unknown> = {}): string {
     "CREATE TABLE entries (id INTEGER PRIMARY KEY, message TEXT);\n",
   );
   return cwd;
-}
-
-/** The tables `twoDatabases` migrations make that the local database `entry` has. */
-async function tablesIn(cwd: string, entry: { binding: string }, folder: string) {
-  const configFile = join(cwd, "wrangler.jsonc");
-  const migrationsDir = join(cwd, folder);
-  const chosen = {
-    binding: entry.binding,
-    entry,
-    configFile,
-    migrationsDir,
-    migrationsTable: "d1_migrations",
-  };
-  const opened = await cli.open(cwd, chosen, { remote: false });
-  if (typeof opened === "string") throw new Error(opened);
-  try {
-    const db = opened.binding as {
-      prepare(sql: string): { all(): Promise<{ results: { name: string }[] }> };
-    };
-    const { results } = await db
-      .prepare("SELECT name FROM sqlite_master WHERE name IN ('users', 'entries')")
-      .all();
-    return results.map((row) => row.name);
-  } finally {
-    await opened.dispose();
-  }
 }
 
 // With several databases, `migrate` migrates each one, in arbor.jsonc's order (#313).
