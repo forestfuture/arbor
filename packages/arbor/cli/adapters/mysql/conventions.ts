@@ -1,4 +1,4 @@
-// Reads a MySQL or MariaDB column as an attribute: its type from information_schema, its nullability, and its literal default.
+// Reads a MySQL or MariaDB column as an attribute: its type from information_schema, its nullability, and its literal default, or a string one MySQL keeps as an expression.
 import {
   attributeName,
   castDefault,
@@ -64,8 +64,9 @@ function typeOf(column: Column, where: string): { type: AttributeType; note?: st
 
 /**
  * A default's literal text, or undefined for an expression (`CURRENT_TIMESTAMP(6)`, `curdate()`)
- * or none; a string written as an expression, as a LONGTEXT column's, is its text. MySQL writes a literal as its text and marks an expression; MariaDB quotes a string and
- * writes an expression bare, and writes no default as `NULL`.
+ * or none; a string written as an expression, as a LONGTEXT column's, is its text (#679). MySQL
+ * writes a literal as its text and marks an expression; MariaDB quotes a string and writes an
+ * expression bare, and writes no default as `NULL`.
  */
 function literalOf(column: Column, mariadb: boolean): string | undefined {
   const value = column.defaultValue;
