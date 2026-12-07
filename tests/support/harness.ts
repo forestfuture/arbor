@@ -57,7 +57,7 @@ export interface Harness {
   dispose(): Promise<void>;
 }
 
-/** Opens a harness for the adapter the running project names. Call once per file; dispose in `afterAll`. */
+/** Opens a harness for the adapter the running project names: in a `beforeAll`, which returns `() => harness.dispose()`. */
 export async function openHarness({
   schema = "fixture",
 }: { schema?: SchemaName } = {}): Promise<Harness> {
