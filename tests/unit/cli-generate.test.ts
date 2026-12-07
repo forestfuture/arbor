@@ -112,6 +112,20 @@ describe("the column syntax", () => {
     ]);
   });
 
+  test("text is a string of any length, and takes a default (#679)", () => {
+    expect(columns("body:text!", "summary:text=none")).toEqual([
+      { name: "body", type: "string", notNull: true, index: "none", unlimited: true },
+      {
+        name: "summary",
+        type: "string",
+        notNull: false,
+        index: "none",
+        unlimited: true,
+        default: "none",
+      },
+    ]);
+  });
+
   test("a default may hold a colon; only :unique or :index at the end is an index", () => {
     expect(columns("starts:string=09:00", "tag:string=a:b:unique")).toEqual([
       { name: "starts", type: "string", notNull: false, index: "none", default: "09:00" },
@@ -133,11 +147,11 @@ describe("the column syntax", () => {
     ).toEqual({
       ok: false,
       errors: [
-        "price:money: money isn't a type; use string, integer, real, decimal, boolean, datetime, date, time, json, binary or references",
+        "price:money: money isn't a type; use string, text, integer, real, decimal, boolean, datetime, date, time, json, binary or references",
         "count:integer=many: many isn't an integer",
         "price:decimal=cheap: cheap isn't a decimal",
         "on:date=2026-02-30: 2026-02-30 isn't a date",
-        "at:datetime=now: only string, integer, real, decimal, boolean, date and time columns can have a default here",
+        "at:datetime=now: only string, text, integer, real, decimal, boolean, date and time columns can have a default here",
         "x:string:uniq: write a column as name:type, with ! for NOT NULL, =value for a default, and :unique or :index",
         "9lives: write a column as name:type, with ! for NOT NULL, =value for a default, and :unique or :index",
       ],
@@ -179,6 +193,17 @@ CREATE UNIQUE INDEX index_products_on_sku ON products (sku);
   note TEXT DEFAULT 'it''s'
 );
 CREATE INDEX index_line_items_on_order_id ON line_items (order_id);
+`,
+    );
+  });
+
+  test("a text column is TEXT, as a string is (#679)", () => {
+    expect(sqlFor("CreatePosts", ["body:text!", "summary:text=none"], { timestamps: false })).toBe(
+      `CREATE TABLE posts (
+  id TEXT PRIMARY KEY NOT NULL,
+  body TEXT NOT NULL,
+  summary TEXT DEFAULT 'none'
+);
 `,
     );
   });

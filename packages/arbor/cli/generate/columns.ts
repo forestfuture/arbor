@@ -52,8 +52,12 @@ export interface ColumnArg {
   unlimited?: boolean;
 }
 
-const types: readonly ColumnType[] = [
+/** A type the syntax names: a column type, or `text`, a string of any length (#679). */
+type TypeName = ColumnType | "text";
+
+const types: readonly TypeName[] = [
   "string",
+  "text",
   "integer",
   "real",
   "decimal",
@@ -122,8 +126,11 @@ const defaultParsers: Partial<
   time: castParser("time"),
 };
 
-/** The types that can have a default, as a message lists them: `string, integer, … and time`. */
-const defaultTypes = types.filter((type) => defaultParsers[type] !== undefined);
+/** The column type a type name gives: `text` is a string. */
+const columnType = (name: TypeName): ColumnType => (name === "text" ? "string" : name);
+
+/** The types that can have a default, as a message lists them: `string, text, … and time`. */
+const defaultTypes = types.filter((type) => defaultParsers[columnType(type)] !== undefined);
 const defaultTypeList = `${defaultTypes.slice(0, -1).join(", ")} and ${defaultTypes.at(-1)}`;
 
 /** A `=value` default as its type's literal, or why it can't be one. */
@@ -152,6 +159,18 @@ function indexOf(modifiers: string): ColumnArg["index"] {
   return modifiers.includes("index") ? "index" : "none";
 }
 
+/** A `references` column: `user` is `user_id`, indexed, pointing at `users`. */
+function referenceColumn(name: string, index: ColumnArg["index"]): ColumnArg {
+  return {
+    name: `${name}_id`,
+    type: "references",
+    notNull: true,
+    index: index === "none" ? "index" : index,
+    references: pluralize(name),
+    association: camelize(name),
+  };
+}
+
 /** One column argument, or why it can't be read. */
 function parseColumn(arg: string): ColumnArg | string {
   const match = syntax.exec(arg);
@@ -159,26 +178,23 @@ function parseColumn(arg: string): ColumnArg | string {
     return `${arg}: write a column as name:type, with ! for NOT NULL, =value for a default, and :unique or :index`;
   }
   const [, given, typeName = "string", precision, scale, bang, value, indexes = ""] = match;
-  const type = typeName as ColumnType;
-  if (!types.includes(type)) {
+  if (!types.includes(typeName as TypeName)) {
     return `${arg}: ${typeName} isn't a type; use ${typeList}`;
   }
+  const type = columnType(typeName as TypeName);
   const name = underscore(given!);
   const index = indexOf(indexes);
   const digits = digitsOf(type, precision, scale);
   if (typeof digits === "string") return `${arg}: ${digits}`;
-  if (type === "references") {
-    const association = camelize(name);
-    return {
-      name: `${name}_id`,
-      type,
-      notNull: true,
-      index: index === "none" ? "index" : index,
-      references: pluralize(name),
-      association,
-    };
-  }
-  const column: ColumnArg = { name, type, notNull: bang !== undefined, index, ...digits };
+  if (type === "references") return referenceColumn(name, index);
+  const column: ColumnArg = {
+    name,
+    type,
+    notNull: bang !== undefined,
+    index,
+    ...digits,
+    ...(typeName === "text" && { unlimited: true }),
+  };
   if (value === undefined) return column;
   const literal = defaultOf(type, value, digits);
   return literal.ok ? { ...column, default: literal.value } : `${arg}: ${literal.error}`;
