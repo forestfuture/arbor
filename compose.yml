@@ -7,6 +7,45 @@
 # (127.0.0.1), since MySQL's and MariaDB's root user has no password.
 name: arbor-test
 
+# The settings the servers share, merged into each below (`<<:`). Compose skips `x-` keys.
+# Each health check runs over TCP: while an image sets up its database, the server listens only
+# on its socket.
+x-health: &health
+  interval: 2s
+  timeout: 5s
+  retries: 90
+
+x-mysql: &mysql
+  environment:
+    MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    MYSQL_DATABASE: arbor_test
+  command:
+    - --skip-log-bin
+    - --innodb-flush-log-at-trx-commit=0
+    - --innodb-doublewrite=OFF
+  tmpfs: /var/lib/mysql
+  ports:
+    - "127.0.0.1:3306:3306"
+  healthcheck:
+    <<: *health
+    test: mysqladmin ping --host 127.0.0.1
+
+# MariaDB keeps no binary log by default. Each takes MARIADB_PORT for another port, beside a
+# MySQL on 3306.
+x-mariadb: &mariadb
+  environment:
+    MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
+    MARIADB_DATABASE: arbor_test
+  command:
+    - --innodb-flush-log-at-trx-commit=0
+    - --innodb-doublewrite=OFF
+  tmpfs: /var/lib/mysql
+  ports:
+    - "127.0.0.1:${MARIADB_PORT:-3306}:3306"
+  healthcheck:
+    <<: *health
+    test: healthcheck.sh --connect --innodb_initialized
+
 services:
   # The newest Postgres the /postgresql adapter is tested on.
   postgres:
@@ -19,86 +58,27 @@ services:
     tmpfs: /var/lib/postgresql/data
     ports:
       - "127.0.0.1:5432:5432"
-    # Over TCP: while the image sets up its database, the server listens only on its socket.
     healthcheck:
+      <<: *health
       test: pg_isready --host 127.0.0.1 --username postgres
-      interval: 2s
-      timeout: 5s
-      retries: 90
 
   # The newest MySQL, which CI's test shards run.
   mysql:
+    <<: *mysql
     image: mysql:9.7@sha256:c9a3824e69ce61f18b2573ec26639904bd83e772e922439523729983d0d12330
-    environment:
-      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-      MYSQL_DATABASE: arbor_test
-    command:
-      - --skip-log-bin
-      - --innodb-flush-log-at-trx-commit=0
-      - --innodb-doublewrite=OFF
-    tmpfs: /var/lib/mysql
-    ports:
-      - "127.0.0.1:3306:3306"
-    # Over TCP: while the image sets up its database, the server listens only on its socket.
-    healthcheck:
-      test: mysqladmin ping --host 127.0.0.1
-      interval: 2s
-      timeout: 5s
-      retries: 90
 
   # The oldest MySQL the /mysql adapter supports (#697), and the newest Hyperdrive lists, for
   # the packed /mysql entry in workerd and under Bun (#699).
   mysql-8.4:
+    <<: *mysql
     image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
-    environment:
-      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-      MYSQL_DATABASE: arbor_test
-    command:
-      - --skip-log-bin
-      - --innodb-flush-log-at-trx-commit=0
-      - --innodb-doublewrite=OFF
-    tmpfs: /var/lib/mysql
-    ports:
-      - "127.0.0.1:3306:3306"
-    healthcheck:
-      test: mysqladmin ping --host 127.0.0.1
-      interval: 2s
-      timeout: 5s
-      retries: 90
 
-  # The oldest MariaDB the /mysql adapter supports (#698). MariaDB keeps no binary log by
-  # default. Each MariaDB takes MARIADB_PORT for another port, beside a MySQL on 3306.
+  # The oldest MariaDB the /mysql adapter supports (#698).
   mariadb-10.11:
+    <<: *mariadb
     image: mariadb:10.11@sha256:aed943ea1f5904cc600bc1459fb25fe09b1a4cf76b6c1ef9a65af57a8b9f1738
-    environment:
-      MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
-      MARIADB_DATABASE: arbor_test
-    command:
-      - --innodb-flush-log-at-trx-commit=0
-      - --innodb-doublewrite=OFF
-    tmpfs: /var/lib/mysql
-    ports:
-      - "127.0.0.1:${MARIADB_PORT:-3306}:3306"
-    healthcheck:
-      test: healthcheck.sh --connect --innodb_initialized
-      interval: 2s
-      timeout: 5s
-      retries: 90
 
   # The newest MariaDB (#698).
   mariadb-12.3:
+    <<: *mariadb
     image: mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
-    environment:
-      MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: "1"
-      MARIADB_DATABASE: arbor_test
-    command:
-      - --innodb-flush-log-at-trx-commit=0
-      - --innodb-doublewrite=OFF
-    tmpfs: /var/lib/mysql
-    ports:
-      - "127.0.0.1:${MARIADB_PORT:-3306}:3306"
-    healthcheck:
-      test: healthcheck.sh --connect --innodb_initialized
-      interval: 2s
-      timeout: 5s
-      retries: 90

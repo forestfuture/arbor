@@ -1,20 +1,37 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
+import { parse } from "yaml";
 
 const github = new URL("../../.github/", import.meta.url).pathname;
 const root = new URL("../../", import.meta.url).pathname;
 
-/** compose.yml's database servers, each as its name and text. */
-function composeServices(): Map<string, string> {
-  const text = readFileSync(join(root, "compose.yml"), "utf8");
-  return new Map(
-    text
-      .slice(text.indexOf("\nservices:\n"))
-      .split(/^(?=  [\w.-]+:\s*$)/m)
-      .slice(1)
-      .map((service): [string, string] => [service.trim().split(":")[0]!, service]),
-  );
+interface Service {
+  image: string;
+  command: string | string[];
+  tmpfs: string;
+}
+
+/** compose.yml's database servers, by name, each with the settings it shares merged in (`<<:`). */
+function composeServices(): Map<string, Service> {
+  const compose = parse(readFileSync(join(root, "compose.yml"), "utf8"), { merge: true }) as {
+    services: Record<string, Service>;
+  };
+  return new Map(Object.entries(compose.services));
+}
+
+interface Step {
+  uses?: string;
+  run?: string;
+  if?: string;
+}
+
+/** ci.yml's jobs, parsed, by name. */
+function parsedCiJobs(): Map<string, { services?: unknown; steps: Step[] }> {
+  const ci = parse(readFileSync(join(github, "workflows/ci.yml"), "utf8")) as {
+    jobs: Record<string, { services?: unknown; steps: Step[] }>;
+  };
+  return new Map(Object.entries(ci.jobs));
 }
 
 /** The workflows (`.github/workflows/`) and composite actions (`.github/actions/`). */
@@ -264,8 +281,8 @@ describe("CI's D1 Node floor job", () => {
 // The oldest MySQL the /mysql adapter supports, beside the newest the shards run (#697).
 describe("CI's MySQL databases", () => {
   test("the shards run against MySQL 9.7, and the mysql job against 8.4, each pinned by its digest", () => {
-    expect(composeServices().get("mysql")).toMatch(/image: mysql:9\.7@sha256:[0-9a-f]{64}\n/);
-    expect(composeServices().get("mysql-8.4")).toMatch(/image: mysql:8\.4@sha256:[0-9a-f]{64}\n/);
+    expect(composeServices().get("mysql")?.image).toMatch(/^mysql:9\.7@sha256:[0-9a-f]{64}$/);
+    expect(composeServices().get("mysql-8.4")?.image).toMatch(/^mysql:8\.4@sha256:[0-9a-f]{64}$/);
     expect(ciJobs().get("test")).toContain("- run: scripts/databases.sh start postgres mysql\n");
     expect(ciJobs().get("mysql")).toContain("- run: scripts/databases.sh start mysql-8.4\n");
     for (const name of ["test", "mysql", "check"]) {
@@ -292,8 +309,8 @@ describe("CI's test databases", () => {
 
   test("are compose.yml's servers, each pinned by its digest", () => {
     expect([...composeServices().keys()]).toEqual(servers);
-    for (const [name, service] of composeServices()) {
-      expect(service, name).toMatch(/image: (postgres|mysql|mariadb):[\d.]+@sha256:[0-9a-f]{64}\n/);
+    for (const [name, { image }] of composeServices()) {
+      expect(image, name).toMatch(/^(postgres|mysql|mariadb):[\d.]+@sha256:[0-9a-f]{64}$/);
     }
   });
 
@@ -301,17 +318,18 @@ describe("CI's test databases", () => {
   // database is thrown away, so nothing needs to survive a crash.
   test("keep their data in memory, and skip the work that makes writes survive a crash", () => {
     const services = composeServices();
-    expect(services.get("postgres")).toContain("tmpfs: /var/lib/postgresql/data\n");
-    expect(services.get("postgres")).toMatch(
-      /command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c jit=off\n/,
-    );
+    expect(services.get("postgres")).toMatchObject({
+      tmpfs: "/var/lib/postgresql/data",
+      command: "postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c jit=off",
+    });
     for (const name of servers.slice(1)) {
-      expect(services.get(name), name).toContain("tmpfs: /var/lib/mysql\n");
-      expect(services.get(name), name).toContain("--innodb-flush-log-at-trx-commit=0");
-      expect(services.get(name), name).toContain("--innodb-doublewrite=OFF");
+      expect(services.get(name)?.tmpfs, name).toBe("/var/lib/mysql");
+      expect(services.get(name)?.command, name).toEqual(
+        expect.arrayContaining(["--innodb-flush-log-at-trx-commit=0", "--innodb-doublewrite=OFF"]),
+      );
     }
     for (const name of ["mysql", "mysql-8.4"]) {
-      expect(services.get(name), name).toContain("--skip-log-bin");
+      expect(services.get(name)?.command, name).toContain("--skip-log-bin");
     }
   });
 
@@ -324,17 +342,18 @@ describe("CI's test databases", () => {
       mariadb: "vp test ",
     };
     for (const [name, firstUse] of Object.entries(needs)) {
-      const job = ciJobs().get(name) ?? "";
+      const { services, steps } = parsedCiJobs().get(name)!;
+      const runs = (start: string) => steps.findIndex(({ run }) => run?.startsWith(start));
       const order = [
-        job.indexOf("- run: scripts/databases.sh start "),
-        job.indexOf("uses: ./.github/actions/setup-vp"),
-        job.indexOf("- run: scripts/databases.sh wait\n"),
-        job.indexOf(`- run: ${firstUse}`),
+        runs("scripts/databases.sh start "),
+        steps.findIndex(({ uses }) => uses === "./.github/actions/setup-vp"),
+        runs("scripts/databases.sh wait"),
+        runs(firstUse),
       ];
 
-      expect(job, name).not.toMatch(/^    services:/m);
+      expect(services, name).toBeUndefined();
       expect(order.every((at) => at >= 0) && order.toSorted((a, b) => a - b), name).toEqual(order);
-      expect(job, name).toMatch(/- if: failure\(\)\n\s+run: scripts\/databases\.sh logs\n/);
+      expect(steps, name).toContainEqual({ if: "failure()", run: "scripts/databases.sh logs" });
     }
   });
 });
@@ -384,11 +403,11 @@ describe("CI's MariaDB databases", () => {
   test("the mariadb job runs on MariaDB 10.11 and 12.3, each pinned by its digest", () => {
     expect(job()).toMatch(/fail-fast: false/);
     expect(job()).toMatch(/service: \[mariadb-10\.11, mariadb-12\.3\]\n/);
-    expect(composeServices().get("mariadb-10.11")).toMatch(
-      /image: mariadb:10\.11@sha256:[0-9a-f]{64}\n/,
+    expect(composeServices().get("mariadb-10.11")?.image).toMatch(
+      /^mariadb:10\.11@sha256:[0-9a-f]{64}$/,
     );
-    expect(composeServices().get("mariadb-12.3")).toMatch(
-      /image: mariadb:12\.3@sha256:[0-9a-f]{64}\n/,
+    expect(composeServices().get("mariadb-12.3")?.image).toMatch(
+      /^mariadb:12\.3@sha256:[0-9a-f]{64}$/,
     );
     expect(job()).toContain('- run: scripts/databases.sh start "$SERVICE"\n');
   });
