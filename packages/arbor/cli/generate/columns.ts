@@ -153,6 +153,22 @@ function digitsOf(type: ColumnType, precision?: string, scale?: string): Decimal
   return problem === undefined ? digits : `it has ${problem}`;
 }
 
+/**
+ * A column's digits, or why it can't have them or the index it asks for: MySQL indexes only text
+ * of a set length, so `string` is the type for an indexed column on every database (#679).
+ */
+function modifiersOf(
+  typeName: TypeName,
+  index: ColumnArg["index"],
+  precision?: string,
+  scale?: string,
+): DecimalDigits | string {
+  if (typeName === "text" && index !== "none") {
+    return "a text column can't have an index, as MySQL can't index one; use string";
+  }
+  return digitsOf(columnType(typeName), precision, scale);
+}
+
 /** The index `:unique` or `:index` asks for. */
 function indexOf(modifiers: string): ColumnArg["index"] {
   if (modifiers.includes("unique")) return "unique";
@@ -184,7 +200,7 @@ function parseColumn(arg: string): ColumnArg | string {
   const type = columnType(typeName as TypeName);
   const name = underscore(given!);
   const index = indexOf(indexes);
-  const digits = digitsOf(type, precision, scale);
+  const digits = modifiersOf(typeName as TypeName, index, precision, scale);
   if (typeof digits === "string") return `${arg}: ${digits}`;
   if (type === "references") return referenceColumn(name, index);
   const column: ColumnArg = {
