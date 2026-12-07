@@ -70,7 +70,10 @@ const types: readonly TypeName[] = [
   "references",
 ];
 
-/** The types, as a message lists them: `string, integer, … or references`. */
+/** Whether a type is one the syntax names. */
+const isTypeName = (name: string): name is TypeName => (types as readonly string[]).includes(name);
+
+/** The types, as a message lists them: `string, text, … or references`. */
 const typeList = `${types.slice(0, -1).join(", ")} or ${types.at(-1)}`;
 
 // name[:type][!][=default][:unique|:index]…, where a missing type is string (`slug:index`),
@@ -126,11 +129,16 @@ const defaultParsers: Partial<
   time: castParser("time"),
 };
 
-/** The column type a type name gives: `text` is a string. */
-const columnType = (name: TypeName): ColumnType => (name === "text" ? "string" : name);
+/** A column's type and its digits, and whether it holds text of any length. */
+type Shape = Pick<ColumnArg, "type" | "unlimited"> & DecimalDigits;
+
+/** The column a type name gives: `text` is a string of any length (#679). */
+function shapeOf(name: TypeName): Shape {
+  return name === "text" ? { type: "string", unlimited: true } : { type: name };
+}
 
 /** The types that can have a default, as a message lists them: `string, text, … and time`. */
-const defaultTypes = types.filter((type) => defaultParsers[columnType(type)] !== undefined);
+const defaultTypes = types.filter((type) => defaultParsers[shapeOf(type).type] !== undefined);
 const defaultTypeList = `${defaultTypes.slice(0, -1).join(", ")} and ${defaultTypes.at(-1)}`;
 
 /** A `=value` default as its type's literal, or why it can't be one. */
@@ -154,19 +162,21 @@ function digitsOf(type: ColumnType, precision?: string, scale?: string): Decimal
 }
 
 /**
- * A column's digits, or why it can't have them or the index it asks for: MySQL indexes only text
- * of a set length, so `string` is the type for an indexed column on every database (#679).
+ * A column's shape, with the digits it's given, or why it can't have them or the index it asks
+ * for: MySQL indexes only text of a set length, so a text column can't have one (#679).
  */
-function modifiersOf(
-  typeName: TypeName,
+function checkedShape(
+  name: TypeName,
   index: ColumnArg["index"],
   precision?: string,
   scale?: string,
-): DecimalDigits | string {
-  if (typeName === "text" && index !== "none") {
+): Shape | string {
+  const shape = shapeOf(name);
+  if (shape.unlimited === true && index !== "none") {
     return "a text column can't have an index, as MySQL can't index one; use string";
   }
-  return digitsOf(columnType(typeName), precision, scale);
+  const digits = digitsOf(shape.type, precision, scale);
+  return typeof digits === "string" ? digits : { ...shape, ...digits };
 }
 
 /** The index `:unique` or `:index` asks for. */
@@ -194,25 +204,15 @@ function parseColumn(arg: string): ColumnArg | string {
     return `${arg}: write a column as name:type, with ! for NOT NULL, =value for a default, and :unique or :index`;
   }
   const [, given, typeName = "string", precision, scale, bang, value, indexes = ""] = match;
-  if (!types.includes(typeName as TypeName)) {
-    return `${arg}: ${typeName} isn't a type; use ${typeList}`;
-  }
-  const type = columnType(typeName as TypeName);
+  if (!isTypeName(typeName)) return `${arg}: ${typeName} isn't a type; use ${typeList}`;
   const name = underscore(given!);
   const index = indexOf(indexes);
-  const digits = modifiersOf(typeName as TypeName, index, precision, scale);
-  if (typeof digits === "string") return `${arg}: ${digits}`;
-  if (type === "references") return referenceColumn(name, index);
-  const column: ColumnArg = {
-    name,
-    type,
-    notNull: bang !== undefined,
-    index,
-    ...digits,
-    ...(typeName === "text" && { unlimited: true }),
-  };
+  const shape = checkedShape(typeName, index, precision, scale);
+  if (typeof shape === "string") return `${arg}: ${shape}`;
+  if (shape.type === "references") return referenceColumn(name, index);
+  const column: ColumnArg = { name, notNull: bang !== undefined, index, ...shape };
   if (value === undefined) return column;
-  const literal = defaultOf(type, value, digits);
+  const literal = defaultOf(shape.type, value, shape);
   return literal.ok ? { ...column, default: literal.value } : `${arg}: ${literal.error}`;
 }
 
