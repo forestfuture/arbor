@@ -2,12 +2,13 @@
 // config. Inside the repo, it finds this repo's wrangler, and its tsconfig finds the library's
 // source, as an app's finds its own copies.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { openLocalBinding } from "../../packages/arbor/cli/adapters/d1/binding.ts";
 import type { ChosenDatabase } from "../../packages/arbor/cli/adapter.ts";
 import { d1Config } from "./d1-config.ts";
 import type { TestDatabase } from "./d1.ts";
 import { libraryPaths } from "./library-paths.ts";
+import { writeFiles } from "./scratch.ts";
 
 /** The project's one D1 binding, as the console would choose it. */
 export function chosen(cwd: string): ChosenDatabase {
@@ -46,10 +47,7 @@ import { d1 } from "@forestfuture/arbor/d1";
       export class User extends ApplicationRecord {}
     `,
   };
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(cwd, path)), { recursive: true });
-    writeFileSync(join(cwd, path), text);
-  }
+  writeFiles(cwd, files);
   const opened = await openLocalBinding(cwd, chosen(cwd));
   if (typeof opened === "string") throw new Error(opened);
   const db = opened.binding as TestDatabase;
