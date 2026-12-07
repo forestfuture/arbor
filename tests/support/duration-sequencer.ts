@@ -70,7 +70,8 @@ export function median(values: readonly number[]): number {
  * (`balanceShards`) instead of by a hash of each path, and the files run the longest first.
  */
 export class DurationSequencer extends BaseSequencer {
-  readonly #durations: Durations | undefined;
+  /** The recorded durations, read when first needed: `--shard` needs them twice. */
+  #durations: Durations | undefined;
 
   /** `durations` replaces the recorded ones, for tests. */
   constructor(ctx: Vitest, durations?: Durations) {
@@ -94,7 +95,7 @@ export class DurationSequencer extends BaseSequencer {
 
   /** Each file with its key and recorded seconds. */
   #timed(files: TestSpecification[]) {
-    const durations = this.#durations ?? readDurations(this.ctx.config.root);
+    const durations = (this.#durations ??= readDurations(this.ctx.config.root));
     return files.map((spec) => {
       const key = keyOf(spec);
       return { key, seconds: durations[key], spec };
