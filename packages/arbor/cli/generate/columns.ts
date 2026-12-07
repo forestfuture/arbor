@@ -47,7 +47,7 @@ export interface ColumnArg {
   caseSensitive?: boolean;
   /**
    * For `string` with no index: holds text of any length, where a string that could be indexed
-   * has one (`TEXT` on MySQL and MariaDB, not `VARCHAR(255)`). `arbor g`'s syntax gives none.
+   * has one (`LONGTEXT` on MySQL and MariaDB, not `VARCHAR(255)`): `arbor g`'s `text` (#679).
    */
   unlimited?: boolean;
 }
