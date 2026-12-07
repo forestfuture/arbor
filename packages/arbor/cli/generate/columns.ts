@@ -212,7 +212,8 @@ function parseColumn(arg: string): ColumnArg | string {
   if (shape.type === "references") return referenceColumn(name, index);
   const column: ColumnArg = { name, notNull: bang !== undefined, index, ...shape };
   if (value === undefined) return column;
-  const literal = defaultOf(shape.type, value, shape);
+  const digits = { precision: shape.precision, scale: shape.scale };
+  const literal = defaultOf(shape.type, value, digits);
   return literal.ok ? { ...column, default: literal.value } : `${arg}: ${literal.error}`;
 }
 
