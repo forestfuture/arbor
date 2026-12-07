@@ -15,7 +15,7 @@ import { runGenerate } from "../../../packages/arbor/cli/generate/command.ts";
 import { runMigrate } from "../../../packages/arbor/cli/migrate/command.ts";
 import { cli } from "../../../packages/arbor/cli/adapters/mysql/plugin.ts";
 import type { ColumnArg } from "../../../packages/arbor/cli/generate/columns.ts";
-import { openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
+import { integrationServer, openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
 import { writeMysqlProject } from "../../support/mysql-project.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
@@ -110,6 +110,42 @@ describe("the generators, on /mysql", () => {
     expect(schema).toContain('price: { type: "decimal", precision: 65, scale: 30 },');
     expect(schema).toContain('order: "integer",');
     expect(schema).toContain('tags: "json",');
+  });
+
+  test("a text column is LONGTEXT, holding text past TEXT's 64 KB, read as a string (#679)", async () => {
+    const cwd = project();
+
+    await generate(cwd, ["model", "Post", "body:text!", "summary:text=it's"], {
+      timestamps: false,
+    });
+
+    expect(read(cwd, "migrations/20261108090503_create_posts.sql")).toContain(
+      "  `body` LONGTEXT NOT NULL,\n  `summary` LONGTEXT DEFAULT ('it''s')\n",
+    );
+    await migrate(cwd);
+    const body = "b".repeat(70_000);
+    await database.pool.query("INSERT INTO posts (id, body) VALUES ('1', ?)", [body]);
+    const [rows] = await database.pool.query("SELECT body, summary FROM posts");
+    expect(rows).toEqual([{ body, summary: "it's" }]);
+    const schema = read(cwd, "src/db/schema.ts");
+    expect(schema).toContain('body: { type: "string", null: false },');
+    expect(schema).toContain(`summary: { type: "string", default: () => "it's" },`);
+  });
+
+  test("a text default past ASCII is read on MariaDB, and stays with MySQL, whose catalog garbles it (#679)", async () => {
+    const cwd = project();
+    await generate(cwd, ["model", "Post", "body:text", "place:text=café"], { timestamps: false });
+
+    await migrate(cwd);
+
+    expect(read(cwd, "src/db/schema.ts")).toContain(
+      integrationServer() === "MARIADB_URL"
+        ? 'place: { type: "string", default: () => "café" },'
+        : 'place: "string",',
+    );
+    await database.pool.query("INSERT INTO posts (id) VALUES ('1')");
+    const [rows] = await database.pool.query("SELECT place FROM posts");
+    expect(rows).toEqual([{ place: "café" }]);
   });
 
   test("--id integer gives the table a key MySQL makes", async () => {
@@ -403,14 +439,14 @@ describe("the migration code, past arbor g's syntax, on /mysql", () => {
     expect(rows).toEqual([{ code: "jane" }]);
   });
 
-  test("an unlimited string column holds text past 255 characters", async () => {
+  test("an unlimited string column holds text past 255 characters, and past TEXT's 64 KB", async () => {
     const pool = await applied({
       name: "CreateTokens",
       columns: [column("value", { unlimited: true, caseSensitive: true })],
       keys: none,
       options: { textId: true, timestamps: false },
     });
-    const value = "t".repeat(4000);
+    const value = "t".repeat(70_000);
     await pool.query("INSERT INTO tokens (id, value) VALUES ('1', ?)", [value]);
     const [rows] = await pool.query("SELECT value FROM tokens");
     expect(rows).toEqual([{ value }]);

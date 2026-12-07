@@ -1,4 +1,4 @@
-// A generated migration's SQL, in MySQL's and MariaDB's own types: every name in backticks, utf8mb4 tables, CHAR(36) keys made in code or AUTO_INCREMENT ones, and foreign keys as constraints of their own.
+// A generated migration's SQL, in MySQL's and MariaDB's own types: every name in backticks, utf8mb4 tables, CHAR(36) keys made in code or AUTO_INCREMENT ones, LONGTEXT text, and foreign keys as constraints of their own.
 import { createHash } from "node:crypto";
 import {
   migrationSql,
@@ -63,9 +63,10 @@ const mysql: MigrationDialect = {
   // A foreign key's column needs its key's collation too.
   referenceTypes: { text: `VARCHAR(64) ${binaryCollation}`, integer: "BIGINT" },
   caseSensitive: ` ${binaryCollation}`,
-  // A string no index needs holds any length, as Better Auth's tokens can be.
-  unlimitedString: "TEXT",
-  // TEXT takes a default only as an expression, in parentheses.
+  // A string no index needs holds any length, as a `text` column's and Better Auth's tokens can
+  // be: up to 4 GB, where TEXT holds 64 KB (#679).
+  unlimitedString: "LONGTEXT",
+  // LONGTEXT takes a default only as an expression, in parentheses.
   defaultOf: (literal, column) => (column.unlimited === true ? `(${literal})` : literal),
   tableOptions: " DEFAULT CHARSET=utf8mb4",
   // MariaDB ignores a REFERENCES in a column's definition.
