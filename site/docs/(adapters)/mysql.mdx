@@ -214,7 +214,7 @@ A second `arbor migrate` at the same time is refused, through a lock named for t
 
 ## Generated migrations
 
-The generators write every name in backticks and end each table with `DEFAULT CHARSET=utf8mb4`. A key made in code is `CHAR(36)`, and `--id integer` gives a `BIGINT AUTO_INCREMENT` key. A `string` column is `VARCHAR(255)`, since MySQL can’t index a `TEXT` column without a length.
+The generators write every name in backticks and end each table with `DEFAULT CHARSET=utf8mb4`. A key made in code is `CHAR(36)`, and `--id integer` gives a `BIGINT AUTO_INCREMENT` key. A `string` column is `VARCHAR(255)`, since MySQL can’t index a `TEXT` column without a length. For longer text, use a `text` column, which is `LONGTEXT`.
 
 A reference’s foreign key is a constraint of its own, `fk_line_items_order_id`, since MariaDB ignores one in a column’s definition. Removing the reference drops it first.
 

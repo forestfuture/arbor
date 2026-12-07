@@ -13,9 +13,9 @@ export const generateSubcommand = defineSubcommand({
   },
   usage: `  arbor g model <Name> [columns]      Write a CREATE TABLE migration and a Model
   arbor g migration <Name> [columns]  Write a migration: Create…, Add…To…, Remove…From…, or empty`,
-  notes: `Columns are name:type, where the type is string (the default), integer, real, boolean,
-datetime, json or references; then ! for NOT NULL, =value for a default, and :unique or
-:index for an index. For example: email:string!:unique active:boolean!=false user:references`,
+  notes: `Columns are name:type, where the type is string (the default), text, integer, real,
+boolean, datetime, json or references; then ! for NOT NULL, =value for a default, and :unique
+or :index for an index. For example: email:string!:unique active:boolean!=false user:references`,
   flagHelp: `Options for g:
   --id integer        Give the table an integer key the database generates (a key made in code by default)
   --no-timestamps     Leave out created_at and updated_at
