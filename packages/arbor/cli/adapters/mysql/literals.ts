@@ -44,5 +44,5 @@ export function expressionText(expression: string): string | undefined {
   const literal = new RegExp(`^_\\w+(${stringLiteral})$`).exec(unescaped)?.[1];
   if (literal === undefined) return undefined;
   const text = literalText(literal);
-  return [...text].every((character) => character.charCodeAt(0) < 128) ? text : undefined;
+  return /^\p{ASCII}*$/u.test(text) ? text : undefined;
 }
