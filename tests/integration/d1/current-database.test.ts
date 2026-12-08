@@ -229,7 +229,7 @@ describe("records keep the database they came from", () => {
 });
 
 describe("withDatabase, request by request", () => {
-  test("concurrent requests each use their own database, however their awaits interleave", async () => {
+  test("concurrent requests each use their own database when their awaits interleave", async () => {
     const seen = { a: [] as string[], b: [] as string[] };
     const steps: string[] = [];
     // Each request waits here after its first query until both have run it: the second
