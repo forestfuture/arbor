@@ -154,6 +154,17 @@ describe("a migrated D1's tables, read as table schemas", () => {
     });
   });
 
+  test("a json_valid check in a SQL comment isn't read (#389)", async () => {
+    expect(
+      await attributes(`CREATE TABLE posts (
+        id INTEGER PRIMARY KEY,
+        a TEXT, -- CHECK (json_valid(a))
+        b TEXT /* CHECK (json_valid(b)) */,
+        c TEXT CHECK (json_valid(c))
+      )`),
+    ).toMatchObject({ a: { type: "string" }, b: { type: "string" }, c: { type: "json" } });
+  });
+
   test("a name quoted with [] or `` that holds ' or -- doesn't hide or reveal a CHECK (#64)", async () => {
     expect(
       await attributes(`CREATE TABLE posts (

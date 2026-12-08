@@ -1,7 +1,7 @@
 // Reads a migrated SQLite database's tables, columns and indexes with `PRAGMA`, by the conventions, for each SQLite adapter's plugin.
 import type { TableIndex, TablesResult } from "../adapter.ts";
 import { generatedSchema } from "../schema/tables.ts";
-import { checkedNames } from "./checks.ts";
+import { checkedNames, withoutComments } from "./checks.ts";
 import { convert, type Column } from "./conventions.ts";
 
 /** A statement sent to the database with its bound values, and its rows. */
@@ -41,10 +41,17 @@ function ownTables(
   return [...all].filter(([name]) => !isLeftOut(name) && !isVirtualOrShadow(name));
 }
 
-/** The columns `json_valid` checks in a table's definition: `CHECK (json_valid(settings))`. */
+/**
+ * The columns `json_valid` checks in a table's definition, `CHECK (json_valid(settings))`, but
+ * not in a comment, which SQLite keeps in it (#389).
+ */
 function jsonChecked(definition: string): Set<string> {
   const pattern = /json_valid\(\s*(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|(\w+))\s*\)/gi;
-  return new Set([...definition.matchAll(pattern)].map((match) => match.slice(1).find(Boolean)!));
+  return new Set(
+    [...withoutComments(definition).matchAll(pattern)].map((match) =>
+      match.slice(1).find(Boolean)!,
+    ),
+  );
 }
 
 /** The declared type of each column a foreign key references, by the referencing column. */
