@@ -157,3 +157,12 @@ Then fix the cause:
 :::note
 SQLite converts a value to the column’s declared type only when it can: `'42'` in an `INTEGER` column is stored as 42, and `'abc'` stays text.
 :::
+
+## Finding integers too large to read
+
+Ids made elsewhere, such as snowflake ids, can pass `Number.MAX_SAFE_INTEGER`. A record with one throws a `TypeError` when it loads. Before you use Arbor with a database, check it for such values, and keep those ids in a text column. Each database’s page shows the check and the change:
+
+- [D1](./d1#large-integers)
+- [SQLite](./sqlite#large-integers)
+- [PostgreSQL](./postgresql#large-integers)
+- [MySQL](./mysql#large-integers)
