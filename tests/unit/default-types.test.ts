@@ -58,6 +58,23 @@ describe("a default declared with define", () => {
     expect(Refused.name).toBe("Refused");
   });
 
+  test("of an enum returns a string, one of its names", () => {
+    class Post extends Model.define({
+      id: "integer",
+      status: { type: "string", enum: ["draft", "published"], default: () => "draft" },
+      kind: { type: "integer", enum: { note: 0, link: 1 }, null: false, default: () => "link" },
+    }) {}
+    class Refused extends Model.define({
+      // @ts-expect-error -- an enum's default returns a name, not the value it's stored as
+      kind: { type: "integer", enum: { note: 0, link: 1 }, default: () => 0 },
+    }) {}
+
+    const post = db.model(Post).build();
+
+    expect([post.status, post.kind]).toEqual(["draft", "link"]);
+    expect(Refused.name).toBe("Refused");
+  });
+
   test("returns a custom type's value", () => {
     class Product extends Model.define({
       id: "integer",
