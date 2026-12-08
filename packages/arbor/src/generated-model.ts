@@ -206,17 +206,36 @@ type Overridden<S, O> = O extends AttributeType | AnyCustomType
     : S;
 
 /**
- * A Model's overrides with each `default` typed by the attribute it overrides (#74): the
- * override's own type if it gives one, or else the table's; a virtual attribute's by its own.
+ * A Model's overrides as they're checked where the generated schema declares the Model: each
+ * `default` typed by the attribute it overrides (#74), and a key no spec has, or one the
+ * generated type can't have when the override leaves the type to the table, refused (#582).
  * @unnamed
  */
 export type CheckedOverrides<A, O> = {
-  readonly [K in keyof O]: O[K] extends { default: unknown }
-    ? Omit<O[K], "default"> & {
-        readonly default?: () => DefaultValue<K extends keyof A ? Overridden<A[K], O[K]> : O[K]>;
-      }
-    : O[K];
+  readonly [K in keyof O]: O[K] extends AnyCustomType
+    ? O[K]
+    : O[K] extends object
+      ? TypedOverrideDefault<K extends keyof A ? Overridden<A[K], O[K]> : O[K], O[K]> &
+          Record<Exclude<keyof O[K], OverrideKey>, never> &
+          (K extends keyof A ? GeneratedTypeKeys<A[K], O[K]> : {})
+      : O[K];
 };
+
+/** Every key an override may hold: a spec's, but its column, and an alias's (#509). */
+type OverrideKey = keyof SpecOverride | "aliasOf";
+
+/** An override with its `default` typed by the spec `S` it makes (#74). */
+type TypedOverrideDefault<S, O> = O extends { default: unknown }
+  ? Omit<O, "default"> & { readonly default?: () => DefaultValue<S> }
+  : O;
+
+/**
+ * The keys an override that gives no type can't have, by its generated type: digits but on a
+ * decimal, and a secure token or password but on a string (#582).
+ */
+type GeneratedTypeKeys<S, O> = O extends { type: unknown }
+  ? {}
+  : (TypeOf<S> extends "decimal" ? {} : NoDigits) & (TypeOf<S> extends "string" ? {} : NoSecret);
 
 /**
  * A table's attributes after its overrides: changed ones merged, ignored ones gone, and virtual

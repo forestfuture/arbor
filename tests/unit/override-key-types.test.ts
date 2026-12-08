@@ -1,6 +1,6 @@
 // A generated Model's override with a key its type can't have (#582): a compile error at the
 // Model's static attributes, naming the attribute and the key, and InvalidModel when it's used.
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, expectTypeOf, test } from "vite-plus/test";
 import {
   defineType,
   InvalidModel,
@@ -28,6 +28,8 @@ const cents = defineType({
   deserialize: (stored) => BigInt(stored),
 });
 
+type Items = typeof schema.tables.items.attributes;
+
 abstract class ApplicationRecord extends Model {
   static override schema = schema;
 }
@@ -41,10 +43,16 @@ class Quote extends ApplicationRecord {
     price: { type: "decimal", precision: 6, scale: 2 },
   } as const;
 }
-interface Quote extends TableAttributes<
-  typeof schema.tables.items.attributes,
-  (typeof Quote)["attributes"]
-> {}
+interface Quote extends TableAttributes<Items, (typeof Quote)["attributes"]> {}
+
+class Item extends ApplicationRecord {
+  static override table = "items";
+  static override attributes = {
+    count: { null: false, default: () => 0 },
+    quantity: { aliasOf: "count" },
+  } as const;
+}
+interface Item extends TableAttributes<Items, (typeof Item)["attributes"]> {}
 /* oxlint-enable typescript/no-unsafe-declaration-merging */
 
 describe("a virtual override", () => {
@@ -123,5 +131,35 @@ describe("a column override that gives its type", () => {
 
   test("takes a decimal's digits", () => {
     expect(db.model(Quote).build({ price: "2.345" }).price).toBe("2.35");
+  });
+});
+
+describe("a column override that leaves its type to the table", () => {
+  test("takes the keys its generated type has", () => {
+    const item = db.model(Item).build({ quantity: 3 });
+
+    expect(item.count).toBe(3);
+  });
+
+  test("refuses keys its generated type can't have", () => {
+    type CountDigits = { count: { precision: 2 } };
+    type CountToken = { count: { secureToken: true } };
+
+    // @ts-expect-error -- only a decimal has a precision, and count is an integer
+    expectTypeOf<TableAttributes<Items, CountDigits>>().toBeObject();
+    // @ts-expect-error -- only a string has a secure token, and count is an integer
+    expectTypeOf<TableAttributes<Items, CountToken>>().toBeObject();
+  });
+});
+
+describe("an override", () => {
+  test("refuses a key no spec has", () => {
+    type Misspelled = { count: { nul: false } };
+    type Retyped = { count: { type: "real"; defualt: () => 0 } };
+
+    // @ts-expect-error -- nul isn't a key of a spec
+    expectTypeOf<TableAttributes<Items, Misspelled>>().toBeObject();
+    // @ts-expect-error -- defualt isn't a key of a spec
+    expectTypeOf<TableAttributes<Items, Retyped>>().toBeObject();
   });
 });
