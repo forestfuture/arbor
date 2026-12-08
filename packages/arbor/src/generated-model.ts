@@ -142,17 +142,16 @@ type StringOverride = Pick<SpecOverride, "null" | "readonly"> & {
 /**
  * An attribute that isn't a column (#356): its type, and optionally nullability and a default,
  * the only keys an attribute with no column has; and a decimal's digits, or a string's secure
- * password (#582).
+ * password (#582). A string's secure token is left to the Model's check, as `define` leaves it.
  */
 type VirtualAttribute = Pick<SpecOverride, "null" | "default"> & {
   virtual: true;
   generateId?: never;
   storage?: never;
   enum?: never;
-  secureToken?: never;
 } & (
     | ({ type: "string"; securePassword?: true | SecurePasswordOptions } & NoDigits)
-    | { type: "decimal"; precision?: number; scale?: number; securePassword?: never }
+    | ({ type: "decimal"; precision?: number; scale?: number } & NoSecret)
     | ({ type: Exclude<AttributeType, "string" | "decimal"> | AnyCustomType } & NoDigits & NoSecret)
   );
 
