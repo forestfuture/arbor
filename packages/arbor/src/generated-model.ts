@@ -66,7 +66,7 @@ type EnumOptions = Pick<
  * `generateId`, typed so `generateId` goes only with a string or a uuid (#507); and an enum on a
  * string or an integer, whose stored values are of its type (#340). Digits go only with a
  * decimal, and a secure token or password only with a string, so another type's is a compile
- * error at the Model (#582). Each type is one member, so TypeScript's message names the wrong key;
+ * error at the Model (#582). Each typed override is one member, so TypeScript's message names the wrong key;
  * keys that can't go together are refused by `CheckedOverrides` on the generated interface (#824).
  */
 type AttributeOverride =
