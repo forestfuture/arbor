@@ -107,4 +107,14 @@ describe("whereMissing", () => {
 
     expect(idsOf(await writers.toArray())).toEqual([2, 3]);
   });
+
+  // A guard: each name adds its own join and check.
+  test("several names find the records none of them links", async () => {
+    await harness.exec("INSERT INTO users (id, email, role) VALUES (4, 'd@example.com', 'guest')");
+    await harness.exec("INSERT INTO profiles (id, user_id, bio) VALUES (1, 3, 'Sea')");
+
+    const users = await db().model(User).whereMissing("posts", "profile").toArray();
+
+    expect(idsOf(users)).toEqual([4]);
+  });
 });
