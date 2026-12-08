@@ -2042,7 +2042,12 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
     A merged Relation with a `limit`, `offset`, `select`, `distinct()`, `includes` or joins of its own, or of a Model the query doesn't join or joins more than once, throws `IncompatibleRelation` when the query is written (Rails builds SQL the database rejects, or applies the limit to the whole query).
     A record built from a joined Relation takes only its own Model's equality conditions.
   - `distinct()` with an order on a joined Model throws `IncompatibleRelation`, on every database: Postgres can't sort distinct rows by a column they don't hold.
-  - Not built yet: conditions keyed by association (#438), `whereMissing`/`whereAssociated` (#439), `column()` naming a joined attribute (#440), and selecting or plucking joined attributes (#441).
+  - `whereMissing("author", …)` (#439), as Rails' `where.missing`, left-joins each association named and keeps the records whose joined row's link attribute (the target's side of the join's `ON`) is NULL: those no record links to, the association's `scope:` and its Model's default scopes deciding which records count, as they're in the `ON`.
+    `whereAssociated("author", …)`, as Rails' `where.associated`, joins each one and keeps the records whose joined link attribute isn't NULL, so a `hasMany` finds a record once for each linked record, as `joins` does.
+    Rails checks the target's primary key; the link attribute finds the same rows, since a joined row's link is never NULL, and needs no primary key.
+    They take association names, not nested specs, as Rails does, and refuse what `joins` refuses, when the query is written.
+    `joins` of the same association makes the join inner, so `whereMissing` then finds nothing, as in Rails; `unscope("leftJoins")` throws, as the check uses the join, and `unscope("where")` drops the check and keeps the join.
+  - Not built yet: conditions keyed by association (#438), `column()` naming a joined attribute (#440), and selecting or plucking joined attributes (#441).
     An association through another (#59) throws `IncompatibleRelation` when joined, at any level, until joins through one are built (#452): one join would skip the records it goes through.
 - **Finding or creating (#346).**
   `findOrCreateBy(attrs, init?)` is `findBy(attrs)`, or else `create(attrs, init)`; `findOrCreateByOrThrow` creates with `createOrThrow`; `findOrInitializeBy(attrs, init?)` builds instead, awaiting `init`, and writes nothing.
