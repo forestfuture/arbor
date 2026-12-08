@@ -21,6 +21,7 @@ import {
   type AttributeDefinition,
   type AttributeSpecs,
   type AttributeType,
+  type DefaultValue,
   type ValueSource,
   virtualNullProblem,
 } from "./metadata.ts";
@@ -180,6 +181,19 @@ type Overridden<S, O> = O extends AttributeType | AnyCustomType
         GivenEnumKeys<O> &
         Pick<O, "secureToken" & keyof O>
     : S;
+
+/**
+ * A Model's overrides with each `default` typed by the attribute it overrides (#74): the
+ * override's own type if it gives one, or else the table's; a virtual attribute's by its own.
+ * @unnamed
+ */
+export type CheckedOverrides<A, O> = {
+  readonly [K in keyof O]: O[K] extends { default: unknown }
+    ? Omit<O[K], "default"> & {
+        readonly default?: () => DefaultValue<K extends keyof A ? Overridden<A[K], O[K]> : O[K]>;
+      }
+    : O[K];
+};
 
 /**
  * A table's attributes after its overrides: changed ones merged, ignored ones gone, and virtual

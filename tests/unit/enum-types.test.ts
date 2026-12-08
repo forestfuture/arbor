@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, test } from "vite-plus/test";
 import { Model, UnknownAttribute, type TableAttributes } from "../../packages/arbor/src/index.ts";
+import type { CheckedOverrides } from "../../packages/arbor/src/generated-model.ts";
 
 class Article extends Model.define({
   id: { type: "integer", null: false },
@@ -142,7 +143,8 @@ const posts = {
 } as const;
 
 /** A generated Model's record type, after its overrides, as its schema.ts declarations give it. */
-type GeneratedRecord<O> = Model & TableAttributes<typeof posts, O>;
+type GeneratedRecord<O extends CheckedOverrides<typeof posts, O>> = Model &
+  TableAttributes<typeof posts, O>;
 
 describe("a generated enum's types (#64)", () => {
   test("without an override, its property is the union, with no predicates or setters", () => {

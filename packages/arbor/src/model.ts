@@ -42,6 +42,7 @@ import {
   defineGeneratedStatics,
   type AsSpecs,
   type AttributeOverrides,
+  type CheckedOverrides,
   type DatabaseSchema,
   type OverriddenSpecs,
 } from "./generated-model.ts";
@@ -858,9 +859,10 @@ useModelBase(Model, readyModel);
  * What a generated declaration adds to a Model's records: its table's attributes `A`, with the
  * Model's `static attributes` overrides `O` applied, typed, and its enums' methods (#340).
  */
-export type TableAttributes<A extends AttributeSpecs, O = {}> = AttributeProperties<
-  AsSpecs<OverriddenSpecs<A, O>>
-> &
+export type TableAttributes<
+  A extends AttributeSpecs,
+  O extends CheckedOverrides<A, O> = {},
+> = AttributeProperties<AsSpecs<OverriddenSpecs<A, O>>> &
   EnumMethods<OverriddenSpecs<A, O>> &
   SecurePasswordMethods<OverriddenSpecs<A, O>> &
   SecureTokenMethods<OverriddenSpecs<A, O>> & {

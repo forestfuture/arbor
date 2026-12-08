@@ -222,7 +222,7 @@ export type ExactSpecs<A> = {
 type TypedDefault<S> = S extends { default: unknown } ? { default?: () => DefaultValue<S> } : {};
 
 /** What a spec's default returns: its value, but any string for an enum. */
-type DefaultValue<S> = S extends { enum: EnumValues }
+export type DefaultValue<S> = S extends { enum: EnumValues }
   ? string | (S extends { null: false } ? never : null)
   : AttributeValue<S>;
 
