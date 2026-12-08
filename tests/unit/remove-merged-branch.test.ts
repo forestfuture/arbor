@@ -36,10 +36,14 @@ function repository(branch: string): { dir: string; worktree: string; tip: strin
   return { dir, worktree, tip: git(worktree, "rev-parse", "HEAD") };
 }
 
+/** The shell that prints a compare's status, or fails with gh's error for an `HTTP` one. */
+const answered = (status: string) =>
+  status.startsWith("HTTP") ? `echo "gh: ${status}" >&2; exit 1` : `echo ${status}`;
+
 /**
  * A gh stand-in that answers a query for 7-thing's merged pull requests with merged, and a
  * compare of two commits with compared's status for them (`<base>...<head>`), or fails as
- * GitHub does for a commit it doesn't have.
+ * GitHub does for a commit it doesn't have. A status that starts with `HTTP` is gh's error.
  */
 function fakeGh(
   merged: Array<{ number: number; headRefOid: string }>,
@@ -50,7 +54,7 @@ function fakeGh(
   const query = "pr list --head 7-thing --state merged --json number,headRefOid";
   const compares = Object.entries(compared).map(
     ([range, status]) =>
-      `  "api repos/{owner}/{repo}/compare/${range} --jq .status") echo ${status} ;;`,
+      `  "api repos/{owner}/{repo}/compare/${range} --jq .status") ${answered(status)} ;;`,
   );
   const lines = [
     "#!/bin/sh",
@@ -104,6 +108,32 @@ describe("remove-merged-branch", () => {
     expect(result.stderr).toBe("");
     expect(existsSync(worktree)).toBe(false);
     expect(hasBranch(dir, "7-thing")).toBe(false);
+  });
+
+  test("keeps a branch whose merged pull request's head doesn't contain its tip", () => {
+    const { dir, tip } = repository("7-thing");
+    const head = "1".repeat(40);
+    const gh = fakeGh([{ number: 9, headRefOid: head }], { [`${tip}...${head}`]: "diverged" });
+
+    const result = run(dir, "7-thing", gh);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("isn't in a merged pull request");
+    expect(hasBranch(dir, "7-thing")).toBe(true);
+  });
+
+  // Only GitHub not having a commit says the head doesn't contain it; any other failure is shown.
+  test("keeps a branch when GitHub can't be asked, saying why", () => {
+    const { dir, tip } = repository("7-thing");
+    const head = "1".repeat(40);
+    const error = "HTTP 401: Bad credentials";
+    const gh = fakeGh([{ number: 9, headRefOid: head }], { [`${tip}...${head}`]: error });
+
+    const result = run(dir, "7-thing", gh);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(error);
+    expect(hasBranch(dir, "7-thing")).toBe(true);
   });
 
   test("keeps a branch whose pull request isn't merged", () => {
