@@ -1,5 +1,10 @@
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { hasMany, Model, type Relation } from "../../packages/arbor/src/index.ts";
+import {
+  hasMany,
+  IncompatibleRelation,
+  Model,
+  type Relation,
+} from "../../packages/arbor/src/index.ts";
 import { Comment } from "../fixtures/models/comment.ts";
 import { Post } from "../fixtures/models/post.ts";
 import { User } from "../fixtures/models/user.ts";
@@ -139,6 +144,43 @@ describe("whereMissing and whereAssociated", () => {
       const users = await db().model(User).whereAssociated("posts", "profile").toArray();
 
       expect(idsOf(users)).toEqual([2]);
+    });
+  });
+
+  // Guards: the check is a join and a condition, so it combines as they do.
+  describe("with other methods", () => {
+    test("joins() of the same association makes the join inner, so whereMissing finds none", async () => {
+      expect(await db().model(Comment).whereMissing("post").joins("post").toArray()).toEqual([]);
+      expect(await db().model(Comment).joins("post").whereMissing("post").toArray()).toEqual([]);
+    });
+
+    test("merge() filters by the associated Model", async () => {
+      const database = db();
+      const posts = database
+        .model(Post)
+        .whereAssociated("user")
+        .merge(database.model(User).where({ role: "admin" }))
+        .order({ id: "asc" });
+
+      expect(idsOf(await posts.toArray())).toEqual([10, 11]);
+    });
+
+    test("chains after a scope, and through a hasMany", async () => {
+      const user = await db().model(User).find(1);
+
+      expect(idsOf(await user.posts().whereMissing("comments").toArray())).toEqual([11]);
+      expect(idsOf(await db().model(Post).titled("A1").whereMissing("comments").toArray())).toEqual(
+        [],
+      );
+    });
+
+    test("unscope() can't drop the join, and dropping the conditions keeps it", async () => {
+      const comments = db().model(Comment).whereMissing("post");
+
+      expect(() => comments.unscope("leftJoins")).toThrow(IncompatibleRelation);
+      expect(idsOf(await comments.unscope("where").order({ id: "asc" }).toArray())).toEqual([
+        100, 101, 102,
+      ]);
     });
   });
 });
