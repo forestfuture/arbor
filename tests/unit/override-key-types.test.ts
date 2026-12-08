@@ -199,4 +199,20 @@ describe("a combination of keys in an override", () => {
     // @ts-expect-error -- a token is regenerated, so it's never read-only
     expectTypeOf<TableAttributes<Items, ReadonlyToken>>().toBeObject();
   });
+
+  test("of virtual with what only a column has is refused on the generated interface", () => {
+    type VirtualId = { code: { type: "string"; virtual: true; generateId: true } };
+    type VirtualEpoch = { seenAt: { type: "datetime"; virtual: true; storage: "unixSeconds" } };
+    type VirtualEnum = { plan: { type: "string"; virtual: true; enum: ["free", "paid"] } };
+    type VirtualReadonly = { note: { type: "string"; virtual: true; readonly: true } };
+
+    // @ts-expect-error -- a generated id is a stored key, and a virtual attribute isn't stored
+    expectTypeOf<TableAttributes<Items, VirtualId>>().toBeObject();
+    // @ts-expect-error -- a storage says how a column holds a datetime
+    expectTypeOf<TableAttributes<Items, VirtualEpoch>>().toBeObject();
+    // @ts-expect-error -- an enum's values are stored, and a virtual attribute isn't
+    expectTypeOf<TableAttributes<Items, VirtualEnum>>().toBeObject();
+    // @ts-expect-error -- a virtual attribute is never written, so it can't be read-only
+    expectTypeOf<TableAttributes<Items, VirtualReadonly>>().toBeObject();
+  });
 });
