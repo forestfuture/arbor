@@ -225,7 +225,7 @@ export type CheckedOverrides<A, O> = {
       : O[K] extends object
         ? TypedOverrideDefault<K extends keyof A ? Overridden<A[K], O[K]> : O[K], O[K]> &
             Record<Exclude<keyof O[K], OverrideKey>, never> &
-            (K extends keyof A ? KeysGeneratedTypeRefuses<A[K], O[K]> : {})
+            (K extends keyof A ? KeysTypeRefuses<A[K], O[K]> : {})
         : O[K];
 };
 
@@ -238,12 +238,14 @@ type TypedOverrideDefault<S, O> = O extends { default: unknown }
   : O;
 
 /**
- * The keys refused on an override that gives no type, by its generated type: digits except on a
- * decimal, and a secure token or password except on a string (#582).
+ * The keys refused on an override by the type it makes, its own or else the generated one:
+ * digits except on a decimal, and a secure token or password except on a string (#582). The
+ * Model's own check refuses a typed override's too, but its message can name another key.
  */
-type KeysGeneratedTypeRefuses<S, O> = O extends { type: unknown }
-  ? {}
-  : (TypeOf<S> extends "decimal" ? {} : NoDigits) & (TypeOf<S> extends "string" ? {} : NoSecret);
+type KeysTypeRefuses<S, O> =
+  TypeOf<Overridden<S, O>> extends infer T
+    ? (T extends "decimal" ? {} : NoDigits) & (T extends "string" ? {} : NoSecret)
+    : never;
 
 /**
  * A table's attributes after its overrides: changed ones merged, ignored ones gone, and virtual
