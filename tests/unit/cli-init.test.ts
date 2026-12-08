@@ -1,21 +1,18 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { runInit } from "../../../packages/arbor/cli/init/command.ts";
-import { loadDatabases } from "../../../packages/arbor/cli/project/databases.ts";
-import { parseJsonc } from "../../../packages/arbor/cli/project/config-file.ts";
-import { libraryPaths } from "../../support/library-paths.ts";
-import { scratchDirs } from "../../support/scratch.ts";
-import { sqliteRefusal, withProcessVersions } from "../../support/sqlite.ts";
+import { runInit } from "../../packages/arbor/cli/init/command.ts";
+import { loadDatabases } from "../../packages/arbor/cli/project/databases.ts";
+import { parseJsonc } from "../../packages/arbor/cli/project/config-file.ts";
+import { scratchDirs } from "../support/scratch.ts";
+import { sqliteRefusal, withProcessVersions } from "../support/sqlite.ts";
 
 const scratch = scratchDirs();
 
-/** A project outside the repo, named `shop`: its files by path, each plugin found through paths. */
+/** A project outside the repo, named `shop`: its files by path. */
 function project(files: Record<string, string> = {}): string {
   const cwd = join(scratch("init-", true), "shop");
-  const paths = libraryPaths;
-  const all = { "tsconfig.json": JSON.stringify({ compilerOptions: { paths } }), ...files };
-  for (const [path, text] of Object.entries(all)) {
+  for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), text);
   }
