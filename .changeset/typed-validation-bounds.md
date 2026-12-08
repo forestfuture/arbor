@@ -1,0 +1,5 @@
+---
+"@forestfuture/arbor": minor
+---
+
+A `comparison` or `numericality` bound is typed by the attribute it validates. A number attribute takes numbers, a datetime takes Dates, and a string-valued attribute takes numbers or strings, since a decimal's text takes both. A bound of another kind on a number or datetime attribute is a compile error. Before, it compiled and threw `TypeError` on every `save()`. An example is a function returning a decimal's text, `lessThan: (order) => order.cap`, on a `real` attribute. `ValidationOptions` takes the attribute's value as a third type parameter, whose default keeps the earlier bound types.
