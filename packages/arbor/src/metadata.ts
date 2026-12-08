@@ -107,7 +107,7 @@ export type NoDigits = { precision?: never; scale?: never };
 export type NoSecret = { secureToken?: never; securePassword?: never };
 
 /** A string's secure token, which `regenerate…()` changes, so it's never read-only (#358). */
-type TokenOrReadonly =
+export type TokenOrReadonly =
   | { secureToken?: boolean | SecureTokenOptions; readonly?: false }
   | { secureToken?: false; readonly: true };
 

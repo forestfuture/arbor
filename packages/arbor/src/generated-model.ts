@@ -24,6 +24,7 @@ import {
   type DefaultValue,
   type NoDigits,
   type NoSecret,
+  type TokenOrReadonly,
   type ValueSource,
   virtualNullProblem,
 } from "./metadata.ts";
@@ -37,7 +38,7 @@ import {
   type SpecOverride,
 } from "./spec-keys.ts";
 import { bindTable, modelNameOf, ownValueSetter, tableize } from "./table-names.ts";
-import { defineSecureTokenMethods, type SecureTokenOptions } from "./secure-tokens.ts";
+import { defineSecureTokenMethods } from "./secure-tokens.ts";
 import {
   defineSecurePasswordMethods,
   rejectMissingDigests,
@@ -129,15 +130,14 @@ type AttributeOverride =
  * A string's override, or one that leaves the type to the table, whose keys `CheckedOverrides`
  * checks against the generated type (#582).
  */
-type StringOverride = Pick<SpecOverride, "null" | "readonly"> & {
+type StringOverride = Pick<SpecOverride, "null"> & {
   storage?: never;
   virtual?: false;
   /** Or `true`: a generated enum's names, with its methods; `false`: none of it (#64). */
   enum?: TextEnum | boolean;
-  /** A random token, generated for a new record (#355). */
-  secureToken?: boolean | SecureTokenOptions;
 } & EnumOptions &
-  ValueSource;
+  ValueSource &
+  TokenOrReadonly;
 
 /**
  * An attribute that isn't a column (#356): its type, and optionally nullability and a default,
