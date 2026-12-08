@@ -478,7 +478,8 @@ export default defineConfig({
         // Running a command compiles the library through jiti, too slow for the unit project's
         // 5 s default, so a test that runs one goes where commandTestTimeout applies (#485). The
         // command line's main() stays open to unit tests, for its usage and unknown-flag answers.
-        // runInit stays open too, as run[^I] (no look-ahead here): init compiles nothing (#314).
+        // runInit stays open too, since init compiles nothing (#314). Oxlint's regex has no
+        // look-ahead, so run[^I] opens every runI* name: give a new command another name.
         files: ["tests/unit/**"],
         rules: {
           "no-restricted-imports": [
