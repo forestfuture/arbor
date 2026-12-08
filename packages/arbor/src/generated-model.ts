@@ -73,7 +73,7 @@ type AttributeOverride =
   | AttributeType
   | AnyCustomType
   | (StringOverride & { type: "string" } & NoDigits)
-  | (StringOverride & { type?: undefined })
+  | (StringOverride & { type?: undefined } & Pick<SpecOverride, "precision" | "scale">)
   | (Pick<SpecOverride, "null" | "readonly"> & {
       type: "uuid";
       storage?: never;

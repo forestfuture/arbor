@@ -49,7 +49,7 @@ class Item extends ApplicationRecord {
   static override table = "items";
   static override attributes = {
     count: { null: false, default: () => 0 },
-    price: { null: false, precision: 6, scale: 2 },
+    price: { precision: 6, scale: 2 },
   } as const;
 }
 interface Item extends TableAttributes<Items, (typeof Item)["attributes"]> {}
