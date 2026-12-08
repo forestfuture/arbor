@@ -229,21 +229,30 @@ describe("records keep the database they came from", () => {
 });
 
 describe("withDatabase, request by request", () => {
-  test("concurrent requests each use their own database, however their awaits interleave", async () => {
+  test("concurrent requests each use their own database when their awaits interleave", async () => {
     const seen = { a: [] as string[], b: [] as string[] };
-    const run = (name: "a" | "b", delay: number) =>
+    const steps: string[] = [];
+    // Each request waits here after its first query until both have run it: the second
+    // queries then run with the other request's await in between.
+    let arrived = 0;
+    let open!: () => void;
+    const bothFound = new Promise<void>((resolve) => (open = resolve));
+    const run = (name: "a" | "b") =>
       withDatabase(
         connect(binding, { onQuery: (event) => seen[name].push(event.sql) }),
         async () => {
           await User.find(1);
-          // oxlint-disable-next-line arbor/no-fixed-delay -- the delays interleave the two requests' awaits
-          await new Promise((resolve) => setTimeout(resolve, delay));
+          steps.push("find");
+          if (++arrived === 2) open();
+          await bothFound;
           await User.count();
+          steps.push("count");
         },
       );
 
-    await Promise.all([run("a", 15), run("b", 1)]);
+    await Promise.all([run("a"), run("b")]);
 
+    expect(steps).toEqual(["find", "find", "count", "count"]);
     expect([seen.a.length, seen.b.length]).toEqual([2, 2]);
   });
 

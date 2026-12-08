@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { Model, withDatabase } from "../../../packages/arbor/src/index.ts";
 import { connect } from "../../../packages/arbor/src/adapters/d1/index.ts";
@@ -225,20 +226,26 @@ describe("the console session", () => {
 
   test("a line typed while an await is running runs against the database when it finishes", async () => {
     const terminal = terminalStreams();
+    let start!: () => void;
+    const firstLineAwaits = new Promise<void>((resolve) => (start = resolve));
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
     const session = startSession({
       input: terminal.input,
       output: terminal.output,
       terminal: true,
-      scope: { Sample },
+      scope: { Sample, started: () => start(), gate },
       withDatabase: (run) => withDatabase(connect(binding), run),
     });
 
-    terminal.input.write("await new Promise((resolve) => setTimeout(resolve, 400))\n");
-    // Typed once the first line is awaiting: the REPL holds it back, then runs it from inside
-    // the first line's async context.
-    // oxlint-disable-next-line arbor/no-fixed-delay -- the console prints nothing while a line awaits
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    terminal.input.write("started(); await gate\n");
+    await firstLineAwaits;
+    // Typed while the first line awaits: the REPL holds it back, then runs it from inside the
+    // first line's async context. The REPL listened first, so it has the line once it is read.
+    const read = once(terminal.input, "data");
     terminal.input.write("await Sample.find(1)\n");
+    await read;
+    open();
     await waitFor(() => /Sample \{|NoDatabase/.test(terminal.transcript()), 4);
     terminal.input.end();
 
