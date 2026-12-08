@@ -139,6 +139,18 @@ describe("a column override that gives its type", () => {
     expect(db.model(Quote).build({ price: "2.345" }).price).toBe("2.35");
   });
 
+  test("refuses a secure token that's read-only", () => {
+    // @ts-expect-error -- a token is regenerated, so it's never read-only
+    class Frozen extends ApplicationRecord {
+      static override table = "items";
+      static override attributes = {
+        count: { type: "string", secureToken: true, readonly: true },
+      } as const;
+    }
+
+    expect(() => db.model(Frozen as never)).toThrow(InvalidModel);
+  });
+
   test("is refused on the generated interface, which names the key", () => {
     type StringDigits = { count: { type: "string"; precision: 2 } };
     type BooleanToken = { count: { type: "boolean"; secureToken: true } };
