@@ -721,9 +721,9 @@ export class Visit extends ApplicationRecord.define({ id: "integer", path: "stri
   A schema with no `models` list (`DatabaseSchema`'s `models` is optional for this alone) checks nothing, which is how `arbor schema` loads the Models.
 - **Overrides** go in the class: `static override attributes = {...} as const`.
   Without `as const` it's a compile error on the class (TS2417), since a widened `string` isn't an attribute type.
-  An override is a type name (`"integer"`), a custom type (`price: money`), or `{ type?, null?, default?, generateId?, storage?, enum?, prefix?, suffix?, scopes?, instanceMethods?, validate? }` merged into the generated spec; a key left `undefined` changes nothing, the column can't change, and an attribute can't be added.
+  An override is a type name (`"integer"`), a custom type (`price: money`), or `{ type?, null?, default?, generateId?, storage?, precision?, scale?, enum?, prefix?, suffix?, scopes?, instanceMethods?, validate?, secureToken?, readonly? }` merged into the generated spec; a key left `undefined` changes nothing, the column can't change, and an attribute can't be added.
   A key that isn't one of the table's attributes, or anything else that isn't an override, is an `InvalidModel` naming the Model and attribute when its attributes are first read, so plain JavaScript and casts get the same rules, and `arbor schema` reports it.
-  It isn't a compile error: a check that knows the table, from inside the class, would refer to itself.
+  An attribute the table doesn't have isn't a compile error: a check that knows the table, from inside the class, would refer to itself.
   The record's TypeScript types follow the merged spec, read from the class's own `static attributes`, so an edit needs no regeneration.
   An override's `default` is type-checked as a hand-declared Model's is, and a mismatch is reported on the Model's interface in the generated schema (#74).
   A key the override's own `type` can't have (digits on anything but a `decimal`, a secure token or password on anything but a `string`) is a compile error on the Model's `static attributes` (#582).
