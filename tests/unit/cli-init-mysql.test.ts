@@ -1,21 +1,16 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { runInit } from "../../../packages/arbor/cli/init/command.ts";
-import { parseJsonc } from "../../../packages/arbor/cli/project/config-file.ts";
-import { libraryPaths } from "../../support/library-paths.ts";
-import { scratchDirs } from "../../support/scratch.ts";
+import { runInit } from "../../packages/arbor/cli/init/command.ts";
+import { parseJsonc } from "../../packages/arbor/cli/project/config-file.ts";
+import { scratchDirs } from "../support/scratch.ts";
 
 const scratch = scratchDirs();
 
 /** A project outside the repo, named `shop`: its files by path. */
 function project(files: Record<string, string> = {}): string {
   const cwd = join(scratch("mysql-init-", true), "shop");
-  const all = {
-    "tsconfig.json": JSON.stringify({ compilerOptions: { paths: libraryPaths } }),
-    ...files,
-  };
-  for (const [path, text] of Object.entries(all)) {
+  for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), text);
   }
