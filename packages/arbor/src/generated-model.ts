@@ -71,20 +71,28 @@ type EnumOptions = Pick<
 type AttributeOverride =
   | AttributeType
   | AnyCustomType
-  | (StringOverride & { type: "string" } & NoDigits)
-  | (StringOverride & { type?: undefined } & Pick<SpecOverride, "precision" | "scale">)
+  | (StringOverride & {
+      type: "string";
+      virtual?: boolean;
+      /** A virtual password, kept as its digest (#355). */
+      securePassword?: true | SecurePasswordOptions;
+    } & NoDigits)
+  | (StringOverride & { type?: undefined; virtual?: false } & Pick<
+        SpecOverride,
+        "precision" | "scale"
+      >)
   | (Pick<SpecOverride, "null" | "default" | "generateId" | "readonly"> & {
       type: "uuid";
       storage?: never;
       enum?: never;
-      virtual?: false;
+      virtual?: boolean;
     } & NoDigits &
       NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
       type: "integer";
       generateId?: false;
       storage?: never;
-      virtual?: false;
+      virtual?: boolean;
       enum?: IntegerEnum;
     } & EnumOptions &
       NoDigits &
@@ -93,7 +101,7 @@ type AttributeOverride =
       type?: undefined;
       generateId?: false;
       storage?: never;
-      virtual?: false;
+      virtual?: boolean;
       enum: IntegerEnum;
     } & EnumOptions &
       NoDigits &
@@ -103,7 +111,7 @@ type AttributeOverride =
       generateId?: false;
       storage?: never;
       enum?: never;
-      virtual?: false;
+      virtual?: boolean;
     } & NoDigits &
       NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly" | "precision" | "scale"> & {
@@ -111,13 +119,13 @@ type AttributeOverride =
       generateId?: false;
       storage?: never;
       enum?: never;
-      virtual?: false;
+      virtual?: boolean;
     } & NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "storage" | "readonly"> & {
       type: "datetime";
       generateId?: false;
       enum?: never;
-      virtual?: false;
+      virtual?: boolean;
     } & NoDigits &
       NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
@@ -125,10 +133,9 @@ type AttributeOverride =
       generateId?: false;
       storage?: never;
       enum?: never;
-      virtual?: false;
+      virtual?: boolean;
     } & NoDigits &
       NoSecret)
-  | VirtualAttribute
   | AttributeAlias
   | SecurePasswordDeclaration;
 
@@ -143,26 +150,9 @@ type StringOverride = Pick<
   "null" | "default" | "generateId" | "secureToken" | "readonly"
 > & {
   storage?: never;
-  virtual?: false;
   /** Or `true`: a generated enum's names, with its methods; `false`: none of it (#64). */
   enum?: TextEnum | boolean;
 } & EnumOptions;
-
-/**
- * An attribute that isn't a column (#356): its type, and optionally nullability and a default,
- * the only keys an attribute with no column has; and a decimal's digits, or a string's secure
- * password (#582). A string's secure token is left to the Model's check, as `define` leaves it.
- */
-type VirtualAttribute = Pick<SpecOverride, "null" | "default"> & {
-  virtual: true;
-  generateId?: never;
-  storage?: never;
-  enum?: never;
-} & (
-    | ({ type: "string"; securePassword?: true | SecurePasswordOptions } & NoDigits)
-    | ({ type: "decimal"; precision?: number; scale?: number } & NoSecret)
-    | ({ type: Exclude<AttributeType, "string" | "decimal"> | AnyCustomType } & NoDigits & NoSecret)
-  );
 
 /** The type a spec declares, written either way. */
 type TypeOf<S> = S extends AttributeType | AnyCustomType
@@ -241,11 +231,15 @@ export type CheckedOverrides<A, O> = {
 
 /**
  * The keys refused beside others an override gives (#824): a default beside `generateId: true`,
- * which makes the value itself (#99), and `readonly` beside a secure token, which is regenerated
- * (#358).
+ * which makes the value itself (#99), `readonly` beside a secure token, which is regenerated
+ * (#358), and a column's keys beside `virtual: true`.
  */
 type CombinationRefusals<O> = (O extends { generateId: true } ? { default?: never } : {}) &
-  (O extends { secureToken: true | object } ? { readonly?: false } : {});
+  (O extends { secureToken: true | object } ? { readonly?: false } : {}) &
+  (O extends { virtual: true } ? VirtualRefusals : {});
+
+/** What only a column has, refused beside `virtual: true` (#356): it's never stored or written. */
+type VirtualRefusals = { generateId?: false; storage?: never; enum?: never; readonly?: false };
 
 /** Every key an override may hold: a spec's keys other than `column`, and an alias's `aliasOf` (#509). */
 type OverrideKey = keyof SpecOverride | "aliasOf";
