@@ -17,6 +17,8 @@ export function parseJsonc(text: string): unknown {
       kept.add(text.slice(index, end));
       index = end - 1;
     } else if (comment !== undefined) {
+      // A comment reads as whitespace, so the tokens either side of it stay apart.
+      kept.add(" ");
       index = comment - 1;
     } else kept.add(char);
   }
