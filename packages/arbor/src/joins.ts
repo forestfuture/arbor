@@ -1,4 +1,5 @@
 // `joins()` and `leftJoins()` (#24): the associations a query joins, worked out when it's written; and `whereMissing()` and `whereAssociated()` (#439), a join with a check on it.
+import { associationOf } from "./association-fields.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import type { Executor } from "./executor.ts";
 import type { Model, ModelClass } from "./model.ts";
@@ -74,13 +75,15 @@ function withLinkChecks(
   kind: JoinKind,
   executor: Executor,
 ): QueryDescription {
-  const joining = { kind, root: query.model, executor };
-  const checks = names.map((name) => {
-    const { targetAttribute } = joinOf(query.model, name, joining, []);
-    const isNull = { [targetAttribute]: null };
-    return new JoinedConditions(name, [kind === "left" ? isNull : new Negated(isNull)]);
-  });
+  // Names only: a nested spec, which joins() takes, is no association's name.
+  for (const name of names) associationOf(query.model, name);
   const joined = withJoins(query, names, kind, executor);
+  const checks = (joined.joins ?? [])
+    .filter((join) => names.includes(join.association))
+    .map(({ association, targetAttribute }) => {
+      const isNull = { [targetAttribute]: null };
+      return new JoinedConditions(association, [kind === "left" ? isNull : new Negated(isNull)]);
+    });
   return { ...joined, conditions: [...joined.conditions, ...checks] };
 }
 
