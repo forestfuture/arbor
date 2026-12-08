@@ -1,7 +1,8 @@
 // Removes an issue branch and its worktree once its pull request is merged:
 // `node scripts/remove-merged-branch.mjs <issue>-<slug>`, from the main checkout. It refuses unless
-// a merged pull request's head is the branch's tip, so no local commit is lost, and git refuses a
-// worktree with uncommitted changes. Ignored files in the worktree, such as node_modules or a .env,
+// a merged pull request's head is the branch's tip or contains it, as when GitHub merged main into
+// the branch to update it (#820), so no local commit is lost, and git refuses a worktree with
+// uncommitted changes. Ignored files in the worktree, such as node_modules or a .env,
 // go with it (docs/agents/workflow.md, step 5).
 import { execFileSync } from "node:child_process";
 
@@ -17,6 +18,20 @@ function run(command, args) {
     return execFileSync(command, args, { encoding: "utf8", stdio: "pipe" }).trim();
   } catch (error) {
     return refuse(String(error.stderr || error.message).trim());
+  }
+}
+
+/**
+ * Whether GitHub finds tip in head's history. A tip it doesn't have, such as one with commits
+ * that were never pushed, fails the lookup, and isn't.
+ */
+function hasInHistory(head, tip) {
+  try {
+    const args = ["api", `repos/{owner}/{repo}/compare/${tip}...${head}`, "--jq", ".status"];
+    const status = execFileSync("gh", args, { encoding: "utf8", stdio: "pipe" }).trim();
+    return status === "identical" || status === "ahead";
+  } catch {
+    return false;
   }
 }
 
@@ -36,8 +51,10 @@ const merged = JSON.parse(
   run("gh", ["pr", "list", "--head", branch, "--state", "merged", "--json", "number,headRefOid"]),
 );
 if (merged.length === 0) refuse(`${branch} has no merged pull request; it stays.`);
-const pull = merged.find((pr) => pr.headRefOid === tip);
-if (!pull) refuse(`${branch}'s tip ${tip} isn't the head of a merged pull request; it stays.`);
+const pull =
+  merged.find((pr) => pr.headRefOid === tip) ??
+  merged.find((pr) => hasInHistory(pr.headRefOid, tip));
+if (!pull) refuse(`${branch}'s tip ${tip} isn't in a merged pull request; it stays.`);
 
 const worktree = worktreeOf(branch);
 if (worktree) run("git", ["worktree", "remove", worktree]);
