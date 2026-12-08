@@ -40,13 +40,20 @@ async function validated(model: typeof Model): Promise<string[]> {
 }
 
 describe("a bound on a number attribute", () => {
-  test("that's decimal text is refused, as it throws when validated", async () => {
+  test("that's decimal text is refused in numericality, where it throws when validated", async () => {
     class Order extends Model.define(orderAttributes) {
       static {
         // @ts-expect-error -- a real compares with numbers, not a decimal's text
         this.validates("total", { numericality: { lessThan: (order) => order.cap } });
       }
     }
+
+    expect(await validated(Order)).toEqual([
+      'Order: "total" (a number) can\'t be compared with a string',
+    ]);
+  });
+
+  test("that's decimal text is refused in comparison, where it throws when validated", async () => {
     class Item extends Model.define(orderAttributes) {
       static {
         // @ts-expect-error -- an integer compares with numbers, not a decimal's text
@@ -54,9 +61,6 @@ describe("a bound on a number attribute", () => {
       }
     }
 
-    expect(await validated(Order)).toEqual([
-      'Order: "total" (a number) can\'t be compared with a string',
-    ]);
     expect(await validated(Item)).toEqual([
       'Item: "quantity" (a number) can\'t be compared with a string',
     ]);
@@ -135,10 +139,19 @@ describe("a bound on a decimal attribute", () => {
 });
 
 describe("a bound on a datetime attribute", () => {
-  test("that's a Date compiles, and a number is refused", async () => {
+  test("that's a Date compiles", async () => {
     class Order extends Model.define(orderAttributes) {
       static {
         this.validates("shipsAt", { comparison: { greaterThan: new Date(0) } });
+      }
+    }
+
+    expect(await validated(Order)).toEqual([]);
+  });
+
+  test("that's a number is refused", async () => {
+    class Order extends Model.define(orderAttributes) {
+      static {
         // @ts-expect-error -- a datetime compares with Dates, not numbers
         this.validates("shipsAt", { comparison: { lessThan: (order) => order.total } });
       }
@@ -173,7 +186,7 @@ class Invoice extends ApplicationRecord {
 interface Invoice extends TableAttributes<typeof orderAttributes> {}
 
 describe("a generated Model's bound", () => {
-  test("is typed by its attribute, as a declared Model's is", async () => {
+  test("is typed by its attribute", async () => {
     expect(await validated(Invoice as never)).toEqual([
       'Invoice: "total" (a number) can\'t be compared with a string',
     ]);
