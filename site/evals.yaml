@@ -542,3 +542,24 @@ questions:
       - "answer them inside withDatabase on the SQLite database: withDatabase(connect(path), () => auth.handler(request)), with connect from @forestfuture/arbor/sqlite"
       - "auth can be defined once at module scope, with no database passed to arborAdapter"
     routes: /better-auth
+  - id: adopt-drizzle-schema
+    question: "My D1 database is managed by Drizzle, whose schema lives in src/db/schema.ts. How do I generate Arbor's schema without touching Drizzle's?"
+    expected:
+      - "pass --out to put Arbor's schema elsewhere: npx arbor migrate --out src/db/arbor.ts, then npx arbor schema --out src/db/arbor.ts"
+      - "pass the same --out to every later migrate, schema and g command, or keep it in a package.json script"
+      - "without --out, Arbor refuses to write over a file it didn't write, so Drizzle's schema is safe"
+    routes: /adopt-a-database
+  - id: adopt-unix-timestamps
+    question: 'A Drizzle column declared integer({ mode: "timestamp" }) fails when Arbor reads it. How do I read it as a Date?'
+    expected:
+      - 'override it in the Model as a datetime with storage "unixSeconds", such as publishedAt: { type: "datetime", storage: "unixSeconds" }'
+      - 'a "timestamp_ms" column takes storage "unixMilliseconds"'
+      - "the column stays an INTEGER, and where and between take Dates"
+    routes: /adopt-a-database
+  - id: adopt-large-integers
+    question: "Before I use Arbor with an existing database, how do I make sure its ids imported from another service will read correctly?"
+    expected:
+      - "an integer past Number.MAX_SAFE_INTEGER, such as a snowflake id, throws a TypeError naming its attribute when it's read"
+      - "run the check on the database's own page (D1, SQLite, PostgreSQL or MySQL) to list the columns that hold one"
+      - "keep those ids in a text column"
+    routes: /adopt-a-database
