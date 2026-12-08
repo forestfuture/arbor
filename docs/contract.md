@@ -726,8 +726,8 @@ export class Visit extends ApplicationRecord.define({ id: "integer", path: "stri
   An attribute the table doesn't have isn't a compile error: a check that knows the table, from inside the class, would refer to itself.
   The record's TypeScript types follow the merged spec, read from the class's own `static attributes`, so an edit needs no regeneration.
   An override's `default` is type-checked as a hand-declared Model's is, and a mismatch is reported on the Model's interface in the generated schema (#74).
-  A key the override's own `type` can't have (digits on anything but a `decimal`, a secure token or password on anything but a `string`) is a compile error on the Model's `static attributes` (#582).
-  A key no spec has, or one the generated type can't have when the override gives no `type`, is a compile error on the Model's interface in the generated schema, naming the attribute and the key.
+  A key the override's own `type` can't have (digits on anything but a `decimal`, a secure token or password on anything but a `string`), or a secure token that's `readonly`, is a compile error on the Model's `static attributes` (#582); TypeScript's message there can name another key.
+  The Model's interface in the generated schema refuses a key no spec has, and a key the type the override makes can't have, its own or else the generated one, and its message names the attribute and the key.
   An override that changes the `type` without giving a `default` drops the generated one, which was for the old type: the column's own default applies on insert (#81).
   A `default` that returns a value the type can't cast throws `TypeError` when a record is built.
   A `default` replaces a generated `generateId`, and `generateId` a generated `default`; changing the `type` drops `generateId` too; `generateId: false` turns it off, and `generateId: true` turns it on for a `string` or `uuid` attribute, so `id: { type: "uuid", null: false, generateId: true }` makes a D1 `TEXT` key a `uuid` that's still made in code (#507).
