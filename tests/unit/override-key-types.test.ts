@@ -49,7 +49,7 @@ class Item extends ApplicationRecord {
   static override table = "items";
   static override attributes = {
     count: { null: false, default: () => 0 },
-    quantity: { aliasOf: "count" },
+    price: { null: false, precision: 6, scale: 2 },
   } as const;
 }
 interface Item extends TableAttributes<Items, (typeof Item)["attributes"]> {}
@@ -142,9 +142,9 @@ describe("a column override that gives its type", () => {
 
 describe("a column override that leaves its type to the table", () => {
   test("takes the keys its generated type has", () => {
-    const item = db.model(Item).build({ quantity: 3 });
+    const item = db.model(Item).build({ price: "2.345" });
 
-    expect(item.count).toBe(3);
+    expect([item.count, item.price]).toEqual([0, "2.35"]);
   });
 
   test("refuses keys its generated type can't have", () => {
