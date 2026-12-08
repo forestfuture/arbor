@@ -214,14 +214,14 @@ export type ExactSpecs<A> = {
           : A[K];
 };
 
-/**
- * A spec's `default`, returning the attribute's value (#74): `null` too when it's nullable, and
- * anything for a `json`, whose value is. An enum's returns a string, one of its names: TypeScript
- * widens the name an arrow function returns to `string` before it could be checked.
- */
+/** A spec's `default`, typed to return its attribute's value (#74). */
 type TypedDefault<S> = S extends { default: unknown } ? { default?: () => DefaultValue<S> } : {};
 
-/** What a spec's default returns: its value, but any string for an enum. */
+/**
+ * What a spec's default returns: its value, `null` too when it's nullable, so anything for a `json`.
+ * An enum's returns any string, since TypeScript widens the name an arrow function returns to
+ * `string` while it infers the specs.
+ */
 export type DefaultValue<S> = S extends { enum: EnumValues }
   ? string | (S extends { null: false } ? never : null)
   : AttributeValue<S>;
