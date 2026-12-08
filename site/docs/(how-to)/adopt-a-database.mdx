@@ -160,7 +160,7 @@ SQLite converts a value to the column’s declared type only when it can: `'42'`
 
 ## Finding integers too large to read
 
-Ids made elsewhere, such as snowflake ids, can pass `Number.MAX_SAFE_INTEGER`. A record with one throws a `TypeError` when it loads. Before you use Arbor with a database, check it for such ids. Keep any you find in a text column. Each database’s page shows the check and the change:
+Ids made elsewhere, such as snowflake ids, can pass `Number.MAX_SAFE_INTEGER`. Reading one throws a `TypeError` naming its attribute. Before you use Arbor with a database, check it for such ids. Keep any you find in a text column. Each database’s page shows the check and the change:
 
 - [D1](./d1#large-integers)
 - [SQLite](./sqlite#large-integers)
