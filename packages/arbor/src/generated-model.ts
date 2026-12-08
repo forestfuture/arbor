@@ -225,11 +225,11 @@ export type CheckedOverrides<A, O> = {
       : O[K] extends object
         ? TypedOverrideDefault<K extends keyof A ? Overridden<A[K], O[K]> : O[K], O[K]> &
             Record<Exclude<keyof O[K], OverrideKey>, never> &
-            (K extends keyof A ? GeneratedTypeKeys<A[K], O[K]> : {})
+            (K extends keyof A ? KeysGeneratedTypeRefuses<A[K], O[K]> : {})
         : O[K];
 };
 
-/** Every key an override may hold: a spec's, but its column, and an alias's (#509). */
+/** Every key an override may hold: a spec's keys other than `column`, and an alias's `aliasOf` (#509). */
 type OverrideKey = keyof SpecOverride | "aliasOf";
 
 /** An override with its `default` typed by the spec `S` it makes (#74). */
@@ -238,10 +238,10 @@ type TypedOverrideDefault<S, O> = O extends { default: unknown }
   : O;
 
 /**
- * The keys an override that gives no type can't have, by its generated type: digits but on a
- * decimal, and a secure token or password but on a string (#582).
+ * The keys refused on an override that gives no type, by its generated type: digits except on a
+ * decimal, and a secure token or password except on a string (#582).
  */
-type GeneratedTypeKeys<S, O> = O extends { type: unknown }
+type KeysGeneratedTypeRefuses<S, O> = O extends { type: unknown }
   ? {}
   : (TypeOf<S> extends "decimal" ? {} : NoDigits) & (TypeOf<S> extends "string" ? {} : NoSecret);
 
