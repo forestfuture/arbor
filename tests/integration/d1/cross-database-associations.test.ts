@@ -893,7 +893,7 @@ class JoiningBadge extends LogsRecord.define({
 }
 
 describe("joining an association to another database (#24)", () => {
-  test("joins(), leftJoins() and the link checks throw IncompatibleRelation when the query is written", () => {
+  test("joins(), leftJoins(), whereMissing() and whereAssociated() throw IncompatibleRelation when the query is written", () => {
     expect(() => User.joins("entries")).toThrow(IncompatibleRelation);
     expect(() => Entry.leftJoins("user")).toThrow(IncompatibleRelation);
     expect(() => User.whereMissing("entries")).toThrow(IncompatibleRelation);
