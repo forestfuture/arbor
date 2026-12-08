@@ -38,10 +38,11 @@ export interface UniquenessOptions<R = never> {
 }
 
 /**
- * The rules for one `validates(attribute, options)` call. `R` is the Model's record type, and `X`
- * the validation contexts it can name.
+ * The rules for one `validates(attribute, options)` call. `R` is the Model's record type, `X`
+ * the validation contexts it can name, and `V` the attribute's value, which types the bounds of
+ * `numericality` and `comparison` (#804).
  */
-export interface ValidationOptions<R = never, X extends string = ValidationContext> {
+export interface ValidationOptions<R = never, X extends string = ValidationContext, V = unknown> {
   /** Not null, and not blank after trimming a string. */
   presence?: boolean;
   /** Null, or blank after trimming a string: what `presence` fails ("must be blank"). */
@@ -51,11 +52,11 @@ export interface ValidationOptions<R = never, X extends string = ValidationConte
   inclusion?: ValueList;
   /** Not one of these values ("is reserved"); null passes unless the list holds it. */
   exclusion?: ValueList;
-  numericality?: boolean | NumericalityOptions<R>;
+  numericality?: boolean | NumericalityOptions<R, V>;
   /**
    * Bounds the value must meet: numbers, strings (in JavaScript's order) or Dates (by time).
    */
-  comparison?: ComparisonOptions<R>;
+  comparison?: ComparisonOptions<R, V>;
   /**
    * The value is one of `accept` (`true` and `"1"` unless given): a box that must be ticked.
    * Null fails, since an unticked checkbox sends nothing; `allowNull: true` lets it pass.

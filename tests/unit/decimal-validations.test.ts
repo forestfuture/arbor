@@ -103,6 +103,7 @@ describe("comparison on a decimal", () => {
     class Sample extends Model.define({ id: "integer", total: "decimal" }) {
       static table = "samples";
       static {
+        // @ts-expect-error -- a Date doesn't compare with a decimal; untyped code still gives one
         this.validates("total", { comparison: { greaterThan: bound } });
       }
     }
