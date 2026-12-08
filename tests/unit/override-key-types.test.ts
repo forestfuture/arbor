@@ -102,7 +102,13 @@ describe("a column override that gives its type", () => {
       static override attributes = { count: { type: cents, scale: 2 } } as const;
     }
 
-    for (const model of [Counted, Priced]) {
+    // @ts-expect-error -- only a decimal has a precision, and a string isn't one
+    class Named extends ApplicationRecord {
+      static override table = "items";
+      static override attributes = { count: { type: "string", precision: 2 } } as const;
+    }
+
+    for (const model of [Counted, Priced, Named]) {
       expect(() => db.model(model as never)).toThrow(InvalidModel);
     }
   });

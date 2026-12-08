@@ -72,16 +72,8 @@ type EnumOptions = Pick<
 type AttributeOverride =
   | AttributeType
   | AnyCustomType
-  | (Pick<SpecOverride, "null" | "readonly"> & {
-      type?: "string";
-      storage?: never;
-      virtual?: false;
-      /** Or `true`: a generated enum's names, with its methods; `false`: none of it (#64). */
-      enum?: TextEnum | boolean;
-      /** A random token, generated for a new record (#355). */
-      secureToken?: boolean | SecureTokenOptions;
-    } & EnumOptions &
-      ValueSource)
+  | (StringOverride & { type: "string" } & NoDigits)
+  | (StringOverride & { type?: undefined })
   | (Pick<SpecOverride, "null" | "readonly"> & {
       type: "uuid";
       storage?: never;
@@ -132,6 +124,20 @@ type AttributeOverride =
   | VirtualAttribute
   | AttributeAlias
   | SecurePasswordDeclaration;
+
+/**
+ * A string's override, or one that leaves the type to the table, whose keys `CheckedOverrides`
+ * checks against the generated type (#582).
+ */
+type StringOverride = Pick<SpecOverride, "null" | "readonly"> & {
+  storage?: never;
+  virtual?: false;
+  /** Or `true`: a generated enum's names, with its methods; `false`: none of it (#64). */
+  enum?: TextEnum | boolean;
+  /** A random token, generated for a new record (#355). */
+  secureToken?: boolean | SecureTokenOptions;
+} & EnumOptions &
+  ValueSource;
 
 /**
  * An attribute that isn't a column (#356): its type, and optionally nullability and a default,
