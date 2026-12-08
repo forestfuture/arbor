@@ -86,7 +86,7 @@ export interface SpecObject {
 type EnumValidation = boolean | { readonly allowNull?: boolean };
 
 /** Where a string or uuid attribute's value comes from when it isn't given: a default or `generateId`, never both. */
-export type ValueSource =
+type ValueSource =
   | { default?: () => unknown; generateId?: false }
   | { default?: never; generateId: true };
 
@@ -107,7 +107,7 @@ export type NoDigits = { precision?: never; scale?: never };
 export type NoSecret = { secureToken?: never; securePassword?: never };
 
 /** A string's secure token, which `regenerate…()` changes, so it's never read-only (#358). */
-export type TokenOrReadonly =
+type TokenOrReadonly =
   | { secureToken?: boolean | SecureTokenOptions; readonly?: false }
   | { secureToken?: false; readonly: true };
 
