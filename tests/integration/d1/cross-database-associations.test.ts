@@ -893,9 +893,11 @@ class JoiningBadge extends LogsRecord.define({
 }
 
 describe("joining an association to another database (#24)", () => {
-  test("joins() and leftJoins() throw IncompatibleRelation when the query is written", () => {
+  test("joins(), leftJoins() and the link checks throw IncompatibleRelation when the query is written", () => {
     expect(() => User.joins("entries")).toThrow(IncompatibleRelation);
     expect(() => Entry.leftJoins("user")).toThrow(IncompatibleRelation);
+    expect(() => User.whereMissing("entries")).toThrow(IncompatibleRelation);
+    expect(() => Entry.whereAssociated("user")).toThrow(IncompatibleRelation);
   });
 
   test("a nested join is compared with the query's own Model's database", () => {

@@ -704,7 +704,7 @@ describe("polymorphic associations", () => {
   });
 
   // One join can't reach several tables.
-  test("joins() and leftJoins() refuse a polymorphic belongsTo when the query is written", () => {
+  test("joins(), leftJoins() and the link checks refuse a polymorphic belongsTo when the query is written", () => {
     const db = harness.connect();
     const message =
       "Remark.commentable can't be joined: it's polymorphic, so its records may be in any of Post, Photo";
@@ -712,5 +712,9 @@ describe("polymorphic associations", () => {
     expect(() => db.model(Remark).joins("commentable")).toThrow(new IncompatibleRelation(message));
     expect(() => db.model(Remark).leftJoins("commentable")).toThrow(IncompatibleRelation);
     expect(() => db.model(Post).joins({ remarks: "commentable" })).toThrow(IncompatibleRelation);
+    expect(() => db.model(Remark).whereMissing("commentable")).toThrow(
+      new IncompatibleRelation(message),
+    );
+    expect(() => db.model(Remark).whereAssociated("commentable")).toThrow(IncompatibleRelation);
   });
 });
