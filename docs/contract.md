@@ -255,6 +255,8 @@ class User extends ApplicationRecord.define({
 - A hand-declared Model's attributes are declared once, in the object passed to `define` (`Model.define({...})`, or `ApplicationRecord.define({...})` to build on the app's base class), and TypeScript infers the instance properties from it: no `declare`, no second declaration (ADR-0007).
   An entry is a type name, a custom type (below), or `{ type, column?, null?, default?, generateId?, storage?, enum?, prefix?, suffix?, scopes?, instanceMethods?, validate? }`.
   Any other key in an entry is a compile error (#102).
+  An entry's `default` returns the attribute's value type, `null` too when it's nullable, any value for `json`, and any string for an enum (TypeScript widens the name an arrow function returns before it could be checked); any other is a compile error (#74).
+  A generated Model's override is checked the same way, against its own `type` or the generated attribute's, and the error is reported on the Model's interface in the generated schema.
 - **Narrowing (#232).**
   `declare status: "draft" | "published"` in a Model's class narrows that attribute's property type, for reading and assigning it.
   Nothing checks the value at runtime, and `build`, `where` and the other methods that take attributes still take the column's type.
