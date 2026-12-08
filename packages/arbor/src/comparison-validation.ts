@@ -9,17 +9,37 @@ import type { ValidationSubject } from "./validations.ts";
 /** What `comparison` compares: numbers with numbers, strings with strings, Dates by their time. */
 export type Comparable = number | string | Date;
 
-/** A bound: a value, or a function of the record being validated (`(event) => event.startsAt`). */
-export type ComparisonBound<R = never> = Comparable | ((record: R) => Comparable | null);
+/**
+ * What compares with an attribute's value `V` (#804): numbers with a number, Dates with a Date,
+ * and numbers or text with a string, since a decimal's text takes both; anything with another.
+ */
+export type ComparableWith<V> = [V] extends [number]
+  ? number
+  : [V] extends [Date]
+    ? Date
+    : [V] extends [string]
+      ? number | string
+      : Comparable;
 
-/** The bounds of a `comparison` rule, with its error types as keys. `R` is the record type. */
-export interface ComparisonOptions<R = never> {
-  greaterThan?: ComparisonBound<R>;
-  greaterThanOrEqualTo?: ComparisonBound<R>;
-  lessThan?: ComparisonBound<R>;
-  lessThanOrEqualTo?: ComparisonBound<R>;
-  equalTo?: ComparisonBound<R>;
-  otherThan?: ComparisonBound<R>;
+/**
+ * A bound: a value, or a function of the record being validated (`(event) => event.startsAt`),
+ * of a kind that compares with the attribute's value `V`.
+ */
+export type ComparisonBound<R = never, V = unknown> =
+  | ComparableWith<V>
+  | ((record: R) => ComparableWith<V> | null);
+
+/**
+ * The bounds of a `comparison` rule, with its error types as keys. `R` is the record type, and
+ * `V` the validated attribute's value.
+ */
+export interface ComparisonOptions<R = never, V = unknown> {
+  greaterThan?: ComparisonBound<R, V>;
+  greaterThanOrEqualTo?: ComparisonBound<R, V>;
+  lessThan?: ComparisonBound<R, V>;
+  lessThanOrEqualTo?: ComparisonBound<R, V>;
+  equalTo?: ComparisonBound<R, V>;
+  otherThan?: ComparisonBound<R, V>;
 }
 
 /** -1, 0 or 1; NaN when the two don't order (NaN, or an invalid Date), so only `otherThan` holds. */

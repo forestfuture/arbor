@@ -12,27 +12,36 @@ import type { Failure } from "./errors-collection.ts";
 import type { ValidationSubject } from "./validations.ts";
 
 /**
+ * What a function's `numericality` bound returns for an attribute whose value is `V` (#804): a
+ * number, and a decimal's text too unless the value is a number.
+ */
+type NumericalityLimit<V> = [V] extends [number] ? number : number | string;
+
+/**
  * A `numericality` bound: a number, or a function of the record (`(order) => order.limit`) that
- * returns one, or a decimal's text, or null to skip the bound.
+ * returns one, or a decimal's text for an attribute that isn't a number, or null to skip the bound.
  * @unnamed
  */
-type NumericalityBound<R> = number | ((record: R) => number | string | null);
+type NumericalityBound<R, V> = number | ((record: R) => NumericalityLimit<V> | null);
 
-/** The options of a `numericality` rule. `R` is the record type a function bound takes. */
-export interface NumericalityOptions<R = never> {
+/**
+ * The options of a `numericality` rule. `R` is the record type a function bound takes, and `V`
+ * the validated attribute's value.
+ */
+export interface NumericalityOptions<R = never, V = unknown> {
   onlyInteger?: boolean;
-  greaterThan?: NumericalityBound<R>;
-  greaterThanOrEqualTo?: NumericalityBound<R>;
-  lessThan?: NumericalityBound<R>;
-  lessThanOrEqualTo?: NumericalityBound<R>;
-  equalTo?: NumericalityBound<R>;
-  otherThan?: NumericalityBound<R>;
+  greaterThan?: NumericalityBound<R, V>;
+  greaterThanOrEqualTo?: NumericalityBound<R, V>;
+  lessThan?: NumericalityBound<R, V>;
+  lessThanOrEqualTo?: NumericalityBound<R, V>;
+  equalTo?: NumericalityBound<R, V>;
+  otherThan?: NumericalityBound<R, V>;
   /**
    * A range the value must be in, made by `between`: `between(1, 10)` includes both ends, and
    * `{ excludeEnd: true }` leaves out the end. Or a function of the record that returns one, or
    * null to skip it.
    */
-  in?: Comparison<number> | ((record: R) => Comparison<number | string> | null);
+  in?: Comparison<number> | ((record: R) => Comparison<NumericalityLimit<V>> | null);
   /** The value's whole part is odd: 3.5 is odd. */
   odd?: boolean;
   /** The value's whole part is even: 4.5 is even. */

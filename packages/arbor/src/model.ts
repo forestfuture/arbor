@@ -456,10 +456,14 @@ export class Model extends ReadonlyMarks {
   }
 
   /** Declares a validation, e.g. `this.validates("email", { presence: true })` in `static {}`. */
-  static validates<C extends AbstractModelClass>(
+  static validates<C extends AbstractModelClass, K extends AttributeKey<InstanceType<C>>>(
     this: C,
-    attribute: keyof AttributesOf<InstanceType<C>> & string,
-    options: ValidationOptions<InstanceType<C>, ContextOf<C>>,
+    attribute: K,
+    options: ValidationOptions<
+      InstanceType<C>,
+      ContextOf<C>,
+      NonNullable<AttributesOf<InstanceType<C>>[K]>
+    >,
   ): void {
     const validation: Validation = { attribute, options: options as ValidationOptions<never> };
     // A generated Model's attributes are fixed when it's first used, and checked then.
