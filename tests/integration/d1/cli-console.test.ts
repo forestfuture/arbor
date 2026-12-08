@@ -227,7 +227,7 @@ describe("the console session", () => {
   test("a line typed while an await is running runs against the database when it finishes", async () => {
     const terminal = terminalStreams();
     let start!: () => void;
-    const started = new Promise<void>((resolve) => (start = resolve));
+    const firstLineAwaits = new Promise<void>((resolve) => (start = resolve));
     let open!: () => void;
     const gate = new Promise<void>((resolve) => (open = resolve));
     const session = startSession({
@@ -239,7 +239,7 @@ describe("the console session", () => {
     });
 
     terminal.input.write("started(); await gate\n");
-    await started;
+    await firstLineAwaits;
     // Typed while the first line awaits: the REPL holds it back, then runs it from inside the
     // first line's async context. The REPL listened first, so it has the line once it is read.
     const read = once(terminal.input, "data");
