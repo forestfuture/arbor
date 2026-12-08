@@ -216,9 +216,15 @@ export type ExactSpecs<A> = {
 
 /**
  * A spec's `default`, returning the attribute's value (#74): `null` too when it's nullable, and
- * anything for a `json`, whose value is.
+ * anything for a `json`, whose value is. An enum's returns a string, one of its names: TypeScript
+ * widens the name an arrow function returns to `string` before it could be checked.
  */
-type TypedDefault<S> = S extends { default: unknown } ? { default?: () => AttributeValue<S> } : {};
+type TypedDefault<S> = S extends { default: unknown } ? { default?: () => DefaultValue<S> } : {};
+
+/** What a spec's default returns: its value, but any string for an enum. */
+type DefaultValue<S> = S extends { enum: EnumValues }
+  ? string | (S extends { null: false } ? never : null)
+  : AttributeValue<S>;
 
 /** A secure password's `securePassword`, with any option it doesn't have typed `never` (#355). */
 type ExactSecurePassword<P> = {
