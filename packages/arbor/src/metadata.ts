@@ -218,7 +218,8 @@ export type ExactSpecs<A> = {
 type TypedDefault<S> = S extends { default: unknown } ? { default?: () => DefaultValue<S> } : {};
 
 /**
- * What a spec's default returns: its value, `null` too when it's nullable, so anything for a `json`.
+ * What a spec's default returns: its value, and `null` too when it's nullable. A `json`'s value is
+ * `unknown`, so its default returns anything.
  * An enum's returns any string, since TypeScript widens the name an arrow function returns to
  * `string` while it infers the specs.
  */
