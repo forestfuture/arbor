@@ -255,7 +255,9 @@ class User extends ApplicationRecord.define({
 - A hand-declared Model's attributes are declared once, in the object passed to `define` (`Model.define({...})`, or `ApplicationRecord.define({...})` to build on the app's base class), and TypeScript infers the instance properties from it: no `declare`, no second declaration (ADR-0007).
   An entry is a type name, a custom type (below), or `{ type, column?, null?, default?, generateId?, storage?, enum?, prefix?, suffix?, scopes?, instanceMethods?, validate? }`.
   Any other key in an entry is a compile error (#102).
-  An entry's `default` returns the attribute's value type, `null` too when it's nullable, any value for `json`, and any string for an enum (TypeScript widens the name an arrow function returns before it could be checked); any other is a compile error (#74).
+  An entry's `default` returns the attribute's value type, or `null` when it's nullable, and any other value is a compile error (#74).
+  A `json` attribute's default returns any value.
+  An enum's default returns any string, since TypeScript infers `() => "draft"` as returning `string`; a misspelled name throws when the record is built.
   A generated Model's override is checked the same way, against its own `type` or the generated attribute's, and the error is reported on the Model's interface in the generated schema.
 - **Narrowing (#232).**
   `declare status: "draft" | "published"` in a Model's class narrows that attribute's property type, for reading and assigning it.
@@ -722,7 +724,8 @@ export class Visit extends ApplicationRecord.define({ id: "integer", path: "stri
   An override is a type name (`"integer"`), a custom type (`price: money`), or `{ type?, null?, default?, generateId?, storage?, enum?, prefix?, suffix?, scopes?, instanceMethods?, validate? }` merged into the generated spec; a key left `undefined` changes nothing, the column can't change, and an attribute can't be added.
   A key that isn't one of the table's attributes, or anything else that isn't an override, is an `InvalidModel` naming the Model and attribute when its attributes are first read, so plain JavaScript and casts get the same rules, and `arbor schema` reports it.
   It isn't a compile error: a check that knows the table, from inside the class, would refer to itself.
-  The record's TypeScript types follow the merged spec, read from the class's own `static attributes`, so an edit needs no regeneration; like a hand-declared Model's, a `default` isn't type-checked against the attribute's type yet (#74).
+  The record's TypeScript types follow the merged spec, read from the class's own `static attributes`, so an edit needs no regeneration.
+  An override's `default` is type-checked as a hand-declared Model's is, and a mismatch is reported on the Model's interface in the generated schema (#74).
   An override that changes the `type` without giving a `default` drops the generated one, which was for the old type: the column's own default applies on insert (#81).
   A `default` that returns a value the type can't cast throws `TypeError` when a record is built.
   A `default` replaces a generated `generateId`, and `generateId` a generated `default`; changing the `type` drops `generateId` too; `generateId: false` turns it off, and `generateId: true` turns it on for a `string` or `uuid` attribute, so `id: { type: "uuid", null: false, generateId: true }` makes a D1 `TEXT` key a `uuid` that's still made in code (#507).
