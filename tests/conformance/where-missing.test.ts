@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   hasMany,
   IncompatibleRelation,
+  UnknownAssociation,
   Model,
   type Relation,
 } from "../../packages/arbor/src/index.ts";
@@ -182,5 +183,15 @@ describe("whereMissing and whereAssociated", () => {
         100, 101, 102,
       ]);
     });
+  });
+
+  // A guard: names are checked as joins() checks them.
+  test("an unknown association throws UnknownAssociation when the query is written", () => {
+    // @ts-expect-error: not an association of User
+    expect(() => db().model(User).whereMissing("followers")).toThrow(UnknownAssociation);
+    // @ts-expect-error: not an association of User
+    expect(() => db().model(User).whereAssociated("followers")).toThrow(UnknownAssociation);
+    // @ts-expect-error: whereMissing takes names, not nested joins
+    expect(() => db().model(User).whereMissing({ posts: "comments" })).toThrow(UnknownAssociation);
   });
 });

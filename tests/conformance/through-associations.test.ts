@@ -568,9 +568,11 @@ describe("an association through another", () => {
 
   // Joins through another association come later (#24): a join on its owner's key and its
   // records' attribute would skip the records it goes through, so it's refused.
-  test("joins() and leftJoins() refuse it when the query is written", () => {
+  test("joins(), leftJoins() and the link checks refuse it when the query is written", () => {
     expect(() => db().model(User).joins("projects")).toThrow(IncompatibleRelation);
     expect(() => db().model(User).leftJoins("projects")).toThrow(IncompatibleRelation);
     expect(() => db().model(Post).joins({ user: "projects" })).toThrow(IncompatibleRelation);
+    expect(() => db().model(User).whereMissing("projects")).toThrow(IncompatibleRelation);
+    expect(() => db().model(User).whereAssociated("projects")).toThrow(IncompatibleRelation);
   });
 });
