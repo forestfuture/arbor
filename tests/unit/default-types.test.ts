@@ -1,10 +1,17 @@
 // An attribute's default is typed by the attribute (#74): it returns the attribute's value, so one
-// of another type is a compile error. No database.
+// of another type is a compile error. No database: a Model with a refused default is never built.
 import { describe, expect, test } from "vite-plus/test";
-import { Model } from "../../packages/arbor/src/index.ts";
+import { defineType, Model } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 
 const db = connect({} as never);
+
+const cents = defineType({
+  storedAs: "integer",
+  cast: (input: unknown) => BigInt(input as number),
+  serialize: (value) => Number(value),
+  deserialize: (stored) => BigInt(stored),
+});
 
 describe("a default declared with define", () => {
   test("returns its attribute's type", () => {
@@ -35,5 +42,57 @@ describe("a default declared with define", () => {
     }) {}
 
     expect(Product.name).toBe("Product");
+  });
+
+  test("returns null only for a nullable attribute", () => {
+    class Product extends Model.define({
+      id: "integer",
+      note: { type: "string", default: () => null },
+    }) {}
+    class Refused extends Model.define({
+      // @ts-expect-error -- a non-null attribute's default never returns null
+      name: { type: "string", null: false, default: () => null },
+    }) {}
+
+    expect(db.model(Product).build().note).toBeNull();
+    expect(Refused.name).toBe("Refused");
+  });
+
+  test("returns a custom type's value", () => {
+    class Product extends Model.define({
+      id: "integer",
+      priceCents: { type: cents, default: () => 0n },
+    }) {}
+    class Refused extends Model.define({
+      // @ts-expect-error -- a custom type's default returns its value
+      priceCents: { type: cents, default: () => "0" },
+    }) {}
+
+    expect(db.model(Product).build().priceCents).toBe(0n);
+    expect(Refused.name).toBe("Refused");
+  });
+
+  test("returns anything for json", () => {
+    class Product extends Model.define({
+      id: "integer",
+      tags: { type: "json", default: () => ["new"] },
+      options: { type: "json", null: false, default: () => ({ color: "red" }) },
+    }) {}
+
+    expect(db.model(Product).build().tags).toEqual(["new"]);
+  });
+
+  test("of a virtual attribute returns its type", () => {
+    class Product extends Model.define({
+      id: "integer",
+      quantity: { type: "integer", virtual: true, default: () => 1 },
+    }) {}
+    class Refused extends Model.define({
+      // @ts-expect-error -- a virtual integer's default returns a number
+      discount: { type: "integer", virtual: true, default: () => "none" },
+    }) {}
+
+    expect(db.model(Product).build().quantity).toBe(1);
+    expect(Refused.name).toBe("Refused");
   });
 });
