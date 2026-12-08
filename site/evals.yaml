@@ -101,6 +101,18 @@ questions:
     expected:
       - 'Article.joins("author").merge(Author.where({ name: "Jane" }))'
     routes: /joins
+  - id: where-missing
+    question: "How do I find the authors who have no profile?"
+    expected:
+      - 'Author.whereMissing("profile")'
+      - "it left-joins the association and keeps the rows where the profile's key is NULL"
+    routes: /joins
+  - id: where-associated-repeats
+    question: 'Author.whereAssociated("articles") returns the same author several times. Why, and how do I get each once?'
+    expected:
+      - "it joins the articles, so an author comes back once for each linked article"
+      - "add distinct() to get each author once"
+    routes: /joins
   - id: join-text-key
     question: "My bookmarks table keeps each article's UUID in a TEXT column. Can I join it to articles, and what does it cost?"
     expected:

@@ -2,19 +2,21 @@
 title: Joins
 description: "Find records by their associated records, and filter or sort by a joined Model’s attributes."
 seo:
-  description: "Join Arbor associations with joins and leftJoins, get each record once with distinct, and filter or sort by a joined Model’s attributes with merge."
+  description: "Join Arbor associations with joins and leftJoins, find records by their links with whereMissing and whereAssociated, and filter by a joined Model with merge."
 ---
 
 ## At a glance
 
-| To                                     | Write                                                |
-| -------------------------------------- | ---------------------------------------------------- |
-| find records that have a linked record | `Author.joins("articles")`                           |
-| join through several associations      | `Author.joins({ articles: "comments" })`             |
-| get each record once                   | `.distinct()`                                        |
-| keep records with no linked record     | `Author.leftJoins("profile")`                        |
-| filter or sort by the joined Model     | `Article.joins("author").merge(Author.where({ … }))` |
-| join through a text key holding an ID  | `Bookmark.joins("article")`                          |
+| To                                      | Write                                                |
+| --------------------------------------- | ---------------------------------------------------- |
+| find records that have a linked record  | `Author.joins("articles")`                           |
+| join through several associations       | `Author.joins({ articles: "comments" })`             |
+| get each record once                    | `.distinct()`                                        |
+| keep records with no linked record      | `Author.leftJoins("profile")`                        |
+| find only records with no linked record | `Author.whereMissing("profile")`                     |
+| find only records with a linked record  | `Author.whereAssociated("profile")`                  |
+| filter or sort by the joined Model      | `Article.joins("author").merge(Author.where({ … }))` |
+| join through a text key holding an ID   | `Bookmark.joins("article")`                          |
 
 ## The Models
 
@@ -56,6 +58,18 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include>/_excerpts/pages/joins/examples/left-joins.mdx</include>
 
+## Finding records with or without a link
+
+`whereMissing` finds the records with no linked record, and `whereAssociated` finds those with one:
+
+<include>/_excerpts/pages/joins/examples/where-missing.mdx</include>
+
+- `whereMissing` left-joins the association and keeps the rows where the joined record’s key is NULL. `whereAssociated` joins it and keeps the rows where that key is set.
+- Each takes several association names, such as `whereMissing("profile", "articles")`, and finds the records that match every one.
+- The association’s `scope` and the joined Model’s default scope are part of the join. So `whereMissing` of an association scoped to published articles finds the authors with no published article.
+- `whereAssociated` of a `hasMany` returns a record once for each linked record, as `joins` does. `distinct()` gets each record once.
+- `joins` of the same association makes its join an inner join, so `whereMissing` then finds nothing.
+
 ## Filtering by a joined Model
 
 Merge a Relation of the joined Model to filter or sort by its attributes:
@@ -79,7 +93,7 @@ A text foreign key may hold an integer or UUID key, and a join compares the two 
 
 ## Joining what can’t be joined
 
-Some associations can’t be joined, and joining one throws `IncompatibleRelation` when you write the query:
+Some associations can’t be joined. Joining one, or naming it in `whereMissing` or `whereAssociated`, throws `IncompatibleRelation` when you write the query:
 
 - **A Model on another database.** A join reads one database.
 - **A polymorphic `belongsTo`**, since its records may be in several tables. Join the `as:` association of each Model instead, such as `Photo.joins("likes")`.
@@ -93,7 +107,7 @@ Some associations can’t be joined, and joining one throws `IncompatibleRelatio
 - With a `hasMany` join, Rails’ `find(1, 2)` counts the duplicate rows and raises `RecordNotFound`. Arbor returns each record once.
 - With a `hasMany` join, Rails’ `destroy_all` destroys a record once for each of its rows, running its callbacks each time. Arbor destroys each record once.
 - Rails joins a text key to an integer or UUID key with no cast, which Postgres refuses when the query runs. Arbor compares them as text on both databases.
-- Rails’ `where(author: { name: "Jane" })`, `where.missing`, and joins through another association aren’t here yet.
+- Rails’ `where(author: { name: "Jane" })` and joins through another association aren’t here yet.
 - Rails’ `eager_load` isn’t here. A JOIN repeats rows, such as a post’s for each of its comments. On D1, preloading sends the whole tree in one round trip. Join the association to filter by it, and preload it too.
 
 </Callout>

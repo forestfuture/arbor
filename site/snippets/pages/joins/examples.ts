@@ -16,6 +16,14 @@ export async function leftJoining() {
   return everyAuthor;
 }
 
+export async function findingByLink() {
+  // #region where-missing
+  const withoutProfile = await Author.whereMissing("profile").toArray();
+  const withArticles = await Author.whereAssociated("articles").distinct().toArray();
+  // #endregion where-missing
+  return { withoutProfile, withArticles };
+}
+
 export async function merging() {
   // #region merge
   const byJane = await Article.joins("author")
