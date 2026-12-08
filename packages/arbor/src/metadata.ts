@@ -208,9 +208,17 @@ export type ExactSpecs<A> = {
             ExactSecurePassword<A[K]["securePassword"]> &
             Record<Exclude<keyof A[K], "securePassword">, never>
         : A[K] extends object
-          ? A[K] & Record<Exclude<keyof A[K], keyof SpecObject>, never>
+          ? Omit<A[K], "default"> &
+              TypedDefault<A[K]> &
+              Record<Exclude<keyof A[K], keyof SpecObject>, never>
           : A[K];
 };
+
+/**
+ * A spec's `default`, returning the attribute's value (#74): `null` too when it's nullable, and
+ * anything for a `json`, whose value is.
+ */
+type TypedDefault<S> = S extends { default: unknown } ? { default?: () => AttributeValue<S> } : {};
 
 /** A secure password's `securePassword`, with any option it doesn't have typed `never` (#355). */
 type ExactSecurePassword<P> = {

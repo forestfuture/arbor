@@ -49,6 +49,7 @@ describe("record state without D1", () => {
 
   test("a default that returns undefined is rejected when the record is built", () => {
     class Token extends Model.define({
+      // @ts-expect-error -- a default returns its attribute's value, never undefined
       id: { type: "string", null: false, default: () => undefined },
     }) {
       static table = "tokens";
