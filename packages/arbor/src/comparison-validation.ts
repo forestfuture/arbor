@@ -11,9 +11,11 @@ export type Comparable = number | string | Date;
 
 /**
  * What compares with an attribute's value `V` (#804): numbers with a number, Dates with a Date,
- * and numbers or text with a string, since a decimal's text takes both; anything with another.
+ * and numbers or strings with a string, since a decimal attribute's value is text that compares
+ * with either. Any other value takes any `Comparable`.
+ * @unnamed
  */
-export type ComparableWith<V> = [V] extends [number]
+type ComparableWith<V> = [V] extends [number]
   ? number
   : [V] extends [Date]
     ? Date

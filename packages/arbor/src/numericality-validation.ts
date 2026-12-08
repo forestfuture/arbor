@@ -14,6 +14,7 @@ import type { ValidationSubject } from "./validations.ts";
 /**
  * What a function's `numericality` bound returns for an attribute whose value is `V` (#804): a
  * number, and a decimal's text too unless the value is a number.
+ * @unnamed
  */
 type NumericalityLimit<V> = [V] extends [number] ? number : number | string;
 
