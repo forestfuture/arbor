@@ -1,7 +1,12 @@
 // A generated Model's override with a key its type can't have (#582): a compile error at the
 // Model's static attributes, naming the attribute and the key, and InvalidModel when it's used.
 import { describe, expect, test } from "vite-plus/test";
-import { InvalidModel, Model, type TableAttributes } from "../../packages/arbor/src/index.ts";
+import {
+  defineType,
+  InvalidModel,
+  Model,
+  type TableAttributes,
+} from "../../packages/arbor/src/index.ts";
 import { connect, d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
 
 const db = connect({} as never);
@@ -16,6 +21,13 @@ const schema = {
   },
 } as const;
 
+const cents = defineType({
+  storedAs: "integer",
+  cast: (input: unknown) => BigInt(input as number),
+  serialize: (value) => Number(value),
+  deserialize: (stored) => BigInt(stored),
+});
+
 abstract class ApplicationRecord extends Model {
   static override schema = schema;
 }
@@ -26,6 +38,7 @@ class Quote extends ApplicationRecord {
   static override table = "items";
   static override attributes = {
     estimate: { type: "decimal", virtual: true, precision: 6, scale: 2 },
+    price: { type: "decimal", precision: 6, scale: 2 },
   } as const;
 }
 interface Quote extends TableAttributes<
@@ -65,5 +78,50 @@ describe("a virtual override", () => {
 
   test("takes a decimal's digits", () => {
     expect(db.model(Quote).build({ estimate: "1.005" }).estimate).toBe("1.01");
+  });
+});
+
+describe("a column override that gives its type", () => {
+  test("refuses digits on anything but a decimal", () => {
+    // @ts-expect-error -- only a decimal has a precision
+    class Counted extends ApplicationRecord {
+      static override table = "items";
+      static override attributes = { count: { type: "integer", precision: 2 } } as const;
+    }
+    // @ts-expect-error -- only a decimal has a scale
+    class Priced extends ApplicationRecord {
+      static override table = "items";
+      static override attributes = { count: { type: cents, scale: 2 } } as const;
+    }
+
+    for (const model of [Counted, Priced]) {
+      expect(() => db.model(model as never)).toThrow(InvalidModel);
+    }
+  });
+
+  test("refuses a secure token or password on anything but a string", () => {
+    // @ts-expect-error -- only a string has a secure token
+    class Flagged extends ApplicationRecord {
+      static override table = "items";
+      static override attributes = { count: { type: "boolean", secureToken: true } } as const;
+    }
+    // @ts-expect-error -- only a string has a secure password
+    class Dated extends ApplicationRecord {
+      static override table = "items";
+      static override attributes = { count: { type: "datetime", securePassword: true } } as const;
+    }
+    // @ts-expect-error -- only a string has a secure token
+    class Keyed extends ApplicationRecord {
+      static override table = "items";
+      static override attributes = { count: { type: "uuid", secureToken: true } } as const;
+    }
+
+    for (const model of [Flagged, Dated, Keyed]) {
+      expect(() => db.model(model as never)).toThrow(InvalidModel);
+    }
+  });
+
+  test("takes a decimal's digits", () => {
+    expect(db.model(Quote).build({ price: "2.345" }).price).toBe("2.35");
   });
 });

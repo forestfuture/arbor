@@ -66,7 +66,8 @@ type EnumOptions = Pick<
  * A change to a generated attribute: its type alone, or its type, nullability, default and
  * `generateId`, typed so `generateId` goes only with a string or a uuid (#507), and never with a default (#99); and
  * an enum on a string or an integer, whose stored values are of its type (#340); and `readonly`
- * on a column (#358).
+ * on a column (#358). Digits go only with a decimal, and a secure token or password only with a
+ * string, so another type's is a compile error at the Model (#582).
  */
 type AttributeOverride =
   | AttributeType
@@ -86,34 +87,48 @@ type AttributeOverride =
       storage?: never;
       enum?: never;
       virtual?: false;
-    } & ValueSource)
+    } & ValueSource &
+      NoDigits &
+      NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
       type?: "integer";
       generateId?: false;
       storage?: never;
       virtual?: false;
       enum: IntegerEnum;
-    } & EnumOptions)
+    } & EnumOptions &
+      NoDigits &
+      NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
-      type: Exclude<AttributeType, "string" | "uuid" | "datetime">;
+      type: Exclude<AttributeType, "string" | "uuid" | "datetime" | "decimal">;
       generateId?: false;
       storage?: never;
       enum?: never;
       virtual?: false;
-    })
+    } & NoDigits &
+      NoSecret)
+  | (Pick<SpecOverride, "null" | "default" | "readonly" | "precision" | "scale"> & {
+      type: "decimal";
+      generateId?: false;
+      storage?: never;
+      enum?: never;
+      virtual?: false;
+    } & NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "storage" | "readonly"> & {
       type: "datetime";
       generateId?: false;
       enum?: never;
       virtual?: false;
-    })
+    } & NoDigits &
+      NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
       type: AnyCustomType;
       generateId?: false;
       storage?: never;
       enum?: never;
       virtual?: false;
-    })
+    } & NoDigits &
+      NoSecret)
   | VirtualAttribute
   | AttributeAlias
   | SecurePasswordDeclaration;
