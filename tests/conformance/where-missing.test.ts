@@ -46,6 +46,8 @@ class LivePost extends Model.define({
   static {
     this.defaultScope((q) => q.where({ published: true }));
   }
+
+  comments = hasMany(Comment, { foreignKey: "postId" });
 }
 
 const idsOf = (records: readonly { id: number }[]) => records.map((record) => record.id);
@@ -192,6 +194,24 @@ describe("whereMissing and whereAssociated", () => {
 
     test("unscope() can't drop the join the check uses", () => {
       expect(() => db().model(Comment).whereMissing("post").unscope("leftJoins")).toThrow(
+        IncompatibleRelation,
+      );
+    });
+
+    test("keeps the query's own Model's default scope", async () => {
+      await harness.exec(
+        "INSERT INTO posts (id, user_id, title, published) VALUES (13, 3, 'C1', ?)",
+        [false],
+      );
+      await harness.exec("UPDATE posts SET published = ? WHERE id = ?", [true, 11]);
+
+      const posts = await db().model(LivePost).whereMissing("comments").toArray();
+
+      expect(idsOf(posts)).toEqual([11]);
+    });
+
+    test("unscope() can't drop the inner join whereAssociated uses", () => {
+      expect(() => db().model(Comment).whereAssociated("post").unscope("joins")).toThrow(
         IncompatibleRelation,
       );
     });
