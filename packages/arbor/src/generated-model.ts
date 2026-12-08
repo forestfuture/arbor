@@ -102,7 +102,7 @@ type AttributeOverride =
       type?: undefined;
       generateId?: false;
       storage?: never;
-      virtual?: boolean;
+      virtual?: false;
       enum: IntegerEnum;
     } & EnumOptions &
       NoDigits &
