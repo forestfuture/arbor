@@ -55,6 +55,18 @@ export function withMissing(
   return withLinkChecks(query, names, "left", executor);
 }
 
+/**
+ * `query` with the associations `names` joined, and the join's link attribute not NULL
+ * (`whereAssociated()`, #439).
+ */
+export function withAssociated(
+  query: QueryDescription,
+  names: readonly string[],
+  executor: Executor,
+): QueryDescription {
+  return withLinkChecks(query, names, "inner", executor);
+}
+
 /** `query` with `names` joined as `kind`, and a check that each one's link is NULL or not. */
 function withLinkChecks(
   query: QueryDescription,

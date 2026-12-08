@@ -44,7 +44,7 @@ class LivePost extends Model.define({
 
 const idsOf = (records: readonly { id: number }[]) => records.map((record) => record.id);
 
-describe("whereMissing", () => {
+describe("whereMissing and whereAssociated", () => {
   let harness: Harness;
   const queries: QueryEvent[] = [];
   const db = () => harness.connect({ onQuery: (event) => queries.push(event) });
@@ -116,5 +116,29 @@ describe("whereMissing", () => {
     const users = await db().model(User).whereMissing("posts", "profile").toArray();
 
     expect(idsOf(users)).toEqual([4]);
+  });
+
+  describe("whereAssociated", () => {
+    test("a belongsTo finds the records with a linked record", async () => {
+      const comments = db().model(Comment).whereAssociated("post").order({ id: "asc" });
+
+      expect(idsOf(await comments.toArray())).toEqual([100, 101]);
+    });
+
+    test("a hasMany finds a record once for each linked record, and once after distinct()", async () => {
+      await harness.exec("INSERT INTO comments (id, post_id, body) VALUES (103, 10, 'again')");
+      const posts = db().model(Post).whereAssociated("comments").order({ id: "asc" });
+
+      expect(idsOf(await posts.toArray())).toEqual([10, 10, 12]);
+      expect(idsOf(await posts.distinct().toArray())).toEqual([10, 12]);
+    });
+
+    test("several names find the records every one of them links", async () => {
+      await harness.exec("INSERT INTO profiles (id, user_id, bio) VALUES (1, 2, 'Bee')");
+
+      const users = await db().model(User).whereAssociated("posts", "profile").toArray();
+
+      expect(idsOf(users)).toEqual([2]);
+    });
   });
 });
