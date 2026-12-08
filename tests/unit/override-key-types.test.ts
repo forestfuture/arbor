@@ -168,4 +168,11 @@ describe("an override", () => {
     // @ts-expect-error -- defualt isn't a key of a spec
     expectTypeOf<TableAttributes<Items, Retyped>>().toBeObject();
   });
+
+  test("of a secure password refuses keys a password doesn't have", () => {
+    type DigitsPassword = { password: { securePassword: true; precision: 2 } };
+
+    // @ts-expect-error -- a secure password has only its options
+    expectTypeOf<TableAttributes<Items, DigitsPassword>>().toBeObject();
+  });
 });
