@@ -214,17 +214,20 @@ type Overridden<S, O> = O extends AttributeType | AnyCustomType
 /**
  * A Model's overrides as they're checked where the generated schema declares the Model: each
  * `default` typed by the attribute it overrides (#74), and a key no spec has, or one the
- * generated type can't have when the override leaves the type to the table, refused (#582).
+ * generated type can't have when the override leaves the type to the table, refused, as is any
+ * key but `securePassword` on a secure password's declaration (#582).
  * @unnamed
  */
 export type CheckedOverrides<A, O> = {
   readonly [K in keyof O]: O[K] extends AnyCustomType
     ? O[K]
-    : O[K] extends object
-      ? TypedOverrideDefault<K extends keyof A ? Overridden<A[K], O[K]> : O[K], O[K]> &
-          Record<Exclude<keyof O[K], OverrideKey>, never> &
-          (K extends keyof A ? GeneratedTypeKeys<A[K], O[K]> : {})
-      : O[K];
+    : O[K] extends { securePassword: unknown; type?: never }
+      ? O[K] & Record<Exclude<keyof O[K], "securePassword">, never>
+      : O[K] extends object
+        ? TypedOverrideDefault<K extends keyof A ? Overridden<A[K], O[K]> : O[K], O[K]> &
+            Record<Exclude<keyof O[K], OverrideKey>, never> &
+            (K extends keyof A ? GeneratedTypeKeys<A[K], O[K]> : {})
+        : O[K];
 };
 
 /** Every key an override may hold: a spec's, but its column, and an alias's (#509). */
