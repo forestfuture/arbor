@@ -84,7 +84,16 @@ type AttributeOverride =
       NoDigits &
       NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
-      type?: "integer";
+      type: "integer";
+      generateId?: false;
+      storage?: never;
+      virtual?: false;
+      enum?: IntegerEnum;
+    } & EnumOptions &
+      NoDigits &
+      NoSecret)
+  | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
+      type?: undefined;
       generateId?: false;
       storage?: never;
       virtual?: false;
@@ -93,7 +102,7 @@ type AttributeOverride =
       NoDigits &
       NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
-      type: Exclude<AttributeType, "string" | "uuid" | "datetime" | "decimal">;
+      type: Exclude<AttributeType, "string" | "uuid" | "datetime" | "decimal" | "integer">;
       generateId?: false;
       storage?: never;
       enum?: never;
