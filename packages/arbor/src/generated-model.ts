@@ -22,6 +22,8 @@ import {
   type AttributeSpecs,
   type AttributeType,
   type DefaultValue,
+  type NoDigits,
+  type NoSecret,
   type ValueSource,
   virtualNullProblem,
 } from "./metadata.ts";
@@ -41,6 +43,7 @@ import {
   rejectMissingDigests,
   withSecurePasswords,
   type SecurePasswordDeclaration,
+  type SecurePasswordOptions,
   type SecurePasswordSpecs,
 } from "./secure-passwords.ts";
 
@@ -117,15 +120,20 @@ type AttributeOverride =
 
 /**
  * An attribute that isn't a column (#356): its type, and optionally nullability and a default,
- * the only keys an attribute with no column has.
+ * the only keys an attribute with no column has; and a decimal's digits, or a string's secure
+ * password (#582).
  */
 type VirtualAttribute = Pick<SpecOverride, "null" | "default"> & {
-  type: AttributeType | AnyCustomType;
   virtual: true;
   generateId?: never;
   storage?: never;
   enum?: never;
-};
+  secureToken?: never;
+} & (
+    | ({ type: "string"; securePassword?: true | SecurePasswordOptions } & NoDigits)
+    | { type: "decimal"; precision?: number; scale?: number; securePassword?: never }
+    | ({ type: Exclude<AttributeType, "string" | "decimal"> | AnyCustomType } & NoDigits & NoSecret)
+  );
 
 /** The type a spec declares, written either way. */
 type TypeOf<S> = S extends AttributeType | AnyCustomType

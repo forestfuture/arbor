@@ -101,10 +101,10 @@ type NoEnum = {
 };
 
 /** An attribute that isn't a decimal: only a decimal has a precision and a scale (#398). */
-type NoDigits = { precision?: never; scale?: never };
+export type NoDigits = { precision?: never; scale?: never };
 
 /** An attribute that isn't a string: only a string has a secure token or a secure password (#355). */
-type NoSecret = { secureToken?: never; securePassword?: never };
+export type NoSecret = { secureToken?: never; securePassword?: never };
 
 /** A string's secure token, which `regenerate…()` changes, so it's never read-only (#358). */
 type TokenOrReadonly =
