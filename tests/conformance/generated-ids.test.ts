@@ -1,5 +1,11 @@
-import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { hasMany, InvalidModel, Model, RecordNotUnique } from "../../packages/arbor/src/index.ts";
+import { beforeAll, beforeEach, describe, expect, expectTypeOf, test } from "vite-plus/test";
+import {
+  hasMany,
+  InvalidModel,
+  Model,
+  RecordNotUnique,
+  type TableAttributes,
+} from "../../packages/arbor/src/index.ts";
 import { d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -60,6 +66,8 @@ const schema = {
     Counted: "notebooks",
   },
 } as const;
+
+type Notebooks = typeof schema.tables.notebooks.attributes;
 
 abstract class SequentialBase extends Model {
   static override schema = schema;
@@ -262,11 +270,13 @@ describe("generated ids", () => {
     });
 
     test("a bad one is a compile error, and an InvalidModel when used", () => {
-      // @ts-expect-error generateId and a default can't go together
       class Doubled extends ApplicationRecord {
         static override table = "notebooks";
         static override attributes = { id: { generateId: true, default: () => "x" } } as const;
       }
+      // @ts-expect-error generateId and a default can't go together, which the generated
+      // interface reports, naming default
+      expectTypeOf<TableAttributes<Notebooks, (typeof Doubled)["attributes"]>>().toBeObject();
       // @ts-expect-error an integer has no generated id
       class Counted extends ApplicationRecord {
         static override table = "notebooks";

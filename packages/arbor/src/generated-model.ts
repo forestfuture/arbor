@@ -24,8 +24,6 @@ import {
   type DefaultValue,
   type NoDigits,
   type NoSecret,
-  type TokenOrReadonly,
-  type ValueSource,
   virtualNullProblem,
 } from "./metadata.ts";
 import { state } from "./record-state.ts";
@@ -75,13 +73,12 @@ type AttributeOverride =
   | AnyCustomType
   | (StringOverride & { type: "string" } & NoDigits)
   | (StringOverride & { type?: undefined } & Pick<SpecOverride, "precision" | "scale">)
-  | (Pick<SpecOverride, "null" | "readonly"> & {
+  | (Pick<SpecOverride, "null" | "default" | "generateId" | "readonly"> & {
       type: "uuid";
       storage?: never;
       enum?: never;
       virtual?: false;
-    } & ValueSource &
-      NoDigits &
+    } & NoDigits &
       NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
       type: "integer";
@@ -137,16 +134,19 @@ type AttributeOverride =
 
 /**
  * A string's override, or one that leaves the type to the table, whose keys `CheckedOverrides`
- * checks against the generated type (#582).
+ * checks against the generated type (#582). One object, not a union of the ways its keys may
+ * combine, so TypeScript's message for a wrong key names it (#824); `CheckedOverrides` refuses
+ * the combinations.
  */
-type StringOverride = Pick<SpecOverride, "null"> & {
+type StringOverride = Pick<
+  SpecOverride,
+  "null" | "default" | "generateId" | "secureToken" | "readonly"
+> & {
   storage?: never;
   virtual?: false;
   /** Or `true`: a generated enum's names, with its methods; `false`: none of it (#64). */
   enum?: TextEnum | boolean;
-} & EnumOptions &
-  ValueSource &
-  TokenOrReadonly;
+} & EnumOptions;
 
 /**
  * An attribute that isn't a column (#356): its type, and optionally nullability and a default,
@@ -234,9 +234,18 @@ export type CheckedOverrides<A, O> = {
       : O[K] extends object
         ? TypedOverrideDefault<K extends keyof A ? Overridden<A[K], O[K]> : O[K], O[K]> &
             Record<Exclude<keyof O[K], OverrideKey>, never> &
-            (K extends keyof A ? KeysTypeRefuses<A[K], O[K]> : {})
+            (K extends keyof A ? KeysTypeRefuses<A[K], O[K]> : {}) &
+            CombinationRefusals<O[K]>
         : O[K];
 };
+
+/**
+ * The keys refused beside others an override gives (#824): a default beside `generateId: true`,
+ * which makes the value itself (#99), and `readonly` beside a secure token, which is regenerated
+ * (#358).
+ */
+type CombinationRefusals<O> = (O extends { generateId: true } ? { default?: never } : {}) &
+  (O extends { secureToken: true | object } ? { readonly?: false } : {});
 
 /** Every key an override may hold: a spec's keys other than `column`, and an alias's `aliasOf` (#509). */
 type OverrideKey = keyof SpecOverride | "aliasOf";

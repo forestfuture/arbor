@@ -139,18 +139,6 @@ describe("a column override that gives its type", () => {
     expect(db.model(Quote).build({ price: "2.345" }).price).toBe("2.35");
   });
 
-  test("refuses a secure token that's read-only", () => {
-    // @ts-expect-error -- a token is regenerated, so it's never read-only
-    class Frozen extends ApplicationRecord {
-      static override table = "items";
-      static override attributes = {
-        count: { type: "string", secureToken: true, readonly: true },
-      } as const;
-    }
-
-    expect(() => db.model(Frozen as never)).toThrow(InvalidModel);
-  });
-
   test("is refused on the generated interface, which names the key", () => {
     type StringDigits = { count: { type: "string"; precision: 2 } };
     type BooleanToken = { count: { type: "boolean"; secureToken: true } };
@@ -196,5 +184,19 @@ describe("an override", () => {
 
     // @ts-expect-error -- a secure password has only its options
     expectTypeOf<TableAttributes<Items, DigitsPassword>>().toBeObject();
+  });
+});
+
+describe("a combination of keys in an override", () => {
+  test("is refused on the generated interface", () => {
+    type DefaultAndGenerated = {
+      count: { type: "string"; generateId: true; default: () => string };
+    };
+    type ReadonlyToken = { count: { type: "string"; secureToken: true; readonly: true } };
+
+    // @ts-expect-error -- a generated id comes from generateId alone, not a default as well
+    expectTypeOf<TableAttributes<Items, DefaultAndGenerated>>().toBeObject();
+    // @ts-expect-error -- a token is regenerated, so it's never read-only
+    expectTypeOf<TableAttributes<Items, ReadonlyToken>>().toBeObject();
   });
 });
