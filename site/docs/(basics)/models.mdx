@@ -104,7 +104,7 @@ Override an attribute in `static attributes` when a column holds something its t
 - **A `default`** returns a value of the attribute’s type, or `null` when the attribute is nullable. TypeScript reports any other value on the Model’s interface in `src/db/schema.ts`. An enum’s default returns one of its names, and a name it doesn’t have throws `TypeError` when a record is built.
 - **Ignoring a `NOT NULL` column** without a default makes inserts fail, so give it a default in a migration first.
 - **An override of an attribute the table doesn’t have** throws `InvalidModel`, and `arbor schema` reports it. So does an override that changes a column or ignores the primary key.
-- **A key the attribute’s type can’t have,** such as `precision` on an `integer`, is a compile error on the Model’s `static attributes`. A misspelled key, or one that doesn’t fit the generated type, is reported on the Model’s interface in `src/db/schema.ts`.
+- **A key for another type** is a compile error on the Model’s `static attributes`, as `precision` on an `integer` is. A misspelled key, or one that doesn’t fit the generated type, is reported on the Model’s interface in `src/db/schema.ts`.
 
 ## Adding virtual attributes
 
