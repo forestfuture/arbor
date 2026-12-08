@@ -557,6 +557,34 @@ describe("types", () => {
     expectTypeOf(typeOnly).toBeFunction();
   });
 
+  test("whereMissing() and whereAssociated() take association names and keep scopes", () => {
+    class Writer extends Model.define({ id: "integer", role: "string" }) {
+      static table = "users";
+      static admins = this.scope((q) => q.where({ role: "admin" }));
+      pieces = hasMany(Piece, { foreignKey: "writerId" });
+    }
+    class Piece extends Model.define({ id: "integer", writerId: "integer" }) {
+      static table = "posts";
+      writer = belongsTo(Writer, { foreignKey: "writerId" });
+    }
+
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      expectTypeOf(Writer.whereMissing("pieces").admins()).toEqualTypeOf(Writer.admins());
+      expectTypeOf(db.model(Writer).whereAssociated("pieces").admins()).toEqualTypeOf(
+        Writer.admins(),
+      );
+      expectTypeOf(Piece.whereAssociated("writer").merge(Writer.admins())).toEqualTypeOf(
+        Piece.all(),
+      );
+      // @ts-expect-error unknown association
+      Piece.whereMissing("author");
+      // @ts-expect-error names only, not nested joins
+      Writer.whereAssociated({ pieces: "writer" });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
   test("associations are typed from their fields, including includes() names", () => {
     class Author extends Model.define({ id: "integer" }) {
       static table = "users";
