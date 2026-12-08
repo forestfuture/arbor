@@ -4,7 +4,8 @@ import { InvalidModel } from "./errors.ts";
 import type { Executor } from "./executor.ts";
 import { ancestors } from "./ancestors.ts";
 import type { Model, ModelClass, ScopesOf } from "./model.ts";
-import { applyScope, Relation, type RelationArgs, type Scope, type Scoped } from "./relation.ts";
+import { applyScope, Relation, type Scope, type Scoped } from "./relation.ts";
+import type { RelationArgs } from "./relation-state.ts";
 import { scopeNameClash } from "./scope-names.ts";
 
 type RelationClass = new (...args: RelationArgs<Model>) => Relation<Model>;

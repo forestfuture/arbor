@@ -3,7 +3,7 @@ import { checkedConditions } from "./normalized-values.ts";
 import { jointly, type Executor } from "./executor.ts";
 import { querySql, type QuerySql } from "./compiler.ts";
 import { includeTree } from "./preload.ts";
-import { mergedQuery, withJoins, withMissing } from "./joins.ts";
+import { mergedQuery, withAssociated, withJoins, withMissing } from "./joins.ts";
 import { inspectCustom, type Inspect, type InspectOptions } from "./inspect-support.ts";
 import { inspectRelation } from "./relation-inspect.ts";
 import {
@@ -79,7 +79,7 @@ import {
 } from "./find-or-create.ts";
 import { destroyTogether } from "./records-together.ts";
 import { grouped, type GroupedRelation, type GroupTerms } from "./grouping.ts";
-import type { RelationState } from "./relation-state.ts";
+import type { RelationArgs, RelationParts, RelationState } from "./relation-state.ts";
 import { counterSets, type CounterOptions, type Counters } from "./counters.ts";
 import { touchValues, type TouchArguments } from "./touch.ts";
 import { paginate, type CountlessPage, type Page, type PageOptions } from "./pagination.ts";
@@ -308,6 +308,15 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
    */
   whereMissing(...names: AssociationName<M>[]): Scoped<M, S> {
     return this.#describing(withMissing(this.#query, names, this.#executor));
+  }
+
+  /**
+   * Only the records each association named links to a record (#439):
+   * `Post.whereAssociated("author")`, an `INNER JOIN` with the joined key `IS NOT NULL`. A
+   * `hasMany` finds a record once for each linked record, as `joins()` does.
+   */
+  whereAssociated(...names: AssociationName<M>[]): Scoped<M, S> {
+    return this.#describing(withAssociated(this.#query, names, this.#executor));
   }
 
   /**
@@ -832,14 +841,3 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
     return new Class({ executor: this.#executor, model: this.#model, query, collection });
   }
 }
-
-/** What a Relation is made from; opaque outside the library. */
-interface RelationParts<M extends Model> {
-  executor: Executor;
-  model: ModelClass<M>;
-  query?: QueryDescription;
-  collection?: OwnedCollection;
-}
-
-/** The Relation constructor's arguments, for the library's own `new`. */
-export type RelationArgs<M extends Model> = [parts: RelationParts<M>];

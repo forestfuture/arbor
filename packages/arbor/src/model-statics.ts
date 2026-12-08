@@ -68,6 +68,7 @@ const relationMethods = [
   "joins",
   "leftJoins",
   "whereMissing",
+  "whereAssociated",
   "createWith",
   "build",
   "insert",
