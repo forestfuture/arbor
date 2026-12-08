@@ -210,7 +210,7 @@ describe("a combination of keys in an override", () => {
     expectTypeOf<TableAttributes<Items, ReadonlyToken>>().toBeObject();
   });
 
-  test("of virtual with what only a column has is refused on the generated interface", () => {
+  test("of `virtual: true` beside a column's key is refused on the generated interface", () => {
     type VirtualId = { code: { type: "string"; virtual: true; generateId: true } };
     type VirtualEpoch = { seenAt: { type: "datetime"; virtual: true; storage: "unixSeconds" } };
     type VirtualEnum = { plan: { type: "string"; virtual: true; enum: ["free", "paid"] } };
