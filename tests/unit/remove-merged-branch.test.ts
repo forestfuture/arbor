@@ -36,13 +36,31 @@ function repository(branch: string): { dir: string; worktree: string; tip: strin
   return { dir, worktree, tip: git(worktree, "rev-parse", "HEAD") };
 }
 
-/** A gh stand-in that answers only a query for 7-thing's merged pull requests, with merged. */
-function fakeGh(merged: Array<{ number: number; headRefOid: string }>): string {
+/**
+ * A gh stand-in that answers a query for 7-thing's merged pull requests with merged, and a
+ * compare of two commits with compared's status for them (`<base>...<head>`), or fails as
+ * GitHub does for a commit it doesn't have.
+ */
+function fakeGh(
+  merged: Array<{ number: number; headRefOid: string }>,
+  compared: Record<string, string> = {},
+): string {
   const bin = mkdtempSync(join(tmpdir(), "fake-gh-"));
   const gh = join(bin, "gh");
   const query = "pr list --head 7-thing --state merged --json number,headRefOid";
-  const answer = `printf '%s' '${JSON.stringify(merged)}'`;
-  writeFileSync(gh, `#!/bin/sh\n[ "$*" = "${query}" ] || exit 3\n${answer}\n`);
+  const compares = Object.entries(compared).map(
+    ([range, status]) =>
+      `  "api repos/{owner}/{repo}/compare/${range} --jq .status") echo ${status} ;;`,
+  );
+  const lines = [
+    "#!/bin/sh",
+    'case "$*" in',
+    `  "${query}") printf "%s" '${JSON.stringify(merged)}' ;;`,
+    ...compares,
+    "  *) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;",
+    "esac",
+  ];
+  writeFileSync(gh, `${lines.join("\n")}\n`);
   chmodSync(gh, 0o755);
   return bin;
 }
@@ -72,6 +90,22 @@ describe("remove-merged-branch", () => {
     expect(hasBranch(dir, "7-thing")).toBe(false);
   });
 
+  // GitHub merges main into a pull request's branch to update it, as auto-merge may (#820).
+  test("removes a branch whose merged pull request's head contains its tip", () => {
+    const { dir, worktree, tip } = repository("7-thing");
+    const head = "1".repeat(40);
+
+    const result = run(
+      dir,
+      "7-thing",
+      fakeGh([{ number: 9, headRefOid: head }], { [`${tip}...${head}`]: "ahead" }),
+    );
+
+    expect(result.stderr).toBe("");
+    expect(existsSync(worktree)).toBe(false);
+    expect(hasBranch(dir, "7-thing")).toBe(false);
+  });
+
   test("keeps a branch whose pull request isn't merged", () => {
     const { dir, worktree } = repository("7-thing");
 
@@ -90,7 +124,7 @@ describe("remove-merged-branch", () => {
     const result = run(dir, "7-thing", fakeGh([{ number: 9, headRefOid: tip }]));
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("isn't the head of a merged pull request");
+    expect(result.stderr).toContain("isn't in a merged pull request");
     expect(hasBranch(dir, "7-thing")).toBe(true);
   });
 
