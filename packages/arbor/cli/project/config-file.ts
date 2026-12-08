@@ -28,15 +28,20 @@ export function parseJsonc(text: string): unknown {
 /** The text JSON.parse reads: what parseJsonc keeps of JSONC, less its trailing commas. */
 class KeptText {
   #parts: string[] = [];
-  /** Where the last comma is, while only whitespace has come after it. */
+  /** Where the last comma is, while only whitespace has come after it and an item before it. */
   #trailingComma = -1;
+  /** The last part kept that isn't whitespace. */
+  #last = "";
 
   /** Keeps a string literal or a character outside one. */
   add(part: string): void {
     if ((part === "}" || part === "]") && this.#trailingComma >= 0) {
       this.#parts[this.#trailingComma] = "";
     }
-    if (!/^\s$/.test(part)) this.#trailingComma = part === "," ? this.#parts.length : -1;
+    if (!/^\s$/.test(part)) {
+      this.#trailingComma = part === "," && !isBeforeAnItem(this.#last) ? this.#parts.length : -1;
+      this.#last = part;
+    }
     this.#parts.push(part);
   }
 
@@ -44,6 +49,9 @@ class KeptText {
     return this.#parts.join("");
   }
 }
+
+/** Whether `part` comes before an item rather than ending one, as `[`, `{` and `,` do, so a comma after it follows no item. */
+const isBeforeAnItem = (part: string): boolean => part === "[" || part === "{" || part === ",";
 
 /** Just past the comment starting at `start`, keeping a line comment's newline; undefined when none does. */
 function endOfComment(text: string, start: number): number | undefined {
