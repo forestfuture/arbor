@@ -73,55 +73,59 @@ describe("whereMissing and whereAssociated", () => {
     );
   });
 
-  test("a belongsTo finds the records with no linked record, in one query", async () => {
-    const comments = await db().model(Comment).whereMissing("post").toArray();
+  describe("whereMissing", () => {
+    test("a belongsTo finds the records with no linked record, in one query", async () => {
+      const comments = await db().model(Comment).whereMissing("post").toArray();
 
-    expect(comments.map((comment) => comment.body)).toEqual(["loose"]);
-    expect(queries).toHaveLength(1);
-  });
+      expect(comments.map((comment) => comment.body)).toEqual(["loose"]);
+      expect(queries).toHaveLength(1);
+    });
 
-  // Guards: the check is on the join's link, whichever side holds the foreign key.
-  test("a hasMany finds the records with none, each once", async () => {
-    await harness.exec("INSERT INTO comments (id, post_id, body) VALUES (103, 10, 'again')");
+    // Guards: the check is on the join's link, whichever side holds the foreign key.
+    test("a hasMany finds the records with none, each once", async () => {
+      await harness.exec("INSERT INTO comments (id, post_id, body) VALUES (103, 10, 'again')");
 
-    const posts = await db().model(Post).whereMissing("comments").toArray();
+      const posts = await db().model(Post).whereMissing("comments").toArray();
 
-    expect(idsOf(posts)).toEqual([11]);
-  });
+      expect(idsOf(posts)).toEqual([11]);
+    });
 
-  test("a hasOne finds the records with none", async () => {
-    await harness.exec("INSERT INTO profiles (id, user_id, bio) VALUES (1, 3, 'Sea')");
+    test("a hasOne finds the records with none", async () => {
+      await harness.exec("INSERT INTO profiles (id, user_id, bio) VALUES (1, 3, 'Sea')");
 
-    const users = await db().model(User).whereMissing("profile").order({ id: "asc" }).toArray();
+      const users = await db().model(User).whereMissing("profile").order({ id: "asc" }).toArray();
 
-    expect(idsOf(users)).toEqual([1, 2]);
-  });
+      expect(idsOf(users)).toEqual([1, 2]);
+    });
 
-  // Guards: the join keeps its scopes in its ON, so the check reads the rows they let join.
-  test("an association's scope counts only the records it finds", async () => {
-    await harness.exec("UPDATE posts SET published = ? WHERE id = ?", [true, 12]);
+    // Guards: the join keeps its scopes in its ON, so the check reads the rows they let join.
+    test("an association's scope counts only the records it finds", async () => {
+      await harness.exec("UPDATE posts SET published = ? WHERE id = ?", [true, 12]);
 
-    const writers = db().model(Writer).whereMissing("publishedArticles").order({ id: "asc" });
+      const writers = db().model(Writer).whereMissing("publishedArticles").order({ id: "asc" });
 
-    expect(idsOf(await writers.toArray())).toEqual([1, 3]);
-  });
+      expect(idsOf(await writers.toArray())).toEqual([1, 3]);
+    });
 
-  test("the joined Model's default scope counts only the records it finds", async () => {
-    await harness.exec("UPDATE posts SET published = ? WHERE id = ?", [true, 10]);
+    test("the joined Model's default scope counts only the records it finds", async () => {
+      await harness.exec("UPDATE posts SET published = ? WHERE id = ?", [true, 10]);
 
-    const writers = db().model(Writer).whereMissing("livePosts").order({ id: "asc" });
+      const writers = db().model(Writer).whereMissing("livePosts").order({ id: "asc" });
 
-    expect(idsOf(await writers.toArray())).toEqual([2, 3]);
-  });
+      expect(idsOf(await writers.toArray())).toEqual([2, 3]);
+    });
 
-  // A guard: each name adds its own join and check.
-  test("several names find the records none of them links", async () => {
-    await harness.exec("INSERT INTO users (id, email, role) VALUES (4, 'd@example.com', 'guest')");
-    await harness.exec("INSERT INTO profiles (id, user_id, bio) VALUES (1, 3, 'Sea')");
+    // A guard: each name adds its own join and check.
+    test("several names find the records none of them links", async () => {
+      await harness.exec(
+        "INSERT INTO users (id, email, role) VALUES (4, 'd@example.com', 'guest')",
+      );
+      await harness.exec("INSERT INTO profiles (id, user_id, bio) VALUES (1, 3, 'Sea')");
 
-    const users = await db().model(User).whereMissing("posts", "profile").toArray();
+      const users = await db().model(User).whereMissing("posts", "profile").toArray();
 
-    expect(idsOf(users)).toEqual([4]);
+      expect(idsOf(users)).toEqual([4]);
+    });
   });
 
   describe("whereAssociated", () => {
@@ -131,12 +135,20 @@ describe("whereMissing and whereAssociated", () => {
       expect(idsOf(await comments.toArray())).toEqual([100, 101]);
     });
 
-    test("a hasMany finds a record once for each linked record, and once after distinct()", async () => {
+    test("a hasMany finds a record once for each linked record", async () => {
       await harness.exec("INSERT INTO comments (id, post_id, body) VALUES (103, 10, 'again')");
+
       const posts = db().model(Post).whereAssociated("comments").order({ id: "asc" });
 
       expect(idsOf(await posts.toArray())).toEqual([10, 10, 12]);
-      expect(idsOf(await posts.distinct().toArray())).toEqual([10, 12]);
+    });
+
+    test("distinct() finds each record once", async () => {
+      await harness.exec("INSERT INTO comments (id, post_id, body) VALUES (103, 10, 'again')");
+
+      const posts = db().model(Post).whereAssociated("comments").distinct().order({ id: "asc" });
+
+      expect(idsOf(await posts.toArray())).toEqual([10, 12]);
     });
 
     test("several names find the records every one of them links", async () => {
@@ -166,31 +178,40 @@ describe("whereMissing and whereAssociated", () => {
       expect(idsOf(await posts.toArray())).toEqual([10, 11]);
     });
 
-    test("chains after a scope, and through a hasMany", async () => {
+    test("through a hasMany, finds only the owner's records", async () => {
       const user = await db().model(User).find(1);
 
       expect(idsOf(await user.posts().whereMissing("comments").toArray())).toEqual([11]);
-      expect(idsOf(await db().model(Post).titled("A1").whereMissing("comments").toArray())).toEqual(
-        [],
+    });
+
+    test("after a scope, finds only the records it matches", async () => {
+      const posts = db().model(Post).titled("A1").whereMissing("comments");
+
+      expect(await posts.toArray()).toEqual([]);
+    });
+
+    test("unscope() can't drop the join the check uses", () => {
+      expect(() => db().model(Comment).whereMissing("post").unscope("leftJoins")).toThrow(
+        IncompatibleRelation,
       );
     });
 
-    test("unscope() can't drop the join, and dropping the conditions keeps it", async () => {
-      const comments = db().model(Comment).whereMissing("post");
+    test('unscope("where") drops the check and keeps the join', async () => {
+      const comments = db().model(Comment).whereMissing("post").unscope("where");
 
-      expect(() => comments.unscope("leftJoins")).toThrow(IncompatibleRelation);
-      expect(idsOf(await comments.unscope("where").order({ id: "asc" }).toArray())).toEqual([
-        100, 101, 102,
-      ]);
+      expect(idsOf(await comments.order({ id: "asc" }).toArray())).toEqual([100, 101, 102]);
     });
   });
 
-  // A guard: names are checked as joins() checks them.
+  // Guards: names are checked as joins() checks them.
   test("an unknown association throws UnknownAssociation when the query is written", () => {
     // @ts-expect-error: not an association of User
     expect(() => db().model(User).whereMissing("followers")).toThrow(UnknownAssociation);
     // @ts-expect-error: not an association of User
     expect(() => db().model(User).whereAssociated("followers")).toThrow(UnknownAssociation);
+  });
+
+  test("a nested spec throws UnknownAssociation, since they take names", () => {
     // @ts-expect-error: whereMissing takes names, not nested joins
     expect(() => db().model(User).whereMissing({ posts: "comments" })).toThrow(UnknownAssociation);
   });
