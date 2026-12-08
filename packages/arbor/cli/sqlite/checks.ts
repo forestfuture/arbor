@@ -1,4 +1,4 @@
-// The names a `CHECK (… IN …)` restricts a column to, from a table's definition (#64).
+// The names a `CHECK (… IN …)` restricts a column to, from a table's definition without its comments (#64).
 import { namesInList } from "../schema/generated-enum.ts";
 
 /**
@@ -28,7 +28,7 @@ const literalOrComment =
   /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]?|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
 
 /** A definition without its comments, which SQLite keeps in it: `a TEXT -- CHECK (…)` → `a TEXT `. */
-function withoutComments(definition: string): string {
+export function withoutComments(definition: string): string {
   return definition.replace(literalOrComment, (token) =>
     token.startsWith("--") || token.startsWith("/*") ? " " : token,
   );
