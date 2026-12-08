@@ -151,6 +151,12 @@ class Retyped extends ApplicationRecord {
 }
 interface Retyped extends TableAttributes<Products, (typeof Retyped)["attributes"]> {}
 
+class PricedByText extends ApplicationRecord {
+  static override table = "products";
+  static override attributes = { priceCents: { default: () => "free" } } as const;
+}
+// @ts-expect-error -- the generated integer's default returns a number
+interface PricedByText extends TableAttributes<Products, (typeof PricedByText)["attributes"]> {}
 /* oxlint-enable typescript/no-unsafe-declaration-merging */
 
 describe("an override's default", () => {
@@ -180,5 +186,9 @@ describe("an override's default", () => {
     expectTypeOf<TableAttributes<Products, RetypedWrongly>>().toBeObject();
     // @ts-expect-error -- a virtual integer's default returns a number
     expectTypeOf<TableAttributes<Products, Discounted>>().toBeObject();
+  });
+
+  test("refused on a generated Model's interface still throws when a record is built", () => {
+    expect(() => db.model(PricedByText).build()).toThrow(TypeError);
   });
 });
