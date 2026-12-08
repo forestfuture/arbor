@@ -138,6 +138,16 @@ describe("a column override that gives its type", () => {
   test("takes a decimal's digits", () => {
     expect(db.model(Quote).build({ price: "2.345" }).price).toBe("2.35");
   });
+
+  test("is refused on the generated interface, which names the key", () => {
+    type StringDigits = { count: { type: "string"; precision: 2 } };
+    type BooleanToken = { count: { type: "boolean"; secureToken: true } };
+
+    // @ts-expect-error -- only a decimal has a precision
+    expectTypeOf<TableAttributes<Items, StringDigits>>().toBeObject();
+    // @ts-expect-error -- only a string has a secure token
+    expectTypeOf<TableAttributes<Items, BooleanToken>>().toBeObject();
+  });
 });
 
 describe("a column override that leaves its type to the table", () => {
