@@ -1,9 +1,48 @@
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import { hasMany, Model, type Relation } from "../../packages/arbor/src/index.ts";
 import { Comment } from "../fixtures/models/comment.ts";
+import { Post } from "../fixtures/models/post.ts";
+import { User } from "../fixtures/models/user.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
 // whereMissing and whereAssociated (#439): records by whether an association links them to one.
+
+class Writer extends Model.define({
+  id: { type: "integer", null: false },
+  email: { type: "string", null: false },
+}) {
+  static table = "users";
+
+  publishedArticles = hasMany(Article, {
+    foreignKey: "userId",
+    scope: (q: Relation<Article>) => q.where({ published: true }),
+  });
+  livePosts = hasMany(LivePost, { foreignKey: "userId" });
+}
+
+class Article extends Model.define({
+  id: { type: "integer", null: false },
+  userId: { type: "integer", null: false },
+  published: { type: "boolean", null: false },
+}) {
+  static table = "posts";
+}
+
+// A post that's only ever seen once published.
+class LivePost extends Model.define({
+  id: { type: "integer", null: false },
+  userId: { type: "integer", null: false },
+  published: { type: "boolean", null: false },
+}) {
+  static table = "posts";
+
+  static {
+    this.defaultScope((q) => q.where({ published: true }));
+  }
+}
+
+const idsOf = (records: readonly { id: number }[]) => records.map((record) => record.id);
 
 describe("whereMissing", () => {
   let harness: Harness;
@@ -33,5 +72,39 @@ describe("whereMissing", () => {
 
     expect(comments.map((comment) => comment.body)).toEqual(["loose"]);
     expect(queries).toHaveLength(1);
+  });
+
+  // Guards: the check is on the join's link, whichever side holds the foreign key.
+  test("a hasMany finds the records with none, each once", async () => {
+    await harness.exec("INSERT INTO comments (id, post_id, body) VALUES (103, 10, 'again')");
+
+    const posts = await db().model(Post).whereMissing("comments").toArray();
+
+    expect(idsOf(posts)).toEqual([11]);
+  });
+
+  test("a hasOne finds the records with none", async () => {
+    await harness.exec("INSERT INTO profiles (id, user_id, bio) VALUES (1, 3, 'Sea')");
+
+    const users = await db().model(User).whereMissing("profile").order({ id: "asc" }).toArray();
+
+    expect(idsOf(users)).toEqual([1, 2]);
+  });
+
+  // Guards: the join keeps its scopes in its ON, so the check reads the rows they let join.
+  test("an association's scope counts only the records it finds", async () => {
+    await harness.exec("UPDATE posts SET published = ? WHERE id = ?", [true, 12]);
+
+    const writers = db().model(Writer).whereMissing("publishedArticles").order({ id: "asc" });
+
+    expect(idsOf(await writers.toArray())).toEqual([1, 3]);
+  });
+
+  test("the joined Model's default scope counts only the records it finds", async () => {
+    await harness.exec("UPDATE posts SET published = ? WHERE id = ?", [true, 10]);
+
+    const writers = db().model(Writer).whereMissing("livePosts").order({ id: "asc" });
+
+    expect(idsOf(await writers.toArray())).toEqual([2, 3]);
   });
 });
