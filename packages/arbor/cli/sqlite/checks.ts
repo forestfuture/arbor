@@ -1,4 +1,4 @@
-// The names a `CHECK (… IN …)` restricts a column to, from a table's definition without its comments (#64).
+// A SQLite table's definition without its comments, and the names a `CHECK (… IN …)` restricts a column to (#64, #389).
 import { namesInList } from "../schema/generated-enum.ts";
 
 /**
