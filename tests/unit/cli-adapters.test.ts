@@ -1,22 +1,16 @@
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { loadDatabases } from "../../../packages/arbor/cli/project/databases.ts";
-import { libraryPaths } from "../../support/library-paths.ts";
-import { scratchDirs } from "../../support/scratch.ts";
-import { sqliteEntry, sqliteRefusal, withProcessVersions } from "../../support/sqlite.ts";
+import { loadDatabases } from "../../packages/arbor/cli/project/databases.ts";
+import { scratchDirs } from "../support/scratch.ts";
+import { sqliteEntry, sqliteRefusal, withProcessVersions } from "../support/sqlite.ts";
 
 const scratch = scratchDirs();
 
-/** A project outside the repo: its files by path, each adapter's plugin found through tsconfig paths. */
+/** A project outside the repo: its files by path. */
 function project(files: Record<string, string>): string {
   const cwd = scratch("adapters-", true);
-  const paths = libraryPaths;
-  const all = {
-    "tsconfig.json": JSON.stringify({ compilerOptions: { baseUrl: ".", paths } }),
-    ...files,
-  };
-  for (const [path, text] of Object.entries(all)) {
+  for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), text);
   }
