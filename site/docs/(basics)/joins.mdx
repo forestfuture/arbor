@@ -7,16 +7,16 @@ seo:
 
 ## At a glance
 
-| To                                      | Write                                                |
-| --------------------------------------- | ---------------------------------------------------- |
-| find records that have a linked record  | `Author.joins("articles")`                           |
-| join through several associations       | `Author.joins({ articles: "comments" })`             |
-| get each record once                    | `.distinct()`                                        |
-| keep records with no linked record      | `Author.leftJoins("profile")`                        |
-| find only records with no linked record | `Author.whereMissing("profile")`                     |
-| find only records with a linked record  | `Author.whereAssociated("profile")`                  |
-| filter or sort by the joined Model      | `Article.joins("author").merge(Author.where({ … }))` |
-| join through a text key holding an ID   | `Bookmark.joins("article")`                          |
+| To                                              | Write                                                |
+| ----------------------------------------------- | ---------------------------------------------------- |
+| find records that have a linked record          | `Author.joins("articles")`                           |
+| join through several associations               | `Author.joins({ articles: "comments" })`             |
+| get each record once                            | `.distinct()`                                        |
+| keep records with no linked record              | `Author.leftJoins("profile")`                        |
+| find only records with no linked record         | `Author.whereMissing("profile")`                     |
+| find records with a linked record, like `joins` | `Author.whereAssociated("profile")`                  |
+| filter or sort by the joined Model              | `Article.joins("author").merge(Author.where({ … }))` |
+| join through a text key holding an ID           | `Bookmark.joins("article")`                          |
 
 ## The Models
 
@@ -64,11 +64,13 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include>/_excerpts/pages/joins/examples/where-missing.mdx</include>
 
-- `whereMissing` left-joins the association and keeps the rows where the joined record’s key is NULL. `whereAssociated` joins it and keeps the rows where that key is set.
 - Each takes several association names, such as `whereMissing("profile", "articles")`, and finds the records that match every one.
-- The association’s `scope` and the joined Model’s default scope are part of the join. So `whereMissing` of an association scoped to published articles finds the authors with no published article.
-- `whereAssociated` of a `hasMany` returns a record once for each linked record, as `joins` does. `distinct()` gets each record once.
-- `joins` of the same association makes its join an inner join, so `whereMissing` then finds nothing.
+- The association’s `scope` and the joined Model’s default scope decide which records count as linked. So `whereMissing` of an association scoped to published articles finds the authors with no published article.
+- `whereAssociated` finds the same records as `joins`. Through a `hasMany` it returns a record once for each linked record, and `distinct()` gets each record once.
+
+:::note
+Joining the same association with `joins` makes `whereMissing` find nothing, since `joins` keeps only the records that have a linked record.
+:::
 
 ## Filtering by a joined Model
 
