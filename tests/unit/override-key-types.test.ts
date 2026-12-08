@@ -151,6 +151,16 @@ describe("a column override that gives its type", () => {
 });
 
 describe("a column override that leaves its type to the table", () => {
+  test("refuses virtual", () => {
+    // @ts-expect-error -- a virtual attribute gives its type
+    class Tiered extends ApplicationRecord {
+      static override table = "items";
+      static override attributes = { count: { virtual: true, enum: { low: 0, high: 1 } } } as const;
+    }
+
+    expect(() => db.model(Tiered as never)).toThrow(InvalidModel);
+  });
+
   test("takes the keys its generated type has", () => {
     const item = db.model(Item).build({ price: "2.345" });
 
