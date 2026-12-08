@@ -303,16 +303,16 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /**
-   * Only the records no record links to through each association named (#439):
-   * `Post.whereMissing("author")`, a `LEFT OUTER JOIN` with the joined key `IS NULL`.
+   * Only the records that no record is linked to through any of the associations named (#439):
+   * `Post.whereMissing("author")`, a `LEFT OUTER JOIN` with the joined link attribute `IS NULL`.
    */
   whereMissing(...names: AssociationName<M>[]): Scoped<M, S> {
     return this.#describing(withMissing(this.#query, names, this.#executor));
   }
 
   /**
-   * Only the records each association named links to a record (#439):
-   * `Post.whereAssociated("author")`, an `INNER JOIN` with the joined key `IS NOT NULL`. A
+   * Only the records that a record is linked to through every association named (#439):
+   * `Post.whereAssociated("author")`, an `INNER JOIN` with the joined link attribute `IS NOT NULL`. A
    * `hasMany` finds a record once for each linked record, as `joins()` does.
    */
   whereAssociated(...names: AssociationName<M>[]): Scoped<M, S> {
