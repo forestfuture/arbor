@@ -3,7 +3,7 @@ import { checkedConditions } from "./normalized-values.ts";
 import { jointly, type Executor } from "./executor.ts";
 import { querySql, type QuerySql } from "./compiler.ts";
 import { includeTree } from "./preload.ts";
-import { mergedQuery, withJoins } from "./joins.ts";
+import { mergedQuery, withJoins, withMissing } from "./joins.ts";
 import { inspectCustom, type Inspect, type InspectOptions } from "./inspect-support.ts";
 import { inspectRelation } from "./relation-inspect.ts";
 import {
@@ -38,7 +38,14 @@ import {
   type QueryDescription,
 } from "./query.ts";
 import { attributeOf, columnOf } from "./metadata.ts";
-import type { AttributesOf, IncludeSpec, JoinSpec, Model, ModelClass } from "./model.ts";
+import type {
+  AssociationName,
+  AttributesOf,
+  IncludeSpec,
+  JoinSpec,
+  Model,
+  ModelClass,
+} from "./model.ts";
 import { SafeSql } from "./sql.ts";
 import {
   checkChanges,
@@ -293,6 +300,14 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   /** Joins associations as `joins()` does, but with `LEFT OUTER JOIN`: unlinked records stay. */
   leftJoins(...specs: JoinSpec<M>[]): Scoped<M, S> {
     return this.#describing(withJoins(this.#query, specs, "left", this.#executor));
+  }
+
+  /**
+   * Only the records no record links to through each association named (#439):
+   * `Post.whereMissing("author")`, a `LEFT OUTER JOIN` with the joined key `IS NULL`.
+   */
+  whereMissing(...names: AssociationName<M>[]): Scoped<M, S> {
+    return this.#describing(withMissing(this.#query, names, this.#executor));
   }
 
   /**

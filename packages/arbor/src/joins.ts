@@ -1,4 +1,4 @@
-// `joins()` and `leftJoins()` (#24): the associations a query joins, worked out when it's written.
+// `joins()` and `leftJoins()` (#24): the associations a query joins, worked out when it's written; and `whereMissing()` and `whereAssociated()` (#439), a join with a check on it.
 import { IncompatibleRelation } from "./errors.ts";
 import type { Executor } from "./executor.ts";
 import type { Model, ModelClass } from "./model.ts";
@@ -10,6 +10,7 @@ import {
   merged,
   mergeJoins,
   JoinedConditions,
+  Negated,
   type Condition,
   type Join,
   type JoinKind,
@@ -40,6 +41,35 @@ export function withJoins(
 ): QueryDescription {
   const added = joinsFor(query.model, specs, { kind, root: query.model, executor });
   return { ...query, joins: mergeJoins(query.joins ?? [], added) };
+}
+
+/**
+ * `query` with the associations `names` left-joined, finding only the records none of them links to
+ * (`whereMissing()`, #439): the join's own link attribute is NULL, which a joined row's never is.
+ */
+export function withMissing(
+  query: QueryDescription,
+  names: readonly string[],
+  executor: Executor,
+): QueryDescription {
+  return withLinkChecks(query, names, "left", executor);
+}
+
+/** `query` with `names` joined as `kind`, and a check that each one's link is NULL or not. */
+function withLinkChecks(
+  query: QueryDescription,
+  names: readonly string[],
+  kind: JoinKind,
+  executor: Executor,
+): QueryDescription {
+  const joining = { kind, root: query.model, executor };
+  const checks = names.map((name) => {
+    const { targetAttribute } = joinOf(query.model, name, joining, []);
+    const isNull = { [targetAttribute]: null };
+    return new JoinedConditions(name, [kind === "left" ? isNull : new Negated(isNull)]);
+  });
+  const joined = withJoins(query, names, kind, executor);
+  return { ...joined, conditions: [...joined.conditions, ...checks] };
 }
 
 /**
