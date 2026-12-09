@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { openLocalBinding } from "../../../packages/arbor/cli/adapters/d1/binding.ts";
 import { runConsole } from "../../../packages/arbor/cli/console/command.ts";
@@ -128,6 +128,9 @@ describe("arbor console --remote --sandbox, on D1", () => {
     );
     await terminal.ready();
     const before = sandboxes();
+    const importing = commands()[1]!;
+    const folder = dirname(importing[importing.indexOf("--persist-to") + 1]!);
+    expect(readdirSync(folder)).toEqual(["state"]);
     expect(await terminal.send("(await User.find(1)).name")).toBe("#=> 'Remote Alice'");
     await terminal.send('await (await User.find(1)).update({ name: "Johnny" })');
     terminal.input.end();
