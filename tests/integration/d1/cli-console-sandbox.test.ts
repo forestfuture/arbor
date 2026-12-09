@@ -1,12 +1,13 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { openLocalBinding } from "../../../packages/arbor/cli/adapters/d1/binding.ts";
 import { runConsole } from "../../../packages/arbor/cli/console/command.ts";
-import { terminalStreams } from "../../support/console.ts";
+import { terminalStreams, waitFor } from "../../support/console.ts";
 import type { TestDatabase } from "../../support/d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
-import { chosen, shop as makeShop } from "../../support/shop.ts";
+import { chosen, remoteProject, shop as makeShop } from "../../support/shop.ts";
 
 const scratch = scratchDirs();
 const shop = () => makeShop(scratch);
@@ -74,5 +75,119 @@ describe("arbor console --sandbox, on a local D1", () => {
     expect(terminal.transcript()).toContain("\nsandbox> ");
     terminal.input.end();
     await done;
+  }, 90_000);
+});
+
+// `arbor console --remote --sandbox` on D1 (#107): the remote database exported into a local copy.
+describe("arbor console --remote --sandbox, on D1", () => {
+  test("works on a local copy of the remote database's export, and changes neither", async () => {
+    const { cwd, asked, commands } = await remoteProject(scratch);
+    const terminal = terminalStreams();
+    const lines: string[] = [];
+
+    const done = runConsole(
+      { cwd, remote: true, sandbox: true, yes: true },
+      (line) => lines.push(line),
+      terminal,
+    );
+    await terminal.ready();
+    const before = sandboxes();
+    expect(await terminal.send("(await User.find(1)).name")).toBe("#=> 'Remote Alice'");
+    await terminal.send('await (await User.find(1)).update({ name: "Johnny" })');
+    terminal.input.end();
+
+    expect(await done).toBe(0);
+    expect(commands()[0]).toEqual(expect.arrayContaining(["d1", "export", "DB", "--remote"]));
+    expect(asked().some((call) => (call as { remoteBindings: boolean }).remoteBindings)).toBe(
+      false,
+    );
+    expect(await savedName(cwd)).toBe("Alice");
+    expect(sandboxes().filter((name) => before.includes(name))).toEqual([]);
+  }, 90_000);
+
+  test("says which database it copied and how long the export took, never Wrangler's download URL", async () => {
+    const { cwd } = await remoteProject(scratch);
+    const terminal = terminalStreams();
+    const lines: string[] = [];
+
+    const done = runConsole(
+      { cwd, remote: true, sandbox: true, yes: true },
+      (line) => lines.push(line),
+      terminal,
+    );
+    await terminal.ready();
+    await terminal.send("1 + 1");
+    terminal.input.end();
+    await done;
+
+    expect(lines).toEqual([
+      "Remote database DB (shop, id local-shop)",
+      expect.stringMatching(/^Exported DB in \d+(\.\d)? s$/),
+      "Sandbox: changes are discarded on exit",
+      "Models: User",
+    ]);
+    expect(terminal.transcript()).toContain("\nremote sandbox> ");
+    expect(terminal.transcript()).not.toContain("presigned");
+  }, 90_000);
+
+  test("on a terminal, says the export copies it and blocks it before asking for its name", async () => {
+    const { cwd, commands } = await remoteProject(scratch);
+    const terminal = terminalStreams();
+
+    const done = runConsole({ cwd, remote: true, sandbox: true }, () => {}, {
+      ...terminal,
+      terminal: true,
+    });
+    await waitFor(() => terminal.transcript().includes("Type its name to continue"));
+    expect(commands()).toEqual([]);
+    terminal.input.write("shop\n");
+    await waitFor(() => terminal.transcript().includes("remote sandbox> "), 30);
+    terminal.input.write("quit\n");
+
+    expect(await done).toBe(0);
+    expect(terminal.transcript()).toContain(
+      "Remote database DB (shop, id local-shop)\n" +
+        "It is copied to this computer, and only the copy changes. Exporting it blocks it until the export finishes.\n",
+    );
+  }, 90_000);
+
+  test("copies the database_id's database, which the export reaches, not a preview database", async () => {
+    const entry = {
+      binding: "DB",
+      database_name: "shop",
+      database_id: "local-shop",
+      preview_database_id: "preview-shop",
+    };
+    const { cwd } = await remoteProject(scratch, entry);
+    const lines: string[] = [];
+    const terminal = terminalStreams();
+
+    const done = runConsole(
+      { cwd, remote: true, sandbox: true, yes: true },
+      (line) => lines.push(line),
+      terminal,
+    );
+    await terminal.ready();
+    terminal.input.end();
+    await done;
+
+    expect(lines[0]).toBe("Remote database DB (shop, id local-shop)");
+  }, 90_000);
+
+  test("says why when Wrangler can't export it, without its download URL, and exits 1", async () => {
+    const { cwd } = await remoteProject(scratch);
+    writeFileSync(join(cwd, "export-fails"), "");
+    const lines: string[] = [];
+    const before = sandboxes();
+
+    const code = await runConsole(
+      { cwd, remote: true, sandbox: true, yes: true },
+      (line) => lines.push(line),
+      terminalStreams(),
+    );
+
+    expect(code).toBe(1);
+    expect(lines).toEqual(["Wrangler couldn't export DB: ✘ [ERROR] Export failed: see <url>"]);
+    expect(sandboxes().filter((name) => !before.includes(name))).toEqual([]);
   }, 90_000);
 });

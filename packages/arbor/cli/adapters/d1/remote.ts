@@ -7,11 +7,12 @@ const text = (value: unknown) => (typeof value === "string" && value !== "" ? va
 /**
  * The remote database this binding's entry points at, or why there's none: for the console,
  * `preview_database_id` when there is one, as `wrangler dev` opens it, or else `database_id`; for
- * `migrate`, always `database_id`, the one `wrangler d1 migrations apply --remote` changes.
+ * `migrate` and a sandbox, always `database_id`, the one `wrangler d1 migrations apply --remote`
+ * changes and `wrangler d1 export --remote` exports.
  */
 export function remoteTarget(
   { binding, entry, configFile }: ChosenDatabase,
-  use: "open" | "migrate" = "open",
+  use: "open" | "migrate" | "sandbox" = "open",
 ): RemoteTarget | string {
   const previewId = use === "open" ? text(entry["preview_database_id"]) : undefined;
   const id = previewId ?? text(entry["database_id"]);

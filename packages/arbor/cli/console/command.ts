@@ -78,6 +78,10 @@ function promptFor(remote: boolean, sandbox: boolean, terminal: boolean): string
   return remote && terminal ? `\u001b[31m${prompt}\u001b[39m` : prompt;
 }
 
+/** What a remote sandbox does to the real database, for the person to read before typing its name. */
+const sandboxConsequence =
+  "It is copied to this computer, and only the copy changes. Exporting it blocks it until the export finishes.";
+
 /**
  * The real database, once it is allowed: it has an id, and the person confirmed it (on a terminal)
  * or said `--yes`. Input typed behind the confirmation is dropped until the database is open.
@@ -88,24 +92,27 @@ async function openRemote(
   options: ConsoleOptions,
   io: ConsoleIo,
 ): Promise<OpenBinding | string> {
-  const target = adapter.remote(chosen, "open");
+  const sandbox = options.sandbox === true;
+  const target = adapter.remote(chosen, sandbox ? "sandbox" : "open");
   if (typeof target === "string") return target;
   let release = async () => {};
   if (options.yes !== true) {
     if (io.terminal !== true) {
       return "Opening a remote database asks you to confirm it: run this on a terminal, or add --yes";
     }
-    const confirmation = await confirmRemote({ input: io.input, output: io.output, target });
+    const confirmation = await confirmRemote({
+      input: io.input,
+      output: io.output,
+      target,
+      ...(sandbox && { consequence: sandboxConsequence }),
+    });
     ({ release } = confirmation);
     if (!confirmation.confirmed) {
       await release();
       return "Not opened.";
     }
   }
-  const opened = await adapter.open(cwd, chosen, {
-    remote: true,
-    sandbox: options.sandbox === true,
-  });
+  const opened = await adapter.open(cwd, chosen, { remote: true, sandbox });
   await release();
   return opened;
 }
@@ -186,6 +193,7 @@ async function converse(
   });
   const database = library.connect(opened.binding, { ...opened.connectOptions, onQuery });
   say(opened.description);
+  for (const note of opened.notes ?? []) say(note);
   if (options.sandbox === true) say("Sandbox: changes are discarded on exit");
   say(`Models: ${Object.keys(models).join(", ")}`);
   const inside: Opened = {

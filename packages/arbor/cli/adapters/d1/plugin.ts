@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { sqliteMigration, type CliAdapter } from "@forestfuture/arbor/cli";
 import { openLocalBinding, openLocalSandbox, openRemoteBinding } from "./binding.ts";
 import { readDatabases } from "./databases.ts";
+import { openRemoteSandbox } from "./remote-sandbox.ts";
 import { init } from "./init.ts";
 import { migrate } from "./migrate.ts";
 import { remoteTarget } from "./remote.ts";
@@ -20,8 +21,7 @@ export const cli: CliAdapter = {
   // Wrangler's own folder of local state, which Wrangler projects ignore.
   stateFolder: ({ configFile }) => join(dirname(configFile), ".wrangler"),
   open: (cwd, chosen, { remote, sandbox }) => {
-    if (remote && sandbox) return Promise.resolve("--remote --sandbox isn't available yet");
-    if (remote) return openRemoteBinding(cwd, chosen);
+    if (remote) return sandbox ? openRemoteSandbox(cwd, chosen) : openRemoteBinding(cwd, chosen);
     return sandbox ? openLocalSandbox(cwd, chosen) : openLocalBinding(cwd, chosen);
   },
   migrate,
