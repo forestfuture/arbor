@@ -26,6 +26,20 @@ async function savedName(cwd: string): Promise<unknown> {
   }
 }
 
+/** Each file of the project's local D1 state, by its path there, with its bytes. */
+function localState(cwd: string): Record<string, string> {
+  const dir = join(cwd, ".wrangler/state/v3/d1");
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((each) =>
+    each.isFile(),
+  );
+  return Object.fromEntries(
+    files.map((file) => {
+      const path = join(file.parentPath, file.name);
+      return [path.slice(dir.length), readFileSync(path).toString("base64")];
+    }),
+  );
+}
+
 /** The sandbox folders the console has made in the OS temp folder and not removed. */
 const sandboxes = () => readdirSync(tmpdir()).filter((name) => name.startsWith("arbor-sandbox-"));
 
@@ -33,6 +47,7 @@ const sandboxes = () => readdirSync(tmpdir()).filter((name) => name.startsWith("
 describe("arbor console --sandbox, on a local D1", () => {
   test("works on a copy: a change it makes is gone from the local database", async () => {
     const cwd = await shop();
+    const state = localState(cwd);
     const terminal = terminalStreams();
 
     const done = runConsole({ cwd, sandbox: true }, () => {}, terminal);
@@ -43,6 +58,7 @@ describe("arbor console --sandbox, on a local D1", () => {
     terminal.input.end();
 
     expect(await done).toBe(0);
+    expect(localState(cwd)).toEqual(state);
     expect(await savedName(cwd)).toBe("Alice");
     expect(before.length).toBeGreaterThan(0);
     expect(sandboxes().filter((name) => before.includes(name))).toEqual([]);
