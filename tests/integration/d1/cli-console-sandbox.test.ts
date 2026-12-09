@@ -45,4 +45,34 @@ describe("arbor console --sandbox, on a local D1", () => {
     expect(before.length).toBeGreaterThan(0);
     expect(sandboxes().filter((name) => before.includes(name))).toEqual([]);
   }, 90_000);
+
+  test("says it is a sandbox, after the database it copied", async () => {
+    const cwd = await shop();
+    const terminal = terminalStreams();
+    const lines: string[] = [];
+
+    const done = runConsole({ cwd, sandbox: true }, (line) => lines.push(line), terminal);
+    await terminal.ready();
+    terminal.input.end();
+    await done;
+
+    expect(lines).toEqual([
+      "Local database DB (.wrangler/state)",
+      "Sandbox: changes are discarded on exit",
+      "Models: User",
+    ]);
+  }, 90_000);
+
+  test("marks its prompt sandbox", async () => {
+    const cwd = await shop();
+    const terminal = terminalStreams();
+    const done = runConsole({ cwd, sandbox: true }, () => {}, terminal);
+    await terminal.ready();
+
+    await terminal.send("1 + 1");
+
+    expect(terminal.transcript()).toContain("\nsandbox> ");
+    terminal.input.end();
+    await done;
+  }, 90_000);
 });

@@ -24,6 +24,19 @@ describe.skipIf(!ptyAvailable || !stripsTypes)("arbor console on a terminal", ()
     expect(run.transcript).toContain("local> ");
   }, 90_000);
 
+  test("shows a sandbox> prompt, after the sandbox's banner, with --sandbox (#107)", async () => {
+    const cwd = await shop(scratch);
+
+    const run = await inPty({
+      cwd,
+      argv: ["node", cli, "console", "--sandbox"],
+      steps: [{ expect: "sandbox> " }, { send: "\u0004" }, { exit: 20 }],
+    });
+
+    expect(run.failed).toBeNull();
+    expect(run.transcript).toMatch(/Sandbox: changes are discarded on exit[^]*sandbox> /);
+  }, 90_000);
+
   test("runs a line typed key by key, though completion evaluates as it goes", async () => {
     const cwd = await shop(scratch);
 

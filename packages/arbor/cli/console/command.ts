@@ -68,8 +68,12 @@ function refused(print: (line: string) => void, problem: string): number {
   return 1;
 }
 
-/** Red on a terminal, so a session on the real database can't be taken for a local one. */
-function promptFor(remote: boolean, terminal: boolean): string {
+/**
+ * Which database a line runs on: red on a terminal for the real database, so a session there can't
+ * be taken for a local one; `sandbox` for a copy, whichever database it copied (#107).
+ */
+function promptFor(remote: boolean, sandbox: boolean, terminal: boolean): string {
+  if (sandbox) return remote ? "remote sandbox> " : "sandbox> ";
   const prompt = remote ? "remote> " : "local> ";
   return remote && terminal ? `\u001b[31m${prompt}\u001b[39m` : prompt;
 }
@@ -182,6 +186,7 @@ async function converse(
   });
   const database = library.connect(opened.binding, { ...opened.connectOptions, onQuery });
   say(opened.description);
+  if (options.sandbox === true) say("Sandbox: changes are discarded on exit");
   say(`Models: ${Object.keys(models).join(", ")}`);
   const inside: Opened = {
     scope: { ...models, db: database },
@@ -192,7 +197,7 @@ async function converse(
   const session = startSession({
     ...io,
     ...inside,
-    prompt: promptFor(remote, io.terminal === true),
+    prompt: promptFor(remote, options.sandbox === true, io.terminal === true),
     // What is typed against a real database stays out of the history unless it is asked for.
     historyFile: (options.history ?? !remote) ? historyFileFor(stateFolder, remote) : undefined,
   });
