@@ -164,18 +164,22 @@ function declaredLocale(
 }
 
 /** Adds an `errorMessages` call to `model`, in the locale it names, if any. */
-export function declareMessages(model: object, messages: ErrorMessages, locale?: string): void {
-  const named = declaredLocale(model as ModelClass, "errorMessages", locale);
+export function declareMessages(
+  model: { readonly name: string },
+  messages: ErrorMessages,
+  locale?: string,
+): void {
+  const named = declaredLocale(model, "errorMessages", locale);
   declare(model, "errorMessages", { messages, locale: named });
 }
 
 /** Adds a `humanAttributeNames` call to `model`, in the locale it names, if any. */
 export function declareNames(
-  model: object,
+  model: { readonly name: string },
   names: Readonly<Record<string, string>>,
   locale?: string,
 ): void {
-  const named = declaredLocale(model as ModelClass, "humanAttributeNames", locale);
+  const named = declaredLocale(model, "humanAttributeNames", locale);
   declare(model, "humanAttributeNames", { names, locale: named });
 }
 
