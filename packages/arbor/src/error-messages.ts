@@ -9,7 +9,7 @@ import { underscore } from "./naming.ts";
 /**
  * An error's message, after the attribute's name: `"can't be blank"`. With a count, one for
  * each plural form: `{ one: "needs 1 character", other: "needs %{count} characters" }`. The
- * forms are those of the Model's `locale` (`zero`, `one`, `two`, `few`, `many`), and `other` is
+ * forms are those of the locale it's read in (`zero`, `one`, `two`, `few`, `many`), and `other` is
  * used for any count without its own (#214).
  */
 export type ErrorMessage =
@@ -151,13 +151,13 @@ function hasPluralRules(locale: string): boolean {
   }
 }
 
-/** A Model's `locale` must be one this runtime has plural rules for, not quietly English (#214). */
+/** A Model's `defaultLocale` must be one this runtime has plural rules for, not quietly English (#214). */
 export function rejectUnknownLocale(model: ModelClass): void {
-  const { locale } = model;
-  // A scope named locale is refused with the other scope names, which says why.
+  const { defaultLocale: locale } = model;
+  // A scope named defaultLocale is refused with the other scope names, which says why.
   if (typeof locale === "function" || hasPluralRules(locale)) return;
   throw new InvalidModel(
-    `${model.name}'s locale "${String(locale)}" isn't a language this runtime has plural rules for; ` +
+    `${model.name}'s defaultLocale "${String(locale)}" isn't a language this runtime has plural rules for; ` +
       'use a BCP 47 tag such as "pl" or "pt-BR"',
   );
 }
@@ -186,7 +186,7 @@ function mergedCalls(calls: readonly ErrorMessages[]): ErrorMessages {
 
 /** The locale a call declares for: the one it names, else its class's default. */
 function localeOfCall(call: LocaleOption, from: object): string {
-  return call.locale ?? (from as ModelClass).locale;
+  return call.locale ?? (from as ModelClass).defaultLocale;
 }
 
 /** One class's `errorMessages` calls by locale, each locale's calls as one. */
@@ -240,7 +240,7 @@ function catalogOf(model: ModelClass): Catalog {
 
 /** The locales a message is looked up in, in turn: the current one, then the Model's default. */
 function lookupLocales(model: ModelClass): string[] {
-  return [...new Set([currentLocale() ?? model.locale, model.locale])];
+  return [...new Set([currentLocale() ?? model.defaultLocale, model.defaultLocale])];
 }
 
 /** A message as a class declares it, and the locale whose plural rules choose its form. */

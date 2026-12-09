@@ -1,5 +1,5 @@
 // Checks a Model's declaration the first time it's used, then seals its declarations.
-// It checks the table, the primary key, the attribute names, the spec keys, hidden attributes, message names, the locale, validated associations, normalized attributes, validation contexts, and page sizes.
+// It checks the table, the primary key, the attribute names, the spec keys, hidden attributes, message names, the default locale, validated associations, normalized attributes, validation contexts, and page sizes.
 import { methodsOffFixes } from "./enum-switch.ts";
 import { readonlyProblem } from "./readonly-records.ts";
 import { ancestors, staticBelow } from "./ancestors.ts";
