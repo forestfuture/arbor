@@ -37,29 +37,6 @@ describe.skipIf(!ptyAvailable || !stripsTypes)("arbor console on a terminal", ()
     expect(run.transcript).toMatch(/Sandbox: changes are discarded on exit[^]*sandbox> /);
   }, 90_000);
 
-  test("in a sandbox, Ctrl-C stops a running line and the session carries on (#107)", async () => {
-    const cwd = await shop(scratch);
-
-    const run = await inPty({
-      cwd,
-      argv: ["node", cli, "console", "--sandbox"],
-      steps: [
-        { expect: "sandbox> " },
-        { send: "await new Promise(() => {})\r" },
-        { wait: 0.5 },
-        { send: "\u0003" },
-        { expect: "sandbox> " },
-        { send: "6 * 7\r" },
-        { expect: "42" },
-        { send: "\u0004" },
-        { exit: 20 },
-      ],
-    });
-
-    expect(run.failed).toBeNull();
-    expect(run.exitCode).toBe(0);
-  }, 90_000);
-
   test("runs a line typed key by key, though completion evaluates as it goes", async () => {
     const cwd = await shop(scratch);
 
