@@ -810,3 +810,31 @@ describe("types", () => {
     expectTypeOf(typeOnly).toBeFunction();
   });
 });
+
+// A validator's bounds follow each attribute's declared type, not only its value's (#828).
+describe("validation bounds by declared type", () => {
+  class Listing extends Model.define({
+    id: "integer",
+    quantity: "integer",
+    price: "decimal",
+    label: "string",
+    opensOn: "date",
+    closesAt: "datetime",
+  }) {}
+
+  test("comparison bounds follow the attribute's declared type", () => {
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Listing.validates("label", { comparison: { greaterThan: "a" } });
+      // @ts-expect-error a string attribute doesn't compare with a number
+      Listing.validates("label", { comparison: { lessThan: 100 } });
+      // @ts-expect-error nor a date's text
+      Listing.validates("opensOn", { comparison: { lessThan: 100 } });
+      Listing.validates("opensOn", { comparison: { greaterThan: "2026-01-01" } });
+      Listing.validates("price", { comparison: { lessThan: 100, greaterThan: "0.5" } });
+      Listing.validates("quantity", { comparison: { lessThan: 100 } });
+      Listing.validates("closesAt", { comparison: { greaterThan: new Date() } });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+});

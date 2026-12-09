@@ -187,6 +187,12 @@ declare const attributeSpecs: unique symbol;
  */
 export type SpecsOf<M> = M extends { readonly [attributeSpecs]?: infer S } ? S : never;
 
+/**
+ * The spec of record type `M`'s attribute `K`, or `never` where `M` has none for it.
+ * @unnamed
+ */
+type SpecOf<M, K> = K extends keyof SpecsOf<M> ? SpecsOf<M>[K] : never;
+
 /** The names of a record type's enum attributes. */
 type EnumAttributeKey<M> = {
   [K in keyof SpecsOf<M>]: SpecsOf<M>[K] extends { enum: EnumValues } ? K : never;
@@ -462,10 +468,15 @@ export class Model extends ReadonlyMarks {
     options: ValidationOptions<
       InstanceType<C>,
       ContextOf<C>,
-      NonNullable<AttributesOf<InstanceType<C>>[K]>
+      NonNullable<AttributesOf<InstanceType<C>>[K]>,
+      SpecOf<InstanceType<C>, K>
     >,
   ): void {
-    const validation: Validation = { attribute, options: options as ValidationOptions<never> };
+    // Kept untyped: each rule reads its bounds by the attribute's value when it runs.
+    const validation: Validation = {
+      attribute,
+      options: options as unknown as ValidationOptions<never>,
+    };
     // A generated Model's attributes are fixed when it's first used, and checked then.
     if (hasSettledAttributes(this)) checkValidatedNames(this, validation);
     declare(this, "validations", validation);
