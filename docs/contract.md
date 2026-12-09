@@ -1645,7 +1645,7 @@ An unknown placeholder is left as written.
 `withLocale(locale, fn)` runs `fn` with `locale` as the current locale, for the code it runs and everything it awaits, in an AsyncLocalStorage of its own (ADR-0012), and resolves to what `fn` returns; a nested call's locale wins inside it.
 Without Node.js compatibility it throws `ArborError`, as `withDatabase` does.
 A locale `Intl.PluralRules.supportedLocalesOf` rejects or returns nothing for is an `ArborError` from `withLocale`, before `fn` runs, and `InvalidModel` from an `errorMessages` or `humanAttributeNames` call that names it.
-An `errorMessages` or `humanAttributeNames` call without a `locale` declares its class's `defaultLocale`.
+An `errorMessages` or `humanAttributeNames` call without a `locale` is in the `defaultLocale` of the Model reading it, so a base class's messages serve a Model that sets another.
 Locales are compared in canonical case (`Intl.getCanonicalLocales`), so `"pt-br"` is `"pt-BR"`.
 The lookup locales, in turn and without repeats: the current locale (else the Model's `defaultLocale`), its language alone (`"pt-BR"` → `"pt"`), the Model's `defaultLocale`, and its language alone.
 A message is looked up in the locale current when it's read, not when it was added.
