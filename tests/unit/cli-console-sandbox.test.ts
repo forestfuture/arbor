@@ -28,7 +28,7 @@ describe("arbor console --sandbox", () => {
       sandbox: true,
     });
 
-    expect(opened).toBe("--sandbox isn't available on PostgreSQL yet (#833)");
+    expect(opened).toBe("--sandbox isn't available on PostgreSQL yet");
   });
 
   test("isn't available on MySQL yet", async () => {
@@ -37,6 +37,6 @@ describe("arbor console --sandbox", () => {
       sandbox: true,
     });
 
-    expect(opened).toBe("--sandbox isn't available on MySQL yet (#833)");
+    expect(opened).toBe("--sandbox isn't available on MySQL yet");
   });
 });

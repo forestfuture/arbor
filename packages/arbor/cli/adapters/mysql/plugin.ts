@@ -20,8 +20,6 @@ export const cli: CliAdapter = {
   // Ignored wherever node_modules is, with no line of its own in .gitignore.
   stateFolder: ({ configFile }) => join(dirname(configFile), "node_modules/.cache/arbor"),
   open: async (_cwd, chosen, options) =>
-    options.sandbox
-      ? "--sandbox isn't available on MySQL yet (#833)"
-      : openDatabase(chosen, options),
+    options.sandbox ? "--sandbox isn't available on MySQL yet" : openDatabase(chosen, options),
   migrate,
 };
