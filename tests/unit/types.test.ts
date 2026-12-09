@@ -820,6 +820,8 @@ describe("validation bounds by declared type", () => {
     label: "string",
     opensOn: "date",
     closesAt: "datetime",
+    active: "boolean",
+    settings: "json",
   }) {}
 
   test("comparison bounds follow the attribute's declared type", () => {
@@ -834,6 +836,18 @@ describe("validation bounds by declared type", () => {
       Listing.validates("price", { comparison: { lessThan: 100, greaterThan: "0.5" } });
       Listing.validates("quantity", { comparison: { lessThan: 100 } });
       Listing.validates("closesAt", { comparison: { greaterThan: new Date() } });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("a boolean or json attribute takes no comparison", () => {
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      // @ts-expect-error a boolean has no order to compare
+      Listing.validates("active", { comparison: {} });
+      // @ts-expect-error nor has json
+      Listing.validates("settings", { comparison: { equalTo: "a" } });
+      Listing.validates("active", { inclusion: [true, false] });
     };
     expectTypeOf(typeOnly).toBeFunction();
   });

@@ -1,5 +1,9 @@
 // Validators (`presence`, `length`, `uniqueness`, …) and running them on a record.
-import { comparisonFailures, type ComparisonOptions } from "./comparison-validation.ts";
+import {
+  comparisonFailures,
+  type ComparisonOptions,
+  type ComparisonRule,
+} from "./comparison-validation.ts";
 import { isBlank } from "./blank.ts";
 import { addFailure, fullMessageOf, type Errors, type Failure } from "./errors-collection.ts";
 import { InvalidModel, StrictValidationFailed } from "./errors.ts";
@@ -62,7 +66,7 @@ export interface ValidationOptions<
   /**
    * Bounds the value must meet: numbers, strings (in JavaScript's order) or Dates (by time).
    */
-  comparison?: ComparisonOptions<R, V, S>;
+  comparison?: ComparisonRule<R, V, S>;
   /**
    * The value is one of `accept` (`true` and `"1"` unless given): a box that must be ticked.
    * Null fails, since an unticked checkbox sends nothing; `allowNull: true` lets it pass.

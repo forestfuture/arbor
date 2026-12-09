@@ -74,6 +74,15 @@ export interface ComparisonOptions<R = never, V = unknown, S = never> {
   otherThan?: ComparisonBound<R, V, S>;
 }
 
+/**
+ * What `comparison` takes for an attribute declared as `S` whose value is `V`: its bounds, or
+ * nothing for an attribute with no order to compare (a boolean, json or binary one, #828).
+ * @unnamed
+ */
+export type ComparisonRule<R, V, S> = [ComparableWith<V, S>] extends [never]
+  ? never
+  : ComparisonOptions<R, V, S>;
+
 /** -1, 0 or 1; NaN when the two don't order (NaN, or an invalid Date), so only `otherThan` holds. */
 type Order = number;
 
