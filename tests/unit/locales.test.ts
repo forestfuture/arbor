@@ -23,6 +23,7 @@ class ApplicationRecord extends Model {
       },
       { locale: "pl" },
     );
+    this.humanAttributeNames({ createdAt: "Signed up" });
     this.humanAttributeNames({ name: "Imię" }, { locale: "pl" });
   }
 }
@@ -101,9 +102,10 @@ describe("messages in the locale withLocale chooses", () => {
     expect(await withLocale("pl", () => person.errors.get("name"))).toEqual(["jest wymagane"]);
   });
 
-  test("an attribute's name reads in the locale, else the default locale's", async () => {
+  test("an attribute's name reads in the locale, else the default locale's, else in words", async () => {
     expect(await withLocale("pl", () => Person.humanAttributeName("name"))).toBe("Imię");
-    expect(await withLocale("pl", () => Person.humanAttributeName("createdAt"))).toBe("Created at");
+    expect(await withLocale("pl", () => Person.humanAttributeName("createdAt"))).toBe("Signed up");
+    expect(await withLocale("pl", () => Person.humanAttributeName("updatedAt"))).toBe("Updated at");
   });
 
   test.each([
@@ -208,5 +210,24 @@ describe("messages in the locale withLocale chooses", () => {
     await shelf.isValid();
 
     expect(shelf.errors.get("name")).toEqual(["is required"]);
+  });
+
+  test("toArray gives each message in the locale", async () => {
+    const person = await nameless();
+
+    expect(await withLocale("pl", () => person.errors.toArray())).toEqual([
+      { attribute: "name", type: "blank", message: "jest wymagane" },
+    ]);
+  });
+
+  test("a nested withLocale's locale wins inside it, and the outer one's after", async () => {
+    const person = await nameless();
+
+    const read = await withLocale("pl", async () => {
+      const inner = await withLocale("en", () => person.errors.get("name"));
+      return [...inner, ...person.errors.get("name")];
+    });
+
+    expect(read).toEqual(["is required", "jest wymagane"]);
   });
 });
