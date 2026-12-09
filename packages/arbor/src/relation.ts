@@ -27,7 +27,7 @@ import {
   withoutRecords,
   type QueryPart,
 } from "./query-rewrites.ts";
-import type { UnscopedNames } from "./joined-names.ts";
+import type { UnscopedNames } from "./condition-names.ts";
 import {
   allOf,
   either,

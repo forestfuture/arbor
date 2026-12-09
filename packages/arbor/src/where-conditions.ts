@@ -1,5 +1,6 @@
 // The conditions `where` and `whereNot` take (#438): the Model's own attributes, and an object of a joined association's attributes under its name, at any depth.
 import { associationsOf } from "./association-fields.ts";
+import { pathOf } from "./condition-names.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import { Model, type ModelClass } from "./model.ts";
 import { checkedConditions } from "./normalized-values.ts";
@@ -100,7 +101,7 @@ function joinedConditions(level: Level, name: string, value: unknown, caller: Ca
 
 /** The level of association `name`'s join from `level`, or `IncompatibleRelation` if it isn't joined. */
 export function joinAt(level: Level, name: string, caller: Caller): Level {
-  const path = level.path === "" ? name : `${level.path}.${name}`;
+  const path = pathOf(level.path, name);
   const join = level.joins.find((each) => each.association === name);
   if (join === undefined) {
     throw new IncompatibleRelation(
