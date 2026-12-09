@@ -17,6 +17,8 @@ function wranglerBin(cwd: string, configFile: string, command: string): string |
 export interface WranglerRun {
   cwd: string;
   configFile: string;
+  /** The config Wrangler reads, when it isn't `configFile`, such as one holding a single database. */
+  readConfig?: string;
   /** The arbor command running it, which a missing Wrangler's message says to run again. */
   command: string;
   /** Wrangler's arguments, `--config` left out. */
@@ -26,22 +28,17 @@ export interface WranglerRun {
 }
 
 /**
- * Runs Wrangler with the project's config, in the config's folder, as a person would, with
+ * Runs Wrangler with the project's config (or `readConfig`), in its folder, as a person would, with
  * `CI=1` so it never asks; resolves to its exit code. A missing Wrangler is said to `output`.
  */
-export function runWrangler({
-  cwd,
-  configFile,
-  command,
-  args,
-  output,
-}: WranglerRun): Promise<number> {
+export function runWrangler(run: WranglerRun): Promise<number> {
+  const { cwd, configFile, command, args, output } = run;
   const bin = wranglerBin(cwd, configFile, command);
   if (Array.isArray(bin)) {
     output(`${bin[0]}\n`);
     return Promise.resolve(1);
   }
-  const child = spawn(process.execPath, [bin, ...args, "--config", configFile], {
+  const child = spawn(process.execPath, [bin, ...args, "--config", run.readConfig ?? configFile], {
     cwd: dirname(configFile),
     env: { ...process.env, CI: "1" },
     stdio: ["ignore", "pipe", "pipe"],

@@ -133,7 +133,8 @@ describe("arbor console --remote --sandbox, on D1", () => {
     await terminal.ready();
     const importing = commands()[1]!;
     const folder = dirname(importing[importing.indexOf("--persist-to") + 1]!);
-    expect(readdirSync(folder)).toEqual(["state"]);
+    expect(readdirSync(folder)).not.toContain("export.sql");
+    expect(readdirSync(folder)).toContain("state");
     expect(await terminal.send("(await User.find(1)).name")).toBe("#=> 'Remote Alice'");
     await terminal.send('await (await User.find(1)).update({ name: "Johnny" })');
     terminal.input.end();
@@ -197,7 +198,7 @@ describe("arbor console --remote --sandbox, on D1", () => {
     );
   }, 90_000);
 
-  test("copies the database_id's database, which the export reaches, not a preview database", async () => {
+  test("copies the preview database when the binding has one, as --remote opens it", async () => {
     const entry = {
       binding: "DB",
       database_name: "shop",
@@ -214,10 +215,14 @@ describe("arbor console --remote --sandbox, on D1", () => {
       terminal,
     );
     await terminal.ready();
+    expect(await terminal.send("(await User.find(1)).name")).toBe("#=> 'Remote Alice'");
     terminal.input.end();
     await done;
 
-    expect(lines[0]).toBe("Remote database DB (shop, id local-shop)");
+    expect(lines[0]).toBe("Remote preview database DB (shop, id preview-shop)");
+    expect(JSON.parse(readFileSync(join(cwd, "exported-ids.json"), "utf8"))).toEqual([
+      "preview-shop",
+    ]);
   }, 90_000);
 
   test("keeps no history on a terminal, as a remote session doesn't", async () => {

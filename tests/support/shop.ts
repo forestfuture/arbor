@@ -65,7 +65,8 @@ const realWranglerBin = join(
 );
 
 /**
- * The stand-in's command line script: it logs each command, answers `d1 export --remote` with a
+ * The stand-in's command line script: it logs each command, answers `d1 export --remote` (writing
+ * the `database_id`s of the config it was given to `exported-ids.json`) with a
  * dump of a remote database whose user 1 is "Remote Alice" (and a presigned URL in its output, as
  * Wrangler prints one), or fails it when `export-fails` is in the project, or writes the dump and
  * never finishes when `export-hangs` is (its pid in `export-pid`); and runs the repo's Wrangler for
@@ -77,7 +78,7 @@ function wranglerScript(cwd: string): string {
     "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT);",
     "INSERT INTO \"users\" VALUES(1,'Remote Alice','alice@example.com');",
   ].join("\n");
-  return `import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+  return `import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
     import { spawnSync } from "node:child_process";
     const args = process.argv.slice(2);
     appendFileSync(${JSON.stringify(join(cwd, "wrangler-commands.jsonl"))}, JSON.stringify(args) + "\\n");
@@ -86,6 +87,8 @@ function wranglerScript(cwd: string): string {
         console.error("✘ [ERROR] Export failed: see https://presigned.example/dump?X-Amz-Signature=secret");
         process.exit(1);
       }
+      const config = JSON.parse(readFileSync(args[args.indexOf("--config") + 1], "utf8"));
+      writeFileSync(${JSON.stringify(join(cwd, "exported-ids.json"))}, JSON.stringify(config.d1_databases.map((entry) => entry.database_id)));
       writeFileSync(args[args.indexOf("--output") + 1], ${JSON.stringify(dump)});
       if (existsSync(${JSON.stringify(join(cwd, "export-hangs"))})) {
         writeFileSync(${JSON.stringify(join(cwd, "export-pid"))}, String(process.pid));
