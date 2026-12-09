@@ -1,4 +1,4 @@
-// A sandbox of a project's local D1 (#107): a copy of Wrangler's local state in a folder of its own.
+// The copy of a project's local D1 state that a sandbox opens (#107), in a folder of its own.
 import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { sandboxFolder, type SandboxFolder } from "@forestfuture/arbor/cli";
