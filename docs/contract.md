@@ -896,7 +896,7 @@ See ADR-0014.
   `-e` runs its code on the copy.
   (D1) Wrangler's local D1 state (`.wrangler/state/v3/d1`, each `.sqlite` with its `-wal` and `-shm`) is copied file by file, and `getPlatformProxy` persists to the copy; a write the dev server makes while it's copied may be copied only in part.
   (SQLite) The file is copied with `VACUUM INTO`, a consistent copy even while another process writes; a file that isn't there is refused, as without `--sandbox`.
-  (Postgres, MySQL) It's refused (`--sandbox isn't available on PostgreSQL yet (#833)`, exit 1).
+  (Postgres, MySQL) It's refused (`--sandbox isn't available on PostgreSQL yet`, exit 1).
   (D1) **`--remote --sandbox`** asks for the database's name as `--remote` does (`--yes` skips it), saying `It is copied to this computer, and only the copy changes. Exporting it blocks it until the export finishes.`; it copies the `database_id`'s database, never the preview one, since `wrangler d1 export --remote` exports that.
   The project's own Wrangler runs `wrangler d1 export <binding> --remote` to a dump in the sandbox's folder, then `wrangler d1 execute <binding> --local --file` imports it into a local D1 there, and the dump is deleted; nothing is written to Cloudflare, and the remote proxy is never started.
   Wrangler's output, which holds a presigned download URL, is never shown: a failure prints its error line with any URL as `<url>` (`Wrangler couldn't export DB: …`, exit 1).
