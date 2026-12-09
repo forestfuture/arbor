@@ -96,4 +96,16 @@ describe("plural forms in a Model's locale", () => {
 
     expect(shelf.errors.get("name")).toEqual(["must be empty", "takes 2 books"]);
   });
+
+  test("a built-in English message keeps English forms under another locale", () => {
+    // French counts 0 as one, which would read "maximum is 1 character".
+    class Shelf extends Model.define(attributes) {
+      static override table = "shelves";
+      static override locale = "fr";
+    }
+    const shelf = db.model(Shelf).build({});
+    shelf.errors.add("name", { type: "tooLong", count: 0 });
+
+    expect(shelf.errors.get("name")).toEqual(["is too long (maximum is 0 characters)"]);
+  });
 });

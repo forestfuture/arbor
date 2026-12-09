@@ -171,13 +171,24 @@ function catalogOf(model: ModelClass): Catalog {
   return catalog;
 }
 
-/** The message for a type: for the attribute, then the class's own, nearest class first. */
-function templateFor(model: ModelClass, attribute: string, type: string): Template | undefined {
+/** A message as found for a type, and the locale whose plural rules choose its form. */
+interface Found {
+  template: Template;
+  locale: string;
+}
+
+/**
+ * The message for a type: for the attribute, then the class's own, nearest class first. A
+ * built-in message is English, so English rules choose its form, whatever the Model's `locale`.
+ */
+function templateFor(model: ModelClass, attribute: string, type: string): Found | undefined {
   if (type === "attributes") return undefined;
   for (const messages of catalogOf(model).messages) {
     const found =
       ownValue(ownValue(messages.attributes, attribute), type) ?? ownValue(messages, type);
-    if (found !== undefined) return found as Template;
+    if (found === undefined) continue;
+    const locale = messages === builtInMessages ? "en" : (model.locale ?? "en");
+    return { template: found as Template, locale };
   }
   return undefined;
 }
@@ -192,12 +203,10 @@ function pluralForm(template: Exclude<Template, string>, count: number, locale: 
 }
 
 /** The text of a message: the form the entry names, or else the plural form for `count`. */
-function messageText(
-  template: Template | undefined,
-  entry: ErrorEntry,
-  locale: string,
-): string | undefined {
-  if (template === undefined || typeof template === "string") return template;
+function messageText(found: Found | undefined, entry: ErrorEntry): string | undefined {
+  if (found === undefined) return undefined;
+  const { template, locale } = found;
+  if (typeof template === "string") return template;
   const { count } = entry.values;
   const form =
     entry.form ?? (typeof count === "number" ? pluralForm(template, count, locale) : "other");
@@ -230,11 +239,7 @@ function shownValue(source: MessageSource, attribute: string): string {
 export function messageOf(source: MessageSource, entry: ErrorEntry): string {
   if (entry.message !== undefined) return entry.message;
   const { model } = source;
-  const text = messageText(
-    templateFor(model, entry.attribute, entry.type),
-    entry,
-    model.locale ?? "en",
-  );
+  const text = messageText(templateFor(model, entry.attribute, entry.type), entry);
   if (text === undefined) throw missingMessage(model, entry);
   return text.replace(/%\{(\w+)\}/g, (placeholder, name: string) => {
     // A confirmation's message names the attribute it confirms, given in its values (#356).
