@@ -6,6 +6,7 @@ import {
   hasOne,
   IncompatibleRelation,
   Model,
+  UnknownAttribute,
 } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -18,6 +19,8 @@ class Project extends Model.define({
 
   assignments = hasMany(Assignment);
   members = hasMany(User, { through: "assignments", source: "user" });
+  remarks = hasMany(Remark, { as: "commentable" });
+  remarkers = hasMany(User, { through: "remarks", source: "user" });
 }
 
 class Assignment extends Model.define({
@@ -87,6 +90,27 @@ class User extends Model.define({
   leadAssignments = hasMany(LeadAssignment, { foreignKey: "userId" });
   projectsLed = hasMany(Project, { through: "leadAssignments", source: "project" });
   unarchivedProjects = hasMany(LiveProject, { through: "assignments", source: "liveTarget" });
+  projectRemarks = hasMany(Remark, { through: "projects", source: "remarks" });
+}
+
+class Photo extends Model.define({
+  id: { type: "integer", null: false },
+  title: "string",
+}) {
+  static table = "photos";
+}
+
+class Remark extends Model.define({
+  id: { type: "integer", null: false },
+  body: "string",
+  commentableType: "string",
+  commentableId: "integer",
+  userId: "integer",
+}) {
+  static table = "remarks";
+
+  commentable = belongsTo([Project, Photo], { optional: true });
+  user = belongsTo(User, { optional: true });
 }
 
 class Profile extends Model.define({
@@ -112,7 +136,16 @@ describe("joining an association through another", () => {
     return () => harness.dispose();
   });
   beforeEach(async () => {
-    await harness.reset("assignments", "projects", "profiles", "comments", "posts", "users");
+    await harness.reset(
+      "assignments",
+      "projects",
+      "profiles",
+      "remarks",
+      "photos",
+      "comments",
+      "posts",
+      "users",
+    );
     await harness.exec(
       "INSERT INTO users (id, email) VALUES (1, 'a@example.com'), (2, 'b@example.com'), (3, 'c@example.com'), (4, 'd@example.com')",
     );
@@ -140,7 +173,7 @@ describe("joining an association through another", () => {
     expect(ids(users)).toEqual([1]);
   });
 
-  test("merge() of its Model's Relation applies to that table", async () => {
+  test("merge() of its Model's Relation applies to the table its hops end at", async () => {
     const users = await db()
       .model(User)
       .joins("projects")
@@ -151,7 +184,7 @@ describe("joining an association through another", () => {
     expect(ids(users)).toEqual([1]);
   });
 
-  test("a merged order sorts by that table", async () => {
+  test("a merged order sorts by the table its hops end at", async () => {
     const users = await db()
       .model(User)
       .joins("projects")
@@ -266,5 +299,36 @@ describe("joining an association through another", () => {
     const profiles = await db().model(Profile).joins({ user: "projects" }).toArray();
 
     expect(ids(profiles)).toEqual([1, 1]);
+  });
+
+  test("a polymorphic hasMany it goes through joins only its owner's type", async () => {
+    // Photo 3's remark shares project 3's id, so a join ignoring the type would find it.
+    await harness.exec(
+      "INSERT INTO remarks (id, body, commentable_type, commentable_id, user_id) VALUES (1, 'Planned', 'Project', 1, 2), (2, 'Snap', 'Photo', 3, 1)",
+    );
+
+    const projects = await db().model(Project).joins("remarkers").toArray();
+
+    expect(ids(projects)).toEqual([1]);
+  });
+
+  test("a polymorphic hasMany it ends at joins only its owner's type", async () => {
+    await harness.exec(
+      "INSERT INTO remarks (id, body, commentable_type, commentable_id, user_id) VALUES (1, 'Planned', 'Project', 1, 2), (2, 'Snap', 'Photo', 3, 1)",
+    );
+
+    const users = await db().model(User).joins("projectRemarks").toArray();
+
+    expect(ids(users)).toEqual([1]);
+  });
+
+  test("where() under its name refuses an attribute its Model doesn't have", () => {
+    expect(() =>
+      db()
+        .model(User)
+        .joins("projects")
+        // @ts-expect-error a Project has no email
+        .where({ projects: { email: "a@example.com" } }),
+    ).toThrow(UnknownAttribute);
   });
 });
