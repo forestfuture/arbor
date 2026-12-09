@@ -424,6 +424,51 @@ describe("joins", () => {
     });
   });
 
+  // Guards (#829): a joined write's subquery keeps the owner's key, so it writes only the owner's
+  // records, though another owner's records match the join too.
+  describe("writing a joined Relation through a hasMany", () => {
+    beforeEach(async () => {
+      await harness.exec("INSERT INTO posts (id, user_id, title) VALUES (13, 2, 'B2')");
+    });
+
+    test("updateAll() through joins() writes only the owner's records", async () => {
+      const user = await db().model(User).find(1);
+
+      expect(await user.posts().joins("comments").updateAll({ title: "Hidden" })).toBe(1);
+      expect(await db().model(Post).where({ title: "Hidden" }).pluck("id")).toEqual([10]);
+    });
+
+    test("updateAll() through whereMissing() writes only the owner's records", async () => {
+      const user = await db().model(User).find(1);
+
+      expect(await user.posts().whereMissing("comments").updateAll({ title: "Hidden" })).toBe(1);
+      expect(await db().model(Post).where({ title: "Hidden" }).pluck("id")).toEqual([11]);
+    });
+
+    test("deleteAll() through whereMissing() deletes only the owner's records", async () => {
+      const user = await db().model(User).find(1);
+
+      expect(await user.posts().whereMissing("comments").deleteAll()).toBe(1);
+      expect(await db().model(Post).order({ id: "asc" }).pluck("id")).toEqual([10, 12, 13]);
+    });
+
+    test("a batch writes only the owner's records", async () => {
+      const database = db();
+      const user = await database.model(User).find(1);
+
+      await database.batch((b) => [
+        b.updateAll(user.posts().joins("comments"), { title: "Hidden" }),
+        b.deleteAll(user.posts().whereMissing("comments")),
+      ]);
+
+      expect(await database.model(Post).order({ id: "asc" }).pluck("title")).toEqual([
+        "Hidden",
+        "B1",
+        "B2",
+      ]);
+    });
+  });
+
   // Guards: a joined Model's order reads as one no group has, since grouping landed (#345).
   describe("grouping a joined Relation", () => {
     let database: ReturnType<typeof db>;
