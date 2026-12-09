@@ -2073,7 +2073,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
     `rewhere` and `unscope({ where })` take them too (#837, above).
     `findBy`, `findByOrThrow`, `findSoleBy`, `exists`, `destroyBy` and `deleteBy` take them too, as they're `where(conditions)` and a terminal.
     A record built from the Relation takes only its own equality conditions, and `findOrCreateBy` and its family, whose conditions become a new record's attributes, refuse them.
-    A scope whose joined conditions reach a Model with a `hasMany` back to the scope's Model is circular for TypeScript, as `merge` of that Model's Relation is (#838).
+    A scope with joined conditions, or a `merge` of another Model's Relation, infers its type when that Model has an association back to the scope's Model (#838).
   - Not built yet: `column()` naming a joined attribute (#440), and selecting or plucking joined attributes (#441).
     An association through another (#59) throws `IncompatibleRelation` when joined, at any level, until joins through one are built (#452): one join would skip the records it goes through.
 - **Finding or creating (#346).**
