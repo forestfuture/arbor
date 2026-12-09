@@ -41,6 +41,23 @@ function conditionsOf(query: QueryDescription, conditions: object, method: strin
   });
 }
 
+/**
+ * Throws `TypeError` when one of `names` is an association's: `rewhere` and `unscope` take only
+ * the Model's own attributes, and leave a joined association's conditions as they are (#837).
+ */
+export function refuseAssociationKeys(
+  model: ModelClass<Model>,
+  names: readonly string[],
+  method: string,
+): void {
+  const associations = associationsOf(model);
+  const named = names.find((name) => associations.has(name));
+  if (named === undefined) return;
+  throw new TypeError(
+    `${model.name}.${method}() names the association "${named}"; it takes ${model.name}'s own attributes, and a joined association's conditions stay`,
+  );
+}
+
 /** Whether `conditions` is an object with a key naming one of `model`'s associations. */
 function hasAssociationKey(model: ModelClass<Model>, conditions: unknown): boolean {
   if (typeof conditions !== "object" || conditions === null || conditions instanceof SafeSql) {

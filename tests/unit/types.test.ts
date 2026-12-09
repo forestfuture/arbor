@@ -7,6 +7,7 @@ import {
   column,
   defineType,
   gte,
+  gt,
   hasMany,
   hasOne,
   incoming,
@@ -582,6 +583,39 @@ describe("types", () => {
       Piece.whereMissing("author");
       // @ts-expect-error names only, not nested joins
       Writer.whereAssociated({ pieces: "writer" });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("where() takes a joined association's conditions, typed by its Model", () => {
+    class Writer extends Model.define({ id: "integer", role: "string", age: "integer" }) {
+      static table = "users";
+      pieces = hasMany(Piece, { foreignKey: "writerId" });
+    }
+    class Piece extends Model.define({ id: "integer", writerId: "integer", title: "string" }) {
+      static table = "posts";
+      writer = belongsTo(Writer, { foreignKey: "writerId" });
+    }
+    // A scope's conditions on a Model that has no association back to it.
+    class Note extends Model.define({ id: "integer", writerId: "integer" }) {
+      static table = "posts";
+      writer = belongsTo(Writer, { foreignKey: "writerId" });
+      static byAdmins = this.scope((q) => q.joins("writer").where({ writer: { role: "admin" } }));
+    }
+
+    // Checked by the type checker only; never called.
+    const typeOnly = (writer: Writer) => {
+      expectTypeOf(Note.byAdmins()).toEqualTypeOf(Note.all());
+      Piece.joins("writer").where({ title: "A", writer: { age: gt(30), role: ["admin"] } });
+      Piece.joins({ writer: "pieces" }).whereNot({ writer: { pieces: { title: "B" } } });
+      // @ts-expect-error a Writer has no title
+      Piece.joins("writer").where({ writer: { title: "A" } });
+      // @ts-expect-error a Writer's age is a number
+      Piece.joins("writer").where({ writer: { age: "old" } });
+      // @ts-expect-error a record isn't conditions
+      Piece.joins("writer").where({ writer });
+      // @ts-expect-error rewhere takes the Model's own attributes (#837)
+      Piece.joins("writer").rewhere({ writer: { role: "admin" } });
     };
     expectTypeOf(typeOnly).toBeFunction();
   });

@@ -47,8 +47,13 @@ export type Conditions<M> = {
  */
 export type WhereConditions<M> = object &
   Conditions<M> & {
-    [K in AssociationName<M>]?: WhereConditions<TargetRecord<M[K]>>;
+    [K in AssociationName<M>]?: WhereConditions<TargetRecord<M[K]>> & NotARecord;
   };
+
+/** Leaves out a record, which passes as its attributes: its key goes to the foreign key (#437). */
+interface NotARecord {
+  readonly isPersisted?: never;
+}
 
 /** A text match, where the attribute's spec stores it as text: a string, or a custom type stored as one. */
 type TextMatchOf<S> = IsStoredAsText<S> extends true ? TextMatch : never;

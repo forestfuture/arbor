@@ -158,8 +158,8 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
     this.#runner = runnerFor(executor, model, this.#query, this.#collection);
   }
 
+  /** The rows matching `conditions`: a joined association's go under its name (#438). */
   where(conditions: Conditions<M> | SafeSql): Scoped<M, S>;
-  /** Conditions on a joined association's attributes too, under its name (#438). */
   where(conditions: WhereConditions<M>): Scoped<M, S>;
   where(conditions: WhereConditions<M> | SafeSql): Scoped<M, S> {
     const query = withWhere(this.#query, conditions);
@@ -167,7 +167,9 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** Negates the whole condition: `NOT (…)`. Rows where it is NULL are excluded too. */
-  whereNot(conditions: Conditions<M> | SafeSql): Scoped<M, S> {
+  whereNot(conditions: Conditions<M> | SafeSql): Scoped<M, S>;
+  whereNot(conditions: WhereConditions<M>): Scoped<M, S>;
+  whereNot(conditions: WhereConditions<M> | SafeSql): Scoped<M, S> {
     const query = withWhereNot(this.#query, conditions);
     return query === this.#query ? this.#scoped(this) : this.#describing(query);
   }

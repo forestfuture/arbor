@@ -1,4 +1,5 @@
 // Rewriting a query (#350): `rewhere`, `unscope` and `only`, dropping parts of a query (its conditions, or those on some attributes, its order, page, and the rest), and the keys `excluding` leaves out.
+import { refuseAssociationKeys } from "./where-conditions.ts";
 import { normalizedConditions } from "./normalized-values.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import {
@@ -209,6 +210,7 @@ function unscopedPart(query: QueryDescription, given: UnscopeGiven): UnscopedPar
     );
   }
   const attributes = typeof given.where === "string" ? [given.where] : [...given.where];
+  refuseAssociationKeys(query.model, attributes, "unscope");
   for (const name of attributes) columnOf(query.model, name);
   return { where: attributes };
 }
@@ -238,6 +240,7 @@ export function withConditionsReplaced(
   conditions: object,
 ): QueryDescription {
   requireAttributeConditions(conditions, "rewhere");
+  refuseAssociationKeys(query.model, Object.keys(conditions), "rewhere");
   checkConditions(query.model, conditions, "rewhere");
   const names = Object.keys(conditions);
   if (names.length === 0) return query;
