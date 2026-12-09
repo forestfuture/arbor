@@ -2131,7 +2131,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
 _Portable._
 
 _Guide:_ [querying](<../site/docs/(basics)/querying.mdx>).
-_Code:_ `arbor/src/relation.ts`, `arbor/src/calculations.ts`, `arbor/src/grouping.ts`, `arbor/src/find.ts`, `arbor/src/one-record.ts`, `arbor/src/record-counts.ts`, `arbor/src/load.ts`, `arbor/src/pagination.ts`, `arbor/src/batch-iteration.ts`, `arbor/src/count-questions.ts`, `arbor/src/finder-order.ts`.
+_Code:_ `arbor/src/relation.ts`, `arbor/src/calculations.ts`, `arbor/src/joined-values.ts`, `arbor/src/grouping.ts`, `arbor/src/find.ts`, `arbor/src/one-record.ts`, `arbor/src/record-counts.ts`, `arbor/src/load.ts`, `arbor/src/pagination.ts`, `arbor/src/batch-iteration.ts`, `arbor/src/count-questions.ts`, `arbor/src/finder-order.ts`.
 
 - `toArray`, `first`, `last`, `take`, `find`, `findBy`, `findByOrThrow`.
 - **Finders that must find (#349).**
