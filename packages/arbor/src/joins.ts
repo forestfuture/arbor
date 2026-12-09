@@ -15,6 +15,7 @@ import {
   type Condition,
   type Join,
   type JoinKind,
+  type JoinLink,
   type OrderTerm,
   type QueryDescription,
 } from "./query.ts";
@@ -120,49 +121,42 @@ function joinOf(
   nested: readonly unknown[],
 ): Join {
   const association = resolveAssociation(model, name);
-  const hops = hopsOf(association, joining);
-  const last = hops.at(-1)!;
-  const through = hops.slice(0, -1).map((hop) => linkJoin(hop, joining.kind, []));
+  const hops = hopsOf(association, joining.root);
+  const { executor } = joining;
+  const through = hops.slice(0, -1).map((hop) => linkOf(hop, scopeConditions(hop, executor)));
+  // The last table's ON holds the records reading the association finds: its source's scope too.
+  const last = linkOf(hops.at(-1)!, scopeConditions(association, executor));
   return {
-    ...linkJoin(last, joining.kind, joinsFor(association.target, nested, joining)),
+    ...last,
     association: name,
+    kind: joining.kind,
+    joins: joinsFor(association.target, nested, joining),
     ...(through.length > 0 && { through }),
   };
 }
 
-/** One hop of a join: an association that isn't through another, and the conditions in its `ON`. */
-interface JoinHop {
-  association: ResolvedAssociation;
-  on: Condition[];
-}
-
 /**
- * The hops joining `association` takes: itself, or for one through another (#452), the hops of
- * the association it goes through, then its source's, in turn. Its last hop's `ON` holds the
- * conditions of its own records, its source's scope and its own, as reading it finds them.
+ * The associations joining `association` links in turn: itself, or for one through another
+ * (#452), those of the association it goes through, then its source's.
  */
-function hopsOf(association: ResolvedAssociation, joining: JoinContext): JoinHop[] {
+function hopsOf(association: ResolvedAssociation, root: ModelClass<Model>): ResolvedAssociation[] {
   if (association.hops === undefined) {
     refusePolymorphic(association);
-    refuseOtherDatabase(association, joining.root);
-    return [{ association, on: scopeConditions(association, joining.executor) }];
+    refuseOtherDatabase(association, root);
+    return [association];
   }
   const { via, source } = association.hops;
-  const hops = [...hopsOf(via, joining), ...hopsOf(source, joining)];
-  const last = hops.pop()!;
-  return [...hops, { ...last, on: scopeConditions(association, joining.executor) }];
+  return [...hopsOf(via, root), ...hopsOf(source, root)];
 }
 
-/** The join of one hop, of `kind`, with `joins` under it. */
-function linkJoin({ association, on }: JoinHop, kind: JoinKind, joins: readonly Join[]): Join {
+/** The table `association` links in, with `on` in its `ON`. */
+function linkOf(association: ResolvedAssociation, on: Condition[]): JoinLink {
   return {
     association: association.name,
-    kind,
     model: association.target,
     ownerAttribute: association.ownerAttribute,
     targetAttribute: association.targetAttribute,
     on,
-    joins,
   };
 }
 

@@ -99,9 +99,21 @@ export type JoinKind = "inner" | "left";
  * attributes linking it to the table it's joined to, and the conditions its association's scope
  * and its Model's default scopes add to the join.
  */
-export interface Join {
-  readonly association: string;
+export interface Join extends JoinLink {
   readonly kind: JoinKind;
+  /** The associations of its Model joined to it in turn. */
+  readonly joins: readonly Join[];
+  /**
+   * For an association through another (#452), the tables before its own, in order: each
+   * joined to the one before, the first to the table it's joined to, and this join to the last,
+   * all of its kind.
+   */
+  readonly through?: readonly JoinLink[];
+}
+
+/** A table an association links to the one before it, and how. */
+export interface JoinLink {
+  readonly association: string;
   readonly model: ModelClass<Model>;
   /** The attribute of the table it's joined to that links them. */
   readonly ownerAttribute: string;
@@ -109,13 +121,6 @@ export interface Join {
   readonly targetAttribute: string;
   /** Its scope's conditions, part of the join itself (`ON`). */
   readonly on: readonly Condition[];
-  /** The associations of its Model joined to it in turn. */
-  readonly joins: readonly Join[];
-  /**
-   * For an association through another (#452), the hops before its own table, in order: each
-   * joined to the one before, the first to the table it's joined to, and this join to the last.
-   */
-  readonly through?: readonly Join[];
 }
 
 export type Condition =
