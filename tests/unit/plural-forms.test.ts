@@ -1,6 +1,6 @@
 // Plural forms of error messages, chosen by a Model's locale (#214).
-import { describe, expect, test } from "vite-plus/test";
-import { InvalidModel, Model } from "../../packages/arbor/src/index.ts";
+import { describe, expect, expectTypeOf, test } from "vite-plus/test";
+import { InvalidModel, Model, type ErrorMessage } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 
 // No D1 needed: none of these validations asks it anything.
@@ -124,5 +124,27 @@ describe("plural forms in a Model's locale", () => {
           'use a BCP 47 tag such as "pl" or "pt-BR"',
       ),
     );
+  });
+});
+
+describe("the types of a message's plural forms", () => {
+  test("a message can give every plural form", () => {
+    expectTypeOf({
+      zero: "a",
+      one: "b",
+      two: "c",
+      few: "d",
+      many: "e",
+      other: "f",
+    } as const).toExtend<ErrorMessage>();
+  });
+
+  test("a message without other, or with a form no language has, is a compile error", () => {
+    // @ts-expect-error other is required.
+    const withoutOther: ErrorMessage = { one: "a", few: "b" };
+    // @ts-expect-error "several" isn't a plural form.
+    const unknownForm: ErrorMessage = { several: "a", other: "b" };
+
+    expect([withoutOther, unknownForm]).toHaveLength(2);
   });
 });
