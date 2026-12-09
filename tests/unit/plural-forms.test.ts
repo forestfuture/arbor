@@ -117,6 +117,17 @@ describe("plural forms in a Model's locale", () => {
     expect(shelf.errors.get("name")).toEqual(["is too long (maximum is 0 characters)"]);
   });
 
+  test("a scope can't be named locale", () => {
+    class Shelf extends Model.define(attributes) {
+      static override table = "shelves";
+      static override locale = this.scope((q) => q) as never;
+    }
+
+    expect(() => db.model(Shelf)).toThrow(
+      'Shelf declares a scope "locale", which is the name of a Relation method or a Model static; rename the scope',
+    );
+  });
+
   test.each([
     ["a malformed", "pl_PL"],
     ["an unsupported", "xx"],

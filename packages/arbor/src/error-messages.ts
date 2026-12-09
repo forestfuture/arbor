@@ -138,7 +138,8 @@ function hasPluralRules(locale: string): boolean {
 /** A Model's `locale` must be one this runtime has plural rules for, not quietly English (#214). */
 export function rejectUnknownLocale(model: ModelClass): void {
   const { locale } = model;
-  if (hasPluralRules(locale)) return;
+  // A scope named locale is refused with the other scope names, which says why.
+  if (typeof locale === "function" || hasPluralRules(locale)) return;
   throw new InvalidModel(
     `${model.name}'s locale "${String(locale)}" isn't a language this runtime has plural rules for; ` +
       'use a BCP 47 tag such as "pl" or "pt-BR"',
