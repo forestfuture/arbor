@@ -575,3 +575,15 @@ questions:
       - "run the check on the database's own page (D1, SQLite, PostgreSQL or MySQL) to list the columns that hold one"
       - "keep those ids in a text column"
     routes: /adopt-a-database
+  - id: console-sandbox
+    question: "How can I try a destructive change in the console without it sticking?"
+    expected:
+      - "npx arbor console --sandbox opens a copy of the database, and every change is discarded on exit"
+      - "on D1 it copies .wrangler/state, on SQLite the database's file; Postgres and MySQL don't support it yet"
+    routes: /console
+  - id: console-remote-sandbox
+    question: "Can I experiment on a copy of my production D1 database from the console, and what does it cost?"
+    expected:
+      - "npx arbor console --remote --sandbox exports the remote database with Wrangler and opens a local copy, so nothing reaches Cloudflare"
+      - "the export blocks the remote database while it runs, and the copy is production data on your disk until the console exits"
+    routes: /console
