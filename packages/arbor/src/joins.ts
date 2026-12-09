@@ -120,17 +120,49 @@ function joinOf(
   nested: readonly unknown[],
 ): Join {
   const association = resolveAssociation(model, name);
-  refusePolymorphic(association);
-  refuseThrough(association);
-  refuseOtherDatabase(association, joining.root);
+  const hops = hopsOf(association, joining);
+  const last = hops.at(-1)!;
+  const through = hops.slice(0, -1).map((hop) => linkJoin(hop, joining.kind, []));
   return {
+    ...linkJoin(last, joining.kind, joinsFor(association.target, nested, joining)),
     association: name,
-    kind: joining.kind,
+    ...(through.length > 0 && { through }),
+  };
+}
+
+/** One hop of a join: an association that isn't through another, and the conditions in its `ON`. */
+interface JoinHop {
+  association: ResolvedAssociation;
+  on: Condition[];
+}
+
+/**
+ * The hops joining `association` takes: itself, or for one through another (#452), the hops of
+ * the association it goes through, then its source's, in turn. Its last hop's `ON` holds the
+ * conditions of its own records, its source's scope and its own, as reading it finds them.
+ */
+function hopsOf(association: ResolvedAssociation, joining: JoinContext): JoinHop[] {
+  if (association.hops === undefined) {
+    refusePolymorphic(association);
+    refuseOtherDatabase(association, joining.root);
+    return [{ association, on: scopeConditions(association, joining.executor) }];
+  }
+  const { via, source } = association.hops;
+  const hops = [...hopsOf(via, joining), ...hopsOf(source, joining)];
+  const last = hops.pop()!;
+  return [...hops, { ...last, on: scopeConditions(association, joining.executor) }];
+}
+
+/** The join of one hop, of `kind`, with `joins` under it. */
+function linkJoin({ association, on }: JoinHop, kind: JoinKind, joins: readonly Join[]): Join {
+  return {
+    association: association.name,
+    kind,
     model: association.target,
     ownerAttribute: association.ownerAttribute,
     targetAttribute: association.targetAttribute,
-    on: scopeConditions(association, joining.executor),
-    joins: joinsFor(association.target, nested, joining),
+    on,
+    joins,
   };
 }
 
@@ -143,18 +175,6 @@ function refusePolymorphic(association: ResolvedAssociation): void {
     const models = association.branches.map((branch) => branch.target.name).join(", ");
     throw new IncompatibleRelation(
       `${association.label} can't be joined: it's polymorphic, so its records may be in any of ${models}`,
-    );
-  }
-}
-
-/**
- * Throws `IncompatibleRelation` for an association through another (#59): joining it needs a
- * join for each of its hops, which isn't built yet, and one join would skip the records between.
- */
-function refuseThrough(association: ResolvedAssociation): void {
-  if (association.hops !== undefined) {
-    throw new IncompatibleRelation(
-      `${association.label} can't be joined: it's through ${association.definition.through ?? "another association"}, and joins through another aren't built yet; join ${association.definition.through ?? "its first association"} and its source instead`,
     );
   }
 }
@@ -239,9 +259,9 @@ function refuseUnmergeable(query: QueryDescription, into: ModelClass<Model>): vo
 
 /** The path of the one join of `query` to `model`'s table. */
 function joinedPath(query: QueryDescription, model: ModelClass<Model>): string {
-  const paths = tablesOf(query)
-    .joined.filter(({ join }) => join.model === model)
-    .map(({ path }) => path);
+  const paths = tablesOf(query).joined.flatMap(({ join, path }) =>
+    join.model === model && path !== undefined ? [path] : [],
+  );
   const [path] = paths;
   if (path === undefined || paths.length > 1) {
     const how = path === undefined ? "doesn't join it" : `joins it ${paths.length} times`;

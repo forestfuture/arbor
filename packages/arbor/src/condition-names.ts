@@ -81,7 +81,9 @@ export type IsDropped = (name: string) => boolean;
  */
 export function isDroppedIn(query: QueryDescription, names: readonly string[]): IsDropped {
   const models = new Map<string, ModelClass<Model>>([["", query.model]]);
-  for (const { path, join } of tablesOf(query).joined) models.set(path, join.model);
+  for (const { path, join } of tablesOf(query).joined) {
+    if (path !== undefined) models.set(path, join.model);
+  }
   const resolve = (name: string) => {
     const dot = name.lastIndexOf(".");
     const path = dot === -1 ? "" : name.slice(0, dot);

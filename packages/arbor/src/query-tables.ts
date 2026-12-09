@@ -43,8 +43,11 @@ interface JoinedTable {
   readonly source: Source;
   /** Its alias, unquoted, when its table's name was already taken in the query. */
   readonly alias?: string;
-  /** The association names leading to it from the query's Model, `"."`-joined. */
-  readonly path: string;
+  /**
+   * The association names leading to it from the query's Model, `"."`-joined. None for a table
+   * a through association's join passes on its way (#452): nothing names it.
+   */
+  readonly path?: string;
 }
 
 /** Every table `query` reads: its own, then each joined, in the order the SQL joins them. */
@@ -62,14 +65,28 @@ export function tablesOf(query: QueryDescription): Tables {
   const own = ownSource(query);
   const taken = new Set([query.model.table.toLowerCase()]);
   const joined: JoinedTable[] = [];
+  /** Adds `join`'s table, joined to `parent`, and returns it. */
+  const place = (join: Join, parent: Source, path?: string): Source => {
+    const alias = aliasFor(join, parent.model, taken);
+    const source = { model: join.model, name: alias ?? join.model.table, qualified: true };
+    joined.push({
+      join,
+      parent,
+      source,
+      ...(path !== undefined && { path }),
+      ...(alias !== undefined && { alias }),
+    });
+    return source;
+  };
   const visit = (joins: readonly Join[], parent: Source, prefix: string) => {
     for (const join of joins) {
-      const alias = aliasFor(join, parent.model, taken);
-      const name = alias ?? join.model.table;
-      const source = { model: join.model, name, qualified: true };
+      // The hops before a through association's table are joined as it is, inner or left.
+      const before = (join.through ?? []).reduce(
+        (previous, hop) => place({ ...hop, kind: join.kind }, previous),
+        parent,
+      );
       const path = prefix + join.association;
-      joined.push({ join, parent, source, path, ...(alias !== undefined && { alias }) });
-      visit(join.joins, source, `${path}.`);
+      visit(join.joins, place(join, before, path), `${path}.`);
     }
   };
   visit(query.joins ?? [], own, "");
