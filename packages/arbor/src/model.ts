@@ -52,7 +52,7 @@ import { inspectRecord } from "./record-inspect.ts";
 import {
   readyModel,
   type BelongsTo,
-  type HasManyThrough,
+  type CollectionAccessor,
   type HasOne,
   type HasOneThrough,
   type PolymorphicBelongsTo,
@@ -114,7 +114,8 @@ export type LoadedValue<F> = F extends () => Promise<infer R>
 
 /**
  * Any association accessor, whatever its target: by shape, since a Relation of one Model isn't
- * assignable to a Relation of the library's base class.
+ * assignable to a Relation of the library's base class; a hasMany by its mark, since its shape
+ * holds its target's scopes, which a scope reaching it may still be inferring (#838).
  * @unnamed
  */
 // oxlint-disable-next-line typescript/no-explicit-any -- any Model's association
@@ -124,15 +125,14 @@ type AnyAssociation =
   | PolymorphicBelongsTo<Any>
   | HasOne<Any>
   | HasOneThrough<Any>
-  | HasManyThrough<Any>
-  | (() => Relation<Any, Any>);
+  | CollectionAccessor<Any>;
 
 /**
  * The names of a record's hasMany accessors, through another included (from their fields' types).
  * @unnamed
  */
 export type CollectionName<R> = {
-  [K in keyof R]: R[K] extends () => Relation<Any, Any> ? K : never;
+  [K in keyof R]: R[K] extends CollectionAccessor<Any> ? K : never;
 }[keyof R] &
   string;
 

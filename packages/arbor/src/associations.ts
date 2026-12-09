@@ -189,7 +189,11 @@ export interface HasOne<C extends ModelClass> {
  * `user.posts()`: a Relation of the associated records, with the target's scopes, and the
  * collection methods (`push`, `delete`, `destroy`, `clear`) that only the association itself has.
  */
-export type HasMany<C extends ModelClass> = () => HasManyCollection<InstanceType<C>, ScopesOf<C>>;
+export type HasMany<C extends ModelClass> = (() => HasManyCollection<
+  InstanceType<C>,
+  ScopesOf<C>
+>) &
+  CollectionAccessor<C>;
 
 /**
  * `note.tags()` for an association through another (#59): a Relation of its records, which
@@ -198,10 +202,22 @@ export type HasMany<C extends ModelClass> = () => HasManyCollection<InstanceType
  * its own `deleteAll` and `destroyAll` remove them. Inserting and upserting, which make none, are typed `never`,
  * so it's still a Relation, for `or`, `merge` and a batch's `updateAll`.
  */
-export type HasManyThrough<C extends ModelClass> = () => Scoped<InstanceType<C>, ScopesOf<C>> &
+export type HasManyThrough<C extends ModelClass> = (() => Scoped<InstanceType<C>, ScopesOf<C>> &
   CollectionMethods<InstanceType<C>> & {
     readonly [W in ThroughWrite]: never;
-  };
+  }) &
+  CollectionAccessor<C>;
+
+/**
+ * Type-only: marks a hasMany accessor with its target's records, so telling an association apart
+ * and finding its records don't read its Relation, whose scopes may still be inferring (#838).
+ * @unnamed
+ */
+export interface CollectionAccessor<C extends ModelClass> {
+  readonly [collectionTarget]: InstanceType<C>;
+}
+
+declare const collectionTarget: unique symbol;
 
 /** The writes a through association's own Relation refuses (#434): they make no join records. */
 type ThroughWrite = "insert" | "insertAll" | "upsert" | "upsertAll";
