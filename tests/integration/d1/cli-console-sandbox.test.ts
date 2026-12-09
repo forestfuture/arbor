@@ -133,7 +133,11 @@ describe("arbor console --remote --sandbox, on D1", () => {
     terminal.input.end();
 
     expect(await done).toBe(0);
-    expect(commands()[0]).toEqual(expect.arrayContaining(["d1", "export", "DB", "--remote"]));
+    const [exported, imported] = commands();
+    expect(exported).toEqual(expect.arrayContaining(["d1", "export", "DB", "--remote"]));
+    expect(imported).toEqual(expect.arrayContaining(["d1", "execute", "DB", "--local"]));
+    const persistTo = imported![imported!.indexOf("--persist-to") + 1]!;
+    expect(persistTo.startsWith(join(tmpdir(), "arbor-sandbox-"))).toBe(true);
     expect(asked().some((call) => (call as { remoteBindings: boolean }).remoteBindings)).toBe(
       false,
     );
