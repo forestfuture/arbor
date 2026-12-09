@@ -122,15 +122,33 @@ export function openLocalBinding(
 }
 
 /** How the chosen binding's local D1 is opened, from the state in `path`. */
-function localOpening(chosen: ChosenDatabase, path: string, command: string): Opening {
+function localOpening(
+  chosen: ChosenDatabase,
+  path: string,
+  command: string,
+  description = `Local database ${chosen.binding} (.wrangler/state)`,
+): Opening {
   return {
     entry: chosen.entry,
     persist: { path },
     remoteBindings: false,
     command,
-    describe: (binding) => `Local database ${binding} (.wrangler/state)`,
+    describe: () => description,
     failure: (binding, reason) => `Wrangler couldn't open ${binding}: ${reason}`,
   };
+}
+
+/**
+ * The chosen binding on a local D1 whose state is in `path` (Wrangler's `v3` folder), such as a
+ * remote sandbox's import, described for the person as `description`.
+ */
+export function openLocalState(
+  cwd: string,
+  chosen: ChosenDatabase,
+  path: string,
+  description: string,
+): Promise<OpenBinding | string> {
+  return open(cwd, chosen, localOpening(chosen, path, "console", description));
 }
 
 /**

@@ -193,6 +193,8 @@ export interface OpenBinding {
    */
   variable?: string;
   description: string;
+  /** Lines to say after its description, such as how long a sandbox's copy took to make. */
+  notes?: string[];
   dispose: () => Promise<void>;
 }
 
@@ -262,10 +264,11 @@ export interface CliAdapter {
    */
   factorySettings?(entry: Record<string, unknown>): Record<string, string>;
   /**
-   * The remote database `chosen` names, or why it has none: the one the console opens, or the one
-   * `migrate` applies migrations to, which needn't be the same (a preview database, say).
+   * The remote database `chosen` names, or why it has none: the one the console opens, the one
+   * `migrate` applies migrations to, or the one a console sandbox copies (#107), which needn't be the
+   * same (a preview database, say).
    */
-  remote(chosen: ChosenDatabase, use: "open" | "migrate"): RemoteTarget | string;
+  remote(chosen: ChosenDatabase, use: "open" | "migrate" | "sandbox"): RemoteTarget | string;
   /**
    * The folder for the command's own local files, such as the console's history: one the
    * project's tools already keep out of version control.

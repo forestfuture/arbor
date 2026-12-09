@@ -2,7 +2,8 @@
 // config. Inside the repo, it finds this repo's wrangler, and its tsconfig finds the library's
 // source, as an app's finds its own copies.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { openLocalBinding } from "../../packages/arbor/cli/adapters/d1/binding.ts";
 import type { ChosenDatabase } from "../../packages/arbor/cli/adapter.ts";
 import { d1Config } from "./d1-config.ts";
@@ -57,6 +58,41 @@ import { d1 } from "@forestfuture/arbor/d1";
   return cwd;
 }
 
+/** The repo's own Wrangler's command line script. */
+const realWranglerBin = join(
+  dirname(fileURLToPath(import.meta.resolve("wrangler/package.json"))),
+  "bin/wrangler.js",
+);
+
+/**
+ * The stand-in's command line script: it logs each command, answers `d1 export --remote` with a
+ * dump of a remote database whose user 1 is "Remote Alice" (and a presigned URL in its output, as
+ * Wrangler prints one), or fails it when `export-fails` is in the project, and runs the repo's
+ * Wrangler for every other command.
+ */
+function wranglerScript(cwd: string): string {
+  const dump = [
+    "PRAGMA defer_foreign_keys=TRUE;",
+    "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT);",
+    "INSERT INTO \"users\" VALUES(1,'Remote Alice','alice@example.com');",
+  ].join("\n");
+  return `import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+    import { spawnSync } from "node:child_process";
+    const args = process.argv.slice(2);
+    appendFileSync(${JSON.stringify(join(cwd, "wrangler-commands.jsonl"))}, JSON.stringify(args) + "\\n");
+    if (args[0] === "d1" && args[1] === "export") {
+      if (existsSync(${JSON.stringify(join(cwd, "export-fails"))})) {
+        console.error("✘ [ERROR] Export failed: see https://presigned.example/dump?X-Amz-Signature=secret");
+        process.exit(1);
+      }
+      writeFileSync(args[args.indexOf("--output") + 1], ${JSON.stringify(dump)});
+      console.log("Downloading from https://presigned.example/dump?X-Amz-Signature=secret");
+      process.exit(0);
+    }
+    const run = spawnSync(process.execPath, [${JSON.stringify(realWranglerBin)}, ...args], { stdio: "inherit" });
+    process.exit(run.status ?? 1);`;
+}
+
 /**
  * A project whose own `wrangler` is the repo's, except that every `getPlatformProxy` is logged
  * and answered from the project's local database: a stand-in for Cloudflare, so a "remote"
@@ -73,11 +109,12 @@ export async function remoteProject(
   }
   const real = import.meta.resolve("wrangler");
   const log = join(cwd, "wrangler-calls.jsonl");
-  mkdirSync(join(cwd, "node_modules/wrangler"), { recursive: true });
+  mkdirSync(join(cwd, "node_modules/wrangler/bin"), { recursive: true });
   writeFileSync(
     join(cwd, "node_modules/wrangler/package.json"),
-    '{ "name": "wrangler", "type": "module", "exports": "./index.js" }',
+    '{ "name": "wrangler", "type": "module", "exports": { ".": "./index.js", "./package.json": "./package.json" } }',
   );
+  writeFileSync(join(cwd, "node_modules/wrangler/bin/wrangler.js"), wranglerScript(cwd));
   writeFileSync(
     join(cwd, "node_modules/wrangler/index.js"),
     `import { appendFileSync, existsSync } from "node:fs";
@@ -88,7 +125,7 @@ export async function remoteProject(
        const proxy = await real({
          ...options,
          remoteBindings: false,
-         persist: { path: ${JSON.stringify(join(cwd, ".wrangler/state/v3"))} },
+         persist: remoteBindings ? { path: ${JSON.stringify(join(cwd, ".wrangler/state/v3"))} } : persist,
        });
        return {
          ...proxy,
@@ -106,5 +143,12 @@ export async function remoteProject(
           .split("\n")
           .map((line) => JSON.parse(line) as object)
       : [];
-  return { cwd, asked };
+  const commands = () =>
+    existsSync(join(cwd, "wrangler-commands.jsonl"))
+      ? readFileSync(join(cwd, "wrangler-commands.jsonl"), "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line) as string[])
+      : [];
+  return { cwd, asked, commands };
 }
