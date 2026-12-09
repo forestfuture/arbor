@@ -2,7 +2,7 @@
 import { ancestors } from "./ancestors.ts";
 import { InvalidModel } from "./errors.ts";
 import type { Callback, Model } from "./model.ts";
-import type { ErrorMessages } from "./error-messages.ts";
+import type { LocalizedMessages, LocalizedNames } from "./error-messages.ts";
 import type { Normalization } from "./normalization.ts";
 import type { Scope } from "./relation-scopes.ts";
 import type { TokenDefinition } from "./tokens-for.ts";
@@ -102,8 +102,8 @@ interface CommitCallback {
 /** Every kind of per-Model declaration, and what one entry of it is. */
 export type Declarations = {
   validations: Validation;
-  errorMessages: ErrorMessages;
-  humanAttributeNames: Readonly<Record<string, string>>;
+  errorMessages: LocalizedMessages;
+  humanAttributeNames: LocalizedNames;
   /** Default scopes (#25): applied, in order, to every Relation the Model starts. */
   defaultScopes: Scope<Model>;
   commitCallbacks: CommitCallback;
