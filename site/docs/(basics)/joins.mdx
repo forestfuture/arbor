@@ -20,6 +20,7 @@ seo:
 | replace a joined Model’s condition              | `.rewhere({ author: { … } })`                        |
 | drop a joined Model’s condition                 | `.unscope({ where: { author: "name" } })`            |
 | sort by the joined Model, or use its scopes     | `Article.joins("author").merge(Author.order({ … }))` |
+| read the joined Model’s values                  | `Article.joins("author").pluck("author.name")`       |
 | join through a text key holding an ID           | `Bookmark.joins("article")`                          |
 
 ## The Models
@@ -109,6 +110,20 @@ Its conditions, its scopes, and its order apply to the joined table. As with any
 :::note
 The merged Relation can only add conditions and an order. A `limit`, `offset`, `select`, `distinct()`, `includes`, or `joins` of its own throws `IncompatibleRelation`. Merging a Model the query doesn’t join, or joins more than once, throws it too. So does `distinct()` on a query ordered by a joined Model.
 :::
+
+## Reading joined values
+
+Name a joined Model’s attribute by the association’s name and a dot, and `pluck` reads it beside the Model’s own:
+
+<include>/_excerpts/pages/joins/examples/joined-values.mdx</include>
+
+- Each value is read as the joined Model reads its attribute. A datetime is a `Date`, for example.
+- A nested association’s attribute takes its whole path, as in `"author.profile.bio"`. An association through another names the records it reaches.
+- A left join’s value is `null` when no record is linked. So each joined value’s type includes `null`.
+- `pick` takes the same names and reads the first row.
+- Join the association first. Naming one the query doesn’t join throws `IncompatibleRelation`.
+
+The query sends one `SELECT`, and it loads no records.
 
 ## Joining across key types
 
