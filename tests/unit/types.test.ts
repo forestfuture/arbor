@@ -864,4 +864,35 @@ describe("validation bounds by declared type", () => {
     };
     expectTypeOf(typeOnly).toBeFunction();
   });
+
+  // Guards: the spec map follows overrides, aliases and virtual attributes, as the value map does.
+  test("a generated Model's override changes what its bounds take", () => {
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Note.validates("openedAt", { comparison: { greaterThan: new Date(0) } });
+      // @ts-expect-error the override made openedAt a datetime, which compares with a Date
+      Note.validates("openedAt", { comparison: { greaterThan: 0 } });
+      // @ts-expect-error and takes no numericality, as an integer would
+      Note.validates("openedAt", { numericality: true });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("an alias takes the bounds of the attribute it names, and a virtual attribute its type's", () => {
+    class Booking extends Model.define({
+      id: "integer",
+      seats: "integer",
+      places: { aliasOf: "seats" },
+      code: { type: "string", virtual: true },
+    }) {}
+
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Booking.validates("places", { numericality: { lessThan: 10 } });
+      // @ts-expect-error a virtual string attribute takes no numericality
+      Booking.validates("code", { numericality: true });
+      Booking.validates("code", { comparison: { greaterThan: "A" } });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
 });
