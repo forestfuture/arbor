@@ -65,7 +65,7 @@ describe("plucking joined attributes", () => {
     queries.length = 0;
     await harness.reset("comments", "posts", "profiles", "users");
     await harness.exec(
-      "INSERT INTO users (id, email, role, is_active, created_at) VALUES (1, 'a@example.com', 'admin', ?, '2026-01-02T03:04:05.000Z'), (2, 'b@example.com', NULL, ?, NULL)",
+      "INSERT INTO users (id, email, role, is_active, created_at) VALUES (1, 'jane@example.com', 'admin', ?, '2026-01-02T03:04:05.000Z'), (2, 'sam@example.com', NULL, ?, NULL)",
       [true, false],
     );
     await harness.exec(
@@ -78,13 +78,13 @@ describe("plucking joined attributes", () => {
     queries.length = 0;
   });
 
-  test("a joined attribute is read as its Model's attribute, in one query", async () => {
+  test("a joined attribute is read as its Model's attribute, each pluck in one query", async () => {
     const posts = db().model(Post).joins("user").order({ id: "asc" });
 
     expect(await posts.pluck("user.email")).toEqual([
-      "a@example.com",
-      "a@example.com",
-      "b@example.com",
+      "jane@example.com",
+      "jane@example.com",
+      "sam@example.com",
     ]);
     expect(await posts.pluck("user.isActive")).toEqual([true, true, false]);
     expect(await posts.pluck("user.createdAt")).toEqual([
@@ -100,9 +100,9 @@ describe("plucking joined attributes", () => {
 
     // Both tables have an id and a created_at: each comes back as its own.
     expect(await posts.pluck("id", "user.id", "title", "user.email")).toEqual([
-      [10, 1, "A1", "a@example.com"],
-      [11, 1, "A2", "a@example.com"],
-      [12, 2, "B1", "b@example.com"],
+      [10, 1, "A1", "jane@example.com"],
+      [11, 1, "A2", "jane@example.com"],
+      [12, 2, "B1", "sam@example.com"],
     ]);
     expect(queries).toHaveLength(1);
   });
@@ -111,8 +111,8 @@ describe("plucking joined attributes", () => {
     const comments = db().model(Comment).joins({ post: "user" }).order({ id: "asc" });
 
     expect(await comments.pluck("body", "post.title", "post.user.email")).toEqual([
-      ["on A1", "A1", "a@example.com"],
-      ["on B1", "B1", "b@example.com"],
+      ["on A1", "A1", "jane@example.com"],
+      ["on B1", "B1", "sam@example.com"],
     ]);
   });
 
@@ -120,8 +120,8 @@ describe("plucking joined attributes", () => {
     const authors = db().model(Author).joins("notes").order({ id: "asc" });
 
     expect(await authors.pluck("email", "notes.body")).toEqual([
-      ["a@example.com", "on A1"],
-      ["b@example.com", "on B1"],
+      ["jane@example.com", "on A1"],
+      ["sam@example.com", "on B1"],
     ]);
   });
 
@@ -168,16 +168,16 @@ describe("plucking joined attributes", () => {
     const users = db().model(User).leftJoins("profile").order({ id: "asc" });
 
     expect(await users.pluck("email", "profile.bio")).toEqual([
-      ["a@example.com", "Writes"],
-      ["b@example.com", null],
+      ["jane@example.com", "Writes"],
+      ["sam@example.com", null],
     ]);
   });
 
   test("pick reads the first row's joined values, or null with none", async () => {
     const posts = db().model(Post).joins("user").order({ id: "desc" });
 
-    expect(await posts.pick("user.email")).toBe("b@example.com");
-    expect(await posts.pick("title", "user.email")).toEqual(["B1", "b@example.com"]);
+    expect(await posts.pick("user.email")).toBe("sam@example.com");
+    expect(await posts.pick("title", "user.email")).toEqual(["B1", "sam@example.com"]);
     expect(await posts.where({ title: "none" }).pick("user.email")).toBeNull();
   });
 
@@ -189,8 +189,8 @@ describe("plucking joined attributes", () => {
     expect(await pieces.pluck("title")).toEqual(["A1", "A2"]); // from the loaded records
     expect(queries).toHaveLength(0);
     expect(await pieces.pluck("title", "author.email")).toEqual([
-      ["A1", "a@example.com"],
-      ["A2", "a@example.com"],
+      ["A1", "jane@example.com"],
+      ["A2", "jane@example.com"],
     ]);
     expect(queries).toHaveLength(1);
   });
@@ -201,6 +201,6 @@ describe("plucking joined attributes", () => {
     const emails = await posts.pluck("user.email");
 
     expect(emails).toHaveLength(2);
-    expect(new Set(emails)).toEqual(new Set(["a@example.com", "b@example.com"]));
+    expect(new Set(emails)).toEqual(new Set(["jane@example.com", "sam@example.com"]));
   });
 });
