@@ -2,12 +2,11 @@
 import { associationOf } from "./association-fields.ts";
 import { type Attribute, attributeFor } from "./attribute.ts";
 import { compileSelect } from "./compiler.ts";
-import type { QueryRunner } from "./load.ts";
+import type { ValueSource } from "./calculations.ts";
 import { columnOf as checkedColumn } from "./metadata.ts";
-import type { AssociationName, AttributesOf, Model, TargetRecord } from "./model.ts";
+import type { AssociationName, AttributesOf, TargetRecord } from "./model.ts";
 import type { QueryDescription } from "./query.ts";
 import { columnOf, sourceAt, tablesOf } from "./query-tables.ts";
-import type { SqlWriter } from "./sql/sql-writer.ts";
 import type { SelectItem } from "./sql/tree.ts";
 import { joinAt, rootLevel } from "./where-conditions.ts";
 
@@ -27,11 +26,7 @@ interface Plucked {
  * association must be joined, and its attribute one with a column.
  */
 export async function joinedValues(
-  {
-    query,
-    writer,
-    runner,
-  }: { query: QueryDescription; writer: () => SqlWriter; runner: QueryRunner<Model> },
+  { query, writer, runner }: Omit<ValueSource, "cached">,
   names: readonly string[],
   method: string,
 ): Promise<unknown[][]> {
