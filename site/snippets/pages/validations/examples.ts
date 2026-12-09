@@ -120,10 +120,10 @@ export async function readingMessages() {
 
 export function inPolish() {
   // #region plural-forms
-  // An app in Polish: its base class sets the locale, and gives each form Polish has.
+  // An app in Polish: its base class sets the default locale, and gives each form Polish has.
   abstract class ApplicationRecord extends Model {
     static override schema = schema;
-    static override locale = "pl";
+    static override defaultLocale = "pl";
 
     static {
       this.errorMessages({

@@ -1,4 +1,4 @@
-// Plural forms of error messages, chosen by a Model's locale (#214).
+// Plural forms of error messages, chosen by the locale they're read in (#214).
 import { describe, expect, expectTypeOf, test } from "vite-plus/test";
 import { InvalidModel, Model, type ErrorMessage } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
@@ -9,7 +9,7 @@ const db = connect({} as never);
 const attributes = { id: "integer", name: "string" } as const;
 
 class PolishRecord extends Model {
-  static override locale = "pl";
+  static override defaultLocale = "pl";
 
   static {
     this.errorMessages({
@@ -41,13 +41,17 @@ async function nameMessages(model: ReturnType<typeof needingAtLeast>): Promise<s
   return record.errors.get("name");
 }
 
-describe("plural forms in a Model's locale", () => {
-  test("a Model's locale is English unless set", () => {
+describe("plural forms in a Model's default locale", () => {
+  test("a Model's default locale is English unless set", () => {
     class Shelf extends Model.define(attributes) {
       static override table = "shelves";
     }
 
-    expect([Model.locale, Shelf.locale, PolishRecord.locale]).toEqual(["en", "en", "pl"]);
+    expect([Model.defaultLocale, Shelf.defaultLocale, PolishRecord.defaultLocale]).toEqual([
+      "en",
+      "en",
+      "pl",
+    ]);
   });
 
   test("a Polish base class's message reads its few form for a minimum of 3", async () => {
@@ -72,13 +76,13 @@ describe("plural forms in a Model's locale", () => {
     expect(await nameMessages(needingAtLeast(Terse, 3))).toEqual(["3 znaku"]);
   });
 
-  test("a Model's own locale wins over its base class's", async () => {
+  test("a Model's own default locale wins over its base class's", async () => {
     class EnglishRecord extends Model {
-      static override locale = "en";
+      static override defaultLocale = "en";
     }
     const Person = needingAtLeast(EnglishRecord, 3);
     class PolishPerson extends Person {
-      static override locale = "pl";
+      static override defaultLocale = "pl";
 
       static {
         this.errorMessages({ tooShort: { few: "%{count} znaki", other: "%{count} znaku" } });
@@ -109,7 +113,7 @@ describe("plural forms in a Model's locale", () => {
     // French counts 0 as one, which would read "maximum is 1 character".
     class Shelf extends Model.define(attributes) {
       static override table = "shelves";
-      static override locale = "fr";
+      static override defaultLocale = "fr";
     }
     const shelf = db.model(Shelf).build({});
     shelf.errors.add("name", { type: "tooLong", count: 0 });
@@ -117,29 +121,29 @@ describe("plural forms in a Model's locale", () => {
     expect(shelf.errors.get("name")).toEqual(["is too long (maximum is 0 characters)"]);
   });
 
-  test("a scope can't be named locale", () => {
+  test("a scope can't be named defaultLocale", () => {
     class Shelf extends Model.define(attributes) {
       static override table = "shelves";
-      static override locale = this.scope((q) => q) as never;
+      static override defaultLocale = this.scope((q) => q) as never;
     }
 
     expect(() => db.model(Shelf)).toThrow(
-      'Shelf declares a scope "locale", which is the name of a Relation method or a Model static; rename the scope',
+      'Shelf declares a scope "defaultLocale", which is the name of a Relation method or a Model static; rename the scope',
     );
   });
 
   test.each([
     ["a malformed", "pl_PL"],
     ["an unsupported", "xx"],
-  ])("%s locale is InvalidModel when the Model is first used", (_kind, locale) => {
+  ])("%s default locale is InvalidModel when the Model is first used", (_kind, locale) => {
     class Shelf extends Model.define(attributes) {
       static override table = "shelves";
-      static override locale = locale;
+      static override defaultLocale = locale;
     }
 
     expect(() => db.model(Shelf)).toThrow(
       new InvalidModel(
-        `Shelf's locale "${locale}" isn't a language this runtime has plural rules for; ` +
+        `Shelf's defaultLocale "${locale}" isn't a language this runtime has plural rules for; ` +
           'use a BCP 47 tag such as "pl" or "pt-BR"',
       ),
     );
