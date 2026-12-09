@@ -78,6 +78,9 @@ function promptFor(remote: boolean, sandbox: boolean, terminal: boolean): string
   return remote && terminal ? `\u001b[31m${prompt}\u001b[39m` : prompt;
 }
 
+/** Whether the console opens a sandbox's copy of the database rather than the database (#107). */
+const isSandbox = (options: ConsoleOptions) => options.sandbox === true;
+
 /** What a remote sandbox does to the real database, for the person to read before typing its name. */
 const sandboxConsequence =
   "It is copied to this computer, and only the copy changes. Exporting it blocks it until the export finishes.";
@@ -92,7 +95,7 @@ async function openRemote(
   options: ConsoleOptions,
   io: ConsoleIo,
 ): Promise<OpenBinding | string> {
-  const sandbox = options.sandbox === true;
+  const sandbox = isSandbox(options);
   const target = adapter.remote(chosen, sandbox ? "sandbox" : "open");
   if (typeof target === "string") return target;
   let release = async () => {};
@@ -165,7 +168,7 @@ async function prepare(
   if (typeof project === "string") return project;
   const opened = await (options.remote === true
     ? openRemote(adapter, { cwd, chosen }, options, io)
-    : adapter.open(cwd, chosen, { remote: false, sandbox: options.sandbox === true }));
+    : adapter.open(cwd, chosen, { remote: false, sandbox: isSandbox(options) }));
   if (typeof opened === "string") return opened;
   return { binding: chosen.binding, stateFolder: adapter.stateFolder(chosen), project, opened };
 }
@@ -194,7 +197,7 @@ async function converse(
   const database = library.connect(opened.binding, { ...opened.connectOptions, onQuery });
   say(opened.description);
   for (const note of opened.notes ?? []) say(note);
-  if (options.sandbox === true) say("Sandbox: changes are discarded on exit");
+  if (isSandbox(options)) say("Sandbox: changes are discarded on exit");
   say(`Models: ${Object.keys(models).join(", ")}`);
   const inside: Opened = {
     scope: { ...models, db: database },
@@ -205,7 +208,7 @@ async function converse(
   const session = startSession({
     ...io,
     ...inside,
-    prompt: promptFor(remote, options.sandbox === true, io.terminal === true),
+    prompt: promptFor(remote, isSandbox(options), io.terminal === true),
     // What is typed against a real database stays out of the history unless it is asked for.
     historyFile: (options.history ?? !remote) ? historyFileFor(stateFolder, remote) : undefined,
   });
