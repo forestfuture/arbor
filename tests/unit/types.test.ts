@@ -5,6 +5,7 @@ import {
   belongsTo,
   between,
   column,
+  defineType,
   gte,
   hasMany,
   hasOne,
@@ -892,6 +893,28 @@ describe("validation bounds by declared type", () => {
       // @ts-expect-error a virtual string attribute takes no numericality
       Booking.validates("code", { numericality: true });
       Booking.validates("code", { comparison: { greaterThan: "A" } });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("an enum and a custom type take the bounds of their values", () => {
+    /** A moment kept as its ISO text. */
+    const moment = defineType({
+      storedAs: "string",
+      cast: (input) => input as Date,
+      serialize: (value) => value.toISOString(),
+      deserialize: (stored) => new Date(stored),
+    });
+    class Event extends Model.define({
+      id: "integer",
+      status: { type: "string", enum: ["draft", "published"] },
+      startsAt: moment,
+    }) {}
+
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Event.validates("startsAt", { comparison: { greaterThan: new Date(0) } });
+      Event.validates("status", { comparison: { otherThan: "draft" } });
     };
     expectTypeOf(typeOnly).toBeFunction();
   });
