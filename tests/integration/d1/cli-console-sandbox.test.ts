@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, onTestFinished, test } from "vite-plus/test";
 import { openLocalBinding } from "../../../packages/arbor/cli/adapters/d1/binding.ts";
 import { runConsole } from "../../../packages/arbor/cli/console/command.ts";
 import { capturedStreams, stripsTypes, terminalStreams, waitFor } from "../../support/console.ts";
@@ -272,6 +272,8 @@ describe
     let printed = "";
     child.stdout.on("data", (chunk: Buffer) => (printed += chunk.toString()));
     const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+    // Even when a step fails first, so no console outlives its test.
+    onTestFinished(() => void child.kill("SIGKILL"));
     const left = () => readdirSync(tmp).filter((name) => name.startsWith("arbor-sandbox-"));
     return { child, printed: () => printed, exited, left };
   }
@@ -291,13 +293,21 @@ describe
   test("removes the export of a remote database while it is still being exported", async () => {
     const { cwd } = await remoteProject(scratch);
     writeFileSync(join(cwd, "export-hangs"), "");
+    onTestFinished(() => {
+      const pid = join(cwd, "export-pid");
+      if (!existsSync(pid)) return;
+      try {
+        process.kill(Number(readFileSync(pid, "utf8")), "SIGKILL");
+      } catch {
+        // It has ended already.
+      }
+    });
     const console = started(cwd, ["--remote", "--sandbox", "--yes"]);
     await waitFor(() => existsSync(join(cwd, "export-pid")), 60);
     expect(console.left()).toHaveLength(1);
 
     console.child.kill(signal);
     await console.exited;
-    process.kill(Number(readFileSync(join(cwd, "export-pid"), "utf8")), "SIGKILL");
 
     expect(console.left()).toEqual([]);
   }, 90_000);
