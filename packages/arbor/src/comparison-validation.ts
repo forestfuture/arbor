@@ -5,7 +5,7 @@ import { orderDecimal } from "./decimal-values.ts";
 import { FILTERED } from "./filtering.ts";
 import type { Failure } from "./errors-collection.ts";
 import type { ValidationSubject } from "./validations.ts";
-import type { StoredTypeOf } from "./calculations.ts";
+import type { NumberType, StoredTypeOf, UnorderedType } from "./calculations.ts";
 import type { AnyCustomType } from "./custom-types.ts";
 import type { EnumValues } from "./enum-values.ts";
 
@@ -43,13 +43,13 @@ type DeclaredBoundOf<S> = S extends { enum: EnumValues }
   ? unknown
   : (S extends { type: infer T } ? T : S) extends AnyCustomType
     ? unknown
-    : StoredTypeOf<S> extends "integer" | "real"
+    : StoredTypeOf<S> extends Exclude<NumberType, "decimal">
       ? number
       : StoredTypeOf<S> extends "decimal"
         ? number | string
         : StoredTypeOf<S> extends "datetime"
           ? Date
-          : StoredTypeOf<S> extends "boolean" | "json" | "binary"
+          : StoredTypeOf<S> extends UnorderedType
             ? never
             : string;
 
