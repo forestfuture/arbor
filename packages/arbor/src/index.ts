@@ -117,6 +117,7 @@ export type {
   Returning,
   UpsertOptions,
   OnDuplicate,
+  WhereConditions,
 } from "./relation-checks.ts";
 export type { CountlessPage, Page, PageOptions } from "./pagination.ts";
 export type { IterationOptions } from "./batch-iteration.ts";
