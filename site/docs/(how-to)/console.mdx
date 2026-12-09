@@ -5,6 +5,21 @@ seo:
   description: "Open an Arbor console on your local or remote database with your Models loaded, to try queries, fix records by hand, or try changes in a sandbox."
 ---
 
+## At a glance
+
+| To                                   | Run                                         |
+| ------------------------------------ | ------------------------------------------- |
+| open your local database             | `npx arbor console` (or `npx arbor c`)      |
+| open another database                | `npx arbor console --database LOGS`         |
+| run one piece of code and exit       | `npx arbor console -e 'await User.count()'` |
+| see the SQL each line runs           | `npx arbor console --verbose`               |
+| try changes and throw them away      | `npx arbor console --sandbox`               |
+| open your remote database            | `npx arbor console --remote`                |
+| try changes on a copy of your remote | `npx arbor console --remote --sandbox`      |
+| open your remote one from a script   | `npx arbor console --remote --yes -e '…'`   |
+
+Every option is in [Choosing what to open](#choosing-what-to-open).
+
 ## Opening the console
 
 Run the console from your project’s folder. It opens your local database, or your remote one with [`--remote`](#opening-your-remote-database):
@@ -97,7 +112,13 @@ sandbox> await user.update({ name: "Sam" })
 #=> true
 ```
 
-Every change stays in the copy. Your database never sees it, and neither does your dev server. `-e` works on a copy too.
+Every change stays in the copy. Your database never sees it, and neither does your dev server.
+
+`-e` works on a copy too, so you can see what a change would do without making it:
+
+```sh
+npx arbor console --sandbox -e 'await Post.destroyAll(); await Post.count()'
+```
 
 On D1, the console copies `.wrangler/state`. On SQLite, it copies the database’s file. Postgres and MySQL don’t have a sandbox yet.
 
@@ -105,7 +126,13 @@ On D1, the console copies `.wrangler/state`. On SQLite, it copies the database�
 The copy lives in your system’s temp folder until the console exits. A console that’s killed outright leaves it there. On D1, a write your dev server makes while the copy is taken may be copied only in part.
 :::
 
-Add `--remote` to try changes on a copy of your remote D1 database. The console exports it with your project’s Wrangler, loads the export into a local copy, and opens that, so nothing you do reaches Cloudflare. It asks for the database’s name first:
+Add `--remote` to try changes on a copy of your remote D1 database:
+
+```sh
+npx arbor console --remote --sandbox
+```
+
+The console exports it with your project’s Wrangler, loads the export into a local copy, and opens that, so nothing you do reaches Cloudflare. It signs in and takes `--yes` as [`--remote`](#opening-your-remote-database) does. It asks for the database’s name first:
 
 ```text
 Remote database DB (shop, id 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d)
@@ -126,7 +153,7 @@ remote sandbox> await User.count()
 ```
 
 :::warning[Exporting blocks your database]
-Your remote database can’t answer your app’s queries while Wrangler exports it. A small database takes a few seconds, and a large one takes longer, so try it on a quiet database first. The copy is your production data on your disk until the console exits.
+Your remote database can’t answer your app’s queries while Wrangler exports it. A small database takes a few seconds, and a large one takes longer, so try it on a quiet database first. The copy is your remote data on your disk until the console exits.
 :::
 
 :::note
