@@ -102,6 +102,12 @@ questions:
       - 'Article.joins("author").where({ author: { name: "Jane" } })'
       - "the association must be joined first"
     routes: /joins
+  - id: join-through
+    question: "Authors have comments through their articles. How do I find the authors with a comment that says “Great read”, in one query?"
+    expected:
+      - 'Author.joins("comments").where({ comments: { body: "Great read" } }), joining the through association by its name'
+      - "add distinct() to get each author once"
+    routes: /joins
   - id: where-missing
     question: "How do I find the authors who have no profile?"
     expected:
