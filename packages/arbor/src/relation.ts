@@ -686,8 +686,10 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /**
-   * Converted values of one attribute, or tuples of several, in this Relation's order. A loaded
-   * association answers from its stored records, leaving out the ones built through it.
+   * Converted values of one attribute, or tuples of several, in this Relation's order. A joined
+   * Model's attribute is named by its association's path (`"author.name"`), and is `null` where a
+   * left join links nothing. A loaded association answers from its stored records, leaving out the
+   * ones built through it, unless a joined attribute is named.
    */
   async pluck<const K extends string>(attribute: PluckArgument<M, K>): Promise<PluckValue<M, K>[]>;
   async pluck<const K extends readonly [string, string, ...string[]]>(
@@ -697,7 +699,10 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
     return pluck(this.#valueSource(), attributes);
   }
 
-  /** The first row's value of one attribute, or tuple of several, in this Relation's order; or null. */
+  /**
+   * The first row's value of one attribute, or tuple of several, in this Relation's order; or null.
+   * Takes a joined Model's attribute by its path, as `pluck` does.
+   */
   async pick<const K extends string>(
     attribute: PluckArgument<M, K>,
   ): Promise<PluckValue<M, K> | null>;
