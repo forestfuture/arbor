@@ -1,6 +1,7 @@
-// Error messages: the built-in English ones, a Model's own, and looking one up when it's read (#88).
+// Error messages: the built-in English ones, a Model's own, their plural forms by its locale, and looking one up when it's read (#88, #214).
 import { declaredByClass, isSealed } from "./declarations.ts";
 import type { ModelClass } from "./model.ts";
+import { InvalidModel } from "./errors.ts";
 import { FILTERED, isFiltered } from "./filtering.ts";
 import { underscore } from "./naming.ts";
 
@@ -120,6 +121,25 @@ function pluralRulesOf(locale: string): Intl.PluralRules {
     pluralRules.set(locale, rules);
   }
   return rules;
+}
+
+/** Whether this runtime has plural rules for `locale`; a malformed tag has none. */
+function hasPluralRules(locale: unknown): boolean {
+  try {
+    return Intl.PluralRules.supportedLocalesOf(locale as string).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** A Model's `locale` must be one this runtime has plural rules for, not quietly English (#214). */
+export function rejectUnknownLocale(model: ModelClass): void {
+  const { locale } = model;
+  if (locale === undefined || hasPluralRules(locale)) return;
+  throw new InvalidModel(
+    `${model.name}'s locale "${String(locale)}" isn't a language this runtime has plural rules for; ` +
+      'use a BCP 47 tag such as "pl" or "pt-BR"',
+  );
 }
 
 /** `object[key]` when it's the object's own, so `toString` is never a message. */

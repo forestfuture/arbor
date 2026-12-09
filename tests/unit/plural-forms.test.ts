@@ -1,6 +1,6 @@
 // Plural forms of error messages, chosen by a Model's locale (#214).
 import { describe, expect, test } from "vite-plus/test";
-import { Model } from "../../packages/arbor/src/index.ts";
+import { InvalidModel, Model } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 
 // No D1 needed: none of these validations asks it anything.
@@ -107,5 +107,22 @@ describe("plural forms in a Model's locale", () => {
     shelf.errors.add("name", { type: "tooLong", count: 0 });
 
     expect(shelf.errors.get("name")).toEqual(["is too long (maximum is 0 characters)"]);
+  });
+
+  test.each([
+    ["a malformed", "pl_PL"],
+    ["an unsupported", "xx"],
+  ])("%s locale is InvalidModel when the Model is first used", (_kind, locale) => {
+    class Shelf extends Model.define(attributes) {
+      static override table = "shelves";
+      static override locale = locale;
+    }
+
+    expect(() => db.model(Shelf)).toThrow(
+      new InvalidModel(
+        `Shelf's locale "${locale}" isn't a language this runtime has plural rules for; ` +
+          'use a BCP 47 tag such as "pl" or "pt-BR"',
+      ),
+    );
   });
 });
