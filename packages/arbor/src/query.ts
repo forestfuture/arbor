@@ -111,6 +111,11 @@ export interface Join {
   readonly on: readonly Condition[];
   /** The associations of its Model joined to it in turn. */
   readonly joins: readonly Join[];
+  /**
+   * For an association through another (#452), the hops before its own table, in order: each
+   * joined to the one before, the first to the table it's joined to, and this join to the last.
+   */
+  readonly through?: readonly Join[];
 }
 
 export type Condition =
