@@ -1,4 +1,5 @@
-// Error messages: the built-in English ones, a Model's own, their plural forms by its locale, and looking one up when it's read (#88, #214).
+// Error messages: the built-in English ones, a Model's own in each locale, their plural forms, and looking one up in the current locale when it's read (#88, #214, #211).
+import { currentLocale } from "./current-locale.ts";
 import { declaredByClass, isSealed } from "./declarations.ts";
 import type { ModelClass } from "./model.ts";
 import { InvalidModel } from "./errors.ts";
@@ -21,6 +22,21 @@ export type ErrorMessage =
       readonly many?: string;
       readonly other: string;
     };
+
+/** The options of `errorMessages` and `humanAttributeNames`: the locale they're in, else the Model's default. */
+export interface LocaleOption {
+  readonly locale?: string;
+}
+
+/** One `errorMessages` call: its messages, and the locale it named, if any. */
+export interface LocalizedMessages extends LocaleOption {
+  readonly messages: ErrorMessages;
+}
+
+/** One `humanAttributeNames` call: its names, and the locale it named, if any. */
+export interface LocalizedNames extends LocaleOption {
+  readonly names: Readonly<Record<string, string>>;
+}
 
 /** The messages of `restrictDependentDestroy`, for a has-one and a has-many association. */
 export interface RestrictMessages {
@@ -168,10 +184,43 @@ function mergedCalls(calls: readonly ErrorMessages[]): ErrorMessages {
   ]) as ErrorMessages;
 }
 
-/** A Model's messages, each class's calls as one, nearest class first, then the built-in ones; and its attribute names. */
+/** The locale a call declares for: the one it names, else its class's default. */
+function localeOfCall(call: LocaleOption, from: object): string {
+  return call.locale ?? (from as ModelClass).locale;
+}
+
+/** One class's `errorMessages` calls by locale, each locale's calls as one. */
+function messagesByLocale(
+  calls: readonly LocalizedMessages[],
+  from: object,
+): Map<string, ErrorMessages> {
+  const grouped = new Map<string, ErrorMessages[]>();
+  for (const call of calls) {
+    const locale = localeOfCall(call, from);
+    grouped.set(locale, [...(grouped.get(locale) ?? []), call.messages]);
+  }
+  return new Map([...grouped].map(([locale, inLocale]) => [locale, mergedCalls(inLocale)]));
+}
+
+/** Each class's `humanAttributeNames` by locale, the nearest class's latest name winning. */
+function namesByLocale(model: ModelClass): Map<string, Map<string, string>> {
+  const byLocale = new Map<string, Map<string, string>>();
+  // The base class first, each class's calls in order, so the nearest class's latest name wins.
+  for (const { from, values } of declaredByClass(model, "humanAttributeNames").toReversed()) {
+    for (const call of values) {
+      const locale = localeOfCall(call, from);
+      const names = byLocale.get(locale) ?? new Map<string, string>();
+      for (const [attribute, name] of Object.entries(call.names)) names.set(attribute, name);
+      byLocale.set(locale, names);
+    }
+  }
+  return byLocale;
+}
+
+/** A Model's messages by locale, nearest class first; and its attribute names by locale. */
 interface Catalog {
-  messages: readonly ErrorMessages[];
-  names: ReadonlyMap<string, string>;
+  messages: readonly ReadonlyMap<string, ErrorMessages>[];
+  names: ReadonlyMap<string, ReadonlyMap<string, string>>;
 }
 
 // Module-level, but not request state (ADR-0003): a sealed Model's declarations never change.
@@ -181,18 +230,17 @@ const catalogs = new WeakMap<ModelClass, Catalog>();
 function catalogOf(model: ModelClass): Catalog {
   const kept = catalogs.get(model);
   if (kept !== undefined) return kept;
-  const names = new Map<string, string>();
-  // The base class first, each class's calls in order, so the nearest class's latest name wins.
-  for (const { values } of declaredByClass(model, "humanAttributeNames").toReversed()) {
-    for (const value of values) {
-      for (const [attribute, name] of Object.entries(value)) names.set(attribute, name);
-    }
-  }
-  const byClass = declaredByClass(model, "errorMessages");
-  const messages = [...byClass.map(({ values }) => mergedCalls(values)), builtInMessages];
-  const catalog = { messages, names };
+  const messages = declaredByClass(model, "errorMessages").map(({ from, values }) =>
+    messagesByLocale(values, from),
+  );
+  const catalog = { messages, names: namesByLocale(model) };
   if (isSealed(model)) catalogs.set(model, catalog);
   return catalog;
+}
+
+/** The locales a message is looked up in, in turn: the current one, then the Model's default. */
+function lookupLocales(model: ModelClass): string[] {
+  return [...new Set([currentLocale() ?? model.locale, model.locale])];
 }
 
 /** A message as a class declares it, and the locale whose plural rules choose its form. */
@@ -201,9 +249,20 @@ interface LocalizedTemplate {
   locale: string;
 }
 
+/** The message for a type in one set of messages: for the attribute, then the class's own. */
+function messageIn(
+  messages: ErrorMessages | undefined,
+  attribute: string,
+  type: string,
+): Template | undefined {
+  const found =
+    ownValue(ownValue(messages?.attributes, attribute), type) ?? ownValue(messages, type);
+  return found as Template | undefined;
+}
+
 /**
- * The message for a type: for the attribute, then the class's own, nearest class first. A
- * built-in message is English, so English rules choose its form, whatever the Model's `locale`.
+ * The message for a type: in each lookup locale, for the attribute, then the class's own, nearest
+ * class first; then the built-in one, which is English, so English rules choose its form.
  */
 function templateFor(
   model: ModelClass,
@@ -211,14 +270,15 @@ function templateFor(
   type: string,
 ): LocalizedTemplate | undefined {
   if (type === "attributes") return undefined;
-  for (const messages of catalogOf(model).messages) {
-    const found =
-      ownValue(ownValue(messages.attributes, attribute), type) ?? ownValue(messages, type);
-    if (found === undefined) continue;
-    const locale = messages === builtInMessages ? english : model.locale;
-    return { template: found as Template, locale };
+  const { messages } = catalogOf(model);
+  for (const locale of lookupLocales(model)) {
+    for (const byLocale of messages) {
+      const template = messageIn(byLocale.get(locale), attribute, type);
+      if (template !== undefined) return { template, locale };
+    }
   }
-  return undefined;
+  const template = messageIn(builtInMessages, attribute, type);
+  return template === undefined ? undefined : { template, locale: english };
 }
 
 /**
@@ -251,9 +311,14 @@ function inWords(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** An attribute's name as messages show it: a class's `humanAttributeNames`, or "Created at". */
+/** An attribute's name as messages show it: a class's `humanAttributeNames` in a lookup locale, or "Created at". */
 export function humanAttributeName(model: ModelClass, attribute: string): string {
-  return catalogOf(model).names.get(attribute) ?? inWords(attribute);
+  const { names } = catalogOf(model);
+  for (const locale of lookupLocales(model)) {
+    const name = names.get(locale)?.get(attribute);
+    if (name !== undefined) return name;
+  }
+  return inWords(attribute);
 }
 
 /** An attribute's value as `%{value}` shows it. */
@@ -300,12 +365,12 @@ export function attributesNamedInMessages(
     ...declaredByClass(model, "errorMessages").map(({ from, values }) => ({
       from: from as ModelClass,
       declaration: "errorMessages" as const,
-      names: values.flatMap((value) => Object.keys(value.attributes ?? {})),
+      names: values.flatMap((value) => Object.keys(value.messages.attributes ?? {})),
     })),
     ...declaredByClass(model, "humanAttributeNames").map(({ from, values }) => ({
       from: from as ModelClass,
       declaration: "humanAttributeNames" as const,
-      names: values.flatMap((value) => Object.keys(value)),
+      names: values.flatMap((value) => Object.keys(value.names)),
     })),
   ];
 }

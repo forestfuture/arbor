@@ -14,7 +14,7 @@ import { type Permitted, permitted, type RequiredAttributes, required } from "./
 import { type AttributeConversions, conversionsFor } from "./attribute-conversions.ts";
 import { defaultFilterAttributes, type FilterAttribute } from "./filtering.ts";
 import type { Errors } from "./errors-collection.ts";
-import { humanAttributeName, type ErrorMessages } from "./error-messages.ts";
+import { humanAttributeName, type ErrorMessages, type LocaleOption } from "./error-messages.ts";
 import { declare } from "./declarations.ts";
 import { checkNormalizedName, type NormalizeOptions } from "./normalization.ts";
 import { defineModel, type SpecsOrWidened } from "./defined-model.ts";
@@ -532,8 +532,9 @@ export class Model extends ReadonlyMarks {
   static errorMessages<C extends AbstractModelClass>(
     this: C,
     messages: ErrorMessages<ErrorAttributeName<InstanceType<C>>>,
+    { locale }: LocaleOption = {},
   ): void {
-    declare(this, "errorMessages", messages as ErrorMessages);
+    declare(this, "errorMessages", { messages: messages as ErrorMessages, locale });
   }
 
   /**
@@ -544,8 +545,12 @@ export class Model extends ReadonlyMarks {
   static humanAttributeNames<C extends AbstractModelClass>(
     this: C,
     names: { readonly [K in ErrorAttributeName<InstanceType<C>>]?: string },
+    { locale }: LocaleOption = {},
   ): void {
-    declare(this, "humanAttributeNames", names as Readonly<Record<string, string>>);
+    declare(this, "humanAttributeNames", {
+      names: names as Readonly<Record<string, string>>,
+      locale,
+    });
   }
 
   /** @internal This record's values, lifecycle and Snapshot; only `RecordState` changes them. */
