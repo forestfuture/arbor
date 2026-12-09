@@ -891,7 +891,7 @@ See ADR-0014.
   It starts with any notes about the project's databases (`Note: wrangler.jsonc has the D1 database LOGS, …`), before `--remote` asks for a name, then prints the database (`Local database DB (.wrangler/state)`) and the Models (`Models: Post, User`).
 - **`--sandbox`** opens a copy of the database, never the database itself, and discards it when the console closes (#107).
   A sandbox is a discardable copy, never a transaction: D1 refuses `BEGIN` and `SAVEPOINT`, and a batch on PostgreSQL or MySQL runs its own transaction on a client of its own, which an outer one can't hold.
-  The copy is made in a new folder in the OS temp folder (`arbor-sandbox-…`), removed when the console closes, or when the process exits before it does; a process killed outright leaves it behind.
+  The copy is made in a new folder in the OS temp folder (`arbor-sandbox-…`), removed when the console closes, when the process exits before it does, or when `SIGTERM` or `SIGHUP` ends it (and Ctrl-C's `SIGINT` while the copy is still being made, such as during a remote export; once the copy is open, Ctrl-C stops a line, as in any session); a process killed outright (`SIGKILL`) leaves it behind.
   It prints `Sandbox: changes are discarded on exit` after the database's line, and the prompt says `sandbox> `.
   `-e` runs its code on the copy.
   (D1) Wrangler's local D1 state (`.wrangler/state/v3/d1`, each `.sqlite` with its `-wal` and `-shm`) is copied file by file, and `getPlatformProxy` persists to the copy; a write the dev server makes while it's copied may be copied only in part.
