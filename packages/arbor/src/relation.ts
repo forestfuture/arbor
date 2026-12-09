@@ -1,9 +1,9 @@
 // Relation: the chainable query (`where`, `order`, …), its finders, terminals, and bulk writes.
-import { checkedConditions } from "./normalized-values.ts";
 import { jointly, type Executor } from "./executor.ts";
 import { querySql, type QuerySql } from "./compiler.ts";
 import { includeTree } from "./preload.ts";
 import { mergedQuery, withAssociated, withJoins, withMissing } from "./joins.ts";
+import { withWhere, withWhereNot } from "./where-conditions.ts";
 import { inspectCustom, type Inspect, type InspectOptions } from "./inspect-support.ts";
 import { inspectRelation } from "./relation-inspect.ts";
 import {
@@ -32,7 +32,6 @@ import {
   allOf,
   either,
   mergeTrees,
-  Negated,
   queryOf,
   type Condition,
   type QueryDescription,
@@ -54,6 +53,7 @@ import {
   scopeResultError,
   orderTerms,
   type Conditions,
+  type WhereConditions,
   type InsertOptions,
   type OrderSpec,
   writableQuery,
@@ -80,6 +80,8 @@ import {
 import { destroyTogether } from "./records-together.ts";
 import { grouped, type GroupedRelation, type GroupTerms } from "./grouping.ts";
 import type { RelationArgs, RelationParts, RelationState } from "./relation-state.ts";
+import type { Scope, Scoped } from "./relation-scopes.ts";
+import { applyScope, linkedToOwner, ofOwner } from "./relation-scopes.ts";
 import { counterSets, type CounterOptions, type Counters } from "./counters.ts";
 import { touchValues, type TouchArguments } from "./touch.ts";
 import { paginate, type CountlessPage, type Page, type PageOptions } from "./pagination.ts";
@@ -105,31 +107,6 @@ import {
 } from "./calculations.ts";
 
 declare const scopeTypes: unique symbol;
-
-/** @internal The library's key for narrowing a Relation by its link to an association's owner (#350). */
-export const linkedToOwner = Symbol("linkedToOwner");
-
-/** @internal The library's key for making a hasMany Relation of an owner. */
-export const ofOwner = Symbol("ofOwner");
-
-/** @internal The library's key for running a scope on a Relation. */
-export const applyScope = Symbol("applyScope");
-
-/** A scope: receives the current Relation and its arguments, and returns a changed Relation. */
-// oxlint-disable-next-line typescript/no-explicit-any -- scope arguments are the scope's own business
-export type Scope<M extends Model> = (relation: Relation<M>, ...args: any[]) => Relation<M>;
-
-/** The scope methods a Model's scopes `S` add to its Relations: `active()`, `createdAfter(date)`. */
-export type ScopeMethods<M extends Model, S> = {
-  [K in keyof S]: S[K] extends (this: never, ...args: infer A) => unknown
-    ? (...args: A) => Scoped<M, S>
-    : never;
-};
-
-/** A Relation of Model records `M` with the Model's scope methods `S`. */
-export type Scoped<M extends Model, S = {}> = [keyof S] extends [never]
-  ? Relation<M, S>
-  : Relation<M, S> & ScopeMethods<M, S>;
 
 /** A lazy, immutable description of a query against one Model. */
 export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
@@ -158,23 +135,23 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
     this.#runner = runnerFor(executor, model, this.#query, this.#collection);
   }
 
-  where(conditions: Conditions<M> | SafeSql): Scoped<M, S> {
-    const checked = checkedConditions(this.#model, conditions, "where");
-    if (checked === undefined) return this.#scoped(this);
-    return this.#with({ conditions: [...this.#query.conditions, checked] });
+  /** The rows matching `conditions`: a joined association's go under its name (#438). */
+  where(conditions: Conditions<M> | SafeSql): Scoped<M, S>;
+  where(conditions: WhereConditions<M>): Scoped<M, S>;
+  where(conditions: WhereConditions<M> | SafeSql): Scoped<M, S> {
+    const query = withWhere(this.#query, conditions);
+    return query === this.#query ? this.#scoped(this) : this.#describing(query);
   }
 
   /** Negates the whole condition: `NOT (…)`. Rows where it is NULL are excluded too. */
-  whereNot(conditions: Conditions<M> | SafeSql): Scoped<M, S> {
-    const checked = checkedConditions(this.#model, conditions, "whereNot");
-    if (checked === undefined) return this.#scoped(this);
-    return this.#with({ conditions: [...this.#query.conditions, new Negated(checked)] });
+  whereNot(conditions: Conditions<M> | SafeSql): Scoped<M, S>;
+  whereNot(conditions: WhereConditions<M>): Scoped<M, S>;
+  whereNot(conditions: WhereConditions<M> | SafeSql): Scoped<M, S> {
+    const query = withWhereNot(this.#query, conditions);
+    return query === this.#query ? this.#scoped(this) : this.#describing(query);
   }
 
-  /**
-   * Replaces the conditions on these attributes with these: those on other attributes, and
-   * fragments, are kept.
-   */
+  /** Replaces the conditions on these attributes: others, fragments and joined ones stay. */
   rewhere(conditions: Conditions<M>): Scoped<M, S> {
     return this.#describing(withConditionsReplaced(this.#query, conditions));
   }
@@ -472,12 +449,16 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** Destroys the records matching `conditions`, as `where(conditions).destroyAll()` does. */
-  async destroyBy(conditions: Conditions<M> | SafeSql): Promise<M[]> {
+  async destroyBy(conditions: Conditions<M> | SafeSql): Promise<M[]>;
+  async destroyBy(conditions: WhereConditions<M>): Promise<M[]>;
+  async destroyBy(conditions: WhereConditions<M> | SafeSql): Promise<M[]> {
     return this.where(conditions).destroyAll();
   }
 
   /** Deletes the rows matching `conditions`, as `where(conditions).deleteAll()` does. */
-  async deleteBy(conditions: Conditions<M> | SafeSql): Promise<number> {
+  async deleteBy(conditions: Conditions<M> | SafeSql): Promise<number>;
+  async deleteBy(conditions: WhereConditions<M>): Promise<number>;
+  async deleteBy(conditions: WhereConditions<M> | SafeSql): Promise<number> {
     return this.where(conditions).deleteAll();
   }
 
@@ -519,7 +500,9 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** The first record matching `conditions` (in no particular order), or null. */
-  async findBy(conditions: Conditions<M> | SafeSql): Promise<M | null> {
+  async findBy(conditions: Conditions<M> | SafeSql): Promise<M | null>;
+  async findBy(conditions: WhereConditions<M>): Promise<M | null>;
+  async findBy(conditions: WhereConditions<M> | SafeSql): Promise<M | null> {
     const relation = this.where(conditions);
     return findOne(relation.#runner, relation.#query);
   }
@@ -568,7 +551,9 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** Like `findBy`, but throws `RecordNotFound` instead of returning null. */
-  async findByOrThrow(conditions: Conditions<M> | SafeSql): Promise<M> {
+  async findByOrThrow(conditions: Conditions<M> | SafeSql): Promise<M>;
+  async findByOrThrow(conditions: WhereConditions<M>): Promise<M>;
+  async findByOrThrow(conditions: WhereConditions<M> | SafeSql): Promise<M> {
     return foundOrThrow(this.#model, await this.findBy(conditions));
   }
 
@@ -581,7 +566,9 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** The only record matching `conditions`, as `where(conditions).sole()` finds it. */
-  async findSoleBy(conditions: Conditions<M> | SafeSql): Promise<M> {
+  async findSoleBy(conditions: Conditions<M> | SafeSql): Promise<M>;
+  async findSoleBy(conditions: WhereConditions<M>): Promise<M>;
+  async findSoleBy(conditions: WhereConditions<M> | SafeSql): Promise<M> {
     return this.where(conditions).sole();
   }
 
@@ -691,7 +678,9 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** Whether any record matches, optionally with extra conditions. */
-  async exists(conditions?: Conditions<M> | SafeSql): Promise<boolean> {
+  async exists(conditions?: Conditions<M> | SafeSql): Promise<boolean>;
+  async exists(conditions: WhereConditions<M>): Promise<boolean>;
+  async exists(conditions?: WhereConditions<M> | SafeSql): Promise<boolean> {
     return exists((conditions === undefined ? this : this.where(conditions)).#valueSource());
   }
 

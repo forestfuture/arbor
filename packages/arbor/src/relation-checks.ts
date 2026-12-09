@@ -7,7 +7,7 @@ import { attributeName, withAttributeNames } from "./attribute-aliases.ts";
 import { attributeFor } from "./attribute.ts";
 import { refuseBareDates } from "./fragment-guard.ts";
 import { type AttributeType, columnOf } from "./metadata.ts";
-import type { AttributesOf, ModelClass, SpecsOf } from "./model.ts";
+import type { AssociationName, AttributesOf, ModelClass, SpecsOf, TargetRecord } from "./model.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import {
   JoinedOrder,
@@ -39,6 +39,21 @@ export type Conditions<M> = {
     | ComparisonOf<NonNullable<AttributesOf<M>[K]>>
     | TextMatchOf<K extends keyof SpecsOf<M> ? SpecsOf<M>[K] : never>;
 };
+
+/**
+ * What `where`, `whereNot` and the finders by conditions take: the Model's attribute conditions,
+ * and under each association's name, the same of its records, for a query that joins it (#438):
+ * `where({ author: { role: "admin" } })`. Only an object: a string isn't conditions (ADR-0006).
+ */
+export type WhereConditions<M> = object &
+  Conditions<M> & {
+    [K in AssociationName<M>]?: WhereConditions<TargetRecord<M[K]>> & NotARecord;
+  };
+
+/** Leaves out a record, which passes as its attributes: its key goes to the foreign key (#437). */
+interface NotARecord {
+  readonly isPersisted?: never;
+}
 
 /** A text match, where the attribute's spec stores it as text: a string, or a custom type stored as one. */
 type TextMatchOf<S> = IsStoredAsText<S> extends true ? TextMatch : never;

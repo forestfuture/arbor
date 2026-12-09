@@ -4,7 +4,7 @@ import { InvalidModel } from "./errors.ts";
 import type { Callback, Model } from "./model.ts";
 import type { ErrorMessages } from "./error-messages.ts";
 import type { Normalization } from "./normalization.ts";
-import type { Scope } from "./relation.ts";
+import type { Scope } from "./relation-scopes.ts";
 import type { TokenDefinition } from "./tokens-for.ts";
 import type { Validation } from "./validations.ts";
 

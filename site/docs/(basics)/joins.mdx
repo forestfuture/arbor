@@ -2,7 +2,7 @@
 title: Joins
 description: "Find records by their associated records, and filter or sort by a joined Model’s attributes."
 seo:
-  description: "Join Arbor associations with joins and leftJoins, find records by their links with whereMissing and whereAssociated, and filter by a joined Model with merge."
+  description: "Join Arbor associations with joins and leftJoins, find records by their links with whereMissing and whereAssociated, and filter by a joined Model's attributes with where."
 ---
 
 ## At a glance
@@ -15,7 +15,8 @@ seo:
 | keep records with no linked record              | `Author.leftJoins("profile")`                        |
 | find only records with no linked record         | `Author.whereMissing("profile")`                     |
 | find records with a linked record, like `joins` | `Author.whereAssociated("profile")`                  |
-| filter or sort by the joined Model              | `Article.joins("author").merge(Author.where({ … }))` |
+| filter by the joined Model’s attributes         | `Article.joins("author").where({ author: { … } })`   |
+| sort by the joined Model, or use its scopes     | `Article.joins("author").merge(Author.order({ … }))` |
 | join through a text key holding an ID           | `Bookmark.joins("article")`                          |
 
 ## The Models
@@ -74,7 +75,18 @@ Joining the same association with `joins` makes `whereMissing` find nothing, sin
 
 ## Filtering by a joined Model
 
-Merge a Relation of the joined Model to filter or sort by its attributes:
+Put conditions on a joined Model’s attributes under the association’s name:
+
+<include>/_excerpts/pages/joins/examples/joined-conditions.mdx</include>
+
+- Each attribute takes what `where` takes. That includes a list, a comparison and `null`.
+- Join the association first. Naming one the query doesn’t join throws `IncompatibleRelation`.
+- A nested association’s conditions go under its parent’s, as `joins` names it.
+- `whereNot` negates the whole object. That includes the joined Model’s conditions.
+
+`findBy`, `exists`, and the other finders take the same conditions. `rewhere` and `unscope` take only the query’s own attributes, and keep the joined Model’s conditions.
+
+Merge a Relation of the joined Model to sort by it or to use its scopes:
 
 <include>/_excerpts/pages/joins/examples/merge.mdx</include>
 
@@ -109,7 +121,9 @@ Some associations can’t be joined. Joining one, or naming it in `whereMissing`
 - With a `hasMany` join, Rails’ `find(1, 2)` counts the duplicate rows and raises `RecordNotFound`. Arbor returns each record once.
 - With a `hasMany` join, Rails’ `destroy_all` destroys a record once for each of its rows, running its callbacks each time. Arbor destroys each record once.
 - Rails joins a text key to an integer or UUID key with no cast, which Postgres refuses when the query runs. Arbor compares them as text on both databases.
-- Rails’ `where(author: { name: "Jane" })` and joins through another association aren’t here yet.
+- Rails’ `rewhere(author: { name: "Jane" })` replaces the joined table’s conditions. Arbor’s `rewhere` takes only the query’s own attributes.
+- Rails builds the SQL for conditions on a table the query doesn’t join, and the database rejects it when the query runs. Arbor throws `IncompatibleRelation` when you write it.
+- Joins through another association aren’t here yet.
 - Rails’ `eager_load` isn’t here. A JOIN repeats rows, such as a post’s for each of its comments. On D1, preloading sends the whole tree in one round trip. Join the association to filter by it, and preload it too.
 
 </Callout>

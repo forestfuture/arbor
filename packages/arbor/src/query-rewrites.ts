@@ -1,8 +1,10 @@
 // Rewriting a query (#350): `rewhere`, `unscope` and `only`, dropping parts of a query (its conditions, or those on some attributes, its order, page, and the rest), and the keys `excluding` leaves out.
+import { refuseAssociationKeys } from "./where-conditions.ts";
 import { normalizedConditions } from "./normalized-values.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import {
   Either,
+  Conjunction,
   JoinedConditions,
   JoinedOrder,
   LinkedTo,
@@ -88,6 +90,7 @@ function joinedPaths({ conditions, order }: QueryDescription): string[] {
 function joinedPathsIn(condition: Condition): string[] {
   if (condition instanceof JoinedConditions) return [condition.path];
   if (condition instanceof Negated) return joinedPathsIn(condition.condition);
+  if (condition instanceof Conjunction) return condition.conditions.flatMap(joinedPathsIn);
   if (condition instanceof Either)
     return [...condition.left, ...condition.right].flatMap(joinedPathsIn);
   return [];
@@ -163,6 +166,7 @@ function attributesNamed(condition: Condition): Set<string> | undefined {
   if (condition instanceof Negated) return attributesNamed(condition.condition);
   if (condition instanceof LinkedTo) return new Set([condition.attribute]);
   if (condition instanceof Either) return namedByAll([...condition.left, ...condition.right]);
+  if (condition instanceof Conjunction) return namedByAll(condition.conditions);
   return undefined;
 }
 
@@ -206,6 +210,7 @@ function unscopedPart(query: QueryDescription, given: UnscopeGiven): UnscopedPar
     );
   }
   const attributes = typeof given.where === "string" ? [given.where] : [...given.where];
+  refuseAssociationKeys(query.model, attributes, "unscope");
   for (const name of attributes) columnOf(query.model, name);
   return { where: attributes };
 }
@@ -235,6 +240,7 @@ export function withConditionsReplaced(
   conditions: object,
 ): QueryDescription {
   requireAttributeConditions(conditions, "rewhere");
+  refuseAssociationKeys(query.model, Object.keys(conditions), "rewhere");
   checkConditions(query.model, conditions, "rewhere");
   const names = Object.keys(conditions);
   if (names.length === 0) return query;

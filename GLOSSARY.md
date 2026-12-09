@@ -289,7 +289,7 @@ Loading an **Association** for many **Records** at once, in a small, bounded num
 _Avoid_: Eager load, join (a **Join** narrows a query; a Preload loads records)
 
 **Join**:
-An **Association** joined to a **Relation**'s query with `joins` (only the records with a linked record) or `leftJoins` (every record), so the query can filter and sort by the joined **Model**, through `merge()` of a Relation of it. `whereMissing` and `whereAssociated` join an association to keep only the records with no linked record, or with one. It loads only the Relation's own Model's records.
+An **Association** joined to a **Relation**'s query with `joins` (only the records with a linked record) or `leftJoins` (every record), so the query can filter by the joined **Model**'s attributes, with conditions under the association's name (`where({ author: { role: "admin" } })`), and sort by them through `merge()` of a Relation of it. `whereMissing` and `whereAssociated` join an association to keep only the records with no linked record, or with one. It loads only the Relation's own Model's records.
 _Avoid_: Eager load, preload, include
 
 **Loaded association**:

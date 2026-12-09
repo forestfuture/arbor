@@ -28,7 +28,12 @@ interface ItemRecord {
 
 /** The errors a quantity and price get from `rules` on each, as "attribute type: message". */
 async function errorsFor(
-  rules: ValidationOptions<ItemRecord, "create" | "update">,
+  rules: ValidationOptions<
+    ItemRecord,
+    "create" | "update",
+    number | string,
+    (typeof fields)["quantity" | "price"]
+  >,
   values: Partial<ItemRecord>,
   validated: readonly ("quantity" | "price")[] = ["quantity", "price"],
 ): Promise<string[]> {

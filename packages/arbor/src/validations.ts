@@ -1,11 +1,15 @@
 // Validators (`presence`, `length`, `uniqueness`, …) and running them on a record.
-import { comparisonFailures, type ComparisonOptions } from "./comparison-validation.ts";
+import {
+  comparisonFailures,
+  type ComparisonOptions,
+  type ComparisonRule,
+} from "./comparison-validation.ts";
 import { isBlank } from "./blank.ts";
 import { addFailure, fullMessageOf, type Errors, type Failure } from "./errors-collection.ts";
 import { InvalidModel, StrictValidationFailed } from "./errors.ts";
 import { humanAttributeName } from "./error-messages.ts";
 import { attributeOf, columnOf } from "./metadata.ts";
-import { numericalityFailures, type NumericalityOptions } from "./numericality-validation.ts";
+import { numericalityFailures, type NumericalityRule } from "./numericality-validation.ts";
 import {
   isInContext,
   type ValidationContext,
@@ -39,10 +43,16 @@ export interface UniquenessOptions<R = never> {
 
 /**
  * The rules for one `validates(attribute, options)` call. `R` is the Model's record type, `X`
- * the validation contexts it can name, and `V` the attribute's value, which types the bounds of
- * `numericality` and `comparison` (#804).
+ * the validation contexts it can name, `V` the attribute's value, which types the bounds of
+ * `numericality` and `comparison` (#804), and `S` its spec, which types them by its declared
+ * type (#828).
  */
-export interface ValidationOptions<R = never, X extends string = ValidationContext, V = unknown> {
+export interface ValidationOptions<
+  R = never,
+  X extends string = ValidationContext,
+  V = unknown,
+  S = never,
+> {
   /** Not null, and not blank after trimming a string. */
   presence?: boolean;
   /** Null, or blank after trimming a string: what `presence` fails ("must be blank"). */
@@ -52,11 +62,11 @@ export interface ValidationOptions<R = never, X extends string = ValidationConte
   inclusion?: ValueList;
   /** Not one of these values ("is reserved"); null passes unless the list holds it. */
   exclusion?: ValueList;
-  numericality?: boolean | NumericalityOptions<R, V>;
+  numericality?: NumericalityRule<R, V, S>;
   /**
    * Bounds the value must meet: numbers, strings (in JavaScript's order) or Dates (by time).
    */
-  comparison?: ComparisonOptions<R, V>;
+  comparison?: ComparisonRule<R, V, S>;
   /**
    * The value is one of `accept` (`true` and `"1"` unless given): a box that must be ticked.
    * Null fails, since an unticked checkbox sends nothing; `allowNull: true` lets it pass.

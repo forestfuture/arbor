@@ -5,44 +5,90 @@ import { orderDecimal } from "./decimal-values.ts";
 import { FILTERED } from "./filtering.ts";
 import type { Failure } from "./errors-collection.ts";
 import type { ValidationSubject } from "./validations.ts";
+import type { NumberType, StoredTypeOf, UnorderedType } from "./calculations.ts";
+import type { AnyCustomType } from "./custom-types.ts";
+import type { EnumValues } from "./enum-values.ts";
 
 /** What `comparison` compares: numbers with numbers, strings with strings, Dates by their time. */
 export type Comparable = number | string | Date;
 
 /**
- * What compares with an attribute's value `V` (#804): numbers with a number, Dates with a Date,
- * and numbers or strings with a string, since a decimal attribute's value is text that compares
- * with either. Any other value takes any `Comparable`.
+ * What compares with an attribute declared as `S` whose value is `V`: by its declared type
+ * (#828), or where that doesn't decide, by its value (#804): numbers with a number, Dates with a
+ * Date, and numbers or strings with a string, since a decimal's value is text too.
  * @unnamed
  */
-type ComparableWith<V> = [V] extends [number]
-  ? number
-  : [V] extends [Date]
-    ? Date
-    : [V] extends [string]
-      ? number | string
-      : Comparable;
+type ComparableWith<V, S = never> =
+  unknown extends DeclaredBound<S>
+    ? [V] extends [number]
+      ? number
+      : [V] extends [Date]
+        ? Date
+        : [V] extends [string]
+          ? number | string
+          : Comparable
+    : DeclaredBound<S>;
+
+/**
+ * The bounds an attribute declared as `S` compares with (#828): numbers for an integer or real,
+ * numbers or decimal text for a decimal, Dates for a datetime, strings for the other text types,
+ * and none for a boolean, json or binary attribute. `unknown` where the spec doesn't decide: no
+ * spec (a record type that isn't known), an enum's names, or a custom type's value.
+ * @unnamed
+ */
+export type DeclaredBound<S> = [S] extends [never] ? unknown : DeclaredBoundOf<S>;
+
+/** `DeclaredBound` of each of the specs `S`, for a union of attributes. */
+type DeclaredBoundOf<S> = S extends { enum: EnumValues }
+  ? unknown
+  : (S extends { type: infer T } ? T : S) extends AnyCustomType
+    ? unknown
+    : StoredTypeOf<S> extends Exclude<NumberType, "decimal">
+      ? number
+      : StoredTypeOf<S> extends "decimal"
+        ? number | string
+        : StoredTypeOf<S> extends "datetime"
+          ? Date
+          : StoredTypeOf<S> extends UnorderedType
+            ? never
+            : string;
 
 /**
  * A bound: a value, or a function of the record being validated (`(event) => event.startsAt`),
  * of a kind that compares with the attribute's value `V`.
  */
-export type ComparisonBound<R = never, V = unknown> =
-  | ComparableWith<V>
-  | ((record: R) => ComparableWith<V> | null);
+export type ComparisonBound<R = never, V = unknown, S = never> =
+  | ComparableWith<V, S>
+  | ((record: R) => ComparableWith<V, S> | null);
 
 /**
- * The bounds of a `comparison` rule, with its error types as keys. `R` is the record type, and
- * `V` the validated attribute's value.
+ * The bounds of a `comparison` rule, with its error types as keys. `R` is the record type, `V`
+ * the validated attribute's value, and `S` its spec.
  */
-export interface ComparisonOptions<R = never, V = unknown> {
-  greaterThan?: ComparisonBound<R, V>;
-  greaterThanOrEqualTo?: ComparisonBound<R, V>;
-  lessThan?: ComparisonBound<R, V>;
-  lessThanOrEqualTo?: ComparisonBound<R, V>;
-  equalTo?: ComparisonBound<R, V>;
-  otherThan?: ComparisonBound<R, V>;
+export interface ComparisonOptions<R = never, V = unknown, S = never> {
+  greaterThan?: ComparisonBound<R, V, S>;
+  greaterThanOrEqualTo?: ComparisonBound<R, V, S>;
+  lessThan?: ComparisonBound<R, V, S>;
+  lessThanOrEqualTo?: ComparisonBound<R, V, S>;
+  equalTo?: ComparisonBound<R, V, S>;
+  otherThan?: ComparisonBound<R, V, S>;
 }
+
+/**
+ * What `comparison` takes for an attribute declared as `S` whose value is `V`: its bounds, or
+ * nothing for an attribute with no order to compare (a boolean, json or binary one, #828).
+ * @unnamed
+ */
+export type ComparisonRule<R, V, S> = [ComparableWith<V, S>] extends [never]
+  ? Refused<"a boolean, json or binary attribute takes no comparison">
+  : ComparisonOptions<R, V, S>;
+
+/**
+ * A rule an attribute can't take, which no value satisfies: its compile error names `reason`,
+ * where `never` would only say the rule isn't `undefined`.
+ * @unnamed
+ */
+export type Refused<Reason extends string> = { readonly [K in Reason]: never };
 
 /** -1, 0 or 1; NaN when the two don't order (NaN, or an invalid Date), so only `otherThan` holds. */
 type Order = number;
