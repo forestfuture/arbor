@@ -103,14 +103,12 @@ export type ScopesOf<C> = {
 };
 
 /**
- * What `loaded()` returns for an association accessor: its records, or its record or null.
+ * What `loaded()` returns for an association accessor: its records, or its record or null. A
+ * hasMany's records come from its mark, not its Relation, whose scopes may still be inferring (#838).
  * @unnamed
  */
-export type LoadedValue<F> = F extends () => Promise<infer R>
-  ? R
-  : F extends () => { toArray(): Promise<infer T> }
-    ? T
-    : never;
+export type LoadedValue<F> =
+  F extends CollectionAccessor<infer M> ? M[] : F extends () => Promise<infer R> ? R : never;
 
 /**
  * Any association accessor, whatever its target: by shape, since a Relation of one Model isn't

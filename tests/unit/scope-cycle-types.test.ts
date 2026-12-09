@@ -4,10 +4,14 @@ import { Model, belongsTo, hasMany, type Relation } from "../../packages/arbor/s
 
 class Writer extends Model.define({ id: "integer", role: "string" }) {
   pieces = hasMany(Piece, { foreignKey: "writerId" });
+  notes = hasMany(Note, { through: "pieces" });
+
+  static withTitled = this.scope((q) => q.joins("pieces").where({ pieces: { title: "Draft" } }));
 }
 
 class Piece extends Model.define({ id: "integer", writerId: "integer", title: "string" }) {
   writer = belongsTo(Writer, { foreignKey: "writerId" });
+  notes = hasMany(Note, { foreignKey: "pieceId" });
 
   static byAdmins = this.scope((q) => q.joins("writer").where({ writer: { role: "admin" } }));
   static mergingAdmins = this.scope((q) =>
@@ -15,13 +19,58 @@ class Piece extends Model.define({ id: "integer", writerId: "integer", title: "s
   );
 }
 
+class Note extends Model.define({ id: "integer", pieceId: "integer" }) {
+  piece = belongsTo(Piece, { foreignKey: "pieceId" });
+
+  static ofAdmins = this.scope((q) =>
+    q.joins({ piece: "writer" }).where({ piece: { writer: { role: "admin" } } }),
+  );
+  static ofTitledWriters = this.scope((q) => q.merge(Writer.withTitled()));
+}
+
+// Each check is a function that's never called: only its types are tested.
 describe("a scope reaching a Model that has a hasMany back", () => {
   test("joined conditions on the belongsTo side keep the scope's type", () => {
-    expectTypeOf(Piece.byAdmins()).toEqualTypeOf(Piece.all());
-    expectTypeOf(Piece.byAdmins().mergingAdmins()).toExtend<Relation<Piece>>();
+    const check = () => {
+      expectTypeOf(Piece.byAdmins()).toEqualTypeOf(Piece.all());
+      expectTypeOf(Piece.byAdmins().mergingAdmins()).toExtend<Relation<Piece>>();
+    };
+
+    expectTypeOf(check).toBeFunction();
   });
 
   test("merging the other Model's Relation keeps the scope's type", () => {
-    expectTypeOf(Piece.mergingAdmins()).toEqualTypeOf(Piece.all());
+    const check = () => {
+      expectTypeOf(Piece.mergingAdmins()).toEqualTypeOf(Piece.all());
+    };
+
+    expectTypeOf(check).toBeFunction();
+  });
+
+  test("joined conditions on the hasMany side keep the scope's type", () => {
+    const check = () => {
+      expectTypeOf(Writer.withTitled()).toEqualTypeOf(Writer.all());
+    };
+
+    expectTypeOf(check).toBeFunction();
+  });
+
+  test("nested joins and a scope merged through two Models keep their types", () => {
+    const check = () => {
+      expectTypeOf(Note.ofAdmins()).toEqualTypeOf(Note.all());
+      expectTypeOf(Note.ofAdmins().ofTitledWriters()).toExtend<Relation<Note>>();
+    };
+
+    expectTypeOf(check).toBeFunction();
+  });
+
+  test("a hasMany and a through association keep their targets' scopes", () => {
+    const check = () => {
+      const writer = new Writer();
+      expectTypeOf(writer.pieces().byAdmins()).toExtend<Relation<Piece>>();
+      expectTypeOf(writer.notes().ofAdmins()).toExtend<Relation<Note>>();
+    };
+
+    expectTypeOf(check).toBeFunction();
   });
 });
