@@ -194,8 +194,8 @@ function catalogOf(model: ModelClass): Catalog {
   return catalog;
 }
 
-/** A message as found for a type, and the locale whose plural rules choose its form. */
-interface Found {
+/** A message as a class declares it, and the locale whose plural rules choose its form. */
+interface LocalizedTemplate {
   template: Template;
   locale: string;
 }
@@ -204,7 +204,11 @@ interface Found {
  * The message for a type: for the attribute, then the class's own, nearest class first. A
  * built-in message is English, so English rules choose its form, whatever the Model's `locale`.
  */
-function templateFor(model: ModelClass, attribute: string, type: string): Found | undefined {
+function templateFor(
+  model: ModelClass,
+  attribute: string,
+  type: string,
+): LocalizedTemplate | undefined {
   if (type === "attributes") return undefined;
   for (const messages of catalogOf(model).messages) {
     const found =
@@ -226,9 +230,12 @@ function pluralForm(template: Exclude<Template, string>, count: number, locale: 
 }
 
 /** The text of a message: the form the entry names, or else the plural form for `count`. */
-function messageText(found: Found | undefined, entry: ErrorEntry): string | undefined {
-  if (found === undefined) return undefined;
-  const { template, locale } = found;
+function messageText(
+  localized: LocalizedTemplate | undefined,
+  entry: ErrorEntry,
+): string | undefined {
+  if (localized === undefined) return undefined;
+  const { template, locale } = localized;
   if (typeof template === "string") return template;
   const { count } = entry.values;
   const form =
