@@ -1200,7 +1200,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
   - Records created with `create` aren't autosaved (they're saved at once), and a built record saved on its own isn't saved again.
     In `db.batch`, each record is written once: listing a record twice, or listing a record its owner's autosave already saves, doesn't write it again.
     List the owner rather than its built records: a built record listed before its owner is saved on its own, without the owner's key.
-    `autosave: true` (below) also saves changed records, and `validate: false` is #39.
+    `autosave: true` (below) also saves changed records, and built records are always validated with the owner: there is no `validate: false` (#39).
 - **`autosave: true` (#37)**, as Rails' option, on a `hasMany`, `hasOne` or `belongsTo`: saving the owner also saves the association's records that changed, and destroys those marked with `record.markForDestruction()`.
   Any other value is an `InvalidModel`; `autosave: false` is #378.
   - Only the records the association holds count: those loaded (read, preloaded or set) for the key the owner holds now, and those built through it.
