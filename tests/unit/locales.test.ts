@@ -115,4 +115,20 @@ describe("messages in the locale withLocale chooses", () => {
 
     expect(await withLocale("pl", () => person.errors.fullMessages())).toEqual([message]);
   });
+
+  test("a region's locale falls back to its language's messages", async () => {
+    class PortugueseRecord extends Person {
+      static {
+        this.errorMessages({ blank: "é obrigatório" }, { locale: "pt" });
+        this.errorMessages({ taken: "já está em uso" }, { locale: "pt-BR" });
+      }
+    }
+    const record = await nameless(PortugueseRecord);
+    record.errors.add("name", { type: "taken" });
+
+    expect(await withLocale("pt-BR", () => record.errors.get("name"))).toEqual([
+      "é obrigatório",
+      "já está em uso",
+    ]);
+  });
 });
