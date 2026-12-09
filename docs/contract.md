@@ -1640,6 +1640,8 @@ An unknown placeholder is left as written.
 
 **Attribute names.**
 `this.humanAttributeNames({ createdAt: "Signed up" }, { locale }?)`, declared the same way and typed the same way, looked up in each lookup locale in turn, nearest class first (a later call first), else the attribute in words (`createdAt` → "Created at").
+`Model.humanAttributeName(attribute)` returns it; `fullMessages()` and `%{attribute}` use it.
+A name in `errorMessages`' `attributes` or `humanAttributeNames` declared by a class with attributes (the Model, or a Model it extends) that isn't its attribute, association or `"base"` is `InvalidModel` at first use; those of a class without attributes (the app's base class) apply where a Model has the attribute.
 
 **Locales (#211).**
 `withLocale(locale, fn)` runs `fn` with `locale` as the current locale, for the code it runs and everything it awaits, in an AsyncLocalStorage of its own (ADR-0012), and resolves to what `fn` returns; a nested call's locale wins inside it.
@@ -1650,9 +1652,6 @@ Locales are compared in canonical case (`Intl.getCanonicalLocales`), so `"pt-br"
 The lookup locales, in turn and without repeats: the current locale (else the Model's `defaultLocale`), its language alone (`"pt-BR"` → `"pt"`), the Model's `defaultLocale`, and its language alone.
 A message is looked up in the locale current when it's read, not when it was added.
 Only English messages are built in; a `translate()` hook (#852) and importing rails-i18n files (#853) are deferred.
-`Model.humanAttributeName(attribute)` returns it; `fullMessages()` and `%{attribute}` use it.
-A name in `errorMessages`' `attributes` or `humanAttributeNames` declared by a class with attributes (the Model, or a Model it extends) that isn't its attribute, association or `"base"` is `InvalidModel` at first use; those of a class without attributes (the app's base class) apply where a Model has the attribute.
-A language for each request: #211.
 
 ## Validators
 
