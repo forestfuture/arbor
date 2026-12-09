@@ -27,10 +27,10 @@ export function canonicalLocale(locale: string): string {
   return Intl.getCanonicalLocales(locale)[0] ?? locale;
 }
 
-/** What's wrong with a locale this runtime has no plural rules for, `where` naming whose it is. */
-export function unknownLocale(where: string, locale: unknown): string {
+/** What's wrong with a locale this runtime has no plural rules for, `whose` naming whose it is. */
+export function unknownLocale(whose: string, locale: unknown): string {
   return (
-    `${where} "${String(locale)}" isn't a language this runtime has plural rules for; ` +
+    `${whose} "${String(locale)}" isn't a language this runtime has plural rules for; ` +
     'use a BCP 47 tag such as "pl" or "pt-BR"'
   );
 }
