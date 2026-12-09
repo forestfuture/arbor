@@ -193,7 +193,7 @@ export type HasMany<C extends ModelClass> = (() => HasManyCollection<
   InstanceType<C>,
   ScopesOf<C>
 >) &
-  CollectionAccessor<InstanceType<C>>;
+  CollectionMark<InstanceType<C>>;
 
 /**
  * `note.tags()` for an association through another (#59): a Relation of its records, which
@@ -206,14 +206,14 @@ export type HasManyThrough<C extends ModelClass> = (() => Scoped<InstanceType<C>
   CollectionMethods<InstanceType<C>> & {
     readonly [W in ThroughWrite]: never;
   }) &
-  CollectionAccessor<InstanceType<C>>;
+  CollectionMark<InstanceType<C>>;
 
 /**
  * Type-only: marks a hasMany accessor with its target's records, so telling an association apart
  * and finding its records don't read its Relation, whose scopes may still be inferring (#838).
  * @unnamed
  */
-export interface CollectionAccessor<M> {
+export interface CollectionMark<M> {
   readonly [collectionTarget]: M;
 }
 

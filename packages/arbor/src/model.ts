@@ -52,7 +52,7 @@ import { inspectRecord } from "./record-inspect.ts";
 import {
   readyModel,
   type BelongsTo,
-  type CollectionAccessor,
+  type CollectionMark,
   type HasOne,
   type HasOneThrough,
   type PolymorphicBelongsTo,
@@ -108,7 +108,7 @@ export type ScopesOf<C> = {
  * @unnamed
  */
 export type LoadedValue<F> =
-  F extends CollectionAccessor<infer M> ? M[] : F extends () => Promise<infer R> ? R : never;
+  F extends CollectionMark<infer M> ? M[] : F extends () => Promise<infer R> ? R : never;
 
 /**
  * Any association accessor, whatever its target: by shape, since a Relation of one Model isn't
@@ -123,14 +123,14 @@ type AnyAssociation =
   | PolymorphicBelongsTo<Any>
   | HasOne<Any>
   | HasOneThrough<Any>
-  | CollectionAccessor<Any>;
+  | CollectionMark<Any>;
 
 /**
  * The names of a record's hasMany accessors, through another included (from their fields' types).
  * @unnamed
  */
 export type CollectionName<R> = {
-  [K in keyof R]: R[K] extends CollectionAccessor<Any> ? K : never;
+  [K in keyof R]: R[K] extends CollectionMark<Any> ? K : never;
 }[keyof R] &
   string;
 
