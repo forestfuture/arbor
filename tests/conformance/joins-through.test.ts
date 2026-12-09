@@ -246,4 +246,25 @@ describe("joining an association through another", () => {
 
     expect(ids(users)).toEqual([1]);
   });
+
+  test("joining the association it goes through by name joins that table again", async () => {
+    // The through join's assignments table comes first, so the one joined by name is aliased.
+    const users = await db()
+      .model(User)
+      .joins("projects", "assignments")
+      .where({ assignments: { role: "lead" }, projects: { name: "Apollo" } })
+      .toArray();
+
+    expect(ids(users)).toEqual([1]);
+  });
+
+  test("an association through another joined under one that isn't joins each hop", async () => {
+    await harness.exec(
+      "INSERT INTO profiles (id, user_id, bio) VALUES (1, 1, 'Sea'), (2, 4, 'Sky')",
+    );
+
+    const profiles = await db().model(Profile).joins({ user: "projects" }).toArray();
+
+    expect(ids(profiles)).toEqual([1, 1]);
+  });
 });
