@@ -1910,7 +1910,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [querying](<../site/docs/(basics)/querying.mdx>), and [persistence](<../site/docs/(basics)/persistence.mdx>) for finding or creating, and [untrusted-input](<../site/docs/(how-to)/untrusted-input.mdx>) for its refused lists.
-_Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/record-creation.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-checks.ts`, `arbor/src/load.ts`, `arbor/src/query.ts`, `arbor/src/query-rewrites.ts`, `arbor/src/list-order.ts`, `arbor/src/joins.ts`, `arbor/src/where-conditions.ts`, `arbor/src/joined-names.ts`, `arbor/src/query-tables.ts`, `arbor/src/compiler.ts`, `arbor/src/condition-values.ts`, `arbor/src/sql/`, `arbor/src/comparisons.ts`, `arbor/src/text-matches.ts`, `arbor/src/sql.ts`, `arbor/src/fragment-guard.ts`.
+_Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/record-creation.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-checks.ts`, `arbor/src/load.ts`, `arbor/src/query.ts`, `arbor/src/query-rewrites.ts`, `arbor/src/list-order.ts`, `arbor/src/joins.ts`, `arbor/src/where-conditions.ts`, `arbor/src/condition-names.ts`, `arbor/src/query-tables.ts`, `arbor/src/compiler.ts`, `arbor/src/condition-values.ts`, `arbor/src/sql/`, `arbor/src/comparisons.ts`, `arbor/src/text-matches.ts`, `arbor/src/sql.ts`, `arbor/src/fragment-guard.ts`.
 
 - Every modifier returns a new Relation.
   Building a Relation never queries D1.
@@ -2017,6 +2017,8 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   `unscope({ where: "role" })`, or a list of attributes, drops the conditions on them as `rewhere` does, and an unknown attribute throws `UnknownAttribute`.
   A joined association's go under its name (#837): `{ where: { author: "role" } }`, a list (`{ author: ["role", "email"] }`), nested for a deeper join (`{ author: { profile: "bio" } }`), and in a list with the Model's own (`{ where: ["title", { author: "role" }] }`); an unknown association throws `UnknownAssociation`, and one the query doesn't join `IncompatibleRelation`.
   An unscope `merge` carries drops them by their join path.
+  A `whereMissing` or `whereAssociated` check is a condition on its join's link attribute, so naming that attribute drops or replaces it, as `unscope("where")` drops it.
+  A merged association Relation's link to its owner is a joined condition like any other there; only the query's own link stays.
   `only` keeps the parts it names and drops the rest.
   A default scope's parts are dropped like any other, and so is an association's `scope:`, but an association's link to its owner never is (#350, decision 5 as revised): its foreign key, a polymorphic one's type, and a through association's subquery stay through `unscope("where")`, `unscope({ where })`, `rewhere`, `only` and an unscope `merge` carries, and a rewrite that drops an `or` holding it ANDs it on again.
   `merge` and `or` keep the link of the Relation they're given as well as the receiver's.

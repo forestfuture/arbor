@@ -1,5 +1,11 @@
 // Rewriting a query (#350): `rewhere`, `unscope` and `only`, dropping parts of a query (its conditions, or those on some attributes, its order, page, and the rest), and the keys `excluding` leaves out.
-import { droppedNames, rewhereNames, unscopedNames } from "./joined-names.ts";
+import {
+  isDroppedIn,
+  pathOf,
+  rewhereNames,
+  unscopedNames,
+  type IsDropped,
+} from "./condition-names.ts";
 import { withWhere } from "./where-conditions.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import {
@@ -103,7 +109,7 @@ function withoutConditionsOn(
   query: QueryDescription,
   attributes: readonly string[],
 ): QueryDescription {
-  const isDropped = droppedNames(query, attributes);
+  const isDropped = isDroppedIn(query, attributes);
   const link = new Set(query.ownerLink);
   const conditions = query.conditions.flatMap((condition) =>
     link.has(condition) ? [condition] : remainderOf(condition, isDropped),
@@ -143,13 +149,13 @@ function isAttributeValues(condition: Condition): condition is Record<string, un
 }
 
 /** What's left of `condition` once those on `dropped` attributes go: itself, part of it, or nothing. */
-function remainderOf(condition: Condition, isDropped: IsDropped, prefix = ""): Condition[] {
+function remainderOf(condition: Condition, isDropped: IsDropped, path = ""): Condition[] {
   if (isAttributeValues(condition)) {
-    const left = Object.entries(condition).filter(([name]) => !isDropped(prefix + name));
+    const left = Object.entries(condition).filter(([name]) => !isDropped(pathOf(path, name)));
     return left.length === 0 ? [] : [Object.fromEntries(left)];
   }
   if (condition instanceof JoinedConditions) return joinedRemainderOf(condition, isDropped);
-  const named = attributesNamed(condition, prefix);
+  const named = attributesNamed(condition, path);
   const isOnlyDropped = named !== undefined && named.size > 0 && [...named].every(isDropped);
   return isOnlyDropped ? [] : [condition];
 }
@@ -158,23 +164,21 @@ function remainderOf(condition: Condition, isDropped: IsDropped, prefix = ""): C
  * The attributes a condition names, or undefined when that can't be known: a fragment's SQL, or
  * a joined Model's conditions.
  */
-function attributesNamed(condition: Condition, prefix: string): Set<string> | undefined {
+function attributesNamed(condition: Condition, path: string): Set<string> | undefined {
   if (isAttributeValues(condition))
-    return new Set(Object.keys(condition).map((name) => prefix + name));
-  if (condition instanceof Negated) return attributesNamed(condition.condition, prefix);
-  if (condition instanceof LinkedTo) return new Set([prefix + condition.attribute]);
-  if (condition instanceof Either)
-    return namedByAll([...condition.left, ...condition.right], prefix);
-  if (condition instanceof Conjunction) return namedByAll(condition.conditions, prefix);
+    return new Set(Object.keys(condition).map((name) => pathOf(path, name)));
+  if (condition instanceof Negated) return attributesNamed(condition.condition, path);
+  if (condition instanceof LinkedTo) return new Set([pathOf(path, condition.attribute)]);
+  if (condition instanceof Either) return namedByAll([...condition.left, ...condition.right], path);
+  if (condition instanceof Conjunction) return namedByAll(condition.conditions, path);
   if (condition instanceof JoinedConditions)
-    return namedByAll(condition.conditions, `${condition.path}.`);
+    return namedByAll(condition.conditions, condition.path);
   return undefined;
 }
 
 /** What's left of a joined Model's conditions once those on dropped attributes of its join go. */
 function joinedRemainderOf(condition: JoinedConditions, isDropped: IsDropped): Condition[] {
-  const prefix = `${condition.path}.`;
-  const left = condition.conditions.flatMap((each) => remainderOf(each, isDropped, prefix));
+  const left = condition.conditions.flatMap((each) => remainderOf(each, isDropped, condition.path));
   if (left.length === 0) return [];
   const isSame =
     left.length === condition.conditions.length &&
@@ -182,14 +186,11 @@ function joinedRemainderOf(condition: JoinedConditions, isDropped: IsDropped): C
   return [isSame ? condition : new JoinedConditions(condition.path, left)];
 }
 
-/** Whether an attribute, by its join path (`"user.role"`), is one a rewrite drops. */
-type IsDropped = (name: string) => boolean;
-
 /** The attributes several conditions name together, or undefined when any's can't be known. */
-function namedByAll(conditions: readonly Condition[], prefix: string): Set<string> | undefined {
+function namedByAll(conditions: readonly Condition[], path: string): Set<string> | undefined {
   const names = new Set<string>();
   for (const condition of conditions) {
-    const named = attributesNamed(condition, prefix);
+    const named = attributesNamed(condition, path);
     if (named === undefined) return undefined;
     for (const name of named) names.add(name);
   }

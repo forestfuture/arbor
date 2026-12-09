@@ -16,6 +16,8 @@ seo:
 | find only records with no linked record         | `Author.whereMissing("profile")`                     |
 | find records with a linked record, like `joins` | `Author.whereAssociated("profile")`                  |
 | filter by the joined Model’s attributes         | `Article.joins("author").where({ author: { … } })`   |
+| replace a joined Model’s condition              | `.rewhere({ author: { … } })`                        |
+| drop a joined Model’s condition                 | `.unscope({ where: { author: "name" } })`            |
 | sort by the joined Model, or use its scopes     | `Article.joins("author").merge(Author.order({ … }))` |
 | join through a text key holding an ID           | `Bookmark.joins("article")`                          |
 
@@ -84,7 +86,7 @@ Put conditions on a joined Model’s attributes under the association’s name:
 - A nested association’s conditions go under its parent’s, as `joins` names it.
 - `whereNot` negates the whole object. That includes the joined Model’s conditions.
 
-`findBy`, `exists`, and the other finders take the same conditions. So does `rewhere`, which replaces the conditions on the joined attributes it names. `unscope` drops them by name, such as `unscope({ where: { author: "name" } })`. Both also replace or drop what a merged Relation put on those attributes.
+`findBy`, `exists`, and the other finders take the same conditions. So does `rewhere`, which replaces the conditions on the joined attributes it names. Drop them with `unscope`: `unscope({ where: { author: "name" } })`. Both reach what a merged Relation put on those attributes too.
 
 Merge a Relation of the joined Model to sort by it or to use its scopes:
 
