@@ -1,10 +1,11 @@
-import { readdirSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { openLocalBinding } from "../../../packages/arbor/cli/adapters/d1/binding.ts";
 import { runConsole } from "../../../packages/arbor/cli/console/command.ts";
-import { capturedStreams, terminalStreams, waitFor } from "../../support/console.ts";
+import { capturedStreams, stripsTypes, terminalStreams, waitFor } from "../../support/console.ts";
 import type { TestDatabase } from "../../support/d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 import { chosen, remoteProject, shop as makeShop } from "../../support/shop.ts";
@@ -208,5 +209,53 @@ describe("arbor console --remote --sandbox, on D1", () => {
     expect(code).toBe(1);
     expect(lines).toEqual(["Wrangler couldn't export DB: ✘ [ERROR] Export failed: see <url>"]);
     expect(sandboxes().filter((name) => !before.includes(name))).toEqual([]);
+  }, 90_000);
+});
+
+// A sandbox's folder can hold a copy of production data, so a signal mustn't leave it behind (#107).
+describe
+  .skipIf(process.platform === "win32" || !stripsTypes)
+  .each(["SIGINT", "SIGTERM", "SIGHUP"] as const)("a sandbox console sent %s", (signal) => {
+  const bin = new URL("../../../packages/arbor/cli/bin.ts", import.meta.url).pathname;
+
+  /** The console started in `cwd` with `args`, its temp folder one of its own. */
+  function started(cwd: string, args: string[]) {
+    const tmp = scratch("sandbox-tmp-");
+    const child = spawn(process.execPath, [bin, "console", "--no-history", ...args], {
+      cwd,
+      env: { ...process.env, TMPDIR: tmp },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let printed = "";
+    child.stdout.on("data", (chunk: Buffer) => (printed += chunk.toString()));
+    const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+    const left = () => readdirSync(tmp).filter((name) => name.startsWith("arbor-sandbox-"));
+    return { child, printed: () => printed, exited, left };
+  }
+
+  test("removes the copy of a local database", async () => {
+    const cwd = await shop();
+    const console = started(cwd, ["--sandbox"]);
+    await waitFor(() => console.printed().includes("Models: User"), 60);
+    expect(console.left()).toHaveLength(1);
+
+    console.child.kill(signal);
+    await console.exited;
+
+    expect(console.left()).toEqual([]);
+  }, 90_000);
+
+  test("removes the export of a remote database while it is still being exported", async () => {
+    const { cwd } = await remoteProject(scratch);
+    writeFileSync(join(cwd, "export-hangs"), "");
+    const console = started(cwd, ["--remote", "--sandbox", "--yes"]);
+    await waitFor(() => existsSync(join(cwd, "export-pid")), 60);
+    expect(console.left()).toHaveLength(1);
+
+    console.child.kill(signal);
+    await console.exited;
+    process.kill(Number(readFileSync(join(cwd, "export-pid"), "utf8")), "SIGKILL");
+
+    expect(console.left()).toEqual([]);
   }, 90_000);
 });
