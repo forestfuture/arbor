@@ -257,6 +257,12 @@ questions:
     expected:
       - 'call this.errorMessages({ blank: "…" }) in the static block of the app''s ApplicationRecord'
     routes: /validations
+  - id: polish-plural-messages
+    question: "My app is in Polish. How do I give a length error message the right form for 3 characters and for 5?"
+    expected:
+      - 'set static override locale = "pl" on the app''s base class'
+      - "give the message one, few, many and other forms in this.errorMessages; few is used for 3 and many for 5"
+    routes: /validations
   - id: welcome-email-after-commit
     question: "How do I send a welcome email only after a new user has been saved to the database?"
     expected:
