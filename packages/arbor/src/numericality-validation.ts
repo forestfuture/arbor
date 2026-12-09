@@ -5,6 +5,7 @@ import {
   comparisonFailures,
   type ComparisonOptions,
   type DeclaredBound,
+  type Refused,
   orderAgainst,
   shownBound,
 } from "./comparison-validation.ts";
@@ -56,12 +57,9 @@ export interface NumericalityOptions<R = never, V = unknown> {
  * whose value is never a number (#828).
  * @unnamed
  */
-export type NumericalityRule<R, V, S> =
-  unknown extends DeclaredBound<S>
-    ? boolean | NumericalityOptions<R, V>
-    : [number] extends [DeclaredBound<S>]
-      ? boolean | NumericalityOptions<R, V>
-      : never;
+export type NumericalityRule<R, V, S> = [number] extends [DeclaredBound<S>]
+  ? boolean | NumericalityOptions<R, V>
+  : Refused<"only an integer, real or decimal attribute takes numericality">;
 
 /**
  * Whether the whole part of a number, or of a decimal's text, is odd or even: undefined for one

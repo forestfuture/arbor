@@ -80,8 +80,15 @@ export interface ComparisonOptions<R = never, V = unknown, S = never> {
  * @unnamed
  */
 export type ComparisonRule<R, V, S> = [ComparableWith<V, S>] extends [never]
-  ? never
+  ? Refused<"a boolean, json or binary attribute takes no comparison">
   : ComparisonOptions<R, V, S>;
+
+/**
+ * A rule an attribute can't take, which no value satisfies: its compile error names `reason`,
+ * where `never` would only say the rule isn't `undefined`.
+ * @unnamed
+ */
+export type Refused<Reason extends string> = { readonly [K in Reason]: never };
 
 /** -1, 0 or 1; NaN when the two don't order (NaN, or an invalid Date), so only `otherThan` holds. */
 type Order = number;
