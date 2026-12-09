@@ -40,8 +40,11 @@ function localState(cwd: string): Record<string, string> {
   );
 }
 
-/** The sandbox folders the console has made in the OS temp folder and not removed. */
+/** The sandbox folders in the OS temp folder, any console's. */
 const sandboxes = () => readdirSync(tmpdir()).filter((name) => name.startsWith("arbor-sandbox-"));
+
+/** The sandbox folders made since `before` was listed: a console's own, as it opens. */
+const madeSince = (before: string[]) => sandboxes().filter((name) => !before.includes(name));
 
 // `arbor console --sandbox` on D1 (#107): a copy of the local database, discarded on exit.
 describe("arbor console --sandbox, on a local D1", () => {
@@ -50,9 +53,10 @@ describe("arbor console --sandbox, on a local D1", () => {
     const state = localState(cwd);
     const terminal = terminalStreams();
 
+    const before = sandboxes();
     const done = runConsole({ cwd, sandbox: true }, () => {}, terminal);
     await terminal.ready();
-    const before = sandboxes();
+    const made = madeSince(before);
     await terminal.send('await (await User.find(1)).update({ name: "Johnny" })');
     expect(await terminal.send("(await User.find(1)).name")).toBe("#=> 'Johnny'");
     terminal.input.end();
@@ -60,8 +64,8 @@ describe("arbor console --sandbox, on a local D1", () => {
     expect(await done).toBe(0);
     expect(localState(cwd)).toEqual(state);
     expect(await savedName(cwd)).toBe("Alice");
-    expect(before.length).toBeGreaterThan(0);
-    expect(sandboxes().filter((name) => before.includes(name))).toEqual([]);
+    expect(made).toHaveLength(1);
+    expect(existsSync(join(tmpdir(), made[0]!))).toBe(false);
   }, 90_000);
 
   test("-e runs its code on the copy, then discards it", async () => {
@@ -127,7 +131,6 @@ describe("arbor console --remote --sandbox, on D1", () => {
       terminal,
     );
     await terminal.ready();
-    const before = sandboxes();
     const importing = commands()[1]!;
     const folder = dirname(importing[importing.indexOf("--persist-to") + 1]!);
     expect(readdirSync(folder)).toEqual(["state"]);
@@ -145,7 +148,7 @@ describe("arbor console --remote --sandbox, on D1", () => {
       false,
     );
     expect(await savedName(cwd)).toBe("Alice");
-    expect(sandboxes().filter((name) => before.includes(name))).toEqual([]);
+    expect(existsSync(folder)).toBe(false);
   }, 90_000);
 
   test("says which database it copied and how long the export took, never Wrangler's download URL", async () => {
@@ -248,7 +251,7 @@ describe("arbor console --remote --sandbox, on D1", () => {
 
     expect(code).toBe(1);
     expect(lines).toEqual(["Wrangler couldn't export DB: ✘ [ERROR] Export failed: see <url>"]);
-    expect(sandboxes().filter((name) => !before.includes(name))).toEqual([]);
+    expect(madeSince(before)).toEqual([]);
   }, 90_000);
 });
 
