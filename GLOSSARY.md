@@ -57,8 +57,12 @@ The `arbor g model` and `g migration` commands: they write a migration (and a Mo
 _Avoid_: Scaffold, codegen
 
 **Console**:
-The interactive session `arbor console` opens: a REPL on the project's local database, with its Models and `db` in scope and each line run against that database. Local unless `--remote`, which opens the real database after its name is typed. With `-e` it isn't a session: it runs one piece of code, prints its result alone, and exits. A **Generator** writes files; the console works with data.
+The interactive session `arbor console` opens: a REPL on the project's local database, with its Models and `db` in scope and each line run against that database. Local unless `--remote`, which opens the real database after its name is typed. With `--sandbox` it opens a **Sandbox** of the database instead. With `-e` it isn't a session: it runs one piece of code, prints its result alone, and exits. A **Generator** writes files; the console works with data.
 _Avoid_: Shell, REPL (in the guide), playground
+
+**Sandbox**:
+A discardable copy of a database, which `arbor console --sandbox` opens in place of the database itself, in a temporary folder removed when the console closes: D1's local state copied, a SQLite file copied with `VACUUM INTO`, or a remote D1 exported and imported locally. It's never a transaction (#107).
+_Avoid_: Transaction, rollback
 
 **Override**:
 A change a **Generated Model** makes to an attribute of its table, in `static attributes` (its type, nullability, default, **Generated id**, or **Epoch storage**), or `false` to ignore the column.
