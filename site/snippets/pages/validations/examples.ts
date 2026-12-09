@@ -1,4 +1,4 @@
-import { Model } from "@forestfuture/arbor";
+import { Model, withLocale } from "@forestfuture/arbor";
 import { Account } from "./src/models/account";
 import { Booking } from "./src/models/booking";
 import { Event } from "./src/models/event";
@@ -115,6 +115,20 @@ export async function readingMessages() {
   //  "Price must be more than 0"]
   Product.humanAttributeName("priceCents"); // "Price"
   // #endregion messages
+  return product;
+}
+
+export async function inEachUsersLanguage() {
+  // #region per-request
+  const product = Product.build({ name: "", priceCents: 0 });
+  await product.isValid(); // false
+
+  // In a request from a user who reads Polish:
+  await withLocale("pl", () => product.errors.fullMessages());
+  // ["Nazwa nie może być pusta",
+  //  "Nazwa musi mieć co najmniej 3 znaki",
+  //  "Cena musi być większa niż 0"]
+  // #endregion per-request
   return product;
 }
 

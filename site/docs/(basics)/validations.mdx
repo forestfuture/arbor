@@ -18,7 +18,8 @@ seo:
 | validate an association’s records too  | `this.validatesAssociated("tracks")`                              |
 | add an error yourself                  | `record.errors.add("base", "…")`, in a validation callback        |
 | change a message                       | `message: "…"`, or `this.errorMessages({ blank: "…" })`           |
-| pick plural forms for another language | `static override locale = "pl"`                                   |
+| pick plural forms for another language | `static override defaultLocale = "pl"`                            |
+| read messages in each user’s language  | `withLocale("pl", () => record.errors.fullMessages())`            |
 
 ## The Models
 
@@ -309,22 +310,50 @@ A value passed to `errors.add` with the type, such as `count`, fills in the plac
 
 ### Writing messages in another language
 
-Set `locale` on your base class, and give each form that language has:
+Set `defaultLocale` on your base class, and give each form that language has:
 
 <include>/_excerpts/pages/validations/examples/plural-forms.mdx</include>
 
-`locale` is a language tag, such as `"pl"` or `"pt-BR"`. It chooses a message’s form from its count: `zero`, `one`, `two`, `few`, `many`, or `other`.
+`defaultLocale` is a language tag, such as `"pl"` or `"pt-BR"`. It chooses a message’s form from its count: `zero`, `one`, `two`, `few`, `many`, or `other`.
 
 - A form a message doesn’t give falls back to `other`.
 - A `zero` form, when given, is used for a count of 0 in any language.
 - The built-in English messages keep their English forms.
-- A Model can set its own `locale`, which wins over the base class’s.
+- A Model can set its own `defaultLocale`, which wins over the base class’s.
 
 A tag this runtime has no plural rules for, such as `"pl_PL"`, throws `InvalidModel` when the Model is first used.
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
-Rails takes plural rules from the current I18n locale, with the rails-i18n gem for languages other than English. Here a static on your base class chooses them, for every request. Rails also uses a `zero` form for 0 whenever one is given.
+Rails takes plural rules from the current I18n locale, with the rails-i18n gem for languages other than English. Here they come from the locale a message is read in. Rails also uses a `zero` form for 0 whenever one is given.
+
+</Callout>
+
+### Choosing a language for each request
+
+When your users speak different languages, give `errorMessages` and `humanAttributeNames` a `locale` for each language other than the default, as `ApplicationRecord` and `Product` do with `"pl"`. Then read the messages inside `withLocale`, with the user’s language, such as from their settings or the request’s `Accept-Language` header:
+
+<include>/_excerpts/pages/validations/examples/per-request.mdx</include>
+
+`withLocale` runs its function with that locale for every message read inside it, including in the code it awaits. Outside `withLocale`, messages read in the default locale.
+
+A message the locale lacks falls back in this order:
+
+1. The locale’s language without its region, so `"pt-BR"` falls back to `"pt"`.
+2. The default locale, then its language without its region.
+3. The built-in English message.
+
+Every class is searched in one locale before the next locale is tried. So a base class’s Polish message wins over a Model’s English one.
+
+A tag matches in any case, so `"pt-br"` and `"pt-BR"` are the same locale. A tag this runtime has no plural rules for throws: `withLocale` throws before it runs its function, and `errorMessages` or `humanAttributeNames` throws `InvalidModel` when it’s called.
+
+:::note
+Like `withDatabase`, `withLocale` needs [Node.js compatibility](./connecting#using-the-requests-database).
+:::
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+Rails keeps the current locale per thread and sets it with `I18n.with_locale`. Here `withLocale` keeps it for the code it runs. Rails falls back to another locale only when fallbacks are turned on. Here a message always falls back.
 
 </Callout>
 
@@ -335,7 +364,8 @@ For each error, the first message found is used:
 1. A message given to `validates` or `errors.add`.
 2. The Model’s message for the attribute and type, then its message for the type.
 3. The same for each class the Model extends, your base class included.
-4. The built-in English message.
+4. Steps 2 and 3 again in each [fallback locale](#choosing-a-language-for-each-request), when a message is read inside `withLocale`.
+5. The built-in English message.
 
 A type with no message anywhere throws a `TypeError` when the error is added.
 
@@ -376,6 +406,6 @@ With a count of 1, the three `length` messages say “1 character”. `restrictD
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
-Rails looks messages up in its locale files, in nearly the same order: the Model’s, then its ancestors’, then the shared ones. Among the shared ones, Rails tries a message for the type before one for the attribute. Your base class tries the attribute’s first, as every class does. Arbor keeps messages on the classes instead, so a Model’s messages sit next to its validations. Their keys are Arbor’s error types, in camelCase. Rails shows “Translation missing” for a type with no message, where Arbor throws when the error is added. Choosing a language for each request isn’t here yet.
+Rails looks messages up in its locale files, in nearly the same order: the Model’s, then its ancestors’, then the shared ones. Among the shared ones, Rails tries a message for the type before one for the attribute. Your base class tries the attribute’s first, as every class does. Arbor keeps messages on the classes instead, so a Model’s messages sit next to its validations. Their keys are Arbor’s error types, in camelCase. Rails shows “Translation missing” for a type with no message, where Arbor throws when the error is added.
 
 </Callout>
