@@ -28,6 +28,8 @@ class Author extends Model.define({
 
   pieces = hasMany(Piece, { foreignKey: "userId" });
   notes = hasMany(Note, { through: "pieces", source: "notes" });
+  /** The author's pieces, its query joining each one's author. */
+  bylinedPieces = hasMany(Piece, { foreignKey: "userId", scope: (q) => q.joins("author") });
 }
 
 class Piece extends Model.define({
@@ -171,12 +173,14 @@ describe("plucking joined attributes", () => {
     expect(await posts.where({ title: "none" }).pick("user.email")).toBeNull();
   });
 
-  test("a loaded association queries for a joined attribute", async () => {
-    const user = await db().model(User).includes("posts").find(1);
+  test("a loaded association whose query joins queries for a joined attribute", async () => {
+    const author = await db().model(Author).includes("bylinedPieces").find(1);
     queries.length = 0;
-    const posts = user.posts().joins("user").order({ id: "asc" });
+    const pieces = author.bylinedPieces();
 
-    expect(await posts.pluck("title", "user.email")).toEqual([
+    expect(await pieces.pluck("title")).toEqual(["A1", "A2"]); // from the loaded records
+    expect(queries).toHaveLength(0);
+    expect(await pieces.pluck("title", "author.email")).toEqual([
       ["A1", "a@example.com"],
       ["A2", "a@example.com"],
     ]);
