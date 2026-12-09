@@ -81,7 +81,7 @@ function aliasAt(index: number): string {
  * of each Model joined, and refer back to the Models whose fields declare them.
  * @unnamed
  */
-export type PluckName<M, N> = N extends keyof AttributesOf<M> & string
+type PluckName<M, N> = N extends keyof AttributesOf<M> & string
   ? N
   : N extends `${infer A}.${infer Rest}`
     ? A extends AssociationName<M>
