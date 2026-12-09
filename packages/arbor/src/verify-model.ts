@@ -1,10 +1,10 @@
 // Checks a Model's declaration the first time it's used, then seals its declarations.
-// It checks the table, the primary key, the attribute names, the spec keys, hidden attributes, message names, validated associations, normalized attributes, validation contexts, and page sizes.
+// It checks the table, the primary key, the attribute names, the spec keys, hidden attributes, message names, the locale, validated associations, normalized attributes, validation contexts, and page sizes.
 import { methodsOffFixes } from "./enum-switch.ts";
 import { readonlyProblem } from "./readonly-records.ts";
 import { ancestors, staticBelow } from "./ancestors.ts";
 import { associationsOf, declarationIn, probeOf } from "./association-fields.ts";
-import { attributesNamedInMessages } from "./error-messages.ts";
+import { attributesNamedInMessages, rejectUnknownLocale } from "./error-messages.ts";
 import { declared, seal } from "./declarations.ts";
 import { InvalidModel } from "./errors.ts";
 import { Model, type ModelClass } from "./model.ts";
@@ -40,6 +40,7 @@ export function verifyModel(model: ModelClass): void {
   rejectUnlistedContexts(model);
   rejectUnknownHiddenAttributes(model);
   rejectUnknownMessageNames(model);
+  rejectUnknownLocale(model);
   rejectShadowingFields(model);
   rejectBadPageSizes(model);
   // The classes it inherits declarations from too (an app's Base), so none can change later.
