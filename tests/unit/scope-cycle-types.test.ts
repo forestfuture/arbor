@@ -55,20 +55,36 @@ describe("a scope reaching a Model that has a hasMany back", () => {
     expectTypeOf(check).toBeFunction();
   });
 
-  test("nested joins and a scope merged through two Models keep their types", () => {
+  test("nested joins through the Model reaching back keep the scope's type", () => {
     const check = () => {
       expectTypeOf(Note.ofAdmins()).toEqualTypeOf(Note.all());
-      expectTypeOf(Note.ofAdmins().ofTitledWriters()).toExtend<Relation<Note>>();
     };
 
     expectTypeOf(check).toBeFunction();
   });
 
-  test("a hasMany and a through association keep their targets' scopes", () => {
+  test("merging a scope that reaches back keeps the scope's type", () => {
     const check = () => {
-      const writer = new Writer();
-      expectTypeOf(writer.pieces().byAdmins()).toExtend<Relation<Piece>>();
-      expectTypeOf(writer.notes().ofAdmins()).toExtend<Relation<Note>>();
+      expectTypeOf(Note.ofTitledWriters()).toEqualTypeOf(Note.all());
+      expectTypeOf(Note.ofAdmins().ofTitledWriters()).toExtend<Relation<Note>>();
+    };
+
+    expectTypeOf(check).toBeFunction();
+  });
+});
+
+describe("an association to a Model whose scopes reach back", () => {
+  test("a hasMany's Relation has its target's scopes", () => {
+    const check = () => {
+      expectTypeOf(new Writer().pieces().byAdmins()).toExtend<Relation<Piece>>();
+    };
+
+    expectTypeOf(check).toBeFunction();
+  });
+
+  test("a through association's Relation has its target's scopes", () => {
+    const check = () => {
+      expectTypeOf(new Writer().notes().ofAdmins()).toExtend<Relation<Note>>();
     };
 
     expectTypeOf(check).toBeFunction();
