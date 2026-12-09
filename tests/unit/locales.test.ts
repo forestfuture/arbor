@@ -189,4 +189,24 @@ describe("messages in the locale withLocale chooses", () => {
       ),
     );
   });
+
+  test("a call without a locale is in the default locale of the Model that reads it", async () => {
+    class EnglishRecord extends Model {
+      static {
+        this.errorMessages({ blank: "is required" });
+      }
+    }
+    class Shelf extends EnglishRecord.define(attributes) {
+      static override table = "shelves";
+      static override defaultLocale = "pl";
+
+      static {
+        this.validates("name", { presence: true });
+      }
+    }
+    const shelf = db.model(Shelf).build({});
+    await shelf.isValid();
+
+    expect(shelf.errors.get("name")).toEqual(["is required"]);
+  });
 });

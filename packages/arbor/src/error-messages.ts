@@ -201,19 +201,22 @@ function mergedCalls(calls: readonly ErrorMessages[]): ErrorMessages {
   ]) as ErrorMessages;
 }
 
-/** The locale a call declares for: the one it names, else its class's default. */
-function localeOfCall(call: LocaleOption, from: object): string {
-  return call.locale ?? canonicalLocale((from as ModelClass).defaultLocale);
+/**
+ * The locale a call declares for: the one it names, else the default locale of the Model reading
+ * it, so a base class's messages without one serve a Model whatever its `defaultLocale`.
+ */
+function localeOfCall(call: LocaleOption, model: ModelClass): string {
+  return call.locale ?? canonicalLocale(model.defaultLocale);
 }
 
 /** One class's `errorMessages` calls by locale, each locale's calls as one. */
 function messagesByLocale(
   calls: readonly LocalizedMessages[],
-  from: object,
+  model: ModelClass,
 ): Map<string, ErrorMessages> {
   const grouped = new Map<string, ErrorMessages[]>();
   for (const call of calls) {
-    const locale = localeOfCall(call, from);
+    const locale = localeOfCall(call, model);
     grouped.set(locale, [...(grouped.get(locale) ?? []), call.messages]);
   }
   return new Map([...grouped].map(([locale, inLocale]) => [locale, mergedCalls(inLocale)]));
@@ -223,9 +226,9 @@ function messagesByLocale(
 function namesByLocale(model: ModelClass): Map<string, Map<string, string>> {
   const byLocale = new Map<string, Map<string, string>>();
   // The base class first, each class's calls in order, so the nearest class's latest name wins.
-  for (const { from, values } of declaredByClass(model, "humanAttributeNames").toReversed()) {
+  for (const { values } of declaredByClass(model, "humanAttributeNames").toReversed()) {
     for (const call of values) {
-      const locale = localeOfCall(call, from);
+      const locale = localeOfCall(call, model);
       const names = byLocale.get(locale) ?? new Map<string, string>();
       for (const [attribute, name] of Object.entries(call.names)) names.set(attribute, name);
       byLocale.set(locale, names);
@@ -247,8 +250,8 @@ const catalogs = new WeakMap<ModelClass, Catalog>();
 function catalogOf(model: ModelClass): Catalog {
   const kept = catalogs.get(model);
   if (kept !== undefined) return kept;
-  const messages = declaredByClass(model, "errorMessages").map(({ from, values }) =>
-    messagesByLocale(values, from),
+  const messages = declaredByClass(model, "errorMessages").map(({ values }) =>
+    messagesByLocale(values, model),
   );
   const catalog = { messages, names: namesByLocale(model) };
   if (isSealed(model)) catalogs.set(model, catalog);
