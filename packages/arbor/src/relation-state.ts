@@ -1,37 +1,11 @@
-// What a Relation is made of, its type with its Model's scope methods, and the library's keys into it: its constructor's arguments, and its state for the modules that write through it, and what those writes take from it: its values for new rows, and whether its owner can have them.
+// What a Relation is made of: its constructor's arguments, and its state for the modules that write through it, and what those writes take from it: its values for new rows, and whether its owner can have them.
 import { assignedValues } from "./normalized-values.ts";
 import { attributeFor, castInherited } from "./attribute.ts";
 import { RecordNotSaved } from "./errors.ts";
 import type { Executor } from "./executor.ts";
 import type { Model, ModelClass } from "./model.ts";
-import type { Relation } from "./relation.ts";
 import type { CollectionWrite, OwnedCollection } from "./owned-collection.ts";
 import { inheritedAttributes, type QueryDescription } from "./query.ts";
-
-/** @internal The library's key for narrowing a Relation by its link to an association's owner (#350). */
-export const linkedToOwner = Symbol("linkedToOwner");
-
-/** @internal The library's key for making a hasMany Relation of an owner. */
-export const ofOwner = Symbol("ofOwner");
-
-/** @internal The library's key for running a scope on a Relation. */
-export const applyScope = Symbol("applyScope");
-
-/** A scope: receives the current Relation and its arguments, and returns a changed Relation. */
-// oxlint-disable-next-line typescript/no-explicit-any -- scope arguments are the scope's own business
-export type Scope<M extends Model> = (relation: Relation<M>, ...args: any[]) => Relation<M>;
-
-/** The scope methods a Model's scopes `S` add to its Relations: `active()`, `createdAfter(date)`. */
-export type ScopeMethods<M extends Model, S> = {
-  [K in keyof S]: S[K] extends (this: never, ...args: infer A) => unknown
-    ? (...args: A) => Scoped<M, S>
-    : never;
-};
-
-/** A Relation of Model records `M` with the Model's scope methods `S`. */
-export type Scoped<M extends Model, S = {}> = [keyof S] extends [never]
-  ? Relation<M, S>
-  : Relation<M, S> & ScopeMethods<M, S>;
 
 /** @internal What a Relation is made of, for the modules that write through it. */
 export interface RelationState<M extends Model> {

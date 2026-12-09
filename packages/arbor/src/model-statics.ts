@@ -40,7 +40,7 @@ import { amount, type CounterOptions, type Counters } from "./counters.ts";
 import type { NumberAttributeKey } from "./attribute-writes.ts";
 import type { InOrderOfOptions } from "./list-order.ts";
 import type { Relation } from "./relation.ts";
-import type { Scoped } from "./relation-state.ts";
+import type { Scoped } from "./relation-scopes.ts";
 
 /**
  * A Model's Relation, as its statics return them: `Product.where(…)` is `Product.all().where(…)`.

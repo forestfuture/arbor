@@ -58,7 +58,7 @@ import {
   type PolymorphicBelongsTo,
 } from "./associations.ts";
 import type { Relation } from "./relation.ts";
-import type { Scope, Scoped } from "./relation-state.ts";
+import type { Scope, Scoped } from "./relation-scopes.ts";
 import { defineStatics } from "./model-statics.ts";
 import { ReadonlyMarks } from "./readonly-marks.ts";
 import { requireWritable } from "./readonly-records.ts";

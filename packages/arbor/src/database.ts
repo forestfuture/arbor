@@ -4,7 +4,7 @@ import { batchEntries, type Batch } from "./batch-builder.ts";
 import type { DatabaseExecutor } from "./executor.ts";
 import { clearRequestCaches } from "./request-store.ts";
 import type { Model, ModelClass, ScopesOf } from "./model.ts";
-import type { Scoped } from "./relation-state.ts";
+import type { Scoped } from "./relation-scopes.ts";
 import { relationFor } from "./scoped-relation.ts";
 
 /** One request-bound Relation per Model, keyed like the object passed to `db.models()`. */

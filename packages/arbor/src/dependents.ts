@@ -8,7 +8,7 @@ import { destroyingThrough } from "./destroyed-through.ts";
 import { prepareDestroy, refusalError, type Claimed } from "./lifecycle.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
-import type { Scoped } from "./relation-state.ts";
+import type { Scoped } from "./relation-scopes.ts";
 import { statementParts, type Statement } from "./statement.ts";
 import { preparedWrites } from "./prepared-writes.ts";
 import { resolveAssociation, type ResolvedAssociation } from "./resolved-association.ts";
