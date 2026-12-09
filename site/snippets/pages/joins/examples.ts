@@ -46,6 +46,16 @@ export async function filteringByJoined() {
   return { byJane, janesWithoutBio };
 }
 
+export async function readingJoined() {
+  // #region joined-values
+  const bylines = await Article.joins("author").pluck("title", "author.name");
+  // [["Getting started", "Jane"], …]
+  const bios = await Author.leftJoins("profile").pluck("name", "profile.bio");
+  // an author without a profile reads null: [["Sam", null], …]
+  // #endregion joined-values
+  return { bylines, bios };
+}
+
 export async function merging() {
   // #region merge
   const byAuthorName = await Article.joins("author")

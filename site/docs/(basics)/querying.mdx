@@ -80,6 +80,7 @@ Read attributes without loading records with `pluck`, `pick`, and `ids`:
 - `pluck` reads one attribute from every record, or a tuple of several.
 - `pick` reads from the first record, and resolves to `null` when nothing matches.
 - `ids` plucks every primary key.
+- After a join, `pluck` and `pick` read the joined Model’s attributes too. See [Joins](./joins#reading-joined-values).
 - On a loaded association, all three read only persisted records. They leave out records you’ve built. To read those too, map over `toArray()`.
 
 ## Counting and checking

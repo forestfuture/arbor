@@ -2054,7 +2054,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   - A joining query qualifies its own Model's columns with its table, and loads only them (`SELECT "posts".*`); a query without joins compiles as before.
     A joined table goes by its table's name, or when that's taken in the query, by Rails' alias, `<plural association>_<table joined to>` (`"users_posts"`), then with `_2`, `_3`, … So a hand-written fragment can name a joined table's columns by its table's name.
   - A `hasMany` join returns a record once for each linked record, as in Rails; `distinct()` removes the duplicates.
-    Every terminal works on the joined rows: `count()` counts what `toArray()` returns, duplicates included, and `pluck`, the calculations, `exists`, `first`/`last`/`take`, `paginate` and `includes` read the query's own Model.
+    Every terminal works on the joined rows: `count()` counts what `toArray()` returns, duplicates included, and `pluck`, the calculations, `exists`, `first`/`last`/`take`, `paginate` and `includes` read the query's own Model, unless `pluck` or `pick` names a joined attribute (below).
     `sole()` counts the rows too, so a record joined twice throws `SoleRecordExceeded`, as in Rails.
     `find(1, 2)` returns each record once (Rails raises `RecordNotFound`, counting the duplicates).
     `destroyAll()` destroys each record once, its callbacks and `dependent:` strategies included, and resolves to each once (Rails destroys it once for each row).
@@ -2076,7 +2076,14 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
     `rewhere` and `unscope({ where })` take them too (#837, above).
     `findBy`, `findByOrThrow`, `findSoleBy`, `exists`, `destroyBy` and `deleteBy` take them too, as they're `where(conditions)` and a terminal.
     A record built from the Relation takes only its own equality conditions, and `findOrCreateBy` and its family, whose conditions become a new record's attributes, refuse them.
-  - Not built yet: `column()` naming a joined attribute (#440), and selecting or plucking joined attributes (#441).
+  - `pluck` and `pick` take a joined association's attributes by its path (#441), as Rails' `pluck(:title, "authors.name")` names their table: `joins("author").pluck("title", "author.name")`, a nested association's under its parent's (`"author.profile.bio"`), and an association through another's from the table its hops end at.
+    Each is read as the joined Model reads its attribute (a `Date`, an enum's name, json), and an alias resolves to the attribute it names.
+    A row a left join links to nothing reads `null`, so each joined value is typed as its attribute or `null`, since a Relation's type doesn't say which of its joins are left joins.
+    A name is checked when the query is written, before anything is sent, `none()` included: an association the query doesn't join, at any depth, throws `IncompatibleRelation`; an unknown association `UnknownAssociation`; an unknown attribute, or a virtual one, `UnknownAttribute`; and the compiler refuses one too, listing the names at the level it goes wrong.
+    Each value is selected under a name of its own, so two tables' columns of one name come back apart, and `distinct()` removes rows whose plucked values repeat.
+    A joined value is in no loaded record, so plucking one always queries.
+    A joined value comes from the rows the join's `ON` admits (its `scope:` and its Model's default scopes).
+  - Not built yet: `column()` naming a joined attribute (#440), selecting a joined attribute onto records (#846), and joined attributes in `count`, the calculations and `group` (#847).
     An association through another (#59) is joined a hop at a time (#452), as Rails joins a `has_many :through`: the association it goes through, then its source, each in turn (nested ones too), `joins("projects")` writing `INNER JOIN "assignments" … INNER JOIN "projects" …`.
     Each hop's `ON` holds its scope and its Model's default scopes; the last hop's holds the through association's records' conditions (its source's scope, its own, and its Model's default scopes), so it joins the records reading it finds.
     Conditions, `merge()`, a merged order and nested joins under its name apply to the table its hops end at; the tables before it have no path, so `merge()` of their Model throws unless it's joined by its own name, which joins its table again, as Rails does (each through join has its own tables).
