@@ -1,4 +1,4 @@
-// A console sandbox's folder (#107): a fresh one in the OS temp folder for an adapter's copy of a database, removed when the console closes or the process exits.
+// A console sandbox's folder (#107): a fresh one in the OS temp folder for an adapter's copy of a database, removed when the console closes, the process exits, or a signal ends it.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,14 +10,28 @@ export interface SandboxFolder {
   remove: () => void;
 }
 
-/** A new, empty folder in the OS temp folder, removed when the process exits if nothing removed it first. */
+/** The signals that end the process without its `exit` event: Ctrl-C, `kill`, and a closed terminal. */
+const endingSignals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+
+/**
+ * A new, empty folder in the OS temp folder, removed when the process exits, or when one of
+ * `endingSignals` ends it, if nothing removed it first: a copy of a remote database is real data,
+ * and a signal can arrive while it's being exported, before anything else handles one.
+ */
 export function sandboxFolder(): SandboxFolder {
   const path = mkdtempSync(join(tmpdir(), "arbor-sandbox-"));
   const remove = () => {
     process.off("exit", remove);
+    for (const signal of endingSignals) process.off(signal, onSignal);
     rmSync(path, { recursive: true, force: true });
   };
+  // Removes the folder, then sends the signal again, so the process ends as it would have.
+  function onSignal(signal: NodeJS.Signals) {
+    remove();
+    process.kill(process.pid, signal);
+  }
   process.once("exit", remove);
+  for (const signal of endingSignals) process.once(signal, onSignal);
   return { path, remove };
 }
 

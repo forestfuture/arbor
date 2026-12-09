@@ -67,8 +67,9 @@ const realWranglerBin = join(
 /**
  * The stand-in's command line script: it logs each command, answers `d1 export --remote` with a
  * dump of a remote database whose user 1 is "Remote Alice" (and a presigned URL in its output, as
- * Wrangler prints one), or fails it when `export-fails` is in the project, and runs the repo's
- * Wrangler for every other command.
+ * Wrangler prints one), or fails it when `export-fails` is in the project, or writes the dump and
+ * never finishes when `export-hangs` is (its pid in `export-pid`); and runs the repo's Wrangler for
+ * every other command.
  */
 function wranglerScript(cwd: string): string {
   const dump = [
@@ -86,11 +87,17 @@ function wranglerScript(cwd: string): string {
         process.exit(1);
       }
       writeFileSync(args[args.indexOf("--output") + 1], ${JSON.stringify(dump)});
+      if (existsSync(${JSON.stringify(join(cwd, "export-hangs"))})) {
+        writeFileSync(${JSON.stringify(join(cwd, "export-pid"))}, String(process.pid));
+        setInterval(() => {}, 1000);
+      } else {
       console.log("Downloading from https://presigned.example/dump?X-Amz-Signature=secret");
       process.exit(0);
-    }
+      }
+    } else {
     const run = spawnSync(process.execPath, [${JSON.stringify(realWranglerBin)}, ...args], { stdio: "inherit" });
-    process.exit(run.status ?? 1);`;
+    process.exit(run.status ?? 1);
+    }`;
 }
 
 /**
