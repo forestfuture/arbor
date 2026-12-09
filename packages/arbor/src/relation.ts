@@ -97,7 +97,6 @@ import {
   runCalculation,
   pick,
   pluck,
-  type AttributeList,
   type CalculatedValue,
   type ValueSource,
   type NumberAttribute,
@@ -105,6 +104,7 @@ import {
   type OrderedAttribute,
   requireOperation,
 } from "./calculations.ts";
+import type { PluckList, PluckName, PluckValue } from "./joined-values.ts";
 
 declare const scopeTypes: unique symbol;
 
@@ -689,23 +689,21 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
    * Converted values of one attribute, or tuples of several, in this Relation's order. A loaded
    * association answers from its stored records, leaving out the ones built through it.
    */
-  async pluck<K extends keyof AttributesOf<M> & string>(
-    attribute: K,
-  ): Promise<AttributesOf<M>[K][]>;
-  async pluck<const K extends AttributeList<M>>(
-    ...attributes: K
-  ): Promise<{ -readonly [I in keyof K]: AttributesOf<M>[K[I]] }[]>;
+  async pluck<const K extends string>(attribute: K & PluckName<M, K>): Promise<PluckValue<M, K>[]>;
+  async pluck<const K extends readonly [string, string, ...string[]]>(
+    ...attributes: PluckList<M, K>
+  ): Promise<{ -readonly [I in keyof K]: PluckValue<M, K[I]> }[]>;
   async pluck(...attributes: string[]): Promise<unknown[]> {
     return pluck(this.#valueSource(), attributes);
   }
 
   /** The first row's value of one attribute, or tuple of several, in this Relation's order; or null. */
-  async pick<K extends keyof AttributesOf<M> & string>(
-    attribute: K,
-  ): Promise<AttributesOf<M>[K] | null>;
-  async pick<const K extends AttributeList<M>>(
-    ...attributes: K
-  ): Promise<{ -readonly [I in keyof K]: AttributesOf<M>[K[I]] } | null>;
+  async pick<const K extends string>(
+    attribute: K & PluckName<M, K>,
+  ): Promise<PluckValue<M, K> | null>;
+  async pick<const K extends readonly [string, string, ...string[]]>(
+    ...attributes: PluckList<M, K>
+  ): Promise<{ -readonly [I in keyof K]: PluckValue<M, K[I]> } | null>;
   async pick(...attributes: string[]): Promise<unknown> {
     return pick(this.#valueSource(), attributes);
   }
