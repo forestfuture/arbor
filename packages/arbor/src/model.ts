@@ -14,7 +14,14 @@ import { type Permitted, permitted, type RequiredAttributes, required } from "./
 import { type AttributeConversions, conversionsFor } from "./attribute-conversions.ts";
 import { defaultFilterAttributes, type FilterAttribute } from "./filtering.ts";
 import type { Errors } from "./errors-collection.ts";
-import { humanAttributeName, type ErrorMessages, type LocaleOption } from "./error-messages.ts";
+import {
+  declareMessages,
+  declareNames,
+  humanAttributeName,
+  type ErrorAttributeName,
+  type ErrorMessages,
+  type LocaleOption,
+} from "./error-messages.ts";
 import { declare } from "./declarations.ts";
 import { checkNormalizedName, type NormalizeOptions } from "./normalization.ts";
 import { defineModel, type SpecsOrWidened } from "./defined-model.ts";
@@ -215,15 +222,6 @@ export interface ChangeOptions<V = unknown> {
   from?: V;
   to?: V;
 }
-
-/**
- * What a Model's error messages and attribute names can name: its attributes, its associations
- * and `"base"`; any name on a class without attributes (the app's base class).
- * @unnamed
- */
-export type ErrorAttributeName<R> = [AttributesOf<R>] extends [never]
-  ? string
-  : AttributeKey<R> | AssociationName<R> | "base";
 
 /**
  * The declared attributes of a record type, excluding methods and getters.
@@ -535,7 +533,7 @@ export class Model extends ReadonlyMarks {
     messages: ErrorMessages<ErrorAttributeName<InstanceType<C>>>,
     { locale }: LocaleOption = {},
   ): void {
-    declare(this, "errorMessages", { messages: messages as ErrorMessages, locale });
+    declareMessages(this, messages as ErrorMessages, locale);
   }
 
   /**
@@ -548,10 +546,7 @@ export class Model extends ReadonlyMarks {
     names: { readonly [K in ErrorAttributeName<InstanceType<C>>]?: string },
     { locale }: LocaleOption = {},
   ): void {
-    declare(this, "humanAttributeNames", {
-      names: names as Readonly<Record<string, string>>,
-      locale,
-    });
+    declareNames(this, names as Readonly<Record<string, string>>, locale);
   }
 
   /** @internal This record's values, lifecycle and Snapshot; only `RecordState` changes them. */

@@ -1603,7 +1603,7 @@ It catches `abort()` and returns `false`; every other error propagates, a `stric
 _Portable._
 
 _Guide:_ [validations](<../site/docs/(basics)/validations.mdx>).
-_Code:_ `arbor/src/errors-collection.ts`, `arbor/src/error-messages.ts`, `arbor/src/current-locale.ts`.
+_Code:_ `arbor/src/errors-collection.ts`, `arbor/src/error-messages.ts`, `arbor/src/current-locale.ts`, `arbor/src/locales.ts`.
 
 ```ts
 record.errors.add("email", "is invalid", { type: "invalid" }); // type defaults to "invalid"
