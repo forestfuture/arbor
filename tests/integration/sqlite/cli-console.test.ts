@@ -98,9 +98,10 @@ describe("console, on /sqlite", () => {
   test("hands connect the file, and the entry's driver when it names one", async () => {
     const file = join(cwd, "storage/development.sqlite3");
 
-    const plain = await cli.open(cwd, chosen(cwd), { remote: false });
+    const plain = await cli.open(cwd, chosen(cwd), { remote: false, sandbox: false });
     const better = await cli.open(cwd, chosen(cwd, { driver: "better-sqlite3" }), {
       remote: false,
+      sandbox: false,
     });
 
     expect(plain).toMatchObject({ binding: file });

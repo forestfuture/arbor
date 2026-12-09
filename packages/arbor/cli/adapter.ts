@@ -271,11 +271,14 @@ export interface CliAdapter {
    * project's tools already keep out of version control.
    */
   stateFolder(chosen: ChosenDatabase): string;
-  /** Opens the database for the console: the local one, or with `remote`, the real one. */
+  /**
+   * Opens the database for the console: the local one, or with `remote`, the real one. With
+   * `sandbox`, a copy of it that is discarded when it's disposed, or why the adapter can't make one.
+   */
   open(
     cwd: string,
     chosen: ChosenDatabase,
-    options: { remote: boolean },
+    options: { remote: boolean; sandbox: boolean },
   ): Promise<OpenBinding | string>;
   /** Applies the pending migrations, locally or with `remote` to the real database; the exit code. */
   migrate(
