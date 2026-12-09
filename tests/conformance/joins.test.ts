@@ -452,7 +452,7 @@ describe("joins", () => {
       expect(await db().model(Post).order({ id: "asc" }).pluck("id")).toEqual([10, 12, 13]);
     });
 
-    test("a batch writes only the owner's records", async () => {
+    test("a batch's updateAll and deleteAll write only the owner's records", async () => {
       const database = db();
       const user = await database.model(User).find(1);
 
