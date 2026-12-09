@@ -95,7 +95,7 @@ describe("joining an association through another", () => {
   beforeEach(async () => {
     await harness.reset("assignments", "projects", "profiles", "comments", "posts", "users");
     await harness.exec(
-      "INSERT INTO users (id, email) VALUES (1, 'a@example.com'), (2, 'b@example.com'), (3, 'c@example.com')",
+      "INSERT INTO users (id, email) VALUES (1, 'a@example.com'), (2, 'b@example.com'), (3, 'c@example.com'), (4, 'd@example.com')",
     );
     await harness.exec(
       "INSERT INTO projects (id, name, archived) VALUES (1, 'Apollo', 0), (2, 'Borealis', 1), (3, 'Cygnus', 0)",
@@ -168,5 +168,23 @@ describe("joining an association through another", () => {
 
       expect(ids(users)).toEqual(expected);
     });
+  });
+
+  test("leftJoins() keeps a record whose hops link it to none, left-joining every hop", async () => {
+    const users = await db().model(User).leftJoins("projects").order({ id: "asc" }).toArray();
+
+    expect(ids(users)).toEqual([1, 1, 2, 3, 4]);
+  });
+
+  test("whereMissing() finds the records its hops link to none", async () => {
+    const users = await db().model(User).whereMissing("projects").order({ id: "asc" }).toArray();
+
+    expect(ids(users)).toEqual([3, 4]);
+  });
+
+  test("whereAssociated() finds a record once for each record its hops link it to", async () => {
+    const users = await db().model(User).whereAssociated("projects").order({ id: "asc" }).toArray();
+
+    expect(ids(users)).toEqual([1, 1, 2]);
   });
 });
