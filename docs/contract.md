@@ -1899,7 +1899,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [querying](<../site/docs/(basics)/querying.mdx>), and [persistence](<../site/docs/(basics)/persistence.mdx>) for finding or creating, and [untrusted-input](<../site/docs/(how-to)/untrusted-input.mdx>) for its refused lists.
-_Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/record-creation.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-checks.ts`, `arbor/src/load.ts`, `arbor/src/query.ts`, `arbor/src/query-rewrites.ts`, `arbor/src/list-order.ts`, `arbor/src/joins.ts`, `arbor/src/where-conditions.ts`, `arbor/src/query-tables.ts`, `arbor/src/compiler.ts`, `arbor/src/condition-values.ts`, `arbor/src/sql/`, `arbor/src/comparisons.ts`, `arbor/src/text-matches.ts`, `arbor/src/sql.ts`, `arbor/src/fragment-guard.ts`.
+_Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/record-creation.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-checks.ts`, `arbor/src/load.ts`, `arbor/src/query.ts`, `arbor/src/query-rewrites.ts`, `arbor/src/list-order.ts`, `arbor/src/joins.ts`, `arbor/src/where-conditions.ts`, `arbor/src/joined-names.ts`, `arbor/src/query-tables.ts`, `arbor/src/compiler.ts`, `arbor/src/condition-values.ts`, `arbor/src/sql/`, `arbor/src/comparisons.ts`, `arbor/src/text-matches.ts`, `arbor/src/sql.ts`, `arbor/src/fragment-guard.ts`.
 
 - Every modifier returns a new Relation.
   Building a Relation never queries D1.
@@ -1997,12 +1997,15 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
 - `find()`, `findBy()` and `findByOrThrow()` keep the Relation's where conditions, scopes and includes, ignore its limit, offset and `select()`, and always load full rows.
   They ignore its order too, except that `find` with several ids returns them in the Relation's order when it has one (see above).
 - **`rewhere(conds)` (#350)**, as Rails' `rewhere`, drops the conditions on the attributes `conds` names, then adds `conds` as `where` does.
-  An object condition loses those keys; a `whereNot` or `or` condition goes when every attribute it names is one of them, and stays when it names others too; an `sql` fragment, and a joined Model's conditions from `merge`, always stay.
+  An object condition loses those keys; a `whereNot` or `or` condition goes when every attribute it names is one of them, and stays when it names others too; an `sql` fragment always stays.
+  A joined association's attributes go under its name, `rewhere({ author: { role: "guest" } })` (#837), as in `where`, and the same rule applies on that join to its conditions from `where` and from `merge` alike; an association the query doesn't join throws `IncompatibleRelation`, and a join's own `ON` (its `scope:` and default scope) stays.
   A default scope's condition on the attribute is replaced too.
   `rewhere` takes an object only: a fragment throws `TypeError`, since it names no attributes to replace.
 - **`unscope(...parts)` and `only(...parts)` (#350)**, as Rails' `unscope` and `only`.
   The parts are `"where"`, `"order"`, `"limit"`, `"offset"`, `"select"`, `"distinct"`, `"includes"`, `"joins"` (the inner joins), `"leftJoins"` and `"createWith"`; an unknown one throws `TypeError` (Rails' `group` and `having` aren't parts: a grouped Relation is its own type).
   `unscope({ where: "role" })`, or a list of attributes, drops the conditions on them as `rewhere` does, and an unknown attribute throws `UnknownAttribute`.
+  A joined association's go under its name (#837): `{ where: { author: "role" } }`, a list (`{ author: ["role", "email"] }`), nested for a deeper join (`{ author: { profile: "bio" } }`), and in a list with the Model's own (`{ where: ["title", { author: "role" }] }`); an unknown association throws `UnknownAssociation`, and one the query doesn't join `IncompatibleRelation`.
+  An unscope `merge` carries drops them by their join path.
   `only` keeps the parts it names and drops the rest.
   A default scope's parts are dropped like any other, and so is an association's `scope:`, but an association's link to its owner never is (#350, decision 5 as revised): its foreign key, a polymorphic one's type, and a through association's subquery stay through `unscope("where")`, `unscope({ where })`, `rewhere`, `only` and an unscope `merge` carries, and a rewrite that drops an `or` holding it ANDs it on again.
   `merge` and `or` keep the link of the Relation they're given as well as the receiver's.
@@ -2052,9 +2055,9 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
     `joins` of the same association makes the join inner, so `whereMissing` then finds nothing, as in Rails; `unscope("leftJoins")` throws, as the check uses the join, and `unscope("where")` drops the check and keeps the join.
   - `where` and `whereNot` take a joined association's conditions under its name (#438), as Rails' `where(author: { role: "admin" })`: `joins("author").where({ title: "A", author: { role: "admin" } })`, a nested association's under its parent's (`{ author: { profile: { … } } }`), each on its join's table, so a Model joined twice is told apart by its path.
     They take what the target's `where` takes (values, lists, comparisons, text matches, `null`), checked and normalized as the target's.
-    An association the query doesn't join, at any depth, throws `IncompatibleRelation` when the query is written (Rails leaves it to the database); a record, list, fragment or other value in place of an object of attributes throws `TypeError`, and a record is a compile error too (`where({ author: record })` is #437).
+    An association the query doesn't join, at any depth, throws `IncompatibleRelation` when the query is written (Rails leaves it to the database); a record, list, fragment or other value in place of an object of attributes throws `TypeError`, and a record, list or fragment is a compile error too (`where({ author: record })` is #437).
     `whereNot` negates the whole object, the joined conditions with the Model's own, as Rails does.
-    `rewhere` and `unscope({ where })` take only the Model's own attributes, an association's name throwing `TypeError`, and keep the joined conditions, as `merge`'s (Rails' `rewhere` replaces them, #837).
+    `rewhere` and `unscope({ where })` take them too (#837, above).
     `findBy`, `findByOrThrow`, `findSoleBy`, `exists`, `destroyBy` and `deleteBy` take them too, as they're `where(conditions)` and a terminal.
     A record built from the Relation takes only its own equality conditions, and `findOrCreateBy` and its family, whose conditions become a new record's attributes, refuse them.
     A scope whose joined conditions reach a Model with a `hasMany` back to the scope's Model is circular for TypeScript, as `merge` of that Model's Relation is (#838).

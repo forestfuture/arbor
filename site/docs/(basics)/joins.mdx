@@ -84,7 +84,7 @@ Put conditions on a joined Model’s attributes under the association’s name:
 - A nested association’s conditions go under its parent’s, as `joins` names it.
 - `whereNot` negates the whole object. That includes the joined Model’s conditions.
 
-`findBy`, `exists`, and the other finders take the same conditions. `rewhere` and `unscope` take only the query’s own attributes, and keep the joined Model’s conditions.
+`findBy`, `exists`, and the other finders take the same conditions. So does `rewhere`, which replaces the conditions on the joined attributes it names. `unscope` drops them by name, such as `unscope({ where: { author: "name" } })`. Both also replace or drop what a merged Relation put on those attributes.
 
 Merge a Relation of the joined Model to sort by it or to use its scopes:
 
@@ -121,7 +121,6 @@ Some associations can’t be joined. Joining one, or naming it in `whereMissing`
 - With a `hasMany` join, Rails’ `find(1, 2)` counts the duplicate rows and raises `RecordNotFound`. Arbor returns each record once.
 - With a `hasMany` join, Rails’ `destroy_all` destroys a record once for each of its rows, running its callbacks each time. Arbor destroys each record once.
 - Rails joins a text key to an integer or UUID key with no cast, which Postgres refuses when the query runs. Arbor compares them as text on both databases.
-- Rails’ `rewhere(author: { name: "Jane" })` replaces the joined table’s conditions. Arbor’s `rewhere` takes only the query’s own attributes.
 - Rails builds the SQL for conditions on a table the query doesn’t join, and the database rejects it when the query runs. Arbor throws `IncompatibleRelation` when you write it.
 - Joins through another association aren’t here yet.
 - Rails’ `eager_load` isn’t here. A JOIN repeats rows, such as a post’s for each of its comments. On D1, preloading sends the whole tree in one round trip. Join the association to filter by it, and preload it too.
