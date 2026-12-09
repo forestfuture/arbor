@@ -1628,6 +1628,7 @@ On a Model, the keys of `attributes` are typed to its attributes, associations a
 A message is a string, or forms by plural category, `{ zero?, one?, two?, few?, many?, other }` (#214), chosen from the entry's `count` by the plural rules of the Model's `static locale` (a BCP 47 tag, `"en"` unless set, inherited as statics are, so the nearest class's wins): `Intl.PluralRules(locale).select(count)`, except that a given `zero` is used for 0 in any language, as Rails' i18n does; `other` for a form the message doesn't give, or without a count.
 A built-in message, which is English, always takes English rules, whatever the locale.
 A `locale` that `Intl.PluralRules.supportedLocalesOf` rejects or returns nothing for (`"pl_PL"`, a language the runtime lacks) is `InvalidModel` at first use, naming the locale and the Model, rather than English forms.
+`locale` is a Model static, so no scope can use the name.
 `restrictDependentDestroy` is `{ hasOne, hasMany }`.
 The lookup, first match wins, Rails' order for a Model and its ancestors: for the record's Model, then each class it extends (the app's base class included), its own calls' `attributes.<attribute>.<type>`, then their `<type>` (own keys only, read with `Object.hasOwn`); then the built-in English, Rails' en.yml.
 Unlike Rails' two shared scopes, where `activerecord.errors.messages.<type>` beats `errors.attributes.<attribute>.<type>`, the app's base class tries the attribute's message first, as every class does.
