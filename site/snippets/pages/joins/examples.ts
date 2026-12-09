@@ -24,16 +24,25 @@ export async function findingByLink() {
   return { withoutProfile, withArticles };
 }
 
+export async function filteringByJoined() {
+  // #region joined-conditions
+  const byJane = await Article.joins("author")
+    .where({ author: { name: "Jane" } })
+    .toArray();
+  const janesWithoutBio = await Article.joins({ author: "profile" })
+    .where({ title: "Getting started", author: { name: "Jane", profile: { bio: null } } })
+    .toArray();
+  // #endregion joined-conditions
+  return { byJane, janesWithoutBio };
+}
+
 export async function merging() {
   // #region merge
-  const byJane = await Article.joins("author")
-    .merge(Author.where({ name: "Jane" }))
-    .toArray();
   const byAuthorName = await Article.joins("author")
     .merge(Author.order({ name: "asc" }))
     .toArray();
   // #endregion merge
-  return { byJane, byAuthorName };
+  return byAuthorName;
 }
 
 export async function joiningAcrossKeyTypes() {

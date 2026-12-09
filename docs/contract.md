@@ -2050,7 +2050,14 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
     Rails checks the target's primary key; the link attribute finds the same rows, since a joined row's link is never NULL, and needs no primary key.
     They take association names, not nested specs, as Rails does, and refuse what `joins` refuses, when the query is written.
     `joins` of the same association makes the join inner, so `whereMissing` then finds nothing, as in Rails; `unscope("leftJoins")` throws, as the check uses the join, and `unscope("where")` drops the check and keeps the join.
-  - Not built yet: conditions keyed by association (#438), `column()` naming a joined attribute (#440), and selecting or plucking joined attributes (#441).
+  - `where` and `whereNot` take a joined association's conditions under its name (#438), as Rails' `where(author: { role: "admin" })`: `joins("author").where({ title: "A", author: { role: "admin" } })`, a nested association's under its parent's (`{ author: { profile: { … } } }`), each on its join's table, so a Model joined twice is told apart by its path.
+    They take what the target's `where` takes (values, lists, comparisons, text matches, `null`), checked and normalized as the target's.
+    An association the query doesn't join, at any depth, throws `IncompatibleRelation` when the query is written (Rails leaves it to the database); a record, list, fragment or other value in place of an object of attributes throws `TypeError`, and a record is a compile error too (`where({ author: record })` is #437).
+    `whereNot` negates the whole object, the joined conditions with the Model's own, as Rails does.
+    `rewhere` and `unscope({ where })` take only the Model's own attributes, an association's name throwing `TypeError`, and keep the joined conditions, as `merge`'s (Rails' `rewhere` replaces them, #837).
+    A record built from the Relation takes only its own equality conditions, and the finders by attributes (`findBy`, `exists`, `findOrCreateBy`, …) take only the Model's own; chain them after `where`.
+    A scope whose joined conditions reach a Model with a `hasMany` back to the scope's Model is circular for TypeScript, as `merge` of that Model's Relation is (#838).
+  - Not built yet: `column()` naming a joined attribute (#440), and selecting or plucking joined attributes (#441).
     An association through another (#59) throws `IncompatibleRelation` when joined, at any level, until joins through one are built (#452): one join would skip the records it goes through.
 - **Finding or creating (#346).**
   `findOrCreateBy(attrs, init?)` is `findBy(attrs)`, or else `create(attrs, init)`; `findOrCreateByOrThrow` creates with `createOrThrow`; `findOrInitializeBy(attrs, init?)` builds instead, awaiting `init`, and writes nothing.
