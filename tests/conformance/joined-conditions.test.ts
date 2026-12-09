@@ -152,15 +152,17 @@ describe("conditions on a joined association", () => {
     expect(idsOf(await posts.toArray())).toEqual([10]);
   });
 
-  test("the finders and exists run on a Relation with a joined association's conditions", async () => {
-    const posts = db()
-      .model(Post)
-      .joins("user")
-      .where({ user: { role: "admin" } });
+  test("the finders, exists and the writes by conditions take a joined association's", async () => {
+    await harness.exec("DELETE FROM comments");
+    const posts = () => db().model(Post).joins("user");
 
-    expect((await posts.findBy({ title: "A2" }))?.id).toBe(11);
-    expect(await posts.findBy({ title: "B1" })).toBeNull();
-    expect(await posts.exists({ title: "B1" })).toBe(false);
+    expect((await posts().findBy({ title: "A2", user: { role: "admin" } }))?.id).toBe(11);
+    expect((await posts().findByOrThrow({ user: { role: "guest" } })).id).toBe(12);
+    expect((await posts().findSoleBy({ user: { email: "b@example.com" } })).id).toBe(12);
+    expect(await posts().exists({ user: { email: "c@example.com" } })).toBe(false);
+    expect(await posts().deleteBy({ user: { role: "guest" } })).toBe(1);
+    expect(idsOf(await posts().destroyBy({ title: "A1", user: { role: "admin" } }))).toEqual([10]);
+    expect(idsOf(await db().model(Post).order({ id: "asc" }).toArray())).toEqual([11]);
   });
 });
 

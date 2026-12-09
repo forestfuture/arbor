@@ -608,6 +608,12 @@ describe("types", () => {
       expectTypeOf(Note.byAdmins()).toEqualTypeOf(Note.all());
       Piece.joins("writer").where({ title: "A", writer: { age: gt(30), role: ["admin"] } });
       Piece.joins({ writer: "pieces" }).whereNot({ writer: { pieces: { title: "B" } } });
+      expectTypeOf(Piece.joins("writer").findBy({ writer: { role: "admin" } })).toEqualTypeOf<
+        Promise<Piece | null>
+      >();
+      expectTypeOf(Piece.joins("writer").exists({ writer: { age: gt(30) } })).toEqualTypeOf<
+        Promise<boolean>
+      >();
       // @ts-expect-error a Writer has no title
       Piece.joins("writer").where({ writer: { title: "A" } });
       // @ts-expect-error a Writer's age is a number
