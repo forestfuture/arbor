@@ -1,8 +1,8 @@
 ---
 title: Joins
-description: "Find records by their associated records, and filter or sort by a joined Model’s attributes."
+description: "Find records by their associated records, and filter, sort or read a joined Model’s attributes."
 seo:
-  description: "Join Arbor associations with joins and leftJoins, find records by their links with whereMissing and whereAssociated, and filter by a joined Model's attributes with where."
+  description: "Join Arbor associations with joins and leftJoins, find records by links with whereMissing, filter by joined attributes with where, and read them with pluck."
 ---
 
 ## At a glance
@@ -117,7 +117,7 @@ Name a joined Model’s attribute by the association’s name and a dot, and `pl
 
 <include>/_excerpts/pages/joins/examples/joined-values.mdx</include>
 
-- Each value is read as the joined Model reads its attribute. A datetime is a `Date`, for example.
+- Each value is read as the joined Model reads its attribute. For example, a datetime reads as a `Date`.
 - A nested association’s attribute takes its whole path, as in `"author.profile.bio"`. An association through another names the records it reaches.
 - A left join’s value is `null` when no record is linked. So each joined value’s type includes `null`.
 - `pick` takes the same names and reads the first row.
