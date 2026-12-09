@@ -851,4 +851,17 @@ describe("validation bounds by declared type", () => {
     };
     expectTypeOf(typeOnly).toBeFunction();
   });
+
+  test("numericality takes only an integer, real or decimal attribute", () => {
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Listing.validates("quantity", { numericality: { onlyInteger: true } });
+      Listing.validates("price", { numericality: { greaterThan: 0 } });
+      // @ts-expect-error a string attribute's value is never a number
+      Listing.validates("label", { numericality: true });
+      // @ts-expect-error nor a datetime's
+      Listing.validates("closesAt", { numericality: {} });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
 });

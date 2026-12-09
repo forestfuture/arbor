@@ -36,7 +36,7 @@ type ComparableWith<V, S = never> =
  * spec (a record type that isn't known), an enum's names, or a custom type's value.
  * @unnamed
  */
-type DeclaredBound<S> = [S] extends [never] ? unknown : DeclaredBoundOf<S>;
+export type DeclaredBound<S> = [S] extends [never] ? unknown : DeclaredBoundOf<S>;
 
 /** `DeclaredBound` of each of the specs `S`, for a union of attributes. */
 type DeclaredBoundOf<S> = S extends { enum: EnumValues }

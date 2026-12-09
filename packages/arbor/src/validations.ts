@@ -9,7 +9,7 @@ import { addFailure, fullMessageOf, type Errors, type Failure } from "./errors-c
 import { InvalidModel, StrictValidationFailed } from "./errors.ts";
 import { humanAttributeName } from "./error-messages.ts";
 import { attributeOf, columnOf } from "./metadata.ts";
-import { numericalityFailures, type NumericalityOptions } from "./numericality-validation.ts";
+import { numericalityFailures, type NumericalityRule } from "./numericality-validation.ts";
 import {
   isInContext,
   type ValidationContext,
@@ -62,7 +62,7 @@ export interface ValidationOptions<
   inclusion?: ValueList;
   /** Not one of these values ("is reserved"); null passes unless the list holds it. */
   exclusion?: ValueList;
-  numericality?: boolean | NumericalityOptions<R, V>;
+  numericality?: NumericalityRule<R, V, S>;
   /**
    * Bounds the value must meet: numbers, strings (in JavaScript's order) or Dates (by time).
    */

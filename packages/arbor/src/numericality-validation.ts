@@ -4,6 +4,7 @@ import {
   type Comparable,
   comparisonFailures,
   type ComparisonOptions,
+  type DeclaredBound,
   orderAgainst,
   shownBound,
 } from "./comparison-validation.ts";
@@ -48,6 +49,19 @@ export interface NumericalityOptions<R = never, V = unknown> {
   /** The value's whole part is even: 4.5 is even. */
   even?: boolean;
 }
+
+/**
+ * What `numericality` takes for an attribute declared as `S`: its options, or `true`, for an
+ * integer, real or decimal attribute, or one whose spec doesn't decide; nothing for any other,
+ * whose value is never a number (#828).
+ * @unnamed
+ */
+export type NumericalityRule<R, V, S> =
+  unknown extends DeclaredBound<S>
+    ? boolean | NumericalityOptions<R, V>
+    : [number] extends [DeclaredBound<S>]
+      ? boolean | NumericalityOptions<R, V>
+      : never;
 
 /**
  * Whether the whole part of a number, or of a decimal's text, is odd or even: undefined for one
