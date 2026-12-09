@@ -217,6 +217,23 @@ describe("arbor console --remote --sandbox, on D1", () => {
     expect(lines[0]).toBe("Remote database DB (shop, id local-shop)");
   }, 90_000);
 
+  test("keeps no history on a terminal, as a remote session doesn't", async () => {
+    const { cwd } = await remoteProject(scratch);
+    const terminal = terminalStreams();
+
+    const done = runConsole({ cwd, remote: true, sandbox: true, yes: true }, () => {}, {
+      ...terminal,
+      terminal: true,
+    });
+    await terminal.ready();
+    await terminal.send('"jane@example.com"');
+    terminal.input.end();
+    await done;
+
+    expect(existsSync(join(cwd, ".wrangler/arbor-history-remote"))).toBe(false);
+    expect(existsSync(join(cwd, ".wrangler/arbor-history"))).toBe(false);
+  }, 90_000);
+
   test("says why when Wrangler can't export it, without its download URL, and exits 1", async () => {
     const { cwd } = await remoteProject(scratch);
     writeFileSync(join(cwd, "export-fails"), "");
