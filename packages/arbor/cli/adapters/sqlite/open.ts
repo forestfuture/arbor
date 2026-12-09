@@ -1,4 +1,4 @@
-// The console's database: the file its entry's `path` names, for the project's own `connect` to open with the app's driver; never one that isn't there yet.
+// The console's database: the file its entry's `path` names, or with `--sandbox` a copy of it (#107), for the project's own `connect` to open with the app's driver; never one that isn't there yet.
 import { join } from "node:path";
 import {
   discardedOnClose,

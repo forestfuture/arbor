@@ -1,4 +1,4 @@
-// A project's D1 binding, local or remote, opened through its own Wrangler: the console's (#104), and the local one `arbor schema` reads.
+// A project's D1 binding, local or remote, opened through its own Wrangler: the console's (#104), its sandbox's local copy (#107), and the local one `arbor schema` reads.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";

@@ -1,4 +1,4 @@
-// `arbor console`: opens the project's database, local or remote, with its Models, and runs a REPL or one piece of code (#104, #105).
+// `arbor console`: opens the project's database, local or remote, or a sandbox's copy of it (#107), with its Models, and runs a REPL or one piece of code (#104, #105).
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { WriteStream } from "node:tty";
