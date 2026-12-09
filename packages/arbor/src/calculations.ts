@@ -176,6 +176,12 @@ const numberTypes = ["integer", "real", "decimal"] as const satisfies readonly A
 /** The types with no minimum or maximum: Postgres has none of a boolean, json or bytes. */
 const unorderedTypes = ["boolean", "json", "binary"] as const satisfies readonly AttributeType[];
 
+/** A type a sum or an average takes, and `numericality` too (#828). */
+export type NumberType = (typeof numberTypes)[number];
+
+/** A type with no order: no minimum or maximum, and no `comparison` (#828). */
+export type UnorderedType = (typeof unorderedTypes)[number];
+
 /** Whether `type` is one of `types`. */
 function isOneOf(types: readonly AttributeType[], type: AttributeType): boolean {
   return types.includes(type);
@@ -226,7 +232,7 @@ export type StoredTypeOf<S> = (S extends { type: infer T } ? T : S) extends infe
 export type NumberAttribute<M> = {
   [K in keyof SpecsOf<M>]: SpecsOf<M>[K] extends { enum: EnumValues }
     ? never
-    : StoredTypeOf<SpecsOf<M>[K]> extends (typeof numberTypes)[number]
+    : StoredTypeOf<SpecsOf<M>[K]> extends NumberType
       ? K
       : never;
 }[keyof SpecsOf<M>] &
@@ -235,9 +241,7 @@ export type NumberAttribute<M> = {
 
 /** The attributes of record type `M` with a minimum and maximum: not booleans, json or bytes. */
 export type OrderedAttribute<M> = {
-  [K in keyof SpecsOf<M>]: StoredTypeOf<SpecsOf<M>[K]> extends (typeof unorderedTypes)[number]
-    ? never
-    : K;
+  [K in keyof SpecsOf<M>]: StoredTypeOf<SpecsOf<M>[K]> extends UnorderedType ? never : K;
 }[keyof SpecsOf<M>] &
   keyof AttributesOf<M> &
   string;
