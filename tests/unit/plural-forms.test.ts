@@ -42,6 +42,14 @@ async function nameMessages(model: ReturnType<typeof needingAtLeast>): Promise<s
 }
 
 describe("plural forms in a Model's locale", () => {
+  test("a Model's locale is English unless set", () => {
+    class Shelf extends Model.define(attributes) {
+      static override table = "shelves";
+    }
+
+    expect([Model.locale, Shelf.locale, PolishRecord.locale]).toEqual(["en", "en", "pl"]);
+  });
+
   test("a Polish base class's message reads its few form for a minimum of 3", async () => {
     expect(await nameMessages(needingAtLeast(PolishRecord, 3))).toEqual([
       "jest za krótka (minimum to 3 znaki)",
