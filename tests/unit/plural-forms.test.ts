@@ -79,4 +79,21 @@ describe("plural forms in a Model's locale", () => {
 
     expect(await nameMessages(PolishPerson)).toEqual(["3 znaki"]);
   });
+
+  test("a message's zero form is used for a count of 0, whatever the language's rules", () => {
+    class Shelf extends Model.define(attributes) {
+      static override table = "shelves";
+
+      static {
+        this.errorMessages({
+          tooLong: { zero: "must be empty", one: "takes 1 book", other: "takes %{count} books" },
+        });
+      }
+    }
+    const shelf = db.model(Shelf).build({});
+    shelf.errors.add("name", { type: "tooLong", count: 0 });
+    shelf.errors.add("name", { type: "tooLong", count: 2 });
+
+    expect(shelf.errors.get("name")).toEqual(["must be empty", "takes 2 books"]);
+  });
 });
