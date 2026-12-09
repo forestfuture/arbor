@@ -331,11 +331,13 @@ Rails takes plural rules from the current I18n locale, with the rails-i18n gem f
 
 ### Choosing a language for each request
 
-When your users speak different languages, give `errorMessages` and `humanAttributeNames` a `locale` for each language other than the default, as `ApplicationRecord` and `Product` do with `"pl"`. Then read the messages inside `withLocale`, with the user’s language, such as from their settings or the request’s `Accept-Language` header:
+When your users speak different languages, give `errorMessages` and `humanAttributeNames` a `locale` for each language other than the default, as `ApplicationRecord` and `Product` do with `"pl"`.
+
+Read the messages inside `withLocale` with the user’s language:
 
 <include>/_excerpts/pages/validations/examples/per-request.mdx</include>
 
-`withLocale` runs its function with that locale for every message read inside it, including in the code it awaits. Outside `withLocale`, messages read in the default locale.
+`withLocale` runs its function with that locale for every message read inside it, including in the code it awaits. The user’s language can come from their settings or the request’s `Accept-Language` header. Outside `withLocale`, messages read in the default locale.
 
 A message the locale lacks falls back in this order:
 
@@ -345,7 +347,7 @@ A message the locale lacks falls back in this order:
 
 Every class is searched in one locale before the next locale is tried. So a base class’s Polish message wins over a Model’s English one.
 
-A tag matches in any case, so `"pt-br"` and `"pt-BR"` are the same locale. A tag this runtime has no plural rules for throws: `withLocale` throws before it runs its function, and `errorMessages` or `humanAttributeNames` throws `InvalidModel` when it’s called.
+A tag matches in any case, so `"pt-br"` and `"pt-BR"` are the same locale. `withLocale` throws for a tag this runtime has no plural rules for, before it runs its function. `errorMessages` and `humanAttributeNames` throw `InvalidModel` for one when they’re called.
 
 :::note
 Like `withDatabase`, `withLocale` needs [Node.js compatibility](./connecting#using-the-requests-database).
@@ -364,7 +366,7 @@ For each error, the first message found is used:
 1. A message given to `validates` or `errors.add`.
 2. The Model’s message for the attribute and type, then its message for the type.
 3. The same for each class the Model extends, your base class included.
-4. Steps 2 and 3 again in each [fallback locale](#choosing-a-language-for-each-request), when a message is read inside `withLocale`.
+4. Steps 2 and 3 again in each [fallback locale](#choosing-a-language-for-each-request), such as `"pt"` for `"pt-BR"`.
 5. The built-in English message.
 
 A type with no message anywhere throws a `TypeError` when the error is added.
