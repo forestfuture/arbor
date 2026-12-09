@@ -1,7 +1,7 @@
 // The D1 adapter's plugin for the `arbor` command (#278), which the command imports itself (#301).
 import { dirname, join } from "node:path";
 import { sqliteMigration, type CliAdapter } from "@forestfuture/arbor/cli";
-import { openLocalBinding, openRemoteBinding } from "./binding.ts";
+import { openLocalBinding, openLocalSandbox, openRemoteBinding } from "./binding.ts";
 import { readDatabases } from "./databases.ts";
 import { init } from "./init.ts";
 import { migrate } from "./migrate.ts";
@@ -19,7 +19,10 @@ export const cli: CliAdapter = {
   remote: (chosen, use) => remoteTarget(chosen, use),
   // Wrangler's own folder of local state, which Wrangler projects ignore.
   stateFolder: ({ configFile }) => join(dirname(configFile), ".wrangler"),
-  open: (cwd, chosen, { remote }) =>
-    remote ? openRemoteBinding(cwd, chosen) : openLocalBinding(cwd, chosen),
+  open: (cwd, chosen, { remote, sandbox }) => {
+    if (remote && sandbox) return Promise.resolve("--remote --sandbox isn't available yet");
+    if (remote) return openRemoteBinding(cwd, chosen);
+    return sandbox ? openLocalSandbox(cwd, chosen) : openLocalBinding(cwd, chosen);
+  },
   migrate,
 };
