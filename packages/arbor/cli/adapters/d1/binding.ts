@@ -4,9 +4,9 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ChosenDatabase, OpenBinding } from "@forestfuture/arbor/cli";
+import { discardedOnClose, type ChosenDatabase, type OpenBinding } from "@forestfuture/arbor/cli";
 import { remoteTarget } from "./remote.ts";
-import { copyLocalState, discardedOnClose } from "./sandbox.ts";
+import { copyLocalState } from "./sandbox.ts";
 import { accountIdIn } from "./wrangler.ts";
 import { resolveWrangler } from "./installed-wrangler.ts";
 
