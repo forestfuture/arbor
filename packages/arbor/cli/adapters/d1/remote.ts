@@ -1,6 +1,9 @@
 // What a remote open of a D1 binding reaches, named for a person before anything is opened.
 import { basename } from "node:path";
-import type { ChosenDatabase, RemoteTarget } from "@forestfuture/arbor/cli";
+import type { ChosenDatabase, CliAdapter, RemoteTarget } from "@forestfuture/arbor/cli";
+
+/** What a command reaches the remote database for, as the plugin's `remote` is asked. */
+type RemoteUse = Parameters<CliAdapter["remote"]>[1];
 
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : undefined);
 
@@ -12,7 +15,7 @@ const text = (value: unknown) => (typeof value === "string" && value !== "" ? va
  */
 export function remoteTarget(
   { binding, entry, configFile }: ChosenDatabase,
-  use: "open" | "migrate" | "sandbox" = "open",
+  use: RemoteUse = "open",
 ): RemoteTarget | string {
   const previewId = use === "open" ? text(entry["preview_database_id"]) : undefined;
   const id = previewId ?? text(entry["database_id"]);
