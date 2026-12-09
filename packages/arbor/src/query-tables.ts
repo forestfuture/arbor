@@ -80,13 +80,12 @@ export function tablesOf(query: QueryDescription): Tables {
   };
   const visit = (joins: readonly Join[], parent: Source, prefix: string) => {
     for (const join of joins) {
-      // The hops before a through association's table are joined as it is, inner or left.
-      const before = (join.through ?? []).reduce(
-        (previous, hop) => place({ ...hop, kind: join.kind }, previous),
+      const joinedTo = (join.through ?? []).reduce(
+        (previous, link) => place({ ...link, kind: join.kind, joins: [] }, previous),
         parent,
       );
       const path = prefix + join.association;
-      visit(join.joins, place(join, before, path), `${path}.`);
+      visit(join.joins, place(join, joinedTo, path), `${path}.`);
     }
   };
   visit(query.joins ?? [], own, "");
