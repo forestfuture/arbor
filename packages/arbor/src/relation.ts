@@ -1,9 +1,9 @@
 // Relation: the chainable query (`where`, `order`, …), its finders, terminals, and bulk writes.
-import { checkedConditions } from "./normalized-values.ts";
 import { jointly, type Executor } from "./executor.ts";
 import { querySql, type QuerySql } from "./compiler.ts";
 import { includeTree } from "./preload.ts";
 import { mergedQuery, withAssociated, withJoins, withMissing } from "./joins.ts";
+import { withWhere, withWhereNot } from "./where-conditions.ts";
 import { inspectCustom, type Inspect, type InspectOptions } from "./inspect-support.ts";
 import { inspectRelation } from "./relation-inspect.ts";
 import {
@@ -32,7 +32,6 @@ import {
   allOf,
   either,
   mergeTrees,
-  Negated,
   queryOf,
   type Condition,
   type QueryDescription,
@@ -54,6 +53,7 @@ import {
   scopeResultError,
   orderTerms,
   type Conditions,
+  type WhereConditions,
   type InsertOptions,
   type OrderSpec,
   writableQuery,
@@ -158,17 +158,18 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
     this.#runner = runnerFor(executor, model, this.#query, this.#collection);
   }
 
-  where(conditions: Conditions<M> | SafeSql): Scoped<M, S> {
-    const checked = checkedConditions(this.#model, conditions, "where");
-    if (checked === undefined) return this.#scoped(this);
-    return this.#with({ conditions: [...this.#query.conditions, checked] });
+  where(conditions: Conditions<M> | SafeSql): Scoped<M, S>;
+  /** Conditions on a joined association's attributes too, under its name (#438). */
+  where(conditions: WhereConditions<M>): Scoped<M, S>;
+  where(conditions: WhereConditions<M> | SafeSql): Scoped<M, S> {
+    const query = withWhere(this.#query, conditions);
+    return query === this.#query ? this.#scoped(this) : this.#describing(query);
   }
 
   /** Negates the whole condition: `NOT (…)`. Rows where it is NULL are excluded too. */
   whereNot(conditions: Conditions<M> | SafeSql): Scoped<M, S> {
-    const checked = checkedConditions(this.#model, conditions, "whereNot");
-    if (checked === undefined) return this.#scoped(this);
-    return this.#with({ conditions: [...this.#query.conditions, new Negated(checked)] });
+    const query = withWhereNot(this.#query, conditions);
+    return query === this.#query ? this.#scoped(this) : this.#describing(query);
   }
 
   /**

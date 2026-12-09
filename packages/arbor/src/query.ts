@@ -119,7 +119,8 @@ export type Condition =
   | Negated
   | Either
   | LinkedTo
-  | JoinedConditions;
+  | JoinedConditions
+  | Conjunction;
 
 /**
  * The conditions of a joined Model's Relation, from `merge()` (#24): compiled on the table of the
@@ -161,6 +162,18 @@ export class Either {
   constructor(left: readonly Condition[], right: readonly Condition[]) {
     this.left = left;
     this.right = right;
+  }
+}
+
+/**
+ * Several conditions that all hold, as one: a `whereNot` object naming a joined association's
+ * attributes as well as its own (#438), which it negates together.
+ */
+export class Conjunction {
+  readonly conditions: readonly Condition[];
+
+  constructor(conditions: readonly Condition[]) {
+    this.conditions = conditions;
   }
 }
 
