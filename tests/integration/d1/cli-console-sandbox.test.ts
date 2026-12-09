@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { openLocalBinding } from "../../../packages/arbor/cli/adapters/d1/binding.ts";
 import { runConsole } from "../../../packages/arbor/cli/console/command.ts";
-import { terminalStreams, waitFor } from "../../support/console.ts";
+import { capturedStreams, terminalStreams, waitFor } from "../../support/console.ts";
 import type { TestDatabase } from "../../support/d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 import { chosen, remoteProject, shop as makeShop } from "../../support/shop.ts";
@@ -45,6 +45,25 @@ describe("arbor console --sandbox, on a local D1", () => {
     expect(await savedName(cwd)).toBe("Alice");
     expect(before.length).toBeGreaterThan(0);
     expect(sandboxes().filter((name) => before.includes(name))).toEqual([]);
+  }, 90_000);
+
+  test("-e runs its code on the copy, then discards it", async () => {
+    const cwd = await shop();
+    const { input, output, error, seen } = capturedStreams();
+
+    const code = await runConsole(
+      {
+        cwd,
+        sandbox: true,
+        eval: 'await (await User.find(1)).update({ name: "Johnny" }); (await User.find(1)).name',
+      },
+      () => {},
+      { input, output, error },
+    );
+
+    expect([code, seen.stdout]).toEqual([0, "Johnny\n"]);
+    expect(seen.stderr).toContain("Sandbox: changes are discarded on exit\n");
+    expect(await savedName(cwd)).toBe("Alice");
   }, 90_000);
 
   test("says it is a sandbox, after the database it copied", async () => {
