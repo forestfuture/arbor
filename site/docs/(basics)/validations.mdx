@@ -7,17 +7,18 @@ seo:
 
 ## At a glance
 
-| To                                    | Write                                                             |
-| ------------------------------------- | ----------------------------------------------------------------- |
-| declare a rule                        | `this.validates("email", { presence: true })`                     |
-| validate without saving               | `await record.isValid()`                                          |
-| read why a record is invalid          | `record.errors.fullMessages()`, `errors.get("email")`             |
-| run a rule only when creating         | `on: "create"`                                                    |
-| run rules for a step of your own      | `static validationContexts = ["signup"] as const`, `on: "signup"` |
-| check the context a rule runs in      | `record.isValidatingIn("signup")`                                 |
-| validate an association’s records too | `this.validatesAssociated("tracks")`                              |
-| add an error yourself                 | `record.errors.add("base", "…")`, in a validation callback        |
-| change a message                      | `message: "…"`, or `this.errorMessages({ blank: "…" })`           |
+| To                                     | Write                                                             |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| declare a rule                         | `this.validates("email", { presence: true })`                     |
+| validate without saving                | `await record.isValid()`                                          |
+| read why a record is invalid           | `record.errors.fullMessages()`, `errors.get("email")`             |
+| run a rule only when creating          | `on: "create"`                                                    |
+| run rules for a step of your own       | `static validationContexts = ["signup"] as const`, `on: "signup"` |
+| check the context a rule runs in       | `record.isValidatingIn("signup")`                                 |
+| validate an association’s records too  | `this.validatesAssociated("tracks")`                              |
+| add an error yourself                  | `record.errors.add("base", "…")`, in a validation callback        |
+| change a message                       | `message: "…"`, or `this.errorMessages({ blank: "…" })`           |
+| pick plural forms for another language | `static override locale = "pl"`                                   |
 
 ## The Models
 
@@ -279,7 +280,7 @@ Rails’ `errors.add(:starts_at, :on_the_hour)` is `errors.add("startsAt", { typ
 
 Pass `message` to `validates` to change one validation’s message, or call `this.errorMessages` in your app’s base class to change a message for every Model, as `ApplicationRecord` does with `tooShort`:
 
-Each key is a [built-in error type](#finding-a-built-in-message), or a type of your own. A message with a count, such as `tooShort`, can have a form for one and a form for any other count.
+Each key is a [built-in error type](#finding-a-built-in-message), or a type of your own. A message with a count, such as `tooShort`, can have a form for one and a form for any other count, and [a form for each count another language has](#writing-messages-in-another-language).
 
 A Model’s own messages win over the base class’s, and a later call’s over an earlier one’s. Messages under `attributes` apply to one attribute, as `Product`’s do. Each message is looked up when you read it:
 
@@ -305,6 +306,27 @@ A message can show these values:
 - **`%{value}`**: the attribute’s value. A [filtered attribute](./serialization#filtering-attributes) shows `[FILTERED]`.
 
 A value passed to `errors.add` with the type, such as `count`, fills in the placeholder of the same name.
+
+### Writing messages in another language
+
+Set `locale` on your base class, and give each form that language has:
+
+<include>/_excerpts/pages/validations/examples/plural-forms.mdx</include>
+
+`locale` is a language tag, such as `"pl"` or `"pt-BR"`. It chooses a message’s form from its count: `zero`, `one`, `two`, `few`, `many`, or `other`.
+
+- A form a message doesn’t give falls back to `other`.
+- A `zero` form, when given, is used for a count of 0 in any language.
+- The built-in English messages keep their English forms.
+- A Model can set its own `locale`, which wins over the base class’s.
+
+A tag this runtime has no plural rules for, such as `"pl_PL"`, throws `InvalidModel` when the Model is first used.
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+Rails takes plural rules from the current I18n locale, with the rails-i18n gem for languages other than English. Here a static on your base class chooses them, for every request. Rails also uses a `zero` form for 0 whenever one is given.
+
+</Callout>
 
 ### Looking messages up
 
@@ -354,6 +376,6 @@ With a count of 1, the three `length` messages say “1 character”. `restrictD
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
-Rails looks messages up in its locale files, in nearly the same order: the Model’s, then its ancestors’, then the shared ones. Among the shared ones, Rails tries a message for the type before one for the attribute. Your base class tries the attribute’s first, as every class does. Arbor keeps messages on the classes instead, so a Model’s messages sit next to its validations. Their keys are Arbor’s error types, in camelCase. Rails shows “Translation missing” for a type with no message, where Arbor throws when the error is added. Messages in other languages aren’t here yet.
+Rails looks messages up in its locale files, in nearly the same order: the Model’s, then its ancestors’, then the shared ones. Among the shared ones, Rails tries a message for the type before one for the attribute. Your base class tries the attribute’s first, as every class does. Arbor keeps messages on the classes instead, so a Model’s messages sit next to its validations. Their keys are Arbor’s error types, in camelCase. Rails shows “Translation missing” for a type with no message, where Arbor throws when the error is added. Choosing a language for each request isn’t here yet.
 
 </Callout>

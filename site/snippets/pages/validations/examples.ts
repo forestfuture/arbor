@@ -1,3 +1,4 @@
+import { Model } from "@forestfuture/arbor";
 import { Account } from "./src/models/account";
 import { Booking } from "./src/models/booking";
 import { Event } from "./src/models/event";
@@ -5,6 +6,7 @@ import { Invoice } from "./src/models/invoice";
 import { Member } from "./src/models/member";
 import { Playlist } from "./src/models/playlist";
 import { Product } from "./src/models/product";
+import { schema } from "./src/db/schema";
 
 export async function checking() {
   // #region is-valid
@@ -114,4 +116,28 @@ export async function readingMessages() {
   Product.humanAttributeName("priceCents"); // "Price"
   // #endregion messages
   return product;
+}
+
+export function inPolish() {
+  // #region plural-forms
+  // An app in Polish: its base class sets the locale, and gives each form Polish has.
+  abstract class ApplicationRecord extends Model {
+    static override schema = schema;
+    static override locale = "pl";
+
+    static {
+      this.errorMessages({
+        tooShort: {
+          one: "jest za krótki (minimum to 1 znak)",
+          few: "jest za krótki (minimum to %{count} znaki)",
+          many: "jest za krótki (minimum to %{count} znaków)",
+          other: "jest za krótki (minimum to %{count} znaku)",
+        },
+      });
+    }
+  }
+  // length: { minimum: 3 } reads "jest za krótki (minimum to 3 znaki)",
+  // and a minimum of 5 "jest za krótki (minimum to 5 znaków)".
+  // #endregion plural-forms
+  return ApplicationRecord;
 }
