@@ -53,4 +53,30 @@ describe("plural forms in a Model's locale", () => {
       "jest za krótka (minimum to 5 znaków)",
     ]);
   });
+
+  test("a form the message doesn't give falls back to other", async () => {
+    class Terse extends PolishRecord {
+      static {
+        this.errorMessages({ tooShort: { one: "1 znak", other: "%{count} znaku" } });
+      }
+    }
+
+    expect(await nameMessages(needingAtLeast(Terse, 3))).toEqual(["3 znaku"]);
+  });
+
+  test("a Model's own locale wins over its base class's", async () => {
+    class EnglishRecord extends Model {
+      static override locale = "en";
+    }
+    const Person = needingAtLeast(EnglishRecord, 3);
+    class PolishPerson extends Person {
+      static override locale = "pl";
+
+      static {
+        this.errorMessages({ tooShort: { few: "%{count} znaki", other: "%{count} znaku" } });
+      }
+    }
+
+    expect(await nameMessages(PolishPerson)).toEqual(["3 znaki"]);
+  });
 });
