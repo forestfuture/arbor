@@ -97,9 +97,16 @@ export type PluckName<M, N> = N extends keyof AttributesOf<M> & string
 /** The names `pluck` and `pick` take at one level: an attribute, or an association's path. */
 type PluckNames<M> = (keyof AttributesOf<M> & string) | `${AssociationName<M>}.${string}`;
 
-/** Each of the names `K`, checked as `PluckName` checks one. @unnamed */
+/**
+ * `N`, as `pluck` and `pick` take it, inferred from the name given: itself when `PluckName`
+ * takes it, else the names it could have been.
+ * @unnamed
+ */
+export type PluckArgument<M, N> = N extends PluckName<M, N> ? N : PluckName<M, N>;
+
+/** Each of the names `K`, checked as `PluckArgument` checks one. @unnamed */
 export type PluckList<M, K extends readonly string[]> = {
-  [I in keyof K]: K[I] & PluckName<M, K[I]>;
+  [I in keyof K]: PluckArgument<M, K[I]>;
 };
 
 /**

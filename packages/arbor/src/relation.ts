@@ -104,7 +104,7 @@ import {
   type OrderedAttribute,
   requireOperation,
 } from "./calculations.ts";
-import type { PluckList, PluckName, PluckValue } from "./joined-values.ts";
+import type { PluckArgument, PluckList, PluckValue } from "./joined-values.ts";
 
 declare const scopeTypes: unique symbol;
 
@@ -689,7 +689,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
    * Converted values of one attribute, or tuples of several, in this Relation's order. A loaded
    * association answers from its stored records, leaving out the ones built through it.
    */
-  async pluck<const K extends string>(attribute: K & PluckName<M, K>): Promise<PluckValue<M, K>[]>;
+  async pluck<const K extends string>(attribute: PluckArgument<M, K>): Promise<PluckValue<M, K>[]>;
   async pluck<const K extends readonly [string, string, ...string[]]>(
     ...attributes: PluckList<M, K>
   ): Promise<{ -readonly [I in keyof K]: PluckValue<M, K[I]> }[]>;
@@ -699,7 +699,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** The first row's value of one attribute, or tuple of several, in this Relation's order; or null. */
   async pick<const K extends string>(
-    attribute: K & PluckName<M, K>,
+    attribute: PluckArgument<M, K>,
   ): Promise<PluckValue<M, K> | null>;
   async pick<const K extends readonly [string, string, ...string[]]>(
     ...attributes: PluckList<M, K>

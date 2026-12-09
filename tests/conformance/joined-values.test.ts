@@ -1,9 +1,53 @@
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
+import {
+  belongsTo,
+  hasMany,
+  IncompatibleRelation,
+  Model,
+  UnknownAssociation,
+  UnknownAttribute,
+} from "../../packages/arbor/src/index.ts";
+import { Comment } from "../fixtures/models/comment.ts";
 import { Post } from "../fixtures/models/post.ts";
+import { User } from "../fixtures/models/user.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
 // Reading a joined Model's attributes (#441): `pluck` and `pick` of `"user.email"`.
+
+// A user whose role is also its position, and has a nickname that isn't a column; and a post
+// that names it as its author.
+class Author extends Model.define({
+  id: { type: "integer", null: false },
+  email: { type: "string", null: false },
+  role: "string",
+  position: { aliasOf: "role" },
+  nickname: { type: "string", virtual: true },
+}) {
+  static table = "users";
+
+  pieces = hasMany(Piece, { foreignKey: "userId" });
+  notes = hasMany(Note, { through: "pieces", source: "notes" });
+}
+
+class Piece extends Model.define({
+  id: { type: "integer", null: false },
+  userId: { type: "integer", null: false },
+  title: { type: "string", null: false },
+}) {
+  static table = "posts";
+
+  author = belongsTo(Author, { foreignKey: "userId" });
+  notes = hasMany(Note, { foreignKey: "postId" });
+}
+
+class Note extends Model.define({
+  id: { type: "integer", null: false },
+  postId: "integer",
+  body: "string",
+}) {
+  static table = "comments";
+}
 
 describe("plucking joined attributes", () => {
   let harness: Harness;
@@ -24,6 +68,11 @@ describe("plucking joined attributes", () => {
     await harness.exec(
       "INSERT INTO posts (id, user_id, title) VALUES (10, 1, 'A1'), (11, 1, 'A2'), (12, 2, 'B1')",
     );
+    await harness.exec(
+      "INSERT INTO comments (id, post_id, body) VALUES (100, 10, 'on A1'), (101, 12, 'on B1')",
+    );
+    await harness.exec("INSERT INTO profiles (id, user_id, bio) VALUES (50, 1, 'Writes')");
+    queries.length = 0;
   });
 
   test("a joined attribute is read as its Model's attribute, in one query", async () => {
@@ -41,5 +90,105 @@ describe("plucking joined attributes", () => {
       null,
     ]);
     expect(queries).toHaveLength(3);
+  });
+
+  test("several names make tuples, the Model's own and joined ones mixed", async () => {
+    const posts = db().model(Post).joins("user").order({ id: "asc" });
+
+    // Both tables have an id and a created_at: each comes back as its own.
+    expect(await posts.pluck("id", "user.id", "title", "user.email")).toEqual([
+      [10, 1, "A1", "a@example.com"],
+      [11, 1, "A2", "a@example.com"],
+      [12, 2, "B1", "b@example.com"],
+    ]);
+    expect(queries).toHaveLength(1);
+  });
+
+  test("a nested join's attribute is named by its whole path", async () => {
+    const comments = db().model(Comment).joins({ post: "user" }).order({ id: "asc" });
+
+    expect(await comments.pluck("body", "post.title", "post.user.email")).toEqual([
+      ["on A1", "A1", "a@example.com"],
+      ["on B1", "B1", "b@example.com"],
+    ]);
+  });
+
+  test("a through join's attribute is read from the table its hops end at", async () => {
+    const authors = db().model(Author).joins("notes").order({ id: "asc" });
+
+    expect(await authors.pluck("email", "notes.body")).toEqual([
+      ["a@example.com", "on A1"],
+      ["b@example.com", "on B1"],
+    ]);
+  });
+
+  test("an alias reads the attribute it names", async () => {
+    const pieces = db().model(Piece).joins("author").order({ id: "asc" });
+
+    expect(await pieces.pluck("author.position")).toEqual(["admin", "admin", null]);
+  });
+
+  test("a wrong name throws before anything is sent, even from none()", async () => {
+    const pieces = db().model(Piece);
+
+    await expect(pieces.pluck("author.email")).rejects.toThrow(
+      new IncompatibleRelation(
+        `Piece.pluck() names "author", which the query doesn't join; join it first, with joins("author") or leftJoins("author")`,
+      ),
+    );
+    // @ts-expect-error the type checker refuses it too
+    await expect(pieces.joins("author").pluck("writer.email")).rejects.toThrow(
+      new UnknownAssociation(`Piece has no association "writer"`),
+    );
+    // @ts-expect-error the type checker refuses it too
+    await expect(pieces.joins("author").pluck("author.missing")).rejects.toThrow(
+      new UnknownAttribute(`Author has no attribute "missing"`),
+    );
+    await expect(pieces.joins("author").pick("author.nickname")).rejects.toThrow(
+      new UnknownAttribute("Author.nickname is a virtual attribute, which has no column to query"),
+    );
+    // @ts-expect-error the type checker refuses it too
+    await expect(pieces.joins("author").none().pluck("title", "author.missing")).rejects.toThrow(
+      UnknownAttribute,
+    );
+    expect(queries).toHaveLength(0);
+  });
+
+  test("a left join with no linked record gives null", async () => {
+    const users = db().model(User).leftJoins("profile").order({ id: "asc" });
+
+    expect(await users.pluck("email", "profile.bio")).toEqual([
+      ["a@example.com", "Writes"],
+      ["b@example.com", null],
+    ]);
+  });
+
+  test("pick reads the first row's joined values, or null with none", async () => {
+    const posts = db().model(Post).joins("user").order({ id: "desc" });
+
+    expect(await posts.pick("user.email")).toBe("b@example.com");
+    expect(await posts.pick("title", "user.email")).toEqual(["B1", "b@example.com"]);
+    expect(await posts.where({ title: "none" }).pick("user.email")).toBeNull();
+  });
+
+  test("a loaded association queries for a joined attribute", async () => {
+    const user = await db().model(User).includes("posts").find(1);
+    queries.length = 0;
+    const posts = user.posts().joins("user").order({ id: "asc" });
+
+    expect(await posts.pluck("title", "user.email")).toEqual([
+      ["A1", "a@example.com"],
+      ["A2", "a@example.com"],
+    ]);
+    expect(queries).toHaveLength(1);
+  });
+
+  test("distinct() removes rows whose joined values repeat", async () => {
+    const posts = db().model(Post).joins("user").distinct();
+
+    const emails = await posts.pluck("user.email");
+
+    expect(emails).toHaveLength(2);
+    expect(new Set(emails)).toEqual(new Set(["a@example.com", "b@example.com"]));
   });
 });
