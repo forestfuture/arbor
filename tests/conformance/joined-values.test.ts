@@ -15,13 +15,14 @@ import { openHarness, type Harness } from "../support/harness.ts";
 
 // Reading a joined Model's attributes (#441): `pluck` and `pick` of `"user.email"`.
 
-// A user whose role is also its position, and has a nickname that isn't a column; and a post
-// that names it as its author.
+// A user whose role is also its position, whose standing is an enum stored as an integer, and who
+// has a nickname that isn't a column; and a post that names it as its author.
 class Author extends Model.define({
   id: { type: "integer", null: false },
   email: { type: "string", null: false },
   role: "string",
   position: { aliasOf: "role" },
+  standing: { column: "suspended", type: "integer", enum: { clear: 0, held: 1 } },
   nickname: { type: "string", virtual: true },
 }) {
   static table = "users";
@@ -122,6 +123,13 @@ describe("plucking joined attributes", () => {
       ["a@example.com", "on A1"],
       ["b@example.com", "on B1"],
     ]);
+  });
+
+  test("a joined enum reads as its name", async () => {
+    await harness.exec("UPDATE users SET suspended = 1 WHERE id = 2");
+    const pieces = db().model(Piece).joins("author").order({ id: "asc" });
+
+    expect(await pieces.pluck("author.standing")).toEqual(["clear", "clear", "held"]);
   });
 
   test("an alias reads the attribute it names", async () => {
