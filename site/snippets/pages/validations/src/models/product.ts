@@ -9,6 +9,14 @@ export class Product extends ApplicationRecord {
       },
     });
     this.humanAttributeNames({ priceCents: "Price" });
+    this.errorMessages(
+      {
+        greaterThan: "musi być większa niż %{count}",
+        attributes: { name: { blank: "nie może być pusta" } },
+      },
+      { locale: "pl" },
+    );
+    this.humanAttributeNames({ priceCents: "Cena" }, { locale: "pl" });
 
     this.validates("name", { presence: true, length: { minimum: 3 } });
     this.validates("priceCents", { numericality: { greaterThan: 0 } });

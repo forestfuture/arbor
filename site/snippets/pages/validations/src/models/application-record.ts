@@ -13,5 +13,19 @@ export abstract class ApplicationRecord extends Model {
       },
     });
     this.humanAttributeNames({ createdAt: "Added on" });
+
+    // The same in Polish, for requests withLocale("pl", …) runs:
+    this.errorMessages(
+      {
+        tooShort: {
+          one: "musi mieć co najmniej 1 znak",
+          few: "musi mieć co najmniej %{count} znaki",
+          many: "musi mieć co najmniej %{count} znaków",
+          other: "musi mieć co najmniej %{count} znaku",
+        },
+      },
+      { locale: "pl" },
+    );
+    this.humanAttributeNames({ name: "Nazwa", createdAt: "Dodano" }, { locale: "pl" });
   }
 }

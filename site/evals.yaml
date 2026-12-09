@@ -266,8 +266,14 @@ questions:
   - id: polish-plural-messages
     question: "My app is in Polish. How do I give a length error message the right form for 3 characters and for 5?"
     expected:
-      - 'set static override locale = "pl" on the app''s base class'
+      - 'set static override defaultLocale = "pl" on the app''s base class'
       - "give the message one, few, many and other forms in this.errorMessages; few is used for 3 and many for 5"
+    routes: /validations
+  - id: messages-per-request-locale
+    question: "My users speak English or Polish. How do I show each one validation messages in their own language?"
+    expected:
+      - 'declare the Polish messages with this.errorMessages({...}, { locale: "pl" }) in the base class'
+      - "read the messages inside withLocale(locale, () => record.errors.fullMessages()), with the user's locale for each request"
     routes: /validations
   - id: welcome-email-after-commit
     question: "How do I send a welcome email only after a new user has been saved to the database?"

@@ -1622,22 +1622,34 @@ An entry keeps its type and values, and its message is looked up each time it's 
 `toArray()` gives `values` only for an entry that has some, a copy, and never the attribute's value.
 
 **Error messages (#88).**
-`this.errorMessages(messages: ErrorMessages)`, called in a class's `static {}` (the app's base class or a Model): messages by type (`blank: "is required"`), and under `attributes` by attribute, then type.
+`this.errorMessages(messages: ErrorMessages, { locale }?)`, called in a class's `static {}` (the app's base class or a Model): messages by type (`blank: "is required"`), and under `attributes` by attribute, then type.
 It's a declaration, kept with validations and callbacks: a subclass starts from its parent's, a class's calls add up (a later call's message wins, type by type, for each attribute too), and calling it once the class is sealed (first use) is `InvalidModel`.
 On a Model, the keys of `attributes` are typed to its attributes, associations and `"base"`; on a class without attributes, any string.
-A message is a string, or forms by plural category, `{ zero?, one?, two?, few?, many?, other }` (#214), chosen from the entry's `count` by the plural rules of the Model's `static locale` (a BCP 47 tag, `"en"` unless set, inherited as statics are, so the nearest class's wins): `Intl.PluralRules(locale).select(count)`, except that a given `zero` is used for 0 in any language, as Rails' i18n does; `other` for a form the message doesn't give, or without a count.
+A message is a string, or forms by plural category, `{ zero?, one?, two?, few?, many?, other }` (#214), chosen from the entry's `count` by the plural rules of the locale the message was found in: `Intl.PluralRules(locale).select(count)`, except that a given `zero` is used for 0 in any language, as Rails' i18n does; `other` for a form the message doesn't give, or without a count.
 A built-in message, which is English, always takes English rules, whatever the locale.
-A `locale` that `Intl.PluralRules.supportedLocalesOf` rejects or returns nothing for (`"pl_PL"`, a language the runtime lacks) is `InvalidModel` at first use, naming the locale and the Model, rather than English forms.
-`locale` is a Model static, so no scope can use the name.
+A Model's `static defaultLocale` (#211, a BCP 47 tag, `"en"` unless set, inherited as statics are, so the nearest class's wins) is the locale messages read in outside `withLocale`.
+A `defaultLocale` that `Intl.PluralRules.supportedLocalesOf` rejects or returns nothing for (`"pl_PL"`, a language the runtime lacks) is `InvalidModel` at first use, naming the locale and the Model, rather than English forms.
+`defaultLocale` is a Model static, so no scope can use the name.
 `restrictDependentDestroy` is `{ hasOne, hasMany }`.
-The lookup, first match wins, Rails' order for a Model and its ancestors: for the record's Model, then each class it extends (the app's base class included), its own calls' `attributes.<attribute>.<type>`, then their `<type>` (own keys only, read with `Object.hasOwn`); then the built-in English, Rails' en.yml.
+The lookup, first match wins, Rails' order for a Model and its ancestors: in each lookup locale in turn, for the record's Model, then each class it extends (the app's base class included), its own calls' `attributes.<attribute>.<type>` in that locale, then their `<type>` (own keys only, read with `Object.hasOwn`); then the built-in English, Rails' en.yml.
+Every class is searched in one locale before the next, so a base class's message in the current locale wins over a Model's in the default locale.
 Unlike Rails' two shared scopes, where `activerecord.errors.messages.<type>` beats `errors.attributes.<attribute>.<type>`, the app's base class tries the attribute's message first, as every class does.
 Placeholders: `%{count}` and any value given to `errors.add`; `%{attribute}` (the human attribute name); `%{model}` (the Model's `modelName` in words: `BlogPost` → "Blog post", as Rails' `model_name.human`); `%{value}` (the attribute's current value: empty for `base`, null, or an attribute not loaded, `[FILTERED]` for a filtered attribute, an ISO string for a Date, JSON for an object).
 An unknown placeholder is left as written.
 `errors.add` with a type no class or built-in message has throws `TypeError` naming where to add one, and adds nothing; without a type or a message, it throws `TypeError`.
 
 **Attribute names.**
-`this.humanAttributeNames({ createdAt: "Signed up" })`, declared the same way and typed the same way, looked up nearest class first (a later call first), else the attribute in words (`createdAt` → "Created at").
+`this.humanAttributeNames({ createdAt: "Signed up" }, { locale }?)`, declared the same way and typed the same way, looked up in each lookup locale in turn, nearest class first (a later call first), else the attribute in words (`createdAt` → "Created at").
+
+**Locales (#211).**
+`withLocale(locale, fn)` runs `fn` with `locale` as the current locale, for the code it runs and everything it awaits, in an AsyncLocalStorage of its own (ADR-0012), and resolves to what `fn` returns; a nested call's locale wins inside it.
+Without Node.js compatibility it throws `ArborError`, as `withDatabase` does.
+A locale `Intl.PluralRules.supportedLocalesOf` rejects or returns nothing for is an `ArborError` from `withLocale`, before `fn` runs, and `InvalidModel` from an `errorMessages` or `humanAttributeNames` call that names it.
+An `errorMessages` or `humanAttributeNames` call without a `locale` declares its class's `defaultLocale`.
+Locales are compared in canonical case (`Intl.getCanonicalLocales`), so `"pt-br"` is `"pt-BR"`.
+The lookup locales, in turn and without repeats: the current locale (else the Model's `defaultLocale`), its language alone (`"pt-BR"` → `"pt"`), the Model's `defaultLocale`, and its language alone.
+A message is looked up in the locale current when it's read, not when it was added.
+Only English messages are built in; a `translate()` hook (#852) and importing rails-i18n files (#853) are deferred.
 `Model.humanAttributeName(attribute)` returns it; `fullMessages()` and `%{attribute}` use it.
 A name in `errorMessages`' `attributes` or `humanAttributeNames` declared by a class with attributes (the Model, or a Model it extends) that isn't its attribute, association or `"base"` is `InvalidModel` at first use; those of a class without attributes (the app's base class) apply where a Model has the attribute.
 A language for each request: #211.

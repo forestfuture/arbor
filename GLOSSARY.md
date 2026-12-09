@@ -141,8 +141,12 @@ An attribute `toJSON()` leaves out, named by the Model's `hiddenAttributes`, by 
 _Avoid_: Private, protected, excluded
 
 **Error message**:
-The text of a validation error, looked up from its type (`blank`, `tooShort`, or one of the app's own) each time it's read: the Model's `errorMessages` (for the attribute first), then those of each class it extends, then the built-in English. A message can have **forms**: plural ones (`zero`, `one`, `two`, `few`, `many`, `other`), chosen by the error's `count` under the plural rules of the Model's **locale**, or `restrictDependentDestroy`'s `{ hasOne, hasMany }`, chosen by the kind of association. Text given to `validates` or `errors.add` is used as it is.
-_Avoid_: Translation, locale string, i18n key (a locale only chooses plural rules for now)
+The text of a validation error, looked up from its type (`blank`, `tooShort`, or one of the app's own) each time it's read: the Model's `errorMessages` (for the attribute first), then those of each class it extends, then the built-in English. A message can have **forms**: plural ones (`zero`, `one`, `two`, `few`, `many`, `other`), chosen by the error's `count` under the plural rules of the **locale** it's read in, or `restrictDependentDestroy`'s `{ hasOne, hasMany }`, chosen by the kind of association. Text given to `validates` or `errors.add` is used as it is.
+_Avoid_: Translation, locale string, i18n key
+
+**Locale**:
+The language error messages are read in, as a BCP 47 tag (`"pl"`, `"pt-BR"`): the one `withLocale` sets for the code it runs, else the Model's **default locale** (`static defaultLocale`, `"en"` unless set). `errorMessages` and `humanAttributeNames` take a `locale` for the messages and names they declare. A message the locale lacks falls back to its language without the region, then the default locale, then the built-in English.
+_Avoid_: Language (in code), current locale (for `defaultLocale`)
 
 **Human attribute name**:
 An attribute's name as error messages show it: from `humanAttributeNames`, or the attribute in words (`createdAt` → "Created at").
