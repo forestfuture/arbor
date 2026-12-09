@@ -268,6 +268,11 @@ export class Model extends ReadonlyMarks {
    * true`): it has no table, it shares its behavior, and each class directly below it has one.
    */
   declare static abstract?: boolean;
+  /**
+   * The language whose plural rules choose an error message's form (`static override locale =
+   * "pl"`), as a BCP 47 tag; English (`"en"`) unless set. Usually set on the app's base class.
+   */
+  declare static locale?: string;
 
   /**
    * An app-wide query listener, as `connect(env.DB, { onQuery })` is a database's: called for

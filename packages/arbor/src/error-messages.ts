@@ -6,9 +6,20 @@ import { underscore } from "./naming.ts";
 
 /**
  * An error's message, after the attribute's name: `"can't be blank"`. With a count, one for
- * each plural form: `{ one: "needs 1 character", other: "needs %{count} characters" }`.
+ * each plural form: `{ one: "needs 1 character", other: "needs %{count} characters" }`. The
+ * forms are those of the Model's `locale` (`zero`, `one`, `two`, `few`, `many`), and `other` is
+ * used for any count without its own (#214).
  */
-export type ErrorMessage = string | { readonly one?: string; readonly other: string };
+export type ErrorMessage =
+  | string
+  | {
+      readonly zero?: string;
+      readonly one?: string;
+      readonly two?: string;
+      readonly few?: string;
+      readonly many?: string;
+      readonly other: string;
+    };
 
 /** The messages of `restrictDependentDestroy`, for a has-one and a has-many association. */
 export interface RestrictMessages {
@@ -98,7 +109,18 @@ export interface MessageSource {
 /** A message as a class declares it, for one type: its text, or its forms by name. */
 type Template = string | { readonly [form: string]: string | undefined };
 
-const plurals = new Intl.PluralRules("en");
+// Module-level, but not request state (ADR-0003): derived only from the locale.
+const pluralRules = new Map<string, Intl.PluralRules>();
+
+/** The plural rules of a language, made once. */
+function pluralRulesOf(locale: string): Intl.PluralRules {
+  let rules = pluralRules.get(locale);
+  if (rules === undefined) {
+    rules = new Intl.PluralRules(locale);
+    pluralRules.set(locale, rules);
+  }
+  return rules;
+}
 
 /** `object[key]` when it's the object's own, so `toString` is never a message. */
 function ownValue<T>(
@@ -161,10 +183,15 @@ function templateFor(model: ModelClass, attribute: string, type: string): Templa
 }
 
 /** The text of a message: the form the entry names, or else the plural form for `count`. */
-function messageText(template: Template | undefined, entry: ErrorEntry): string | undefined {
+function messageText(
+  template: Template | undefined,
+  entry: ErrorEntry,
+  locale: string,
+): string | undefined {
   if (template === undefined || typeof template === "string") return template;
   const { count } = entry.values;
-  const form = entry.form ?? (typeof count === "number" ? plurals.select(count) : "other");
+  const form =
+    entry.form ?? (typeof count === "number" ? pluralRulesOf(locale).select(count) : "other");
   return ownValue(template, form) ?? template.other;
 }
 
@@ -194,7 +221,11 @@ function shownValue(source: MessageSource, attribute: string): string {
 export function messageOf(source: MessageSource, entry: ErrorEntry): string {
   if (entry.message !== undefined) return entry.message;
   const { model } = source;
-  const text = messageText(templateFor(model, entry.attribute, entry.type), entry);
+  const text = messageText(
+    templateFor(model, entry.attribute, entry.type),
+    entry,
+    model.locale ?? "en",
+  );
   if (text === undefined) throw missingMessage(model, entry);
   return text.replace(/%\{(\w+)\}/g, (placeholder, name: string) => {
     // A confirmation's message names the attribute it confirms, given in its values (#356).
