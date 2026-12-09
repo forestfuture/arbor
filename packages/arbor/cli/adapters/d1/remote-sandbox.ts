@@ -15,7 +15,7 @@ import { runWrangler } from "./wrangler-cli.ts";
  * Why Wrangler failed, from what it printed: its error line, or else its last line, with any URL
  * left out, since an export's output holds a presigned link to the database's data.
  */
-function reason(printed: string): string {
+function failureLine(printed: string): string {
   const lines = printed
     .split("\n")
     .map((line) => line.trim())
@@ -25,7 +25,7 @@ function reason(printed: string): string {
 }
 
 /** Runs one Wrangler command on the chosen binding; undefined, or why it failed. Its output is never shown. */
-async function wrangler(
+async function runQuietly(
   cwd: string,
   { binding, configFile }: ChosenDatabase,
   args: string[],
@@ -33,11 +33,11 @@ async function wrangler(
   let printed = "";
   const output = (text: string) => void (printed += text);
   const code = await runWrangler({ cwd, configFile, command: "console", args, output });
-  return code === 0 ? undefined : `${binding}: ${reason(printed)}`;
+  return code === 0 ? undefined : `${binding}: ${failureLine(printed)}`;
 }
 
 /** Seconds since `start`, to a tenth. */
-const secondsSince = (start: number) => `${Math.round((performance.now() - start) / 100) / 10}`;
+const secondsSince = (start: number) => Math.round((performance.now() - start) / 100) / 10;
 
 /**
  * Exports the remote database to a dump in `folder`, imports it into a local D1 there, and
@@ -47,10 +47,10 @@ async function importRemote(
   cwd: string,
   chosen: ChosenDatabase,
   folder: string,
-): Promise<{ seconds: string } | string> {
+): Promise<{ seconds: number } | string> {
   const dump = join(folder, "export.sql");
   const start = performance.now();
-  const exported = await wrangler(cwd, chosen, [
+  const exported = await runQuietly(cwd, chosen, [
     "d1",
     "export",
     chosen.binding,
@@ -64,7 +64,7 @@ async function importRemote(
   try {
     const persist = ["--persist-to", join(folder, "state")];
     const args = ["d1", "execute", chosen.binding, "--local", "--file", dump, "--yes", ...persist];
-    const imported = await wrangler(cwd, chosen, args);
+    const imported = await runQuietly(cwd, chosen, args);
     if (imported !== undefined) return `Wrangler couldn't import the export of ${imported}`;
   } finally {
     rmSync(dump, { force: true });
