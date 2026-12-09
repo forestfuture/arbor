@@ -24,6 +24,8 @@ export interface ConsoleOptions {
   history?: boolean;
   /** Open the project's real database instead of the local one, after asking. */
   remote?: boolean;
+  /** Open a copy of the database, discarded when the console closes (#107). */
+  sandbox?: boolean;
   /** With `remote`: don't ask first, which is also how to open it without a terminal. */
   yes?: boolean;
   /** Print each statement as it runs, to begin with; `.verbose` turns it on and off. */
@@ -96,7 +98,10 @@ async function openRemote(
       return "Not opened.";
     }
   }
-  const opened = await adapter.open(cwd, chosen, { remote: true });
+  const opened = await adapter.open(cwd, chosen, {
+    remote: true,
+    sandbox: options.sandbox === true,
+  });
   await release();
   return opened;
 }
@@ -149,7 +154,7 @@ async function prepare(
   if (typeof project === "string") return project;
   const opened = await (options.remote === true
     ? openRemote(adapter, { cwd, chosen }, options, io)
-    : adapter.open(cwd, chosen, { remote: false }));
+    : adapter.open(cwd, chosen, { remote: false, sandbox: options.sandbox === true }));
   if (typeof opened === "string") return opened;
   return { binding: chosen.binding, stateFolder: adapter.stateFolder(chosen), project, opened };
 }

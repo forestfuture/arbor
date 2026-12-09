@@ -11,6 +11,7 @@ const options = {
   "no-history": { type: "boolean" },
   verbose: { type: "boolean" },
   remote: { type: "boolean" },
+  sandbox: { type: "boolean" },
   yes: { type: "boolean" },
   eval: { type: "string", short: "e", multiple: true },
 } as const satisfies ParseArgsOptionsConfig;
@@ -42,6 +43,7 @@ export const consoleSubcommand = defineSubcommand({
   --database <name>   The database to open; the config's first by default
   --models <path>     Where the Models are: a folder (src/models) or one file (src/models.ts)
   --remote            Open your remote database instead, after asking you to type its name
+  --sandbox           Open a copy of your database, and discard every change when you leave
   --yes               Don't ask first (with --remote); also how to open it without a terminal
   --history           Keep what you type, which a remote session doesn't unless asked
   --no-history        Don't keep what you type

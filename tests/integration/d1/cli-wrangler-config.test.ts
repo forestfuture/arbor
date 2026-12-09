@@ -251,7 +251,7 @@ describe("migrate and the console, with a database's wranglerConfig", () => {
     const code = await runMigrate({ cwd: app }, () => {}, io);
     const found = await chosen(app);
     if (typeof found === "string") throw new Error(found);
-    const opened = await cli.open(app, found, { remote: false });
+    const opened = await cli.open(app, found, { remote: false, sandbox: false });
     if (typeof opened === "string") throw new Error(opened);
     let tables: unknown;
     try {
