@@ -10,6 +10,7 @@ import type { AttributesOf, Model, SpecsOf } from "./model.ts";
 import type { QueryDescription } from "./query.ts";
 import { checkFragment } from "./relation-checks.ts";
 import { atMostOne } from "./finder-order.ts";
+import { isJoinedName, joinedValues } from "./joined-values.ts";
 import { SafeSql } from "./sql.ts";
 
 /** Two or more of a Model's attributes, as `pluck` and `pick` take them for tuples. */
@@ -75,23 +76,34 @@ function storedOf(records: readonly Model[] | undefined): readonly Model[] | und
 
 /** The values `pluck` gives: read from `loaded` when there are loaded records, else queried. */
 async function valuesOf(
-  { query, writer, runner }: ValueSource,
+  source: ValueSource,
   attributes: readonly string[],
   method: string,
   loaded: readonly Model[] | undefined,
 ): Promise<unknown[]> {
   if (attributes.length === 0) throw new TypeError(`${method}() needs at least one attribute`);
-  const resolved = attributes.map((name) => attributeFor(query.model, name));
-  const values =
-    loaded === undefined
-      ? (await runner.rows(() => compileSelect(writer(), query, { attributes }))).map((row) =>
-          resolved.map((attribute) => attribute.read(row[attribute.column])),
-        )
-      : loaded.map((record) =>
-          // Copies, as a query would give, never the records' own objects.
-          resolved.map((attribute) => attribute.copy(Reflect.get(record, attribute.name))),
-        );
+  const values = attributes.some(isJoinedName)
+    ? // A joined Model's values are in no loaded record, so they're always queried (#441).
+      await joinedValues(source, attributes, method)
+    : await ownValues(source, attributes, loaded);
   return attributes.length === 1 ? values.map(([value]) => value) : values;
+}
+
+/** The rows of the query's own Model's `attributes`, from `loaded` when there are loaded records. */
+async function ownValues(
+  { query, writer, runner }: ValueSource,
+  attributes: readonly string[],
+  loaded: readonly Model[] | undefined,
+): Promise<unknown[][]> {
+  const resolved = attributes.map((name) => attributeFor(query.model, name));
+  if (loaded !== undefined) {
+    return loaded.map((record) =>
+      // Copies, as a query would give, never the records' own objects.
+      resolved.map((attribute) => attribute.copy(Reflect.get(record, attribute.name))),
+    );
+  }
+  const rows = await runner.rows(() => compileSelect(writer(), query, { attributes }));
+  return rows.map((row) => resolved.map((attribute) => attribute.read(row[attribute.column])));
 }
 
 /**
