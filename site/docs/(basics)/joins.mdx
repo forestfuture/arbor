@@ -11,6 +11,7 @@ seo:
 | ----------------------------------------------- | ---------------------------------------------------- |
 | find records that have a linked record          | `Author.joins("articles")`                           |
 | join through several associations               | `Author.joins({ articles: "comments" })`             |
+| join an association through another             | `Author.joins("comments")`                           |
 | get each record once                            | `.distinct()`                                        |
 | keep records with no linked record              | `Author.leftJoins("profile")`                        |
 | find only records with no linked record         | `Author.whereMissing("profile")`                     |
@@ -54,6 +55,17 @@ The examples use these Models, whose attributes come from their tables through t
 - A record comes back once for each linked record, so an author with three commented articles appears three times. `distinct()` gets each record once.
 - A joined query loads only its own Model’s columns, and every Relation method works on it. `count()` counts the rows `toArray()` returns, and `updateAll` and `deleteAll` write the records the join finds.
 - The association’s `scope` and the joined Model’s default scope are part of the join. So joining an association scoped to published articles finds only authors with a published article.
+
+## Joining through another association
+
+Join an association through another by its name. Each association it goes through is joined in turn:
+
+<include>/_excerpts/pages/joins/examples/joins-through.mdx</include>
+
+- Conditions, `merge`, and nested joins under its name apply to the table it ends at, here `comments`.
+- Each association’s `scope` and its Model’s default scope are part of the join, so it finds the records reading the association finds.
+- The tables in between have no name of their own. To filter by `articles` too, join `articles` by name, which joins its table again.
+- `leftJoins`, `whereMissing`, and `whereAssociated` take it too.
 
 ## Keeping records without a link
 
@@ -113,7 +125,6 @@ Some associations can’t be joined. Joining one, or naming it in `whereMissing`
 
 - **A Model on another database.** A join reads one database.
 - **A polymorphic `belongsTo`**, since its records may be in several tables. Join the `as:` association of each Model instead, such as `Photo.joins("likes")`.
-- **An association through another.** Merge a Relation of the joined Model instead, and preload with `includes`.
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
@@ -124,7 +135,6 @@ Some associations can’t be joined. Joining one, or naming it in `whereMissing`
 - With a `hasMany` join, Rails’ `destroy_all` destroys a record once for each of its rows, running its callbacks each time. Arbor destroys each record once.
 - Rails joins a text key to an integer or UUID key with no cast, which Postgres refuses when the query runs. Arbor compares them as text on both databases.
 - Rails builds the SQL for conditions on a table the query doesn’t join, and the database rejects it when the query runs. Arbor throws `IncompatibleRelation` when you write it.
-- Joins through another association aren’t here yet.
 - Rails’ `eager_load` isn’t here. A JOIN repeats rows, such as a post’s for each of its comments. On D1, preloading sends the whole tree in one round trip. Join the association to filter by it, and preload it too.
 
 </Callout>

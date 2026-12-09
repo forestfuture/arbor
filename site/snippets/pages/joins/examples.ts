@@ -9,6 +9,16 @@ export async function joining() {
   return commented;
 }
 
+export async function joiningThrough() {
+  // #region joins-through
+  const praised = await Author.joins("comments")
+    .where({ comments: { body: "Great read" } })
+    .distinct()
+    .toArray(); // the authors with a “Great read” comment on one of their articles
+  // #endregion joins-through
+  return praised;
+}
+
 export async function leftJoining() {
   // #region left-joins
   const everyAuthor = await Author.leftJoins("profile").toArray(); // with a profile or not

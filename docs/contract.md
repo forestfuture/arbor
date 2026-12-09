@@ -2077,7 +2077,10 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
     `findBy`, `findByOrThrow`, `findSoleBy`, `exists`, `destroyBy` and `deleteBy` take them too, as they're `where(conditions)` and a terminal.
     A record built from the Relation takes only its own equality conditions, and `findOrCreateBy` and its family, whose conditions become a new record's attributes, refuse them.
   - Not built yet: `column()` naming a joined attribute (#440), and selecting or plucking joined attributes (#441).
-    An association through another (#59) throws `IncompatibleRelation` when joined, at any level, until joins through one are built (#452): one join would skip the records it goes through.
+    An association through another (#59) is joined a hop at a time (#452), as Rails joins a `has_many :through`: the association it goes through, then its source, each in turn (nested ones too), `joins("projects")` writing `INNER JOIN "assignments" … INNER JOIN "projects" …`.
+    Each hop's `ON` holds its scope and its Model's default scopes; the last hop's holds the through association's records' conditions (its source's scope, its own, and its Model's default scopes), so it joins the records reading it finds.
+    Conditions, `merge()`, a merged order and nested joins under its name apply to the table its hops end at; the tables before it have no path, so `merge()` of their Model throws unless it's joined by its own name, which joins its table again, as Rails does (each through join has its own tables).
+    `leftJoins` left-joins every hop, and `whereMissing` and `whereAssociated` check its last table's link.
 - **Finding or creating (#346).**
   `findOrCreateBy(attrs, init?)` is `findBy(attrs)`, or else `create(attrs, init)`; `findOrCreateByOrThrow` creates with `createOrThrow`; `findOrInitializeBy(attrs, init?)` builds instead, awaiting `init`, and writes nothing.
   Found, they send one SELECT and call no `init`.
