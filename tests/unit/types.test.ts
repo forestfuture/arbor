@@ -823,6 +823,10 @@ describe("validation bounds by declared type", () => {
     closesAt: "datetime",
     active: "boolean",
     settings: "json",
+    reference: "uuid",
+    opensAt: "time",
+    note: { type: "string", null: true },
+    photo: "binary",
   }) {}
 
   test("comparison bounds follow the attribute's declared type", () => {
@@ -841,13 +845,29 @@ describe("validation bounds by declared type", () => {
     expectTypeOf(typeOnly).toBeFunction();
   });
 
-  test("a boolean or json attribute takes no comparison", () => {
+  test("a uuid, time or nullable string attribute's comparison takes only strings", () => {
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Listing.validates("reference", { comparison: { otherThan: "00000000" } });
+      // @ts-expect-error a uuid doesn't compare with a number
+      Listing.validates("reference", { comparison: { lessThan: 1 } });
+      // @ts-expect-error nor a time of day
+      Listing.validates("opensAt", { comparison: { lessThan: 1 } });
+      // @ts-expect-error nor a nullable string
+      Listing.validates("note", { comparison: { lessThan: 1 }, allowNull: true });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("a boolean, json or binary attribute takes no comparison", () => {
     // Checked by the type checker only; never called.
     const typeOnly = () => {
       // @ts-expect-error a boolean has no order to compare
       Listing.validates("active", { comparison: {} });
       // @ts-expect-error nor has json
       Listing.validates("settings", { comparison: { equalTo: "a" } });
+      // @ts-expect-error nor has binary
+      Listing.validates("photo", { comparison: {} });
       Listing.validates("active", { inclusion: [true, false] });
     };
     expectTypeOf(typeOnly).toBeFunction();
