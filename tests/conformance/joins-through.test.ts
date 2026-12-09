@@ -1,6 +1,12 @@
 // Joining an association through another (#452): a join for each hop, in turn.
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { belongsTo, hasMany, IncompatibleRelation, Model } from "../../packages/arbor/src/index.ts";
+import {
+  belongsTo,
+  hasMany,
+  hasOne,
+  IncompatibleRelation,
+  Model,
+} from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
 class Project extends Model.define({
@@ -11,6 +17,7 @@ class Project extends Model.define({
   static table = "projects";
 
   assignments = hasMany(Assignment);
+  members = hasMany(User, { through: "assignments", source: "user" });
 }
 
 class Assignment extends Model.define({
@@ -68,6 +75,7 @@ class User extends Model.define({
 
   assignments = hasMany(Assignment);
   projects = hasMany(Project, { through: "assignments" });
+  collaborators = hasMany(User, { through: "projects", source: "members" });
   leads = hasMany(Assignment, { scope: (q) => q.where({ role: "lead" }) });
   ledProjects = hasMany(Project, { through: "leads", source: "project" });
   openProjects = hasMany(Project, {
@@ -79,6 +87,17 @@ class User extends Model.define({
   leadAssignments = hasMany(LeadAssignment, { foreignKey: "userId" });
   projectsLed = hasMany(Project, { through: "leadAssignments", source: "project" });
   unarchivedProjects = hasMany(LiveProject, { through: "assignments", source: "liveTarget" });
+}
+
+class Profile extends Model.define({
+  id: { type: "integer", null: false },
+  userId: { type: "integer", null: false },
+  bio: "string",
+}) {
+  static table = "profiles";
+
+  user = belongsTo(User);
+  firstProject = hasOne(Project, { through: "user", source: "projects" });
 }
 
 describe("joining an association through another", () => {
@@ -186,5 +205,45 @@ describe("joining an association through another", () => {
     const users = await db().model(User).whereAssociated("projects").order({ id: "asc" }).toArray();
 
     expect(ids(users)).toEqual([1, 1, 2]);
+  });
+
+  test("a hasOne through another joins each hop", async () => {
+    await harness.exec(
+      "INSERT INTO profiles (id, user_id, bio) VALUES (1, 1, 'Sea'), (2, 4, 'Sky')",
+    );
+
+    const profiles = await db()
+      .model(Profile)
+      .joins("firstProject")
+      .where({ firstProject: { name: "Cygnus" } })
+      .toArray();
+
+    expect(ids(profiles)).toEqual([1]);
+  });
+
+  test("an association through one that's through another joins every hop", async () => {
+    await harness.exec(
+      "INSERT INTO assignments (id, user_id, project_id, role) VALUES (5, 2, 3, 'member')",
+    );
+
+    const users = await db()
+      .model(User)
+      .joins("collaborators")
+      .where({ collaborators: { email: "a@example.com" } })
+      .order({ id: "asc" })
+      .toArray();
+
+    // User 1 is their own collaborator on two projects, and user 2 is user 1's on Cygnus.
+    expect(ids(users)).toEqual([1, 1, 2]);
+  });
+
+  test("an association joined under one through another joins its last table", async () => {
+    const users = await db()
+      .model(User)
+      .joins({ projects: "assignments" })
+      .where({ projects: { assignments: { role: "member" } } })
+      .toArray();
+
+    expect(ids(users)).toEqual([1]);
   });
 });
