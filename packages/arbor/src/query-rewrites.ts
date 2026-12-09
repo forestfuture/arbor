@@ -1,6 +1,6 @@
 // Rewriting a query (#350): `rewhere`, `unscope` and `only`, dropping parts of a query (its conditions, or those on some attributes, its order, page, and the rest), and the keys `excluding` leaves out.
-import { refuseAssociationKeys } from "./where-conditions.ts";
-import { normalizedConditions } from "./normalized-values.ts";
+import { droppedNames, rewhereNames, unscopedNames } from "./joined-names.ts";
+import { withWhere } from "./where-conditions.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import {
   Either,
@@ -14,11 +14,9 @@ import {
   type QueryDescription,
   type UnscopedPart,
 } from "./query.ts";
-import { attributeName } from "./attribute-aliases.ts";
-import { columnOf } from "./metadata.ts";
 import { isPlainObject } from "./permit.ts";
-import { checkConditions, requireAttributeConditions } from "./relation-checks.ts";
-import { Model, primaryKeyOf, type AttributesOf, type ModelClass } from "./model.ts";
+import { requireAttributeConditions } from "./relation-checks.ts";
+import { Model, primaryKeyOf, type ModelClass } from "./model.ts";
 
 /** A part of a query `unscope` drops by name: `unscope("order")`. */
 export type QueryPart = Exclude<UnscopedPart, object>;
@@ -105,9 +103,7 @@ function withoutConditionsOn(
   query: QueryDescription,
   attributes: readonly string[],
 ): QueryDescription {
-  // An alias and its attribute are one condition's attribute (#509).
-  const resolved = new Set(attributes.map((name) => attributeName(query.model, name)));
-  const isDropped = (name: string) => resolved.has(attributeName(query.model, name));
+  const isDropped = droppedNames(query, attributes);
   const link = new Set(query.ownerLink);
   const conditions = query.conditions.flatMap((condition) =>
     link.has(condition) ? [condition] : remainderOf(condition, isDropped),
@@ -147,12 +143,13 @@ function isAttributeValues(condition: Condition): condition is Record<string, un
 }
 
 /** What's left of `condition` once those on `dropped` attributes go: itself, part of it, or nothing. */
-function remainderOf(condition: Condition, isDropped: (name: string) => boolean): Condition[] {
+function remainderOf(condition: Condition, isDropped: IsDropped, prefix = ""): Condition[] {
   if (isAttributeValues(condition)) {
-    const left = Object.entries(condition).filter(([name]) => !isDropped(name));
+    const left = Object.entries(condition).filter(([name]) => !isDropped(prefix + name));
     return left.length === 0 ? [] : [Object.fromEntries(left)];
   }
-  const named = attributesNamed(condition);
+  if (condition instanceof JoinedConditions) return joinedRemainderOf(condition, isDropped);
+  const named = attributesNamed(condition, prefix);
   const isOnlyDropped = named !== undefined && named.size > 0 && [...named].every(isDropped);
   return isOnlyDropped ? [] : [condition];
 }
@@ -161,36 +158,46 @@ function remainderOf(condition: Condition, isDropped: (name: string) => boolean)
  * The attributes a condition names, or undefined when that can't be known: a fragment's SQL, or
  * a joined Model's conditions.
  */
-function attributesNamed(condition: Condition): Set<string> | undefined {
-  if (isAttributeValues(condition)) return new Set(Object.keys(condition));
-  if (condition instanceof Negated) return attributesNamed(condition.condition);
-  if (condition instanceof LinkedTo) return new Set([condition.attribute]);
-  if (condition instanceof Either) return namedByAll([...condition.left, ...condition.right]);
-  if (condition instanceof Conjunction) return namedByAll(condition.conditions);
+function attributesNamed(condition: Condition, prefix: string): Set<string> | undefined {
+  if (isAttributeValues(condition))
+    return new Set(Object.keys(condition).map((name) => prefix + name));
+  if (condition instanceof Negated) return attributesNamed(condition.condition, prefix);
+  if (condition instanceof LinkedTo) return new Set([prefix + condition.attribute]);
+  if (condition instanceof Either)
+    return namedByAll([...condition.left, ...condition.right], prefix);
+  if (condition instanceof Conjunction) return namedByAll(condition.conditions, prefix);
+  if (condition instanceof JoinedConditions)
+    return namedByAll(condition.conditions, `${condition.path}.`);
   return undefined;
 }
 
+/** What's left of a joined Model's conditions once those on dropped attributes of its join go. */
+function joinedRemainderOf(condition: JoinedConditions, isDropped: IsDropped): Condition[] {
+  const prefix = `${condition.path}.`;
+  const left = condition.conditions.flatMap((each) => remainderOf(each, isDropped, prefix));
+  if (left.length === 0) return [];
+  const isSame =
+    left.length === condition.conditions.length &&
+    left.every((each, i) => each === condition.conditions[i]);
+  return [isSame ? condition : new JoinedConditions(condition.path, left)];
+}
+
+/** Whether an attribute, by its join path (`"user.role"`), is one a rewrite drops. */
+type IsDropped = (name: string) => boolean;
+
 /** The attributes several conditions name together, or undefined when any's can't be known. */
-function namedByAll(conditions: readonly Condition[]): Set<string> | undefined {
+function namedByAll(conditions: readonly Condition[], prefix: string): Set<string> | undefined {
   const names = new Set<string>();
   for (const condition of conditions) {
-    const named = attributesNamed(condition);
+    const named = attributesNamed(condition, prefix);
     if (named === undefined) return undefined;
     for (const name of named) names.add(name);
   }
   return names;
 }
 
-/**
- * One attribute's name, or several: what `unscope({ where })` takes.
- * @unnamed
- */
-export type AttributeNames<M extends Model> =
-  | (keyof AttributesOf<M> & string)
-  | readonly (keyof AttributesOf<M> & string)[];
-
 /** What `unscope` is given for each part: its name, or `{ where }` with attributes. */
-type UnscopeGiven = QueryPart | { where: string | readonly string[] };
+type UnscopeGiven = QueryPart | { where: unknown };
 
 /** `query` without one part `unscope` was given: a part's name, or `{ where: attributes }`, which it keeps for `merge`. */
 export function unscoped(query: QueryDescription, given: UnscopeGiven): QueryDescription {
@@ -209,10 +216,7 @@ function unscopedPart(query: QueryDescription, given: UnscopeGiven): UnscopedPar
       `unscope() takes a part's name, or { where: attributes }; got ${String(given)}`,
     );
   }
-  const attributes = typeof given.where === "string" ? [given.where] : [...given.where];
-  refuseAssociationKeys(query.model, attributes, "unscope");
-  for (const name of attributes) columnOf(query.model, name);
-  return { where: attributes };
+  return { where: unscopedNames(query, given.where) };
 }
 
 /** `query` without one part `unscope` dropped. */
@@ -240,13 +244,10 @@ export function withConditionsReplaced(
   conditions: object,
 ): QueryDescription {
   requireAttributeConditions(conditions, "rewhere");
-  refuseAssociationKeys(query.model, Object.keys(conditions), "rewhere");
-  checkConditions(query.model, conditions, "rewhere");
-  const names = Object.keys(conditions);
+  const names = rewhereNames(query, conditions);
   if (names.length === 0) return query;
   const rest = withoutConditionsOn(query, names);
-  const normalized = normalizedConditions(query.model, conditions as Record<string, unknown>);
-  return { ...rest, conditions: [...rest.conditions, normalized] };
+  return withWhere(rest, conditions as Record<string, unknown>, "rewhere");
 }
 
 /** `query` without these records (`excluding`), by primary key: `NOT (id IN (…))`. */

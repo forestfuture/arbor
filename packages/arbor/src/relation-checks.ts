@@ -23,6 +23,7 @@ import {
   isAttributeReference,
   refuseReferenceValue,
   SafeSql,
+  type fragmentMark,
 } from "./sql.ts";
 import { refuseNestedReference } from "./json-values.ts";
 
@@ -43,12 +44,19 @@ export type Conditions<M> = {
 /**
  * What `where`, `whereNot` and the finders by conditions take: the Model's attribute conditions,
  * and under each association's name, the same of its records, for a query that joins it (#438):
- * `where({ author: { role: "admin" } })`. Only an object: a string isn't conditions (ADR-0006).
+ * `where({ author: { role: "admin" } })`.
  */
 export type WhereConditions<M> = object &
-  Conditions<M> & {
+  Conditions<M> &
+  NotAValue & {
     [K in AssociationName<M>]?: WhereConditions<TargetRecord<M[K]>> & NotARecord;
   };
+
+/** Leaves out a fragment and a list, which pass as objects: neither is attributes. */
+interface NotAValue {
+  readonly [fragmentMark]?: never;
+  readonly [Symbol.iterator]?: never;
+}
 
 /** Leaves out a record, which passes as its attributes: its key goes to the foreign key (#437). */
 interface NotARecord {

@@ -1,10 +1,15 @@
 // The `sql` tagged template, `column()` and its typed values, and an upsert's `incoming()`: the only way raw SQL enters a query (ADR-0006), and their refusal outside a fragment (#539).
+/** @internal The type-only key that marks a fragment. */
+export declare const fragmentMark: unique symbol;
+
 /**
  * A SQL fragment built with the `sql` tagged template (ADR-0006). The template
  * text is written by the developer; every interpolated value is bound as a
  * parameter and never becomes SQL text.
  */
 export class SafeSql {
+  /** Type-only: marks a fragment, so a type can leave fragments out. */
+  declare readonly [fragmentMark]?: true;
   readonly strings: readonly string[];
   readonly values: readonly unknown[];
 

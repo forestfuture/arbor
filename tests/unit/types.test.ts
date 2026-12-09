@@ -596,6 +596,17 @@ describe("types", () => {
       static table = "posts";
       writer = belongsTo(Writer, { foreignKey: "writerId" });
     }
+    // Scopes that rewrite conditions, on a Model whose association has one back to it.
+    class Editor extends Model.define({ id: "integer", role: "string" }) {
+      static table = "users";
+      drafts = hasMany(Draft, { foreignKey: "writerId" });
+    }
+    class Draft extends Model.define({ id: "integer", writerId: "integer", title: "string" }) {
+      static table = "posts";
+      editor = belongsTo(Editor, { foreignKey: "writerId" });
+      static retitled = this.scope((q) => q.rewhere({ title: "B" }));
+      static untitled = this.scope((q) => q.unscope({ where: "title" }));
+    }
     // A scope's conditions on a Model that has no association back to it.
     class Note extends Model.define({ id: "integer", writerId: "integer" }) {
       static table = "posts";
@@ -606,6 +617,7 @@ describe("types", () => {
     // Checked by the type checker only; never called.
     const typeOnly = (writer: Writer) => {
       expectTypeOf(Note.byAdmins()).toEqualTypeOf(Note.all());
+      expectTypeOf(Draft.retitled().untitled()).toEqualTypeOf(Draft.untitled());
       Piece.joins("writer").where({ title: "A", writer: { age: gt(30), role: ["admin"] } });
       Piece.joins({ writer: "pieces" }).whereNot({ writer: { pieces: { title: "B" } } });
       expectTypeOf(Piece.joins("writer").findBy({ writer: { role: "admin" } })).toEqualTypeOf<
@@ -620,8 +632,12 @@ describe("types", () => {
       Piece.joins("writer").where({ writer: { age: "old" } });
       // @ts-expect-error a record isn't conditions
       Piece.joins("writer").where({ writer });
-      // @ts-expect-error rewhere takes the Model's own attributes (#837)
-      Piece.joins("writer").rewhere({ writer: { role: "admin" } });
+      Piece.joins("writer").rewhere({ title: "B", writer: { role: "admin" } });
+      Piece.joins({ writer: "pieces" }).unscope({
+        where: ["title", { writer: ["role", { pieces: "title" }] }],
+      });
+      // @ts-expect-error a Writer has no title
+      Piece.joins("writer").unscope({ where: { writer: "title" } });
     };
     expectTypeOf(typeOnly).toBeFunction();
   });

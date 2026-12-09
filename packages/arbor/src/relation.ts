@@ -25,9 +25,9 @@ import {
   withUnscopesOf,
   withConditionsReplaced,
   withoutRecords,
-  type AttributeNames,
   type QueryPart,
 } from "./query-rewrites.ts";
+import type { UnscopedNames } from "./joined-names.ts";
 import {
   allOf,
   either,
@@ -137,7 +137,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** The rows matching `conditions`: a joined association's go under its name (#438). */
   where(conditions: Conditions<M> | SafeSql): Scoped<M, S>;
-  where(conditions: WhereConditions<M>): Scoped<M, S>;
+  where(conditions: WhereConditions<M> | SafeSql): Scoped<M, S>;
   where(conditions: WhereConditions<M> | SafeSql): Scoped<M, S> {
     const query = withWhere(this.#query, conditions);
     return query === this.#query ? this.#scoped(this) : this.#describing(query);
@@ -145,22 +145,23 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** Negates the whole condition: `NOT (…)`. Rows where it is NULL are excluded too. */
   whereNot(conditions: Conditions<M> | SafeSql): Scoped<M, S>;
-  whereNot(conditions: WhereConditions<M>): Scoped<M, S>;
+  whereNot(conditions: WhereConditions<M> | SafeSql): Scoped<M, S>;
   whereNot(conditions: WhereConditions<M> | SafeSql): Scoped<M, S> {
     const query = withWhereNot(this.#query, conditions);
     return query === this.#query ? this.#scoped(this) : this.#describing(query);
   }
 
-  /** Replaces the conditions on these attributes: others, fragments and joined ones stay. */
-  rewhere(conditions: Conditions<M>): Scoped<M, S> {
+  /** Replaces the conditions on these attributes, a joined association's under its name (#837). */
+  rewhere(conditions: WhereConditions<M>): Scoped<M, S> {
     return this.#describing(withConditionsReplaced(this.#query, conditions));
   }
 
   /**
    * Drops parts of the query: `unscope("order", "limit")`, or the conditions
-   * on some attributes, `unscope({ where: "role" })`. A default scope's are dropped too.
+   * on some attributes, `unscope({ where: "role" })`, a joined association's under its name
+   * (`{ where: { author: "role" } }`). A default scope's are dropped too.
    */
-  unscope(...parts: (QueryPart | { where: AttributeNames<M> })[]): Scoped<M, S> {
+  unscope(...parts: (QueryPart | { where: UnscopedNames<M> })[]): Scoped<M, S> {
     return this.#describing(parts.reduce(unscoped, this.#query));
   }
 
@@ -450,14 +451,14 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** Destroys the records matching `conditions`, as `where(conditions).destroyAll()` does. */
   async destroyBy(conditions: Conditions<M> | SafeSql): Promise<M[]>;
-  async destroyBy(conditions: WhereConditions<M>): Promise<M[]>;
+  async destroyBy(conditions: WhereConditions<M> | SafeSql): Promise<M[]>;
   async destroyBy(conditions: WhereConditions<M> | SafeSql): Promise<M[]> {
     return this.where(conditions).destroyAll();
   }
 
   /** Deletes the rows matching `conditions`, as `where(conditions).deleteAll()` does. */
   async deleteBy(conditions: Conditions<M> | SafeSql): Promise<number>;
-  async deleteBy(conditions: WhereConditions<M>): Promise<number>;
+  async deleteBy(conditions: WhereConditions<M> | SafeSql): Promise<number>;
   async deleteBy(conditions: WhereConditions<M> | SafeSql): Promise<number> {
     return this.where(conditions).deleteAll();
   }
@@ -501,7 +502,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** The first record matching `conditions` (in no particular order), or null. */
   async findBy(conditions: Conditions<M> | SafeSql): Promise<M | null>;
-  async findBy(conditions: WhereConditions<M>): Promise<M | null>;
+  async findBy(conditions: WhereConditions<M> | SafeSql): Promise<M | null>;
   async findBy(conditions: WhereConditions<M> | SafeSql): Promise<M | null> {
     const relation = this.where(conditions);
     return findOne(relation.#runner, relation.#query);
@@ -552,7 +553,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** Like `findBy`, but throws `RecordNotFound` instead of returning null. */
   async findByOrThrow(conditions: Conditions<M> | SafeSql): Promise<M>;
-  async findByOrThrow(conditions: WhereConditions<M>): Promise<M>;
+  async findByOrThrow(conditions: WhereConditions<M> | SafeSql): Promise<M>;
   async findByOrThrow(conditions: WhereConditions<M> | SafeSql): Promise<M> {
     return foundOrThrow(this.#model, await this.findBy(conditions));
   }
@@ -567,7 +568,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** The only record matching `conditions`, as `where(conditions).sole()` finds it. */
   async findSoleBy(conditions: Conditions<M> | SafeSql): Promise<M>;
-  async findSoleBy(conditions: WhereConditions<M>): Promise<M>;
+  async findSoleBy(conditions: WhereConditions<M> | SafeSql): Promise<M>;
   async findSoleBy(conditions: WhereConditions<M> | SafeSql): Promise<M> {
     return this.where(conditions).sole();
   }
@@ -679,7 +680,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** Whether any record matches, optionally with extra conditions. */
   async exists(conditions?: Conditions<M> | SafeSql): Promise<boolean>;
-  async exists(conditions: WhereConditions<M>): Promise<boolean>;
+  async exists(conditions: WhereConditions<M> | SafeSql): Promise<boolean>;
   async exists(conditions?: WhereConditions<M> | SafeSql): Promise<boolean> {
     return exists((conditions === undefined ? this : this.where(conditions)).#valueSource());
   }

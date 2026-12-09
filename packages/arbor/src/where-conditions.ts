@@ -16,9 +16,16 @@ import { SafeSql } from "./sql.ts";
 /** What `where` and `whereNot` are given: attributes, under association names too, or a fragment. */
 type Given = Record<string, unknown> | SafeSql;
 
-/** `query` with `conditions` added (`where`), those keyed by a joined association on its join. */
-export function withWhere(query: QueryDescription, conditions: Given): QueryDescription {
-  const added = conditionsOf(query, conditions, "where");
+/**
+ * `query` with `conditions` added (`where`, or `method` for its errors), those keyed by a joined
+ * association on its join.
+ */
+export function withWhere(
+  query: QueryDescription,
+  conditions: Given,
+  method = "where",
+): QueryDescription {
+  const added = conditionsOf(query, conditions, method);
   return added.length === 0 ? query : { ...query, conditions: [...query.conditions, ...added] };
 }
 
@@ -38,27 +45,7 @@ function conditionsOf(query: QueryDescription, conditions: Given, method: string
     const checked: Condition | undefined = checkedConditions(query.model, conditions, method);
     return checked === undefined ? [] : [checked];
   }
-  return levelConditions({ model: query.model, joins: query.joins ?? [], path: "" }, conditions, {
-    root: query.model,
-    method,
-  });
-}
-
-/**
- * Throws `TypeError` when one of `names` is an association's: `rewhere` and `unscope` take only
- * the Model's own attributes, and leave a joined association's conditions as they are (#837).
- */
-export function refuseAssociationKeys(
-  model: ModelClass<Model>,
-  names: readonly string[],
-  method: string,
-): void {
-  const associations = associationsOf(model);
-  const named = names.find((name) => associations.has(name));
-  if (named === undefined) return;
-  throw new TypeError(
-    `${model.name}.${method}() names the association "${named}"; it takes ${model.name}'s own attributes, and a joined association's conditions stay`,
-  );
+  return levelConditions(rootLevel(query), conditions, { root: query.model, method });
 }
 
 /** Whether `conditions` is an object with a key naming one of `model`'s associations. */
@@ -70,15 +57,20 @@ function hasAssociationKey(model: ModelClass<Model>, conditions: unknown): boole
   return Object.keys(conditions).some((name) => associations.has(name));
 }
 
+/** The query's own level: its Model and its joins. */
+export function rootLevel(query: QueryDescription): Level {
+  return { model: query.model, joins: query.joins ?? [], path: "" };
+}
+
 /** Where a level of conditions applies: a Model, the joins made to it, and its join's path. */
-interface Level {
+export interface Level {
   readonly model: ModelClass<Model>;
   readonly joins: readonly Join[];
   readonly path: string;
 }
 
 /** Who was given the conditions, for errors: the query's Model, and its method. */
-interface Caller {
+export interface Caller {
   readonly root: ModelClass<Model>;
   readonly method: string;
 }
@@ -101,19 +93,29 @@ function levelConditions(level: Level, conditions: object, caller: Caller): Cond
 
 /** The conditions under association `name`'s key, on its join, or a `TypeError` or refusal. */
 function joinedConditions(level: Level, name: string, value: unknown, caller: Caller): Condition[] {
+  const joined = joinAt(level, name, caller);
+  requireAttributes(value, joined.path, caller);
+  return levelConditions(joined, value, caller);
+}
+
+/** The level of association `name`'s join from `level`, or `IncompatibleRelation` if it isn't joined. */
+export function joinAt(level: Level, name: string, caller: Caller): Level {
   const path = level.path === "" ? name : `${level.path}.${name}`;
-  requireAttributes(value, path, caller);
   const join = level.joins.find((each) => each.association === name);
   if (join === undefined) {
     throw new IncompatibleRelation(
       `${caller.root.name}.${caller.method}() names "${path}", which the query doesn't join; join it first, with joins("${name}") or leftJoins("${name}")`,
     );
   }
-  return levelConditions({ model: join.model, joins: join.joins, path }, value, caller);
+  return { model: join.model, joins: join.joins, path };
 }
 
 /** Throws `TypeError` unless `value` is an object of attributes: not a record, list or fragment. */
-function requireAttributes(value: unknown, path: string, caller: Caller): asserts value is object {
+export function requireAttributes(
+  value: unknown,
+  path: string,
+  caller: Caller,
+): asserts value is object {
   const prefix = `${caller.root.name}.${caller.method}() gives "${path}"`;
   if (value instanceof Model) {
     throw new TypeError(
