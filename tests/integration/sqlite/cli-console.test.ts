@@ -15,7 +15,7 @@ const quiet = () => {};
 async function evaluating(
   cwd: string,
   code: string,
-  options: { remote?: boolean; yes?: boolean } = {},
+  options: { remote?: boolean; yes?: boolean; sandbox?: boolean } = {},
 ) {
   const { input, output, error, seen } = capturedStreams();
   const said: string[] = [];
@@ -55,6 +55,22 @@ describe("console, on /sqlite", () => {
       "Local database DATABASE_URL (storage/development.sqlite3)\nModels: Product\n",
     ]);
     expect(found.stdout).toBe("Lamp\n");
+  });
+
+  test("--sandbox works on a copy of the file, which keeps none of its changes (#107)", async () => {
+    const before = (await evaluating(cwd, "await Product.count()")).stdout;
+
+    const sandboxed = await evaluating(
+      cwd,
+      'await Product.create({ name: "Kettle" }); await Product.count()',
+      { sandbox: true },
+    );
+
+    expect([sandboxed.exitCode, sandboxed.stdout]).toEqual([0, `${Number(before) + 1}\n`]);
+    expect(sandboxed.stderr).toBe(
+      "Local database DATABASE_URL (storage/development.sqlite3)\nSandbox: changes are discarded on exit\nModels: Product\n",
+    );
+    expect((await evaluating(cwd, "await Product.count()")).stdout).toBe(before);
   });
 
   // A Model's statics read the binding's variable first; the console points it at its own file.
@@ -98,9 +114,10 @@ describe("console, on /sqlite", () => {
   test("hands connect the file, and the entry's driver when it names one", async () => {
     const file = join(cwd, "storage/development.sqlite3");
 
-    const plain = await cli.open(cwd, chosen(cwd), { remote: false });
+    const plain = await cli.open(cwd, chosen(cwd), { remote: false, sandbox: false });
     const better = await cli.open(cwd, chosen(cwd, { driver: "better-sqlite3" }), {
       remote: false,
+      sandbox: false,
     });
 
     expect(plain).toMatchObject({ binding: file });

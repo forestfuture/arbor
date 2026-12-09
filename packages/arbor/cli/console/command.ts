@@ -1,4 +1,4 @@
-// `arbor console`: opens the project's database, local or remote, with its Models, and runs a REPL or one piece of code (#104, #105).
+// `arbor console`: opens the project's database, local or remote, or a sandbox's copy of it (#107), with its Models, and runs a REPL or one piece of code (#104, #105).
 import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { WriteStream } from "node:tty";
@@ -24,6 +24,8 @@ export interface ConsoleOptions {
   history?: boolean;
   /** Open the project's real database instead of the local one, after asking. */
   remote?: boolean;
+  /** Open a copy of the database, discarded when the console closes (#107). */
+  sandbox?: boolean;
   /** With `remote`: don't ask first, which is also how to open it without a terminal. */
   yes?: boolean;
   /** Print each statement as it runs, to begin with; `.verbose` turns it on and off. */
@@ -66,11 +68,22 @@ function refused(print: (line: string) => void, problem: string): number {
   return 1;
 }
 
-/** Red on a terminal, so a session on the real database can't be taken for a local one. */
-function promptFor(remote: boolean, terminal: boolean): string {
+/**
+ * Which database a line runs on: red on a terminal for the real database, so a session there can't
+ * be taken for a local one; `sandbox` for a copy, whichever database it copied (#107).
+ */
+function promptFor(remote: boolean, sandbox: boolean, terminal: boolean): string {
+  if (sandbox) return remote ? "remote sandbox> " : "sandbox> ";
   const prompt = remote ? "remote> " : "local> ";
   return remote && terminal ? `\u001b[31m${prompt}\u001b[39m` : prompt;
 }
+
+/** Whether the console opens a sandbox's copy of the database rather than the database (#107). */
+const isSandbox = (options: ConsoleOptions) => options.sandbox === true;
+
+/** What a remote sandbox does to the real database, for the person to read before typing its name. */
+const sandboxConsequence =
+  "It is copied to this computer, and only the copy changes. Exporting it blocks it until the export finishes.";
 
 /**
  * The real database, once it is allowed: it has an id, and the person confirmed it (on a terminal)
@@ -82,21 +95,27 @@ async function openRemote(
   options: ConsoleOptions,
   io: ConsoleIo,
 ): Promise<OpenBinding | string> {
-  const target = adapter.remote(chosen, "open");
+  const sandbox = isSandbox(options);
+  const target = adapter.remote(chosen, sandbox ? "sandbox" : "open");
   if (typeof target === "string") return target;
   let release = async () => {};
   if (options.yes !== true) {
     if (io.terminal !== true) {
       return "Opening a remote database asks you to confirm it: run this on a terminal, or add --yes";
     }
-    const confirmation = await confirmRemote({ input: io.input, output: io.output, target });
+    const confirmation = await confirmRemote({
+      input: io.input,
+      output: io.output,
+      target,
+      ...(sandbox && { consequence: sandboxConsequence }),
+    });
     ({ release } = confirmation);
     if (!confirmation.confirmed) {
       await release();
       return "Not opened.";
     }
   }
-  const opened = await adapter.open(cwd, chosen, { remote: true });
+  const opened = await adapter.open(cwd, chosen, { remote: true, sandbox });
   await release();
   return opened;
 }
@@ -149,7 +168,7 @@ async function prepare(
   if (typeof project === "string") return project;
   const opened = await (options.remote === true
     ? openRemote(adapter, { cwd, chosen }, options, io)
-    : adapter.open(cwd, chosen, { remote: false }));
+    : adapter.open(cwd, chosen, { remote: false, sandbox: isSandbox(options) }));
   if (typeof opened === "string") return opened;
   return { binding: chosen.binding, stateFolder: adapter.stateFolder(chosen), project, opened };
 }
@@ -177,6 +196,8 @@ async function converse(
   });
   const database = library.connect(opened.binding, { ...opened.connectOptions, onQuery });
   say(opened.description);
+  for (const note of opened.notes ?? []) say(note);
+  if (isSandbox(options)) say("Sandbox: changes are discarded on exit");
   say(`Models: ${Object.keys(models).join(", ")}`);
   const inside: Opened = {
     scope: { ...models, db: database },
@@ -187,7 +208,7 @@ async function converse(
   const session = startSession({
     ...io,
     ...inside,
-    prompt: promptFor(remote, io.terminal === true),
+    prompt: promptFor(remote, isSandbox(options), io.terminal === true),
     // What is typed against a real database stays out of the history unless it is asked for.
     historyFile: (options.history ?? !remote) ? historyFileFor(stateFolder, remote) : undefined,
   });

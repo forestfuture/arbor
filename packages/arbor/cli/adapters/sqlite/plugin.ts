@@ -4,7 +4,7 @@ import { sqliteMigration, type CliAdapter } from "@forestfuture/arbor/cli";
 import { readDatabases } from "./config.ts";
 import { init } from "./init.ts";
 import { migrate } from "./migrate.ts";
-import { openDatabase } from "./open.ts";
+import { openDatabase, openSandbox } from "./open.ts";
 import { readLocalSchema } from "./schema.ts";
 
 /**
@@ -53,6 +53,6 @@ export const cli: CliAdapter = {
   remote: () => "SQLite has no remote database",
   // Ignored wherever node_modules is, with no line of its own in .gitignore.
   stateFolder: ({ configFile }) => join(dirname(configFile), "node_modules/.cache/arbor"),
-  open: (_cwd, chosen) => openDatabase(chosen),
+  open: (_cwd, chosen, { sandbox }) => (sandbox ? openSandbox(chosen) : openDatabase(chosen)),
   migrate,
 };
