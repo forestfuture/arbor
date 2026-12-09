@@ -110,6 +110,9 @@ export interface MessageSource {
 /** A message as a class declares it, for one type: its text, or its forms by name. */
 type Template = string | { readonly [form: string]: string | undefined };
 
+/** The built-in messages' language. */
+const english = "en";
+
 // Module-level, but not request state (ADR-0003): derived only from the locale.
 const pluralRules = new Map<string, Intl.PluralRules>();
 
@@ -124,9 +127,9 @@ function pluralRulesOf(locale: string): Intl.PluralRules {
 }
 
 /** Whether this runtime has plural rules for `locale`; a malformed tag has none. */
-function hasPluralRules(locale: unknown): boolean {
+function hasPluralRules(locale: string): boolean {
   try {
-    return Intl.PluralRules.supportedLocalesOf(locale as string).length > 0;
+    return Intl.PluralRules.supportedLocalesOf(locale).length > 0;
   } catch {
     return false;
   }
@@ -135,7 +138,7 @@ function hasPluralRules(locale: unknown): boolean {
 /** A Model's `locale` must be one this runtime has plural rules for, not quietly English (#214). */
 export function rejectUnknownLocale(model: ModelClass): void {
   const { locale } = model;
-  if (locale === undefined || hasPluralRules(locale)) return;
+  if (hasPluralRules(locale)) return;
   throw new InvalidModel(
     `${model.name}'s locale "${String(locale)}" isn't a language this runtime has plural rules for; ` +
       'use a BCP 47 tag such as "pl" or "pt-BR"',
@@ -207,7 +210,7 @@ function templateFor(model: ModelClass, attribute: string, type: string): Found 
     const found =
       ownValue(ownValue(messages.attributes, attribute), type) ?? ownValue(messages, type);
     if (found === undefined) continue;
-    const locale = messages === builtInMessages ? "en" : (model.locale ?? "en");
+    const locale = messages === builtInMessages ? english : model.locale;
     return { template: found as Template, locale };
   }
   return undefined;

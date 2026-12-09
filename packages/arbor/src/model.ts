@@ -272,7 +272,7 @@ export class Model extends ReadonlyMarks {
    * The language whose plural rules choose an error message's form (`static override locale =
    * "pl"`), as a BCP 47 tag; English (`"en"`) unless set. Usually set on the app's base class.
    */
-  declare static locale?: string;
+  static locale = "en";
 
   /**
    * An app-wide query listener, as `connect(env.DB, { onQuery })` is a database's: called for
