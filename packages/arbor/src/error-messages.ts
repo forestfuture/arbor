@@ -238,9 +238,19 @@ function catalogOf(model: ModelClass): Catalog {
   return catalog;
 }
 
-/** The locales a message is looked up in, in turn: the current one, then the Model's default. */
+/** A locale, then its language alone when it names a region or script: `pt-BR`, then `pt`. */
+function withItsLanguage(locale: string): string[] {
+  return [locale, new Intl.Locale(locale).language];
+}
+
+/**
+ * The locales a message is looked up in, in turn: the current one, then the Model's default,
+ * each followed by its language alone.
+ */
 function lookupLocales(model: ModelClass): string[] {
-  return [...new Set([currentLocale() ?? model.defaultLocale, model.defaultLocale])];
+  const { defaultLocale } = model;
+  const current = currentLocale() ?? defaultLocale;
+  return [...new Set([...withItsLanguage(current), ...withItsLanguage(defaultLocale)])];
 }
 
 /** A message as a class declares it, and the locale whose plural rules choose its form. */
