@@ -182,6 +182,15 @@ function templateFor(model: ModelClass, attribute: string, type: string): Templa
   return undefined;
 }
 
+/**
+ * The plural form for `count`: its language's, except that a message's own `zero` form is used
+ * for 0 whatever the language's rules, so English can have one too.
+ */
+function pluralForm(template: Exclude<Template, string>, count: number, locale: string): string {
+  if (count === 0 && ownValue(template, "zero") !== undefined) return "zero";
+  return pluralRulesOf(locale).select(count);
+}
+
 /** The text of a message: the form the entry names, or else the plural form for `count`. */
 function messageText(
   template: Template | undefined,
@@ -191,7 +200,7 @@ function messageText(
   if (template === undefined || typeof template === "string") return template;
   const { count } = entry.values;
   const form =
-    entry.form ?? (typeof count === "number" ? pluralRulesOf(locale).select(count) : "other");
+    entry.form ?? (typeof count === "number" ? pluralForm(template, count, locale) : "other");
   return ownValue(template, form) ?? template.other;
 }
 
