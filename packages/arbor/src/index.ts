@@ -108,7 +108,7 @@ export type { FindSignedOptions, SignedIdOptions } from "./signed-ids.ts";
 export type { SigningEnv, SigningSecrets } from "./signing-secret.ts";
 export type { TokenForOptions } from "./tokens-for.ts";
 export { Relation } from "./relation.ts";
-export type { Scope, ScopeMethods, Scoped } from "./relation-state.ts";
+export type { Scope, ScopeMethods, Scoped } from "./relation-scopes.ts";
 export type { GroupedRelation } from "./grouping.ts";
 export type { Init } from "./record-creation.ts";
 export type {

@@ -22,7 +22,7 @@ import {
 import { state } from "./record-state.ts";
 import { queryOf } from "./query.ts";
 import type { Relation } from "./relation.ts";
-import type { Scoped } from "./relation-state.ts";
+import type { Scoped } from "./relation-scopes.ts";
 import { preparedWrites } from "./prepared-writes.ts";
 import type { QueryDescription } from "./query.ts";
 import { countedOut } from "./owners-counter.ts";

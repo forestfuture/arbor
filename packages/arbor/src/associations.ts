@@ -21,8 +21,8 @@ import { collectionMethods, type CollectionMethods } from "./collection-methods.
 import { ownedCollection } from "./owned-collection.ts";
 import { pointLoadedBack } from "./point-back-at-owner.ts";
 import type { Relation } from "./relation.ts";
-import { ofOwner } from "./relation-state.ts";
-import type { Scoped } from "./relation-state.ts";
+import { ofOwner } from "./relation-scopes.ts";
+import type { Scoped } from "./relation-scopes.ts";
 import { checkTouch } from "./association-touch.ts";
 import { checkCounterCache } from "./counter-caches.ts";
 import { linkOf, resolveAssociation, type ResolvedAssociation } from "./resolved-association.ts";

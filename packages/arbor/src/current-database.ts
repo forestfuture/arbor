@@ -10,7 +10,7 @@ import { CurrentExecutor, type DatabaseExecutor, type Executor } from "./executo
 import type { ModelClass, ScopesOf } from "./model.ts";
 import { RequestCache } from "./request-cache.ts";
 import { type DatabaseScope, requestStore, runWithStore } from "./request-store.ts";
-import type { Scoped } from "./relation-state.ts";
+import type { Scoped } from "./relation-scopes.ts";
 import { relationFor } from "./scoped-relation.ts";
 
 /**

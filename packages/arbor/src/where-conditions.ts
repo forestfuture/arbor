@@ -13,14 +13,17 @@ import {
 } from "./query.ts";
 import { SafeSql } from "./sql.ts";
 
+/** What `where` and `whereNot` are given: attributes, under association names too, or a fragment. */
+type Given = Record<string, unknown> | SafeSql;
+
 /** `query` with `conditions` added (`where`), those keyed by a joined association on its join. */
-export function withWhere(query: QueryDescription, conditions: object): QueryDescription {
+export function withWhere(query: QueryDescription, conditions: Given): QueryDescription {
   const added = conditionsOf(query, conditions, "where");
   return added.length === 0 ? query : { ...query, conditions: [...query.conditions, ...added] };
 }
 
 /** `query` with `conditions` negated together (`whereNot`), joined ones included. */
-export function withWhereNot(query: QueryDescription, conditions: object): QueryDescription {
+export function withWhereNot(query: QueryDescription, conditions: Given): QueryDescription {
   const added = conditionsOf(query, conditions, "whereNot");
   if (added.length === 0) return query;
   const [only] = added;
@@ -29,11 +32,11 @@ export function withWhereNot(query: QueryDescription, conditions: object): Query
 }
 
 /** The conditions `conditions` add to `query`: its own, then each joined association's. */
-function conditionsOf(query: QueryDescription, conditions: object, method: string): Condition[] {
+function conditionsOf(query: QueryDescription, conditions: Given, method: string): Condition[] {
   if (!hasAssociationKey(query.model, conditions)) {
-    // Checked whole, as before: a fragment, a string it refuses, or a lookup marked as stored.
-    const checked = checkedConditions(query.model, conditions, method);
-    return checked === undefined ? [] : [checked as Condition];
+    // Checked whole: a fragment, a string it refuses, or a lookup marked as stored.
+    const checked: Condition | undefined = checkedConditions(query.model, conditions, method);
+    return checked === undefined ? [] : [checked];
   }
   return levelConditions({ model: query.model, joins: query.joins ?? [], path: "" }, conditions, {
     root: query.model,
@@ -74,8 +77,8 @@ interface Level {
   readonly path: string;
 }
 
-/** What every level shares: the query's Model, and the method given the conditions. */
-interface Asking {
+/** Who was given the conditions, for errors: the query's Model, and its method. */
+interface Caller {
   readonly root: ModelClass<Model>;
   readonly method: string;
 }
@@ -84,43 +87,41 @@ interface Asking {
  * One level's conditions: its Model's own attributes, checked and normalized as its, then each
  * association key's, on the join it names.
  */
-function levelConditions(level: Level, conditions: object, asking: Asking): Condition[] {
+function levelConditions(level: Level, conditions: object, caller: Caller): Condition[] {
   const associations = associationsOf(level.model);
   const entries = Object.entries(conditions);
-  const own = Object.fromEntries(entries.filter(([name]) => !associations.has(name)));
+  const given = Object.fromEntries(entries.filter(([name]) => !associations.has(name)));
   const joined = entries
     .filter(([name]) => associations.has(name))
-    .flatMap(([name, value]) => joinedConditions(level, name, value, asking));
-  const checked = checkedConditions(level.model, own, asking.method);
-  const owned = checked === undefined ? [] : [checked];
-  const conditionsHere = [...owned, ...joined];
-  if (level.path === "" || owned.length === 0) return conditionsHere;
-  return [new JoinedConditions(level.path, owned), ...joined];
+    .flatMap(([name, value]) => joinedConditions(level, name, value, caller));
+  const checked: Condition | undefined = checkedConditions(level.model, given, caller.method);
+  if (checked === undefined) return joined;
+  return [level.path === "" ? checked : new JoinedConditions(level.path, [checked]), ...joined];
 }
 
 /** The conditions under association `name`'s key, on its join, or a `TypeError` or refusal. */
-function joinedConditions(level: Level, name: string, value: unknown, asking: Asking): Condition[] {
+function joinedConditions(level: Level, name: string, value: unknown, caller: Caller): Condition[] {
   const path = level.path === "" ? name : `${level.path}.${name}`;
-  requireAttributes(value, path, asking);
+  requireAttributes(value, path, caller);
   const join = level.joins.find((each) => each.association === name);
   if (join === undefined) {
     throw new IncompatibleRelation(
-      `${asking.root.name}.${asking.method}() names "${path}", which the query doesn't join; join it first, with joins("${name}") or leftJoins("${name}")`,
+      `${caller.root.name}.${caller.method}() names "${path}", which the query doesn't join; join it first, with joins("${name}") or leftJoins("${name}")`,
     );
   }
-  return levelConditions({ model: join.model, joins: join.joins, path }, value, asking);
+  return levelConditions({ model: join.model, joins: join.joins, path }, value, caller);
 }
 
 /** Throws `TypeError` unless `value` is an object of attributes: not a record, list or fragment. */
-function requireAttributes(value: unknown, path: string, asking: Asking): asserts value is object {
-  const prefix = `${asking.root.name}.${asking.method}() gives "${path}"`;
+function requireAttributes(value: unknown, path: string, caller: Caller): asserts value is object {
+  const prefix = `${caller.root.name}.${caller.method}() gives "${path}"`;
   if (value instanceof Model) {
     throw new TypeError(
       `${prefix} a record; give its attributes ({ ${path}: { id: … } }), or its key to the foreign key`,
     );
   }
   if (!isAttributeObject(value)) {
-    throw new TypeError(`${prefix} ${describe(value)}; give an object of its attributes`);
+    throw new TypeError(`${prefix} ${kindOf(value)}; give an object of its attributes`);
   }
 }
 
@@ -132,8 +133,9 @@ function isAttributeObject(value: unknown): boolean {
 }
 
 /** What a value given an association's key is, for its error. */
-function describe(value: unknown): string {
+function kindOf(value: unknown): string {
   if (value instanceof SafeSql) return "an sql fragment, which merge() takes";
   if (Array.isArray(value)) return "a list";
-  return value === null ? "null" : `a ${typeof value === "object" ? "value" : typeof value}`;
+  if (value === null || value === undefined) return String(value);
+  return `a ${typeof value === "object" ? "value" : typeof value}`;
 }

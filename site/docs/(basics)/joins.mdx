@@ -79,13 +79,14 @@ Put conditions on a joined Model’s attributes under the association’s name:
 
 <include>/_excerpts/pages/joins/examples/joined-conditions.mdx</include>
 
-- They take what `where` takes, such as a list, a comparison, or `null`, and they apply to the joined table.
-- The association must be joined first. Naming one the query doesn’t join throws `IncompatibleRelation`.
+- Each attribute takes what `where` takes. That includes a list, a comparison and `null`.
+- Join the association first. Naming one the query doesn’t join throws `IncompatibleRelation`.
 - A nested association’s conditions go under its parent’s, as `joins` names it.
-- `whereNot` negates the whole object, the joined Model’s conditions with the query’s own.
-- `rewhere` and `unscope` take only the query’s own attributes, and keep the joined Model’s conditions.
+- `whereNot` negates the whole object. That includes the joined Model’s conditions.
 
-To sort by the joined Model, or to use its scopes, merge a Relation of it:
+`findBy`, `exists`, and the other finders take the same conditions. `rewhere` and `unscope` take only the query’s own attributes, and keep the joined Model’s conditions.
+
+Merge a Relation of the joined Model to sort by it or to use its scopes:
 
 <include>/_excerpts/pages/joins/examples/merge.mdx</include>
 

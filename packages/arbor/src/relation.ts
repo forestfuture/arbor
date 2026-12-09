@@ -80,8 +80,8 @@ import {
 import { destroyTogether } from "./records-together.ts";
 import { grouped, type GroupedRelation, type GroupTerms } from "./grouping.ts";
 import type { RelationArgs, RelationParts, RelationState } from "./relation-state.ts";
-import type { Scope, Scoped } from "./relation-state.ts";
-import { applyScope, linkedToOwner, ofOwner } from "./relation-state.ts";
+import type { Scope, Scoped } from "./relation-scopes.ts";
+import { applyScope, linkedToOwner, ofOwner } from "./relation-scopes.ts";
 import { counterSets, type CounterOptions, type Counters } from "./counters.ts";
 import { touchValues, type TouchArguments } from "./touch.ts";
 import { paginate, type CountlessPage, type Page, type PageOptions } from "./pagination.ts";

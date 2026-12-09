@@ -2,7 +2,7 @@
 import type { Executor } from "./executor.ts";
 import type { Model } from "./model.ts";
 import type { IncludeTree, QueryDescription } from "./query.ts";
-import type { Scoped } from "./relation-state.ts";
+import type { Scoped } from "./relation-scopes.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
 
 /** The records a plan found at each position: its starts', then each step's targets. */

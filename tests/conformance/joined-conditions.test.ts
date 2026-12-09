@@ -152,17 +152,48 @@ describe("conditions on a joined association", () => {
     expect(idsOf(await posts.toArray())).toEqual([10]);
   });
 
-  test("the finders, exists and the writes by conditions take a joined association's", async () => {
-    await harness.exec("DELETE FROM comments");
-    const posts = () => db().model(Post).joins("user");
+  test("findBy and its kin take a joined association's conditions", async () => {
+    const posts = db().model(Post).joins("user");
 
-    expect((await posts().findBy({ title: "A2", user: { role: "admin" } }))?.id).toBe(11);
-    expect((await posts().findByOrThrow({ user: { role: "guest" } })).id).toBe(12);
-    expect((await posts().findSoleBy({ user: { email: "b@example.com" } })).id).toBe(12);
-    expect(await posts().exists({ user: { email: "c@example.com" } })).toBe(false);
-    expect(await posts().deleteBy({ user: { role: "guest" } })).toBe(1);
-    expect(idsOf(await posts().destroyBy({ title: "A1", user: { role: "admin" } }))).toEqual([10]);
-    expect(idsOf(await db().model(Post).order({ id: "asc" }).toArray())).toEqual([11]);
+    expect((await posts.findBy({ title: "A2", user: { role: "admin" } }))?.id).toBe(11);
+    expect((await posts.findByOrThrow({ user: { role: "guest" } })).id).toBe(12);
+    expect((await posts.findSoleBy({ user: { email: "b@example.com" } })).id).toBe(12);
+  });
+
+  test("exists takes a joined association's conditions", async () => {
+    const posts = db().model(Post).joins("user");
+
+    expect(await posts.exists({ user: { email: "c@example.com" } })).toBe(false);
+  });
+
+  test("deleteBy deletes only the rows a joined association's conditions match", async () => {
+    await harness.exec("DELETE FROM comments");
+
+    expect(
+      await db()
+        .model(Post)
+        .joins("user")
+        .deleteBy({ user: { role: "guest" } }),
+    ).toBe(1);
+    expect(idsOf(await db().model(Post).order({ id: "asc" }).toArray())).toEqual([10, 11]);
+  });
+
+  test("destroyBy destroys only the records a joined association's conditions match", async () => {
+    await harness.exec("DELETE FROM comments");
+    const posts = db().model(Post).joins("user");
+
+    expect(idsOf(await posts.destroyBy({ title: "A1", user: { role: "admin" } }))).toEqual([10]);
+    expect(idsOf(await db().model(Post).order({ id: "asc" }).toArray())).toEqual([11, 12]);
+  });
+
+  test("whereNot of a left-joined association's conditions leaves out the rows with no link", async () => {
+    const posts = db()
+      .model(Post)
+      .leftJoins("comments")
+      .whereNot({ comments: { body: "on A1" } });
+
+    // NOT (body = 'on A1') is NULL for post 11, which has no comment, so it's left out too.
+    expect(idsOf(await posts.order({ id: "asc" }).toArray())).toEqual([12]);
   });
 });
 
@@ -186,6 +217,11 @@ describe("conditions on a joined association, refused", () => {
     ).toThrow(/"user\.profile"/);
   });
 
+  test("a key that's neither an attribute nor an association", () => {
+    // @ts-expect-error a Post has no association named usr
+    expect(() => posts().where({ usr: { role: "admin" } })).toThrow(UnknownAttribute);
+  });
+
   test("an attribute the joined Model doesn't have", () => {
     expect(() =>
       posts()
@@ -203,6 +239,8 @@ describe("conditions on a joined association, refused", () => {
     expect(() => joined.where({ user })).toThrow(/a record/);
     expect(() => joined.where({ user: [{ role: "admin" }] })).toThrow(TypeError);
     expect(() => joined.where({ user: sql`role = 'admin'` })).toThrow(/merge\(\)/);
+    // Refused as an own attribute's undefined is.
+    expect(() => joined.where({ user: undefined })).toThrow(/gives "user" undefined/);
   });
 
   test("rewhere and unscope take only the Model's own attributes", () => {
@@ -214,11 +252,13 @@ describe("conditions on a joined association, refused", () => {
     expect(() => joined.unscope({ where: "user" })).toThrow(TypeError);
   });
 
-  test("findOrCreateBy refuses a joined association's conditions", async () => {
+  test("findOrCreateBy, given a joined association's conditions", async () => {
     const joined = posts().joins("user");
 
     // @ts-expect-error its conditions become the new record's attributes
-    await expect(joined.findOrCreateBy({ user: { role: "admin" } })).rejects.toThrow();
+    await expect(joined.findOrCreateBy({ user: { role: "admin" } })).rejects.toThrow(
+      UnknownAttribute,
+    );
   });
 });
 
@@ -257,6 +297,14 @@ describe("a Relation with a joined association's conditions", () => {
   test("builds records with only its own equality conditions", () => {
     const post = admins().where({ title: "New" }).build();
 
+    expect(post.title).toBe("New");
+    expect(post).not.toHaveProperty("role");
+  });
+
+  test("creates records with only its own equality conditions", async () => {
+    const post = await admins().where({ title: "New", userId: 2 }).create();
+
+    expect(post.isPersisted()).toBe(true);
     expect(post.title).toBe("New");
     expect(post).not.toHaveProperty("role");
   });
