@@ -1,10 +1,11 @@
 // Error messages: the built-in English ones, a Model's own in each locale, their plural forms, and looking one up in the current locale when it's read (#88, #214, #211).
 import { currentLocale } from "./current-locale.ts";
-import { declaredByClass, isSealed } from "./declarations.ts";
-import type { ModelClass } from "./model.ts";
+import { declare, declaredByClass, isSealed } from "./declarations.ts";
+import type { AssociationName, AttributesOf, ModelClass } from "./model.ts";
 import { InvalidModel } from "./errors.ts";
 import { FILTERED, isFiltered } from "./filtering.ts";
 import { underscore } from "./naming.ts";
+import { canonicalLocale, hasPluralRules, pluralRulesOf, unknownLocale } from "./locales.ts";
 
 /**
  * An error's message, after the attribute's name: `"can't be blank"`. With a count, one for
@@ -22,6 +23,15 @@ export type ErrorMessage =
       readonly many?: string;
       readonly other: string;
     };
+
+/**
+ * What a Model's error messages and attribute names can name: its attributes, its associations
+ * and `"base"`; any name on a class without attributes (the app's base class).
+ * @unnamed
+ */
+export type ErrorAttributeName<R> = [AttributesOf<R>] extends [never]
+  ? string
+  : (keyof AttributesOf<R> & string) | AssociationName<R> | "base";
 
 /** The options of `errorMessages` and `humanAttributeNames`: the locale they're in, else the Model's default. */
 export interface LocaleOption {
@@ -129,37 +139,44 @@ type Template = string | { readonly [form: string]: string | undefined };
 /** The built-in messages' language. */
 const english = "en";
 
-// Module-level, but not request state (ADR-0003): derived only from the locale.
-const pluralRules = new Map<string, Intl.PluralRules>();
-
-/** The plural rules of a language, made once. */
-function pluralRulesOf(locale: string): Intl.PluralRules {
-  let rules = pluralRules.get(locale);
-  if (rules === undefined) {
-    rules = new Intl.PluralRules(locale);
-    pluralRules.set(locale, rules);
-  }
-  return rules;
-}
-
-/** Whether this runtime has plural rules for `locale`; a malformed tag has none. */
-function hasPluralRules(locale: string): boolean {
-  try {
-    return Intl.PluralRules.supportedLocalesOf(locale).length > 0;
-  } catch {
-    return false;
-  }
-}
-
 /** A Model's `defaultLocale` must be one this runtime has plural rules for, not quietly English (#214). */
 export function rejectUnknownLocale(model: ModelClass): void {
   const { defaultLocale: locale } = model;
   // A scope named defaultLocale is refused with the other scope names, which says why.
   if (typeof locale === "function" || hasPluralRules(locale)) return;
-  throw new InvalidModel(
-    `${model.name}'s defaultLocale "${String(locale)}" isn't a language this runtime has plural rules for; ` +
-      'use a BCP 47 tag such as "pl" or "pt-BR"',
-  );
+  throw new InvalidModel(unknownLocale(`${model.name}'s defaultLocale`, locale));
+}
+
+/**
+ * The locale an `errorMessages` or `humanAttributeNames` call names, in its canonical case; one
+ * this runtime has no plural rules for is `InvalidModel` when it's declared.
+ */
+function declaredLocale(
+  model: { readonly name: string },
+  declaration: "errorMessages" | "humanAttributeNames",
+  locale: string | undefined,
+): string | undefined {
+  if (locale === undefined) return undefined;
+  if (!hasPluralRules(locale)) {
+    throw new InvalidModel(unknownLocale(`${model.name}'s ${declaration} locale`, locale));
+  }
+  return canonicalLocale(locale);
+}
+
+/** Adds an `errorMessages` call to `model`, in the locale it names, if any. */
+export function declareMessages(model: object, messages: ErrorMessages, locale?: string): void {
+  const named = declaredLocale(model as ModelClass, "errorMessages", locale);
+  declare(model, "errorMessages", { messages, locale: named });
+}
+
+/** Adds a `humanAttributeNames` call to `model`, in the locale it names, if any. */
+export function declareNames(
+  model: object,
+  names: Readonly<Record<string, string>>,
+  locale?: string,
+): void {
+  const named = declaredLocale(model as ModelClass, "humanAttributeNames", locale);
+  declare(model, "humanAttributeNames", { names, locale: named });
 }
 
 /** `object[key]` when it's the object's own, so `toString` is never a message. */
@@ -186,7 +203,7 @@ function mergedCalls(calls: readonly ErrorMessages[]): ErrorMessages {
 
 /** The locale a call declares for: the one it names, else its class's default. */
 function localeOfCall(call: LocaleOption, from: object): string {
-  return call.locale ?? (from as ModelClass).defaultLocale;
+  return call.locale ?? canonicalLocale((from as ModelClass).defaultLocale);
 }
 
 /** One class's `errorMessages` calls by locale, each locale's calls as one. */
@@ -248,7 +265,7 @@ function withItsLanguage(locale: string): string[] {
  * each followed by its language alone.
  */
 function lookupLocales(model: ModelClass): string[] {
-  const { defaultLocale } = model;
+  const defaultLocale = canonicalLocale(model.defaultLocale);
   const current = currentLocale() ?? defaultLocale;
   return [...new Set([...withItsLanguage(current), ...withItsLanguage(defaultLocale)])];
 }

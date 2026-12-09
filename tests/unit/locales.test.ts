@@ -1,6 +1,6 @@
 // Error messages in the locale `withLocale` chooses for the code it runs (#211).
 import { describe, expect, test } from "vite-plus/test";
-import { Model, withLocale } from "../../packages/arbor/src/index.ts";
+import { ArborError, InvalidModel, Model, withLocale } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 
 // No D1 needed: none of these validations asks it anything.
@@ -130,5 +130,63 @@ describe("messages in the locale withLocale chooses", () => {
       "é obrigatório",
       "já está em uso",
     ]);
+  });
+
+  test("a locale matches whatever the case of its tag", async () => {
+    class LowercaseRecord extends Person {
+      static {
+        this.errorMessages({ blank: "é obrigatório" }, { locale: "pt-br" });
+      }
+    }
+    const record = await nameless(LowercaseRecord);
+
+    expect(await withLocale("pt-BR", () => record.errors.get("name"))).toEqual(["é obrigatório"]);
+  });
+
+  test.each([
+    ["a malformed", "pl_PL"],
+    ["an unsupported", "xx"],
+  ])("%s locale is an error from withLocale, before it runs its code", async (_kind, locale) => {
+    let ran = false;
+
+    await expect(withLocale(locale, () => (ran = true))).rejects.toThrow(
+      new ArborError(
+        `withLocale's locale "${locale}" isn't a language this runtime has plural rules for; ` +
+          'use a BCP 47 tag such as "pl" or "pt-BR"',
+      ),
+    );
+    expect(ran).toBe(false);
+  });
+
+  test("an errorMessages call's unknown locale is InvalidModel when it's declared", () => {
+    expect(
+      () =>
+        class Shelf extends Model {
+          static {
+            this.errorMessages({ blank: "?" }, { locale: "pl_PL" });
+          }
+        },
+    ).toThrow(
+      new InvalidModel(
+        `Shelf's errorMessages locale "pl_PL" isn't a language this runtime has plural rules for; ` +
+          'use a BCP 47 tag such as "pl" or "pt-BR"',
+      ),
+    );
+  });
+
+  test("a humanAttributeNames call's unknown locale is InvalidModel when it's declared", () => {
+    expect(
+      () =>
+        class Shelf extends Model {
+          static {
+            this.humanAttributeNames({}, { locale: "xx" });
+          }
+        },
+    ).toThrow(
+      new InvalidModel(
+        `Shelf's humanAttributeNames locale "xx" isn't a language this runtime has plural rules for; ` +
+          'use a BCP 47 tag such as "pl" or "pt-BR"',
+      ),
+    );
   });
 });
