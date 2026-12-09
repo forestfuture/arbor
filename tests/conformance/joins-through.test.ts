@@ -1,6 +1,6 @@
 // Joining an association through another (#452): a join for each hop, in turn.
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { belongsTo, hasMany, Model } from "../../packages/arbor/src/index.ts";
+import { belongsTo, hasMany, IncompatibleRelation, Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
 class Project extends Model.define({
@@ -63,5 +63,50 @@ describe("joining an association through another", () => {
     const users = await db().model(User).joins("projects").order({ id: "asc" }).toArray();
 
     expect(ids(users)).toEqual([1, 1, 2]);
+  });
+
+  test("where() under its name applies to the table its hops end at", async () => {
+    const users = await db()
+      .model(User)
+      .joins("projects")
+      .where({ projects: { name: "Apollo" } })
+      .toArray();
+
+    expect(ids(users)).toEqual([1]);
+  });
+
+  test("merge() of its Model's Relation applies to that table", async () => {
+    const users = await db()
+      .model(User)
+      .joins("projects")
+      .merge(db().model(Project).where({ archived: 0 }))
+      .distinct()
+      .toArray();
+
+    expect(ids(users)).toEqual([1]);
+  });
+
+  test("a merged order sorts by that table", async () => {
+    const users = await db()
+      .model(User)
+      .joins("projects")
+      .merge(db().model(Project).order({ name: "desc" }))
+      .toArray();
+
+    expect(ids(users)).toEqual([1, 2, 1]);
+  });
+
+  test("merge() of the Model it goes through needs that association joined itself", () => {
+    const merging = () =>
+      db()
+        .model(User)
+        .joins("projects")
+        .merge(db().model(Assignment).where({ role: "lead" }));
+
+    expect(merging).toThrow(
+      new IncompatibleRelation(
+        "merge() of a Assignment Relation needs a User Relation that joins Assignment once, but this one doesn't join it",
+      ),
+    );
   });
 });
