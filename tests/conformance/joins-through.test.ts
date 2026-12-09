@@ -23,6 +23,41 @@ class Assignment extends Model.define({
 
   user = belongsTo(User, { optional: true });
   project = belongsTo(Project, { optional: true });
+  liveProject = belongsTo(Project, {
+    foreignKey: "projectId",
+    optional: true,
+    scope: (q) => q.where({ archived: 0 }),
+  });
+  liveTarget = belongsTo(LiveProject, { foreignKey: "projectId", optional: true });
+}
+
+/** The assignments table, through a Model whose default scope keeps only the leads. */
+class LeadAssignment extends Model.define({
+  id: { type: "integer", null: false },
+  userId: "integer",
+  projectId: "integer",
+  role: "string",
+}) {
+  static table = "assignments";
+
+  static {
+    this.defaultScope((q) => q.where({ role: "lead" }));
+  }
+
+  project = belongsTo(Project, { optional: true });
+}
+
+/** The projects table, through a Model whose default scope keeps only the projects not archived. */
+class LiveProject extends Model.define({
+  id: { type: "integer", null: false },
+  name: { type: "string", null: false },
+  archived: { type: "integer", null: false },
+}) {
+  static table = "projects";
+
+  static {
+    this.defaultScope((q) => q.where({ archived: 0 }));
+  }
 }
 
 class User extends Model.define({
@@ -33,6 +68,17 @@ class User extends Model.define({
 
   assignments = hasMany(Assignment);
   projects = hasMany(Project, { through: "assignments" });
+  leads = hasMany(Assignment, { scope: (q) => q.where({ role: "lead" }) });
+  ledProjects = hasMany(Project, { through: "leads", source: "project" });
+  openProjects = hasMany(Project, {
+    through: "assignments",
+    source: "project",
+    scope: (q) => q.where({ archived: 0 }),
+  });
+  liveProjects = hasMany(Project, { through: "assignments", source: "liveProject" });
+  leadAssignments = hasMany(LeadAssignment, { foreignKey: "userId" });
+  projectsLed = hasMany(Project, { through: "leadAssignments", source: "project" });
+  unarchivedProjects = hasMany(LiveProject, { through: "assignments", source: "liveTarget" });
 }
 
 describe("joining an association through another", () => {
@@ -108,5 +154,19 @@ describe("joining an association through another", () => {
         "merge() of a Assignment Relation needs a User Relation that joins Assignment once, but this one doesn't join it",
       ),
     );
+  });
+
+  describe("each hop's scope is in its ON, as reading the association finds its records", () => {
+    test.each([
+      ["the scope of the association it goes through", "ledProjects", [1, 2]],
+      ["its own scope", "openProjects", [1, 1]],
+      ["its source's scope", "liveProjects", [1, 1]],
+      ["the default scope of the Model it goes through", "projectsLed", [1, 2]],
+      ["the default scope of its own Model", "unarchivedProjects", [1, 1]],
+    ] as const)("%s", async (_scope, name, expected) => {
+      const users = await db().model(User).joins(name).order({ id: "asc" }).toArray();
+
+      expect(ids(users)).toEqual(expected);
+    });
   });
 });
