@@ -2055,7 +2055,8 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
     An association the query doesn't join, at any depth, throws `IncompatibleRelation` when the query is written (Rails leaves it to the database); a record, list, fragment or other value in place of an object of attributes throws `TypeError`, and a record is a compile error too (`where({ author: record })` is #437).
     `whereNot` negates the whole object, the joined conditions with the Model's own, as Rails does.
     `rewhere` and `unscope({ where })` take only the Model's own attributes, an association's name throwing `TypeError`, and keep the joined conditions, as `merge`'s (Rails' `rewhere` replaces them, #837).
-    A record built from the Relation takes only its own equality conditions, and the finders by attributes (`findBy`, `exists`, `findOrCreateBy`, …) take only the Model's own; chain them after `where`.
+    `findBy`, `findByOrThrow`, `findSoleBy`, `exists`, `destroyBy` and `deleteBy` take them too, as they're `where(conditions)` and a terminal.
+    A record built from the Relation takes only its own equality conditions, and `findOrCreateBy` and its family, whose conditions become a new record's attributes, refuse them.
     A scope whose joined conditions reach a Model with a `hasMany` back to the scope's Model is circular for TypeScript, as `merge` of that Model's Relation is (#838).
   - Not built yet: `column()` naming a joined attribute (#440), and selecting or plucking joined attributes (#441).
     An association through another (#59) throws `IncompatibleRelation` when joined, at any level, until joins through one are built (#452): one join would skip the records it goes through.
