@@ -1,5 +1,17 @@
 # @forestfuture/arbor
 
+## 0.18.1
+
+### Patch Changes
+
+- [#845](https://github.com/forestfuture/arbor/pull/845) [`e309c40`](https://github.com/forestfuture/arbor/commit/e309c4000e870c4acb15a93b50987bec4a5200d6) Thanks [@christopherstyles](https://github.com/christopherstyles)! - `joins`, `leftJoins`, `whereMissing` and `whereAssociated` take an association through another, which threw `IncompatibleRelation`. `Author.joins("comments")`, where `comments` goes through `articles`, joins `articles` and then `comments`, each with its scope and its Model's default scopes, so it joins the records reading the association finds. Conditions, `merge` and nested joins under its name apply to the table it ends at: `Author.joins("comments").where({ comments: { body: "Great read" } })`. `leftJoins` left-joins every hop.
+
+- [#851](https://github.com/forestfuture/arbor/pull/851) [`ba8c3a5`](https://github.com/forestfuture/arbor/commit/ba8c3a56d00d1873736de721bf5f7fc761f6c7bd) Thanks [@christopherstyles](https://github.com/christopherstyles)! - `pluck` and `pick` read a joined Model's attributes by the association's path ([#441](https://github.com/forestfuture/arbor/issues/441)): `Article.joins("author").pluck("title", "author.name")` resolves to `[title, name]` tuples in one query, nested as `"author.profile.bio"`. Each joined value is read as its Model's attribute, or `null` where a left join links nothing.
+
+- [#844](https://github.com/forestfuture/arbor/pull/844) [`c48ce39`](https://github.com/forestfuture/arbor/commit/c48ce392ddb9009dab5f7d0e57e2dea0ff83c493) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Error messages can give every plural form of the app's language. Set `static override locale = "pl"` on your base class, and a message with a count can have `zero`, `one`, `two`, `few`, `many` and `other` forms, chosen by that language's plural rules: a Polish `tooShort` reads "3 znaki" and "5 znaków". A form a message doesn't give falls back to `other`, a `zero` form is used for 0 in any language, and the built-in English messages keep their English forms. A locale the runtime has no plural rules for is `InvalidModel` when the Model is first used. An app that sets no locale is unchanged.
+
+- [#842](https://github.com/forestfuture/arbor/pull/842) [`121303e`](https://github.com/forestfuture/arbor/commit/121303e3af8c202a8d53c0fbd7b0801796a28d6c) Thanks [@christopherstyles](https://github.com/christopherstyles)! - A scope whose joined conditions reach a Model with an association back to the scope's Model now infers its type. `static byAdmins = this.scope((q) => q.joins("writer").where({ writer: { role: "admin" } }))` on a Piece whose Writer `hasMany` pieces was a compile error (TS7022, implicitly `any`), and so was a scope that merged `Writer.where(…)`, or one on Writer with conditions on its pieces. They now type as any other scope does.
+
 ## 0.18.0
 
 ### Minor Changes
