@@ -6,6 +6,7 @@ import {
   IncompatibleRelation,
   Model,
   sql,
+  UnknownAssociation,
   UnknownAttribute,
 } from "../../packages/arbor/src/index.ts";
 import { Post } from "../fixtures/models/post.ts";
@@ -13,7 +14,8 @@ import { User } from "../fixtures/models/user.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
-// Conditions keyed by a joined association (#438): `where({ user: { role: "admin" } })`.
+// Conditions keyed by a joined association (#438): `where({ user: { role: "admin" } })`, and
+// `rewhere` and `unscope` of them (#837).
 
 // A user whose email is normalized, and a post that names it as its author: a condition under
 // "author" is normalized as the user's.
@@ -36,6 +38,27 @@ class Entry extends Model.define({
   static table = "posts";
 
   author = belongsTo(Member, { foreignKey: "userId" });
+}
+
+// A user whose role is also its position, and a post that names it as its staffer: a condition on
+// one name is a condition on the other.
+class Staffer extends Model.define({
+  id: { type: "integer", null: false },
+  email: { type: "string", null: false },
+  role: "string",
+  position: { aliasOf: "role" },
+}) {
+  static table = "users";
+}
+
+class Memo extends Model.define({
+  id: { type: "integer", null: false },
+  userId: { type: "integer", null: false },
+  title: { type: "string", null: false },
+}) {
+  static table = "posts";
+
+  staffer = belongsTo(Staffer, { foreignKey: "userId" });
 }
 
 const idsOf = (records: readonly { id: number }[]) => records.map((record) => record.id);
@@ -237,19 +260,35 @@ describe("conditions on a joined association, refused", () => {
 
     // @ts-expect-error a record isn't conditions; its key goes to the foreign key
     expect(() => joined.where({ user })).toThrow(/a record/);
+    // @ts-expect-error a list isn't conditions
     expect(() => joined.where({ user: [{ role: "admin" }] })).toThrow(TypeError);
+    // @ts-expect-error a fragment goes to merge()
     expect(() => joined.where({ user: sql`role = 'admin'` })).toThrow(/merge\(\)/);
     // Refused as an own attribute's undefined is.
     expect(() => joined.where({ user: undefined })).toThrow(/gives "user" undefined/);
   });
 
-  test("rewhere and unscope take only the Model's own attributes", () => {
+  test("rewhere and unscope of an association the query doesn't join", () => {
+    expect(() => posts().rewhere({ user: { role: "admin" } })).toThrow(IncompatibleRelation);
+    expect(() => posts().unscope({ where: { user: "role" } })).toThrow(IncompatibleRelation);
+    expect(() =>
+      posts()
+        .joins("user")
+        .unscope({ where: { user: { profile: "bio" } } }),
+    ).toThrow(/"user\.profile"/);
+  });
+
+  test("rewhere and unscope of an unknown association or attribute", () => {
     const joined = posts().joins("user");
 
-    // @ts-expect-error rewhere doesn't take an association's conditions yet (#837)
-    expect(() => joined.rewhere({ user: { role: "admin" } })).toThrow(TypeError);
-    // @ts-expect-error unscope names the Model's own attributes
-    expect(() => joined.unscope({ where: "user" })).toThrow(TypeError);
+    // @ts-expect-error a User has no title
+    expect(() => joined.rewhere({ user: { title: "A1" } })).toThrow(UnknownAttribute);
+    // @ts-expect-error a User has no title
+    expect(() => joined.unscope({ where: { user: "title" } })).toThrow(UnknownAttribute);
+    // @ts-expect-error a Post has no association named usr
+    expect(() => joined.unscope({ where: { usr: "role" } })).toThrow(UnknownAssociation);
+    // @ts-expect-error a name alone is an attribute's, and user is an association
+    expect(() => joined.unscope({ where: "user" })).toThrow(UnknownAttribute);
   });
 
   test("findOrCreateBy, given a joined association's conditions", async () => {
@@ -307,5 +346,138 @@ describe("a Relation with a joined association's conditions", () => {
     expect(post.isPersisted()).toBe(true);
     expect(post.title).toBe("New");
     expect(post).not.toHaveProperty("role");
+  });
+});
+
+describe("rewhere and unscope of a joined association's conditions", () => {
+  let harness: Harness;
+
+  beforeAll(async () => {
+    harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeEach(async () => {
+    await harness.reset("comments", "posts", "profiles", "users");
+    await harness.exec(
+      "INSERT INTO users (id, email, role) VALUES (1, 'a@example.com', 'admin'), (2, 'b@example.com', 'guest'), (3, 'c@example.com', 'admin')",
+    );
+    await harness.exec(
+      "INSERT INTO posts (id, user_id, title) VALUES (10, 1, 'A1'), (11, 1, 'A2'), (12, 2, 'B1')",
+    );
+    await harness.exec(
+      "INSERT INTO profiles (id, user_id, bio) VALUES (1, 1, 'writes'), (2, 2, 'reads')",
+    );
+  });
+
+  let db: ReturnType<Harness["connect"]>;
+  beforeEach(() => {
+    db = harness.connect();
+  });
+
+  const posts = () => db.model(Post);
+  const joined = () => posts().joins("user");
+  const ids = async (relation: ReturnType<typeof posts>) =>
+    idsOf(await relation.order({ id: "asc" }).toArray());
+
+  test("rewhere replaces the conditions on a joined attribute", async () => {
+    const guests = joined()
+      .where({ user: { role: "admin" } })
+      .rewhere({ user: { role: "guest" } });
+
+    expect(await ids(guests)).toEqual([12]);
+  });
+
+  test("rewhere replaces a merged Relation's conditions on the joined attribute", async () => {
+    const guests = joined()
+      .merge(db.model(User).where({ role: "admin" }))
+      .rewhere({ user: { role: "guest" } });
+
+    expect(await ids(guests)).toEqual([12]);
+  });
+
+  test("rewhere keeps the conditions on the join's other attributes", async () => {
+    const firstUsers = joined()
+      .where({ user: { role: "guest", id: 1 } })
+      .rewhere({ user: { role: ["admin", "guest"] } });
+
+    expect(await ids(firstUsers)).toEqual([10, 11]);
+  });
+
+  test("rewhere replaces the Model's own and a joined attribute's in one object", async () => {
+    const rewritten = joined()
+      .where({ title: "A1", user: { role: "admin" } })
+      .rewhere({ title: "B1", user: { role: "guest" } });
+
+    expect(await ids(rewritten)).toEqual([12]);
+  });
+
+  test("unscope drops the conditions on a joined attribute, or on several", async () => {
+    const one = joined()
+      .where({ user: { role: "admin" } })
+      .unscope({ where: { user: "role" } });
+    const several = joined()
+      .where({ user: { role: "admin", email: "a@example.com" } })
+      .unscope({ where: { user: ["role", "email"] } });
+
+    expect(await ids(one)).toEqual([10, 11, 12]);
+    expect(await ids(several)).toEqual([10, 11, 12]);
+  });
+
+  test("unscope drops a nested association's conditions, keyed under its parent's", async () => {
+    const unscoped = posts()
+      .joins({ user: "profile" })
+      .where({ user: { profile: { bio: "writes" } } })
+      .unscope({ where: { user: { profile: "bio" } } });
+
+    expect(await ids(unscoped)).toEqual([10, 11, 12]);
+  });
+
+  test("unscope takes the Model's own names and joined ones in one list", async () => {
+    const unscoped = joined()
+      .where({ title: "A1", user: { role: "admin" } })
+      .unscope({ where: ["title", { user: "role" }] });
+
+    expect(await ids(unscoped)).toEqual([10, 11, 12]);
+  });
+
+  test("a whereNot on a join goes only when every attribute it names is dropped", async () => {
+    const dropped = joined()
+      .whereNot({ user: { role: "guest" } })
+      .unscope({ where: { user: "role" } });
+    const kept = joined()
+      .whereNot({ user: { role: "guest", email: "b@example.com" } })
+      .unscope({ where: { user: "role" } });
+
+    expect(await ids(dropped)).toEqual([10, 11, 12]);
+    expect(await ids(kept)).toEqual([10, 11]);
+  });
+
+  test("a merged fragment on the join stays", async () => {
+    const unscoped = joined()
+      .merge(db.model(User).where(sql`role = 'admin'`))
+      .unscope({ where: { user: "role" } });
+
+    expect(await ids(unscoped)).toEqual([10, 11]);
+  });
+
+  test("an unscope of a joined attribute carries over through merge", async () => {
+    const merged = joined()
+      .where({ user: { role: "admin" } })
+      .merge(joined().unscope({ where: { user: "role" } }));
+
+    expect(await ids(merged)).toEqual([10, 11, 12]);
+  });
+
+  test("a joined alias and its attribute are one attribute to rewhere and unscope", async () => {
+    const memos = () => db.model(Memo).joins("staffer");
+    const rewritten = memos()
+      .where({ staffer: { position: "admin" } })
+      .rewhere({ staffer: { role: "guest" } });
+    const unscoped = memos()
+      .where({ staffer: { role: "admin" } })
+      .unscope({ where: { staffer: "position" } });
+
+    expect(idsOf(await rewritten.toArray())).toEqual([12]);
+    expect(idsOf(await unscoped.order({ id: "asc" }).toArray())).toEqual([10, 11, 12]);
   });
 });
