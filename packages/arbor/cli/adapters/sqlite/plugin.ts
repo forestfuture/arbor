@@ -53,6 +53,7 @@ export const cli: CliAdapter = {
   remote: () => "SQLite has no remote database",
   // Ignored wherever node_modules is, with no line of its own in .gitignore.
   stateFolder: ({ configFile }) => join(dirname(configFile), "node_modules/.cache/arbor"),
-  open: (_cwd, chosen) => openDatabase(chosen),
+  open: async (_cwd, chosen, { sandbox }) =>
+    sandbox ? "--sandbox isn't available on SQLite yet" : openDatabase(chosen),
   migrate,
 };

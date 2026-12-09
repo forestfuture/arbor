@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ChosenDatabase, OpenBinding } from "@forestfuture/arbor/cli";
 import { remoteTarget } from "./remote.ts";
+import { copyLocalState, discardedOnClose } from "./sandbox.ts";
 import { accountIdIn } from "./wrangler.ts";
 import { resolveWrangler } from "./installed-wrangler.ts";
 
@@ -117,14 +118,32 @@ export function openLocalBinding(
   chosen: ChosenDatabase,
   command = "console",
 ): Promise<OpenBinding | string> {
-  return open(cwd, chosen, {
+  return open(cwd, chosen, localOpening(chosen, localState(chosen), command));
+}
+
+/** How the chosen binding's local D1 is opened, from the state in `path`. */
+function localOpening(chosen: ChosenDatabase, path: string, command: string): Opening {
+  return {
     entry: chosen.entry,
-    persist: { path: localState(chosen) },
+    persist: { path },
     remoteBindings: false,
     command,
     describe: (binding) => `Local database ${binding} (.wrangler/state)`,
     failure: (binding, reason) => `Wrangler couldn't open ${binding}: ${reason}`,
-  });
+  };
+}
+
+/**
+ * A sandbox of the chosen binding's local D1 (#107): its state is copied to a folder of its own,
+ * which Wrangler opens in place of the project's, and which is removed when the console closes.
+ */
+export async function openLocalSandbox(
+  cwd: string,
+  chosen: ChosenDatabase,
+): Promise<OpenBinding | string> {
+  const folder = copyLocalState(localState(chosen));
+  const opened = await open(cwd, chosen, localOpening(chosen, folder.path, "console"));
+  return discardedOnClose(opened, folder);
 }
 
 const signInHint =
