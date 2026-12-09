@@ -2,7 +2,7 @@
 title: Console
 description: "Try queries and fix records by hand in a console with your Models loaded."
 seo:
-  description: "Open an Arbor console on your local or remote database with your Models loaded, to try queries and fix records by hand, and see where its history lives."
+  description: "Open an Arbor console on your local or remote database with your Models loaded, to try queries, fix records by hand, or try changes in a sandbox."
 ---
 
 ## Opening the console
@@ -97,7 +97,7 @@ sandbox> await user.update({ name: "Sam" })
 #=> true
 ```
 
-Every change stays in the copy, so your database, and the dev server that uses it, never see it. `-e` works on a copy too.
+Every change stays in the copy. Your database never sees it, and neither does your dev server. `-e` works on a copy too.
 
 On D1, the console copies `.wrangler/state`. On SQLite, it copies the database’s file. Postgres and MySQL don’t have a sandbox yet.
 
