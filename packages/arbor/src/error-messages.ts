@@ -1,4 +1,4 @@
-// Error messages: the built-in English ones, a Model's own in each locale, their plural forms, and looking one up in the current locale when it's read (#88, #214, #211).
+// Error messages: the built-in English ones, a Model's own in each locale from its calls and the app's locale files, their plural forms, and looking one up in the current locale when it's read (#88, #214, #211, #856).
 import { currentLocale } from "./current-locale.ts";
 import { declare, declaredByClass, isSealed } from "./declarations.ts";
 import type { AssociationName, AttributesOf, ModelClass } from "./model.ts";
@@ -6,6 +6,8 @@ import { InvalidModel } from "./errors.ts";
 import { FILTERED, isFiltered } from "./filtering.ts";
 import { underscore } from "./naming.ts";
 import { canonicalLocale, hasPluralRules, pluralRulesOf, unknownLocale } from "./locales.ts";
+import { ancestors } from "./ancestors.ts";
+import { fileMessages, fileNames, registeredFiles } from "./locale-files.ts";
 
 /**
  * An error's message, after the attribute's name: `"can't be blank"`. With a count, one for
@@ -226,19 +228,44 @@ function messagesByLocale(
   return new Map([...grouped].map(([locale, inLocale]) => [locale, mergedCalls(inLocale)]));
 }
 
-/** Each class's `humanAttributeNames` by locale, the nearest class's latest name winning. */
+/**
+ * A Model's attribute names by locale: each class's part of the locale files, then its
+ * `humanAttributeNames` calls, base class first, so the nearest class's latest name wins.
+ */
 function namesByLocale(model: ModelClass): Map<string, Map<string, string>> {
+  const calls = new Map(
+    declaredByClass(model, "humanAttributeNames").map(({ from, values }) => [from, values]),
+  );
+  const registered = registeredFiles(model);
   const byLocale = new Map<string, Map<string, string>>();
-  // The base class first, each class's calls in order, so the nearest class's latest name wins.
-  for (const { values } of declaredByClass(model, "humanAttributeNames").toReversed()) {
-    for (const call of values) {
-      const locale = localeOfCall(call, model);
-      const names = byLocale.get(locale) ?? new Map<string, string>();
-      for (const [attribute, name] of Object.entries(call.names)) names.set(attribute, name);
-      byLocale.set(locale, names);
-    }
+  const add = (locale: string, given: Readonly<Record<string, string>>) => {
+    const names = byLocale.get(locale) ?? new Map<string, string>();
+    for (const [attribute, name] of Object.entries(given)) names.set(attribute, name);
+    byLocale.set(locale, names);
+  };
+  for (const each of ancestors(model).toReversed()) {
+    for (const [locale, names] of registered ? fileNames(registered, each) : []) add(locale, names);
+    for (const call of calls.get(each) ?? []) add(localeOfCall(call, model), call.names);
   }
   return byLocale;
+}
+
+/**
+ * A Model's messages by locale, nearest class first: each class's `errorMessages` calls, then its
+ * part of the locale files, then, on the class registering them, their messages for every Model.
+ */
+function messagesByClass(model: ModelClass): Map<string, ErrorMessages>[] {
+  const calls = new Map(
+    declaredByClass(model, "errorMessages").map(({ from, values }) => [
+      from,
+      messagesByLocale(values, model),
+    ]),
+  );
+  const registered = registeredFiles(model);
+  return ancestors(model).flatMap((each) => [
+    ...(calls.has(each) ? [calls.get(each)!] : []),
+    ...(registered ? fileMessages(registered, each) : []),
+  ]);
 }
 
 /** A Model's messages by locale, nearest class first; and its attribute names by locale. */
@@ -254,10 +281,7 @@ const catalogs = new WeakMap<ModelClass, Catalog>();
 function catalogOf(model: ModelClass): Catalog {
   const kept = catalogs.get(model);
   if (kept !== undefined) return kept;
-  const messages = declaredByClass(model, "errorMessages").map(({ values }) =>
-    messagesByLocale(values, model),
-  );
-  const catalog = { messages, names: namesByLocale(model) };
+  const catalog = { messages: messagesByClass(model), names: namesByLocale(model) };
   if (isSealed(model)) catalogs.set(model, catalog);
   return catalog;
 }
