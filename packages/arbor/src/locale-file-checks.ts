@@ -1,4 +1,4 @@
-// Checks the locale files a Model reads when it's first used (#856): each locale is given once and has plural rules, each message is text or plural forms, each Model part names one of the schema's Models, and the parts it reads name its attributes.
+// Checks the locale files a Model reads when it's first used (#856): each locale is given once and has plural rules, each message is text or plural forms, each attribute name is text, each Model part names one of the schema's Models, and the parts it reads name its attributes.
 import { ancestors } from "./ancestors.ts";
 import { InvalidModel } from "./errors.ts";
 import { canonicalLocale, hasPluralRules, unknownLocale } from "./locales.ts";
@@ -79,15 +79,21 @@ function messagesProblem(messages: unknown, path: string): string | undefined {
   });
 }
 
+/** What's wrong with attribute names at `path`: each is text. */
+function namesProblem(names: unknown, path: string): string | undefined {
+  if (names === undefined) return undefined;
+  if (!isObject(names)) return `${path} isn't names by attribute`;
+  const notText = Object.entries(names).find(([, name]) => typeof name !== "string");
+  return notText === undefined ? undefined : `${path}.${notText[0]} isn't text`;
+}
+
 /** What's wrong with a Model's part of a file: its attribute names are text, and its messages messages. */
 function partProblem(part: unknown, path: string): string | undefined {
   if (!isObject(part)) return `${path} isn't an object`;
-  const { attributes, messages } = part;
-  if (attributes !== undefined && !isObject(attributes))
-    return `${path}.attributes isn't names by attribute`;
-  const notText = Object.entries(attributes ?? {}).find(([, name]) => typeof name !== "string");
-  if (notText !== undefined) return `${path}.attributes.${notText[0]} isn't text`;
-  return messagesProblem(messages, `${path}.messages`);
+  return (
+    namesProblem(part.attributes, `${path}.attributes`) ??
+    messagesProblem(part.messages, `${path}.messages`)
+  );
 }
 
 /** A Model part the schema has no Model for, so a misspelled one isn't left unread. */
@@ -156,7 +162,9 @@ function fileProblem(file: unknown, model: CheckedModel): string | undefined {
   if (arbor === undefined) return undefined;
   if (!isObject(arbor)) return "arbor isn't an object";
   return (
-    messagesProblem(arbor.messages, "arbor.messages") ?? modelsProblem(file as LocaleFile, model)
+    messagesProblem(arbor.messages, "arbor.messages") ??
+    namesProblem(arbor.attributes, "arbor.attributes") ??
+    modelsProblem(file as LocaleFile, model)
   );
 }
 

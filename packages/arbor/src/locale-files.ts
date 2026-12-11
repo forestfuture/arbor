@@ -1,4 +1,4 @@
-// Locale files (#856): an app's error messages and attribute names in each locale, from the JSON files it registers with `static locales`, read as each Model's part and checked when a Model is first used.
+// Locale files (#856): an app's error messages and attribute names in each locale, from the JSON files it registers with `static locales`, read for every Model and as each Model's part.
 import type { ErrorMessages } from "./error-messages.ts";
 import { ancestors } from "./ancestors.ts";
 import { canonicalLocale } from "./locales.ts";
@@ -11,12 +11,14 @@ export interface LocaleFileModel {
 }
 
 /**
- * A locale file, such as `locales/pl.json`: under `arbor`, messages for every Model, and each
- * Model's own part by its `modelName` in camelCase. Arbor reads nothing outside `arbor`.
+ * A locale file, such as `locales/pl.json`: under `arbor`, messages and attribute names for every
+ * Model, and each Model's own part by its `modelName` in camelCase. Arbor reads nothing outside
+ * `arbor`.
  */
 export interface LocaleFile {
   readonly arbor?: {
     readonly messages?: ErrorMessages;
+    readonly attributes?: Readonly<Record<string, string>>;
     readonly models?: Readonly<Record<string, LocaleFileModel>>;
   };
   readonly [key: string]: unknown;
@@ -118,13 +120,21 @@ export function fileMessages(
   return layers.filter((layer) => layer.size > 0);
 }
 
-/** A class's attribute names from its part of each file, by locale. */
+/**
+ * A class's attribute names from the files, by locale, each later one winning: on the class
+ * registering the files, their names for every Model, then its part of each file.
+ */
 export function fileNames(
   registered: RegisteredFiles,
   modelClass: object,
 ): (readonly [locale: string, names: Readonly<Record<string, string>>])[] {
-  return registered.files.flatMap(([locale, file]) => {
-    const names = own(modelPart(file, modelClass), "attributes");
-    return isObject(names) ? [[locale, names as Readonly<Record<string, string>>] as const] : [];
-  });
+  const namesIn = (where: (file: LocaleFile) => unknown) =>
+    registered.files.flatMap(([locale, file]) => {
+      const names = where(file);
+      return isObject(names) ? [[locale, names as Readonly<Record<string, string>>] as const] : [];
+    });
+  return [
+    ...(modelClass === registered.owner ? namesIn((file) => own(file.arbor, "attributes")) : []),
+    ...namesIn((file) => own(modelPart(file, modelClass), "attributes")),
+  ];
 }

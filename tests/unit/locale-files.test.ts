@@ -13,7 +13,7 @@ import pl from "./fixtures/locales/pl.json";
 // No D1 needed: none of these validations asks it anything.
 const db = connect({} as never);
 
-const attributes = { id: "integer", name: "string", sku: "string" } as const;
+const attributes = { id: "integer", name: "string", sku: "string", price: "integer" } as const;
 
 class ApplicationRecord extends Model {
   static override locales = { en, pl };
@@ -133,6 +133,7 @@ describe("how a file ranks against errorMessages calls", () => {
   const ranked: LocaleFile = {
     arbor: {
       messages: { invalid: "z plików", present: "z plików", accepted: "z plików" },
+      attributes: { id: "Identyfikator z plików", name: "Nazwa z plików", price: "Cena z plików" },
       models: {
         widget: {
           attributes: { name: "Nazwa z pliku", sku: "Kod z pliku" },
@@ -150,6 +151,7 @@ describe("how a file ranks against errorMessages calls", () => {
         { invalid: "z klasy bazowej", accepted: "z klasy bazowej" },
         { locale: "pl" },
       );
+      this.humanAttributeNames({ price: "Cena z klasy bazowej" }, { locale: "pl" });
     }
   }
 
@@ -183,6 +185,24 @@ describe("how a file ranks against errorMessages calls", () => {
 
   test("the file's messages for every Model are read where no class has one", async () => {
     expect(await polishMessage("present")).toBe("z plików");
+  });
+
+  /** A Widget's name for `attribute` in Polish, as its messages show it. */
+  async function polishName(attribute: "id" | "name" | "price") {
+    db.model(Widget).build({}); // its first use, which checks its files
+    return await withLocale("pl", () => Widget.humanAttributeName(attribute));
+  }
+
+  test("the file's attribute names for every Model are read where no class names the attribute", async () => {
+    expect(await polishName("id")).toBe("Identyfikator z plików");
+  });
+
+  test("a base class's humanAttributeNames call wins over the file's names for every Model", async () => {
+    expect(await polishName("price")).toBe("Cena z klasy bazowej");
+  });
+
+  test("a Model's part of the file names an attribute over the file's names for every Model", async () => {
+    expect(await polishName("name")).toBe("Nazwa z pliku");
   });
 
   test("a class extending a Model that sets modelName reads the Model's part below the Model's calls", async () => {
@@ -325,6 +345,14 @@ describe("a locale file is checked when a Model is first used", () => {
 
     expect(useFirst(model)).toThrow(
       new InvalidModel("Product's locales \"pl\": arbor.models.product.attributes.name isn't text"),
+    );
+  });
+
+  test("an attribute name for every Model that isn't text is InvalidModel", () => {
+    const model = modelWith({ pl: { arbor: { attributes: { name: 3 } } } });
+
+    expect(useFirst(model)).toThrow(
+      new InvalidModel("Product's locales \"pl\": arbor.attributes.name isn't text"),
     );
   });
 

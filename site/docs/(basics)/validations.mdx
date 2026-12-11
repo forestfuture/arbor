@@ -379,9 +379,10 @@ Each key of `locales` is a locale, and each value is that locale’s file. A Wor
 Arbor reads only the file’s `arbor` key, so the file can hold your app’s other text beside it. Under `arbor`:
 
 - **`messages`**: messages for every Model, written as `errorMessages` takes them.
+- **`attributes`**: attribute names for every Model, written as `humanAttributeNames` takes them.
 - **`models`**: each Model’s own part, by its `modelName` in camelCase, so `LineItem` is `lineItem`. A part has `attributes`, for its attribute names, and `messages`, for its own messages.
 
-A file ranks below code. In one locale, a Model’s `errorMessages` calls win over its part of the file. Its part of the file wins over the base class’s calls, which win over the file’s `messages`. A Model without a part of its own reads the part of the Model it extends.
+A file ranks below code. In one locale, a Model’s `errorMessages` calls win over its part of the file. Its part of the file wins over the base class’s calls, which win over the file’s `messages` and `attributes`. A Model without a part of its own reads the part of the Model it extends.
 
 The first time a Model is used, its files are checked. A misspelled Model or attribute, a message that isn’t text or plural forms with `other`, or a locale this runtime has no plural rules for throws `InvalidModel` naming the locale and the key.
 

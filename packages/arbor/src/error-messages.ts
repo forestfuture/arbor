@@ -229,8 +229,9 @@ function messagesByLocale(
 }
 
 /**
- * A Model's attribute names by locale: each class's part of the locale files, then its
- * `humanAttributeNames` calls, base class first, so the nearest class's latest name wins.
+ * A Model's attribute names by locale: for each class, base class first, the locale files' names
+ * for every Model (at the class registering them), its part of the files, then its
+ * `humanAttributeNames` calls, so the nearest class's latest name wins.
  */
 function namesByLocale(model: ModelClass): Map<string, Map<string, string>> {
   const calls = new Map(
