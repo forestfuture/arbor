@@ -145,8 +145,12 @@ The text of a validation error, looked up from its type (`blank`, `tooShort`, or
 _Avoid_: Translation, locale string, i18n key
 
 **Locale**:
-The language error messages are read in, as a BCP 47 tag (`"pl"`, `"pt-BR"`): the one `withLocale` sets for the code it runs, else the Model's **default locale** (`static defaultLocale`, `"en"` unless set). `errorMessages` and `humanAttributeNames` take a `locale` for the messages and names they declare. A message the locale lacks falls back to its language without the region, then the default locale, then the built-in English.
+The language error messages are read in, as a BCP 47 tag (`"pl"`, `"pt-BR"`): the one `withLocale` sets for the code it runs, else the Model's **default locale** (`static defaultLocale`, `"en"` unless set). `errorMessages` and `humanAttributeNames` take a `locale` for the messages and names they declare, and a **locale file** holds a locale's. A message the locale lacks falls back to its language without the region, then the default locale, then the built-in English.
 _Avoid_: Language (in code), current locale (for `defaultLocale`)
+
+**Locale file**:
+A JSON file holding one **locale**'s error messages and attribute names, such as `locales/pl.json`, which the app imports and registers on its base class with `static locales = { en, pl }`. Arbor reads only its `arbor` key: `messages` for every Model, and under `models` each Model's part by its `modelName` in camelCase. A file ranks below the `errorMessages` and `humanAttributeNames` calls of the class it belongs to, and is checked when a Model is first used.
+_Avoid_: Translation file, i18n file, dictionary
 
 **Human attribute name**:
 An attribute's name as error messages show it: from `humanAttributeNames`, or the attribute in words (`createdAt` → "Created at").

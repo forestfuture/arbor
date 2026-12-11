@@ -275,6 +275,12 @@ questions:
       - 'declare the Polish messages with this.errorMessages({...}, { locale: "pl" }) in the base class'
       - "read the messages inside withLocale(locale, () => record.errors.fullMessages()), with the user's locale for each request"
     routes: /validations
+  - id: messages-from-locale-files
+    question: "I want our translators to edit validation messages in a file per language, apart from the Models. How do I do that?"
+    expected:
+      - "put each language's messages in a JSON file such as locales/pl.json, under an arbor key: messages for every Model, and models.<model> for each Model's attribute names and messages"
+      - "import each file and register them on the base class with static override locales = { en, pl }"
+    routes: /validations
   - id: welcome-email-after-commit
     question: "How do I send a welcome email only after a new user has been saved to the database?"
     expected:
