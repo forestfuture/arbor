@@ -101,6 +101,31 @@ ${example.trimEnd()}
 `);
   });
 
+  test("hide a page project's JSON files with its src/, so an example can import them", () => {
+    const site = repository({
+      ...project(`import { Post } from "./src/models/post";
+
+export function named(): void {
+  // #region named
+  Post.name;
+  // #endregion named
+}
+`),
+      "site/snippets/pages/posts/src/locales/pl.json": '{ "arbor": {} }\n',
+    });
+    writeExcerpts(site);
+
+    const partial = readFileSync(
+      join(site, "docs/_excerpts/pages/posts/examples/named.mdx"),
+      "utf8",
+    );
+    expect(partial).toContain("```ts twoslash\n// @resolveJsonModule\n// @filename: db/schema.ts");
+    expect(partial).toContain(`// @filename: locales/pl.json
+{ "arbor": {} }
+
+// @filename: models/post.ts`);
+  });
+
   test("show an expected type error in Twoslash, without failing on it", () => {
     const site = repository(
       project(`import { Post } from "./src/models/post";

@@ -1,6 +1,5 @@
 // `Model.define({...})` and `Model`: the record class, its attribute accessors and its declarations (validations, error messages), and the types naming its associations (`includes`' specs); its shared statics are in model-statics.ts.
-import { enumValuesOf } from "./enum-values.ts";
-import type { EnumMapping, EnumValues } from "./enum-values.ts";
+import { enumValuesOf, type EnumMapping, type EnumValues } from "./enum-values.ts";
 import type { EnumMethods, EnumStatics } from "./enum-methods.ts";
 import type { QueryListener } from "./executor.ts";
 import type {
@@ -272,6 +271,13 @@ export class Model extends ReadonlyMarks {
    * (`"en"`) unless set. Usually set on the app's base class (#214, #211).
    */
   static defaultLocale = "en";
+  /**
+   * The app's locale files, by locale (`static override locales = { en, pl }`): JSON whose `arbor`
+   * key holds messages for every Model, and each Model's attribute names and messages by its
+   * `modelName` in camelCase. They rank below the `errorMessages` calls of the class they belong
+   * to, and are checked when a Model is first used (#856).
+   */
+  static locales: import("./locale-files.ts").LocaleFiles | undefined;
 
   /**
    * An app-wide query listener, as `connect(env.DB, { onQuery })` is a database's: called for

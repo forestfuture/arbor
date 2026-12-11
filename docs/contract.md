@@ -1603,7 +1603,7 @@ It catches `abort()` and returns `false`; every other error propagates, a `stric
 _Portable._
 
 _Guide:_ [validations](<../site/docs/(basics)/validations.mdx>).
-_Code:_ `arbor/src/errors-collection.ts`, `arbor/src/error-messages.ts`, `arbor/src/current-locale.ts`, `arbor/src/locales.ts`.
+_Code:_ `arbor/src/errors-collection.ts`, `arbor/src/error-messages.ts`, `arbor/src/current-locale.ts`, `arbor/src/locales.ts`, `arbor/src/locale-files.ts`, `arbor/src/locale-file-checks.ts`.
 
 ```ts
 record.errors.add("email", "is invalid", { type: "invalid" }); // type defaults to "invalid"
@@ -1652,6 +1652,17 @@ Locales are compared in canonical case (`Intl.getCanonicalLocales`), so `"pt-br"
 The lookup locales, in turn and without repeats: the current locale (else the Model's `defaultLocale`), its language alone (`"pt-BR"` → `"pt"`), the Model's `defaultLocale`, and its language alone.
 A message is looked up in the locale current when it's read, not when it was added.
 Only English messages are built in; a `translate()` hook (#852) and importing rails-i18n files (#853) are deferred.
+
+**Locale files (#856).**
+`static locales = { en, pl }` registers a locale file for each locale, by its key, a BCP 47 tag compared in canonical case; usually JSON the app imports (`import pl from "../locales/pl.json"`), typed as `LocaleFile`, which a JSON import with well-formed messages satisfies.
+It's a static, so the nearest class that sets it gives the files a Model reads, and no scope can use the name.
+Arbor reads only a file's `arbor` key: `messages` and `attributes`, for every Model, as `errorMessages` and `humanAttributeNames` take them, and `models`, each Model's part by its `modelName` in camelCase (`LineItem` → `lineItem`), with `attributes` (names, as `humanAttributeNames` takes them) and `messages` (as `errorMessages` takes them).
+Other keys are the app's.
+A file is read as declarations in its locale: a Model's part on that Model, ranked below its own calls, and the file's `messages` and `attributes` on the class that sets `locales`, below that class's calls.
+Names in the file's `attributes` and `messages.attributes` apply where a Model has the attribute, as a base class's do, so they aren't checked against one Model.
+So in one locale the lookup is a Model's calls, its part of the file, then each class it extends in turn the same way, then the file's `messages` at the class that sets `locales`.
+A class's part is read at the class whose `modelName` it is, so a class that inherits its `modelName` (`static modelName` set on a class it extends) reads that class's part below that class's calls, and a class without a part of its own reads the part of the Model it extends.
+A file is checked when a Model is first used, and a problem is `InvalidModel` naming the Model, the locale and the key: `locales` that isn't an object, a locale without plural rules, a locale given twice in different case, a file, `arbor`, `models` or part that isn't an object, a message that isn't text or plural forms with `other`, a plural form outside `zero`, `one`, `two`, `few`, `many` and `other`, an attribute name that isn't text (in a part or in `attributes`), a Model part the base class's `schema.models` has no Model for (unchecked without a schema), and a name in the parts the Model reads that isn't its attribute, association or `"base"`.
 
 ## Validators
 

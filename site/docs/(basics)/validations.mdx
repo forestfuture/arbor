@@ -19,6 +19,7 @@ seo:
 | add an error yourself                  | `record.errors.add("base", "…")`, in a validation callback        |
 | change a message                       | `message: "…"`, or `this.errorMessages({ blank: "…" })`           |
 | pick plural forms for another language | `static override defaultLocale = "pl"`                            |
+| keep each language in a file           | `static override locales = { pl }`                                |
 | read messages in each user’s language  | `withLocale("pl", () => record.errors.fullMessages())`            |
 
 ## The Models
@@ -46,6 +47,8 @@ The examples use these Models, whose attributes come from their tables through t
 <include meta="application-record.ts">
   /_excerpts/pages/validations/src/models/application-record.ts
 </include>
+
+<include meta="pl.json">/_excerpts/pages/validations/src/locales/pl.json</include>
 
 <include meta="schema.ts">/_excerpts/pages/validations/src/db/schema.ts</include>
 
@@ -331,9 +334,7 @@ Rails takes plural rules from the current I18n locale, with the rails-i18n gem f
 
 ### Choosing a language for each request
 
-When your users speak different languages, give `errorMessages` and `humanAttributeNames` a `locale` for each language other than the default, as `ApplicationRecord` and `Product` do with `"pl"`.
-
-Read the messages inside `withLocale` with the user’s language:
+When your users speak different languages, [keep each language in a file](#keeping-each-language-in-a-file), as `ApplicationRecord` does with `locales/pl.json`. Then read the messages inside `withLocale` with the user’s language:
 
 <include>/_excerpts/pages/validations/examples/per-request.mdx</include>
 
@@ -347,7 +348,7 @@ A message the locale lacks falls back in this order:
 
 Every class is searched in one locale before the next locale is tried. So a base class’s Polish message wins over a Model’s English one.
 
-A tag matches in any case, so `"pt-br"` and `"pt-BR"` are the same locale. `withLocale` throws for a tag this runtime has no plural rules for, before it runs its function. `errorMessages` and `humanAttributeNames` throw `InvalidModel` for one when they’re called.
+A tag matches in any case, so `"pt-br"` and `"pt-BR"` are the same locale. `withLocale` throws for a tag this runtime has no plural rules for, before it runs its function.
 
 :::note
 Like `withDatabase`, `withLocale` needs [Node.js compatibility](./connecting#using-the-requests-database).
@@ -359,13 +360,49 @@ Rails keeps the current locale per thread and sets it with `I18n.with_locale`. H
 
 </Callout>
 
+### Keeping each language in a file
+
+Keep each language’s messages and names in a JSON file named for its locale, such as `locales/pl.json`. Import each file, and register them all on your base class with `static locales`, as `ApplicationRecord` does:
+
+```ts
+import { Model } from "@forestfuture/arbor";
+import en from "../locales/en.json";
+import pl from "../locales/pl.json";
+
+export abstract class ApplicationRecord extends Model {
+  static override locales = { en, pl };
+}
+```
+
+Each key of `locales` is a locale, and each value is that locale’s file. A Worker can’t read a folder, so the app names each file once.
+
+Arbor reads only the file’s `arbor` key, so the file can hold your app’s other text beside it. Under `arbor`:
+
+- **`messages`**: messages for every Model, written as `errorMessages` takes them.
+- **`attributes`**: attribute names for every Model, written as `humanAttributeNames` takes them.
+- **`models`**: each Model’s own part, by its `modelName` in camelCase, so `LineItem` is `lineItem`. A part has `attributes`, for its attribute names, and `messages`, for its own messages.
+
+A file ranks below code. In one locale, a Model’s `errorMessages` calls win over its part of the file. Its part of the file wins over the base class’s calls, which win over the file’s `messages` and `attributes`. A Model without a part of its own reads the part of the Model it extends.
+
+The first time a Model is used, its files are checked. A misspelled Model or attribute, a message that isn’t text or plural forms with `other`, or a locale this runtime has no plural rules for throws `InvalidModel` naming the locale and the key.
+
+:::note
+To keep a language in code instead, give `errorMessages` and `humanAttributeNames` its `locale`: `this.errorMessages({ blank: "jest wymagane" }, { locale: "pl" })`. A call that names a locale this runtime has no plural rules for throws `InvalidModel` when it’s made.
+:::
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+Rails loads every YAML file in `config/locales` by itself, with its messages under each locale’s `activerecord` key. Here you import each JSON file and register it with `static locales`, under an `arbor` key.
+
+</Callout>
+
 ### Looking messages up
 
 For each error, the first message found is used:
 
 1. A message given to `validates` or `errors.add`.
-2. The Model’s message for the attribute and type, then its message for the type.
-3. The same for each class the Model extends, your base class included.
+2. The Model’s message for the attribute and type, then its message for the type: from its `errorMessages` calls, then from its part of the [locale file](#keeping-each-language-in-a-file).
+3. The same for each class the Model extends, your base class included, then the locale file’s `messages`.
 4. Steps 2 and 3 again in each [fallback locale](#choosing-a-language-for-each-request), such as `"pt"` for `"pt-BR"`.
 5. The built-in English message.
 
