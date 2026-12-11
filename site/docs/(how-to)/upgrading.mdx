@@ -2,8 +2,22 @@
 title: Upgrading
 description: "Move an app up one release at a time, starting from the release you’re on."
 seo:
-  description: "Upgrade an Arbor app one release at a time, from 0.10 to 0.16: the rename to Arbor, uuid attributes on Postgres, spaces and plus signs around numbers, then the schema read from your local database."
+  description: "Upgrade an Arbor app one release at a time, from 0.10 to 0.19: the rename to Arbor, uuid attributes on Postgres, spaces and plus signs around numbers, the schema read from your local database, then a Model's defaultLocale."
 ---
+
+## Upgrading from 0.18 to 0.19
+
+In 0.19, the Model static that sets your app’s language is `defaultLocale`. Upgrade in one step.
+
+### Renaming `locale` to `defaultLocale`
+
+If your base class sets `static override locale`, rename it to `defaultLocale`:
+
+```ts
+static override defaultLocale = "pl";
+```
+
+Until you do, TypeScript reports `locale` as a member the base class doesn’t have, and your messages use English plural rules.
 
 ## Upgrading from 0.15 to 0.16
 
