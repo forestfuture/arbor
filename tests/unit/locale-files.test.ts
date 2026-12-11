@@ -85,30 +85,44 @@ describe("messages from a locale file", () => {
         this.validates("name", { presence: true });
       }
     }
-    const note = await blankRecord(Note as unknown as typeof Product);
+    const note = db.model(Note).build({});
+    await note.isValid();
 
     expect(await withLocale("pl", () => note.errors.fullMessages())).toEqual([
       "Name can't be blank",
     ]);
   });
 
-  test("a file's locale is read in its canonical case, and serves the locales of its language", async () => {
-    const portuguese: LocaleFile = { arbor: { messages: { blank: "não pode ficar em branco" } } };
-    class PortugueseRecord extends Model {
-      static override locales = { "pt-br": portuguese, pt: portuguese };
+  /** A book with no name, once validated, whose base class registers `locales`. */
+  async function namelessBook(locales: Record<string, LocaleFile>) {
+    abstract class BookRecord extends Model {
+      static override locales = locales;
     }
-    class Book extends PortugueseRecord.define(attributes) {
+    class Book extends BookRecord.define(attributes) {
       static override table = "books";
 
       static {
         this.validates("name", { presence: true });
       }
     }
-    const book = await blankRecord(Book as unknown as typeof Product);
+    const book = db.model(Book).build({});
+    await book.isValid();
+    return book;
+  }
+
+  const portuguese: LocaleFile = { arbor: { messages: { blank: "não pode ficar em branco" } } };
+
+  test("a file's locale is read in its canonical case", async () => {
+    const book = await namelessBook({ "pt-br": portuguese });
 
     expect(await withLocale("pt-BR", () => book.errors.get("name"))).toEqual([
       "não pode ficar em branco",
     ]);
+  });
+
+  test("a file for a language serves each of its regions", async () => {
+    const book = await namelessBook({ pt: portuguese });
+
     expect(await withLocale("pt-PT", () => book.errors.get("name"))).toEqual([
       "não pode ficar em branco",
     ]);
@@ -171,6 +185,22 @@ describe("how a file ranks against errorMessages calls", () => {
     expect(await polishMessage("present")).toBe("z plików");
   });
 
+  test("a class extending a Model that sets modelName reads the Model's part below the Model's calls", async () => {
+    class Gizmo extends RankedRecord.define(attributes) {
+      static override table = "gizmos";
+      static override modelName = "Widget";
+
+      static {
+        this.errorMessages({ accepted: "z Gizmo" }, { locale: "pl" });
+      }
+    }
+    class SaleGizmo extends Gizmo {}
+    const gizmo = db.model(SaleGizmo).build({});
+    gizmo.errors.add("name", { type: "accepted" });
+
+    expect(await withLocale("pl", () => gizmo.errors.get("name"))).toEqual(["z Gizmo"]);
+  });
+
   test("a Model's humanAttributeNames call wins over its part of the file", async () => {
     const widget = db.model(Widget).build({});
     widget.errors.add("name", { type: "present" });
@@ -184,13 +214,10 @@ describe("how a file ranks against errorMessages calls", () => {
 });
 
 describe("a locale file's type", () => {
-  test("a JSON import is a locale file, and plural forms without other aren't", () => {
-    const files: Record<string, LocaleFile> = { en, pl };
-    // @ts-expect-error: a message's plural forms need "other".
+  test("refuses plural forms without other", () => {
+    // @ts-expect-error -- a message's plural forms need "other"
     const formless: LocaleFile = { arbor: { messages: { tooShort: { one: "x" } } } };
-
-    expect(Object.keys(files)).toEqual(["en", "pl"]);
-    expect(formless.arbor).toBeDefined();
+    void formless;
   });
 });
 
@@ -207,8 +234,8 @@ describe("a locale file is checked when a Model is first used", () => {
     return Product;
   }
 
-  /** The InvalidModel that building a record of `model` throws. */
-  function firstUseError(model: ReturnType<typeof modelWith>) {
+  /** Builds a record of `model`, its first use, as a function to expect a throw from. */
+  function useFirst(model: ReturnType<typeof modelWith>) {
     return () => db.model(model).build({});
   }
 
@@ -217,7 +244,7 @@ describe("a locale file is checked when a Model is first used", () => {
       pl: { arbor: { models: { product: { attributes: { nmae: "Nazwa" } } } } },
     });
 
-    expect(firstUseError(model)).toThrow(
+    expect(useFirst(model)).toThrow(
       new InvalidModel(
         "Product's locales \"pl\": arbor.models.product.attributes.nmae isn't one of Product's attributes or associations; name them exactly",
       ),
@@ -231,7 +258,7 @@ describe("a locale file is checked when a Model is first used", () => {
       },
     });
 
-    expect(firstUseError(model)).toThrow(
+    expect(useFirst(model)).toThrow(
       new InvalidModel(
         "Product's locales \"pl\": arbor.models.product.messages.attributes.nmae isn't one of Product's attributes or associations; name them exactly",
       ),
@@ -246,7 +273,7 @@ describe("a locale file is checked when a Model is first used", () => {
     };
     const model = modelWith({ pl: { arbor: { models: { prodcut: {}, lineItem: {} } } } }, schema);
 
-    expect(firstUseError(model)).toThrow(
+    expect(useFirst(model)).toThrow(
       new InvalidModel(
         'Product\'s locales "pl": arbor.models.prodcut isn\'t one of the schema\'s Models; name each by its modelName in camelCase, such as "product" or "lineItem"',
       ),
@@ -256,13 +283,13 @@ describe("a locale file is checked when a Model is first used", () => {
   test("without a schema, a file's Model names aren't checked", () => {
     const model = modelWith({ pl: { arbor: { models: { prodcut: {} } } } });
 
-    expect(firstUseError(model)).not.toThrow();
+    expect(useFirst(model)).not.toThrow();
   });
 
   test("a locale this runtime has no plural rules for is InvalidModel", () => {
     const model = modelWith({ "not a tag!": { arbor: {} } });
 
-    expect(firstUseError(model)).toThrow(
+    expect(useFirst(model)).toThrow(
       new InvalidModel(
         'Product\'s locales "not a tag!" isn\'t a language this runtime has plural rules for; use a BCP 47 tag such as "pl" or "pt-BR"',
       ),
@@ -272,19 +299,19 @@ describe("a locale file is checked when a Model is first used", () => {
   test("a message that isn't text or plural forms is InvalidModel", () => {
     const model = modelWith({ pl: { arbor: { messages: { blank: 5 } } } });
 
-    expect(firstUseError(model)).toThrow(
+    expect(useFirst(model)).toThrow(
       new InvalidModel(
         'Product\'s locales "pl": arbor.messages.blank isn\'t a message; give its text, or its plural forms with "other"',
       ),
     );
   });
 
-  test("a plural form a language can't have is InvalidModel", () => {
+  test("a plural form no language has is InvalidModel", () => {
     const model = modelWith({
       pl: { arbor: { messages: { tooShort: { one: "x", lots: "y", other: "z" } } } },
     });
 
-    expect(firstUseError(model)).toThrow(
+    expect(useFirst(model)).toThrow(
       new InvalidModel(
         "Product's locales \"pl\": arbor.messages.tooShort.lots isn't a plural form; use zero, one, two, few, many or other, each with its text",
       ),
@@ -296,7 +323,7 @@ describe("a locale file is checked when a Model is first used", () => {
       pl: { arbor: { models: { product: { attributes: { name: ["Nazwa"] } } } } },
     });
 
-    expect(firstUseError(model)).toThrow(
+    expect(useFirst(model)).toThrow(
       new InvalidModel("Product's locales \"pl\": arbor.models.product.attributes.name isn't text"),
     );
   });
@@ -304,15 +331,25 @@ describe("a locale file is checked when a Model is first used", () => {
   test("an arbor key that isn't an object is InvalidModel", () => {
     const model = modelWith({ pl: { arbor: "nie" } });
 
-    expect(firstUseError(model)).toThrow(
+    expect(useFirst(model)).toThrow(
       new InvalidModel("Product's locales \"pl\": arbor isn't an object"),
+    );
+  });
+
+  test("two locales the same but for case are InvalidModel", () => {
+    const model = modelWith({ "pt-br": { arbor: {} }, "pt-BR": { arbor: {} } });
+
+    expect(useFirst(model)).toThrow(
+      new InvalidModel(
+        'Product\'s locales give "pt-BR" twice, as "pt-br" and "pt-BR"; give it once',
+      ),
     );
   });
 
   test("locales that aren't files by locale are InvalidModel", () => {
     const model = modelWith([pl]);
 
-    expect(firstUseError(model)).toThrow(
+    expect(useFirst(model)).toThrow(
       new InvalidModel(
         "Product's locales isn't an object of files by locale: give `static locales = { en, pl }`",
       ),

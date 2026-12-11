@@ -46,8 +46,8 @@ export function localeFileKey(modelName: string): string {
   return camelize(underscore(modelName));
 }
 
-/** The nearest class setting `locales`, the files there, as it gives them; none when unset. */
-export function registeredLocales(model: object): { owner: object; locales: unknown } | undefined {
+/** The nearest class setting `locales`, and the files there as it gives them; none when unset. */
+export function localesAsGiven(model: object): { owner: object; locales: unknown } | undefined {
   const owner = ancestors(model).find((each) => Object.hasOwn(each, "locales"));
   const locales: unknown = (owner as { locales?: unknown } | undefined)?.locales;
   return owner === undefined || locales === undefined ? undefined : { owner, locales };
@@ -55,7 +55,7 @@ export function registeredLocales(model: object): { owner: object; locales: unkn
 
 /** The files a Model reads, once they're checked; none when no class it extends sets `locales`. */
 export function registeredFiles(model: object): RegisteredFiles | undefined {
-  const registered = registeredLocales(model);
+  const registered = localesAsGiven(model);
   if (registered === undefined) return undefined;
   const files = Object.entries(registered.locales as LocaleFiles).map(
     ([locale, file]) => [canonicalLocale(locale), file] as const,
@@ -63,15 +63,34 @@ export function registeredFiles(model: object): RegisteredFiles | undefined {
   return { owner: registered.owner, files };
 }
 
-/** A class's part of a file, by its `modelName`; none for a class without one. */
-export function modelPart(file: LocaleFile, each: object): LocaleFileModel | undefined {
-  const { modelName } = each as { modelName?: unknown };
-  if (typeof modelName !== "string" || modelName === "") return undefined;
-  return own(own(file.arbor, "models"), localeFileKey(modelName)) as LocaleFileModel | undefined;
+/** A class's `modelName`, if it has one. */
+function modelNameOf(modelClass: object | null): string | undefined {
+  const { modelName } = (modelClass ?? {}) as { modelName?: unknown };
+  return typeof modelName === "string" && modelName !== "" ? modelName : undefined;
 }
 
-/** Messages by locale, from a part of each file that has them. */
-function byLocale(
+/**
+ * The key of a class's own part of a file: its `modelName` in camelCase. None when it has no
+ * name, or inherits its name from the class it extends, so it reads that class's part below that
+ * class's calls.
+ */
+export function partKey(modelClass: object): string | undefined {
+  const modelName = modelNameOf(modelClass);
+  if (modelName === undefined || modelName === modelNameOf(Object.getPrototypeOf(modelClass))) {
+    return undefined;
+  }
+  return localeFileKey(modelName);
+}
+
+/** A class's own part of a file; none for a class without one. */
+export function modelPart(file: LocaleFile, modelClass: object): LocaleFileModel | undefined {
+  const key = partKey(modelClass);
+  if (key === undefined) return undefined;
+  return own(own(file.arbor, "models"), key) as LocaleFileModel | undefined;
+}
+
+/** Messages by locale, from each file that has them where `messagesOf` looks. */
+function messagesInEachFile(
   registered: RegisteredFiles,
   messagesOf: (file: LocaleFile) => unknown,
 ): Map<string, ErrorMessages> {
@@ -89,21 +108,23 @@ function byLocale(
  */
 export function fileMessages(
   registered: RegisteredFiles,
-  each: object,
+  modelClass: object,
 ): Map<string, ErrorMessages>[] {
-  const layers = [byLocale(registered, (file) => own(modelPart(file, each), "messages"))];
-  if (each === registered.owner)
-    layers.push(byLocale(registered, (file) => own(file.arbor, "messages")));
+  const layers = [
+    messagesInEachFile(registered, (file) => own(modelPart(file, modelClass), "messages")),
+  ];
+  if (modelClass === registered.owner)
+    layers.push(messagesInEachFile(registered, (file) => own(file.arbor, "messages")));
   return layers.filter((layer) => layer.size > 0);
 }
 
 /** A class's attribute names from its part of each file, by locale. */
 export function fileNames(
   registered: RegisteredFiles,
-  each: object,
+  modelClass: object,
 ): (readonly [locale: string, names: Readonly<Record<string, string>>])[] {
   return registered.files.flatMap(([locale, file]) => {
-    const names = own(modelPart(file, each), "attributes");
+    const names = own(modelPart(file, modelClass), "attributes");
     return isObject(names) ? [[locale, names as Readonly<Record<string, string>>] as const] : [];
   });
 }
