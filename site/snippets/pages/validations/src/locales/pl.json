@@ -8,6 +8,7 @@
         "other": "musi mieć co najmniej %{count} znaku"
       }
     },
+    "attributes": { "createdAt": "Dodano" },
     "models": {
       "product": {
         "attributes": { "name": "Nazwa", "priceCents": "Cena" },

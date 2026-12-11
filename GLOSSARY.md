@@ -149,7 +149,7 @@ The language error messages are read in, as a BCP 47 tag (`"pl"`, `"pt-BR"`): th
 _Avoid_: Language (in code), current locale (for `defaultLocale`)
 
 **Locale file**:
-A JSON file holding one **locale**'s error messages and attribute names, such as `locales/pl.json`, which the app imports and registers on its base class with `static locales = { en, pl }`. Arbor reads only its `arbor` key: `messages` for every Model, and under `models` each Model's part by its `modelName` in camelCase. A file ranks below the `errorMessages` and `humanAttributeNames` calls of the class it belongs to, and is checked when a Model is first used.
+A JSON file holding one **locale**'s error messages and attribute names, such as `locales/pl.json`, which the app imports and registers on its base class with `static locales = { en, pl }`. Arbor reads only its `arbor` key: `messages` and `attributes` for every Model, and under `models` each Model's part by its `modelName` in camelCase. A file ranks below the `errorMessages` and `humanAttributeNames` calls of the class it belongs to, and is checked when a Model is first used.
 _Avoid_: Translation file, i18n file, dictionary
 
 **Human attribute name**:
