@@ -1,0 +1,20 @@
+{
+  "arbor": {
+    "messages": {
+      "blank": "nie może być puste",
+      "tooShort": {
+        "one": "jest za krótkie (minimum to 1 znak)",
+        "few": "jest za krótkie (minimum to %{count} znaki)",
+        "many": "jest za krótkie (minimum to %{count} znaków)",
+        "other": "jest za krótkie (minimum to %{count} znaku)"
+      }
+    },
+    "models": {
+      "product": {
+        "attributes": { "name": "Nazwa", "sku": "Kod" },
+        "messages": { "attributes": { "name": { "blank": "nie może być pusta" } } }
+      }
+    }
+  },
+  "greeting": "Cześć"
+}

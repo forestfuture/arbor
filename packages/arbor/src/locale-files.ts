@@ -1,0 +1,109 @@
+// Locale files (#856): an app's error messages and attribute names in each locale, from the JSON files it registers with `static locales`, read as each Model's part and checked when a Model is first used.
+import type { ErrorMessages } from "./error-messages.ts";
+import { ancestors } from "./ancestors.ts";
+import { canonicalLocale } from "./locales.ts";
+import { camelize, underscore } from "./naming.ts";
+
+/** One Model's part of a locale file: its attribute names, and its messages as `errorMessages` takes them. */
+export interface LocaleFileModel {
+  readonly attributes?: Readonly<Record<string, string>>;
+  readonly messages?: ErrorMessages;
+}
+
+/**
+ * A locale file, such as `locales/pl.json`: under `arbor`, messages for every Model, and each
+ * Model's own part by its `modelName` in camelCase. Arbor reads nothing outside `arbor`.
+ */
+export interface LocaleFile {
+  readonly arbor?: {
+    readonly messages?: ErrorMessages;
+    readonly models?: Readonly<Record<string, LocaleFileModel>>;
+  };
+  readonly [key: string]: unknown;
+}
+
+/** What `static locales` holds: a locale file for each locale, by its BCP 47 tag. */
+export type LocaleFiles = Readonly<Record<string, LocaleFile>>;
+
+/** The files a Model reads, each by its locale in canonical case, and the class that registers them. */
+export interface RegisteredFiles {
+  readonly owner: object;
+  readonly files: readonly (readonly [locale: string, file: LocaleFile])[];
+}
+
+/** Whether `value` is a plain object, as a JSON object is. */
+export function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** `object[key]` when it's the object's own, so `toString` is never a Model's part. */
+function own(object: unknown, key: string): unknown {
+  return isObject(object) && Object.hasOwn(object, key) ? object[key] : undefined;
+}
+
+/** The key of a Model's part of a file: its `modelName` in camelCase, `LineItem` → `lineItem`. */
+export function localeFileKey(modelName: string): string {
+  return camelize(underscore(modelName));
+}
+
+/** The nearest class setting `locales`, the files there, as it gives them; none when unset. */
+export function registeredLocales(model: object): { owner: object; locales: unknown } | undefined {
+  const owner = ancestors(model).find((each) => Object.hasOwn(each, "locales"));
+  const locales: unknown = (owner as { locales?: unknown } | undefined)?.locales;
+  return owner === undefined || locales === undefined ? undefined : { owner, locales };
+}
+
+/** The files a Model reads, once they're checked; none when no class it extends sets `locales`. */
+export function registeredFiles(model: object): RegisteredFiles | undefined {
+  const registered = registeredLocales(model);
+  if (registered === undefined) return undefined;
+  const files = Object.entries(registered.locales as LocaleFiles).map(
+    ([locale, file]) => [canonicalLocale(locale), file] as const,
+  );
+  return { owner: registered.owner, files };
+}
+
+/** A class's part of a file, by its `modelName`; none for a class without one. */
+export function modelPart(file: LocaleFile, each: object): LocaleFileModel | undefined {
+  const { modelName } = each as { modelName?: unknown };
+  if (typeof modelName !== "string" || modelName === "") return undefined;
+  return own(own(file.arbor, "models"), localeFileKey(modelName)) as LocaleFileModel | undefined;
+}
+
+/** Messages by locale, from a part of each file that has them. */
+function byLocale(
+  registered: RegisteredFiles,
+  messagesOf: (file: LocaleFile) => unknown,
+): Map<string, ErrorMessages> {
+  const messages = new Map<string, ErrorMessages>();
+  for (const [locale, file] of registered.files) {
+    const found = messagesOf(file);
+    if (isObject(found)) messages.set(locale, found as ErrorMessages);
+  }
+  return messages;
+}
+
+/**
+ * A class's messages from the files, by locale, as it ranks below the class's own calls: its part
+ * of each file, then, on the class registering the files, their messages for every Model.
+ */
+export function fileMessages(
+  registered: RegisteredFiles,
+  each: object,
+): Map<string, ErrorMessages>[] {
+  const layers = [byLocale(registered, (file) => own(modelPart(file, each), "messages"))];
+  if (each === registered.owner)
+    layers.push(byLocale(registered, (file) => own(file.arbor, "messages")));
+  return layers.filter((layer) => layer.size > 0);
+}
+
+/** A class's attribute names from its part of each file, by locale. */
+export function fileNames(
+  registered: RegisteredFiles,
+  each: object,
+): (readonly [locale: string, names: Readonly<Record<string, string>>])[] {
+  return registered.files.flatMap(([locale, file]) => {
+    const names = own(modelPart(file, each), "attributes");
+    return isObject(names) ? [[locale, names as Readonly<Record<string, string>>] as const] : [];
+  });
+}

@@ -82,6 +82,7 @@ export type { NormalizeOptions } from "./normalization.ts";
 export type { CounterOptions } from "./counters.ts";
 export { withDatabase } from "./current-database.ts";
 export { withLocale } from "./current-locale.ts";
+export type { LocaleFile, LocaleFileModel, LocaleFiles } from "./locale-files.ts";
 export type { DatabaseSchema, TableSchema, TableSchemas } from "./generated-model.ts";
 export { defineSchema } from "./define-schema.ts";
 export type { Comparable, ComparisonBound, ComparisonOptions } from "./comparison-validation.ts";
