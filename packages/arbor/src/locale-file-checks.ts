@@ -1,15 +1,20 @@
-// Checks the locale files a Model reads when it's first used (#856): each locale has plural rules, each message is text or plural forms, each Model part names one of the schema's Models, and the parts it reads name its attributes.
+// Checks the locale files a Model reads when it's first used (#856): each locale is given once and has plural rules, each message is text or plural forms, each Model part names one of the schema's Models, and the parts it reads name its attributes.
 import { ancestors } from "./ancestors.ts";
 import { InvalidModel } from "./errors.ts";
-import { hasPluralRules, unknownLocale } from "./locales.ts";
-import { isObject, localeFileKey, modelPart, registeredLocales } from "./locale-files.ts";
+import { canonicalLocale, hasPluralRules, unknownLocale } from "./locales.ts";
+import { isObject, localeFileKey, localesAsGiven, modelPart, partKey } from "./locale-files.ts";
 import type { LocaleFile } from "./locale-files.ts";
+import type { ModelClass } from "./model.ts";
 
-/** What a Model the files are checked for has: its name, its schema's Models, and the names messages can name. */
-export interface CheckedModel {
+/**
+ * The Model the files are checked for: its name, its schema's Models, the names its messages can
+ * give, and the classes it reads parts of the files for, itself first.
+ */
+interface CheckedModel {
   readonly name: string;
-  readonly schema?: { readonly models?: Readonly<Record<string, string>> };
+  readonly schemaModels: Readonly<Record<string, string>> | undefined;
   readonly known: ReadonlySet<string>;
+  readonly chain: readonly object[];
 }
 
 const pluralForms = new Set(["zero", "one", "two", "few", "many", "other"]);
@@ -90,7 +95,7 @@ function unknownModelProblem(
   models: Readonly<Record<string, unknown>>,
   model: CheckedModel,
 ): string | undefined {
-  const names = model.schema?.models;
+  const names = model.schemaModels;
   if (names === undefined) return undefined;
   const keys = Object.keys(names).map(localeFileKey);
   const unknown = Object.keys(models).find((key) => !keys.includes(key));
@@ -103,16 +108,12 @@ function unknownModelProblem(
 }
 
 /** A name the parts a Model reads give that isn't one of its attributes or associations. */
-function unknownNameProblem(
-  file: LocaleFile,
-  model: CheckedModel,
-  chain: object[],
-): string | undefined {
-  return firstProblem(chain, (each) => {
-    const part = modelPart(file, each);
+function unknownNameProblem(file: LocaleFile, model: CheckedModel): string | undefined {
+  return firstProblem(model.chain, (modelClass) => {
+    const part = modelPart(file, modelClass);
     // A class without attributes, as the app's base class, has no names to check them against.
-    if (part === undefined || hasNoAttributes(each)) return undefined;
-    const key = `arbor.models.${localeFileKey((each as { modelName: string }).modelName)}`;
+    if (part === undefined || hasNoAttributes(modelClass)) return undefined;
+    const key = `arbor.models.${partKey(modelClass)!}`;
     const named = [
       ...Object.keys(part.attributes ?? {}).map((name) => [name, `${key}.attributes.${name}`]),
       ...Object.keys(part.messages?.attributes ?? {}).map((name) => [
@@ -126,14 +127,16 @@ function unknownNameProblem(
   });
 }
 
-/** Whether a class has no attributes of its own to name, as the app's base class. */
-function hasNoAttributes(each: object): boolean {
-  const { attributeDefinitions } = each as { attributeDefinitions?: ReadonlyMap<string, unknown> };
+/** Whether a class has no attributes to name, as the app's base class: names it lists apply where a Model has them. */
+export function hasNoAttributes(modelClass: object): boolean {
+  const { attributeDefinitions } = modelClass as {
+    attributeDefinitions?: ReadonlyMap<string, unknown>;
+  };
   return (attributeDefinitions?.size ?? 0) === 0;
 }
 
 /** What's wrong with a file's Model parts: each one's shape, then its Model and the names it gives. */
-function modelsProblem(file: LocaleFile, model: CheckedModel, chain: object[]): string | undefined {
+function modelsProblem(file: LocaleFile, model: CheckedModel): string | undefined {
   const models = file.arbor?.models;
   if (models === undefined) return undefined;
   if (!isObject(models)) return "arbor.models isn't parts by Model";
@@ -142,37 +145,62 @@ function modelsProblem(file: LocaleFile, model: CheckedModel, chain: object[]): 
       partProblem(part, `arbor.models.${key}`),
     ) ??
     unknownModelProblem(models, model) ??
-    unknownNameProblem(file, model, chain)
+    unknownNameProblem(file, model)
   );
 }
 
 /** What's wrong with one file a Model reads, if anything, by the key it's at. */
-function fileProblem(file: unknown, model: CheckedModel, chain: object[]): string | undefined {
+function fileProblem(file: unknown, model: CheckedModel): string | undefined {
   if (!isObject(file)) return "the file isn't an object";
   const { arbor } = file;
   if (arbor === undefined) return undefined;
   if (!isObject(arbor)) return "arbor isn't an object";
   return (
-    messagesProblem(arbor.messages, "arbor.messages") ??
-    modelsProblem(file as LocaleFile, model, chain)
+    messagesProblem(arbor.messages, "arbor.messages") ?? modelsProblem(file as LocaleFile, model)
   );
 }
 
-/** Checks the locale files a Model reads, when it's first used; a problem is `InvalidModel`. */
-export function rejectBadLocaleFiles(modelClass: object, model: CheckedModel): void {
-  const registered = registeredLocales(modelClass);
-  if (registered === undefined) return;
-  if (!isObject(registered.locales)) {
-    throw new InvalidModel(
-      `${model.name}'s locales isn't an object of files by locale: give \`static locales = { en, pl }\``,
-    );
+/** A locale given twice, its keys the same but for case, which would leave one file unread. */
+function repeatedLocaleProblem(locales: readonly string[]): string | undefined {
+  const seen = new Map<string, string>();
+  for (const locale of locales) {
+    const canonical = canonicalLocale(locale);
+    const earlier = seen.get(canonical);
+    if (earlier !== undefined) {
+      return `give "${canonical}" twice, as "${earlier}" and "${locale}"; give it once`;
+    }
+    seen.set(canonical, locale);
   }
-  const chain = ancestors(modelClass);
-  for (const [locale, file] of Object.entries(registered.locales)) {
-    if (!hasPluralRules(locale))
-      throw new InvalidModel(unknownLocale(`${model.name}'s locales`, locale));
-    const problem = fileProblem(file, model, chain);
-    if (problem !== undefined)
-      throw new InvalidModel(`${model.name}'s locales "${locale}": ${problem}`);
+  return undefined;
+}
+
+/** What's wrong with `locales` as a whole: files by locale, each locale with plural rules and given once. */
+function localesProblem(locales: unknown, name: string): string | undefined {
+  if (!isObject(locales)) {
+    return `${name}'s locales isn't an object of files by locale: give \`static locales = { en, pl }\``;
+  }
+  const unknown = Object.keys(locales).find((locale) => !hasPluralRules(locale));
+  if (unknown !== undefined) return unknownLocale(`${name}'s locales`, unknown);
+  const repeated = repeatedLocaleProblem(Object.keys(locales));
+  return repeated === undefined ? undefined : `${name}'s locales ${repeated}`;
+}
+
+/** Checks the locale files a Model reads, when it's first used; a problem is `InvalidModel`. */
+export function rejectBadLocaleFiles(modelClass: ModelClass, known: ReadonlySet<string>): void {
+  const given = localesAsGiven(modelClass);
+  if (given === undefined) return;
+  const { name } = modelClass;
+  const problem = localesProblem(given.locales, name);
+  if (problem !== undefined) throw new InvalidModel(problem);
+  const model = {
+    name,
+    schemaModels: modelClass.schema?.models,
+    known,
+    chain: ancestors(modelClass),
+  };
+  for (const [locale, file] of Object.entries(given.locales as Readonly<Record<string, unknown>>)) {
+    const fileError = fileProblem(file, model);
+    if (fileError !== undefined)
+      throw new InvalidModel(`${name}'s locales "${locale}": ${fileError}`);
   }
 }

@@ -366,8 +366,8 @@ Keep each language’s messages and names in a JSON file named for its locale, s
 
 ```ts
 import { Model } from "@forestfuture/arbor";
-import en from "../../locales/en.json";
-import pl from "../../locales/pl.json";
+import en from "../locales/en.json";
+import pl from "../locales/pl.json";
 
 export abstract class ApplicationRecord extends Model {
   static override locales = { en, pl };
@@ -383,12 +383,7 @@ Arbor reads only the file’s `arbor` key, so the file can hold your app’s oth
 
 A file ranks below code. In one locale, a Model’s `errorMessages` calls win over its part of the file. Its part of the file wins over the base class’s calls, which win over the file’s `messages`. A Model without a part of its own reads the part of the Model it extends.
 
-The first time a Model is used, its files are checked, and each problem throws `InvalidModel` naming the locale and the key:
-
-- A locale this runtime has no plural rules for.
-- A message that isn’t text, or plural forms with `other`.
-- A part named for a Model your schema doesn’t have.
-- An attribute name in the Model’s part that isn’t one of its attributes or associations.
+The first time a Model is used, its files are checked. A misspelled Model or attribute, a message that isn’t text or plural forms with `other`, or a locale this runtime has no plural rules for throws `InvalidModel` naming the locale and the key.
 
 :::note
 To keep a language in code instead, give `errorMessages` and `humanAttributeNames` its `locale`: `this.errorMessages({ blank: "jest wymagane" }, { locale: "pl" })`. A call that names a locale this runtime has no plural rules for throws `InvalidModel` when it’s made.

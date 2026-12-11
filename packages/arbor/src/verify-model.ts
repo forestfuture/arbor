@@ -5,7 +5,7 @@ import { readonlyProblem } from "./readonly-records.ts";
 import { ancestors, staticBelow } from "./ancestors.ts";
 import { associationsOf, declarationIn, probeOf } from "./association-fields.ts";
 import { attributesNamedInMessages, rejectUnknownLocale } from "./error-messages.ts";
-import { rejectBadLocaleFiles } from "./locale-file-checks.ts";
+import { hasNoAttributes, rejectBadLocaleFiles } from "./locale-file-checks.ts";
 import { declared, seal } from "./declarations.ts";
 import { InvalidModel } from "./errors.ts";
 import { Model, type ModelClass } from "./model.ts";
@@ -42,11 +42,7 @@ export function verifyModel(model: ModelClass): void {
   rejectUnknownHiddenAttributes(model);
   rejectUnknownMessageNames(model);
   rejectUnknownLocale(model);
-  rejectBadLocaleFiles(model, {
-    name: model.name,
-    schema: model.schema,
-    known: namesInMessages(model),
-  });
+  rejectBadLocaleFiles(model, namesInMessages(model));
   rejectShadowingFields(model);
   rejectBadPageSizes(model);
   // The classes it inherits declarations from too (an app's Base), so none can change later.
@@ -183,11 +179,6 @@ function namesInMessages(model: ModelClass): Set<string> {
   const associations = associationsOf(model).keys();
   const attributes = [...model.attributeDefinitions.keys(), ...model.attributeAliases.keys()];
   return new Set(["base", ...attributes, ...associations]);
-}
-
-/** Whether a class has no attributes, as the app's base class: names it lists apply where a Model has them. */
-function hasNoAttributes(model: Partial<ModelClass>): boolean {
-  return model.attributeDefinitions?.size === 0;
 }
 
 function rejectShadowingFields(model: ModelClass): void {
