@@ -11,7 +11,8 @@ import { forget } from "./autosave.ts";
 import { RecordNotSaved } from "./errors.ts";
 import { requireTargets, saveTogether, type CollectionMethods } from "./collection-methods.ts";
 import { destroyTogether } from "./records-together.ts";
-import { refusalError, saveLifecycle, type Outcome } from "./lifecycle.ts";
+import { saveLifecycle, type Outcome } from "./lifecycle.ts";
+import { refusalError } from "./write-plans.ts";
 import type { Model, ModelClass } from "./model.ts";
 import {
   ownedCollection,

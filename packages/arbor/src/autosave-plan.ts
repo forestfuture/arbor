@@ -11,7 +11,8 @@ import {
   unlink,
   type Linked,
 } from "./autosave.ts";
-import { prepareDestroy, prepareWrites, type Claimed, type SavePlan } from "./lifecycle.ts";
+import { prepareDestroy, prepareWrites } from "./lifecycle.ts";
+import type { Claimed, SavePlan } from "./write-plans.ts";
 import { isReportedInvalid } from "./associated-validation.ts";
 import { validityOf, type ValidationPass } from "./validation-pass.ts";
 import { prepareLeaving } from "./dependents.ts";
