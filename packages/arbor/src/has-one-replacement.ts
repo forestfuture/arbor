@@ -3,8 +3,7 @@ import { withClaimedRecords } from "./around-callbacks.ts";
 import { requireWritable } from "./readonly-records.ts";
 import { compileDelete } from "./compiler.ts";
 import { NotNullViolation, RecordNotSaved } from "./errors.ts";
-import { prepareDestroy, prepareSave } from "./lifecycle.ts";
-import { refusalError, type Claimed } from "./write-plans.ts";
+import { refusalError, type Claimed, type Planners } from "./write-plans.ts";
 import { modelOf, type Model } from "./model.ts";
 import { state } from "./record-state.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
@@ -81,6 +80,7 @@ export function forgetReplacing(record: Model): void {
 export async function prepareReplacement(
   record: Model,
   claimed: Claimed,
+  planners: Planners,
 ): Promise<Ready | undefined> {
   const replacement = replacing.get(record);
   if (replacement === undefined) return undefined;
@@ -89,7 +89,7 @@ export async function prepareReplacement(
     replacing.delete(record);
     return undefined;
   }
-  const removal = await prepareRemoval(old, replacement.association, claimed);
+  const removal = await prepareRemoval(old, replacement.association, claimed, planners);
   const done = stageOf(record, [], () => [
     { statements: [], commit: () => replacing.delete(record), after: async () => {} },
   ]);
@@ -116,11 +116,11 @@ export function withRemoval(plan: Ready, removal: Ready | undefined, record: Mod
 }
 
 /** `set(null)` on a saved owner: the record it replaces removed now, by `dependent:`. */
-export async function removeReplaced(replacement: Replacement): Promise<void> {
+export async function removeReplaced(replacement: Replacement, planners: Planners): Promise<void> {
   const old = await replacedRecord(null, replacement);
   if (old === null) return;
   await withClaimedRecords(async (claimed) => {
-    const removal = await prepareRemoval(old, replacement.association, claimed);
+    const removal = await prepareRemoval(old, replacement.association, claimed, planners);
     await runStages(stagesOf(removal), "set() needs its records");
   });
 }
@@ -154,10 +154,11 @@ async function prepareRemoval(
   old: Model,
   association: ResolvedAssociation,
   claimed: Claimed,
+  planners: Planners,
 ): Promise<Ready> {
   const { dependent } = association.definition;
   if (dependent === "destroy") {
-    const plan = await prepareDestroy(old, claimed);
+    const plan = await planners.destroy(old, claimed);
     if (plan.status !== "ready") throw refusalError(old, plan, "destroy");
     return plan;
   }
@@ -172,7 +173,7 @@ async function prepareRemoval(
     };
     return { status: "ready", stages: [stageOf(old, [old], () => [write])], before: [], after: [] };
   }
-  return nullify(old, association, claimed);
+  return nullify(old, association, claimed, planners);
 }
 
 /**
@@ -184,11 +185,12 @@ async function nullify(
   old: Model,
   association: ResolvedAssociation,
   claimed: Claimed,
+  planners: Planners,
 ): Promise<Ready> {
   // Refused before it's unlinked, so a read-only record keeps its key (#358).
   requireWritable(old, "save");
   const restore = unlinkInMemory(old, association);
-  const plan = await prepareSave(old, claimed);
+  const plan = await planners.save(old, claimed);
   if (plan.status === "ready") return undoneOnFailure(plan, old, association, restore);
   restore();
   throw new RecordNotSaved(failedToRemove(association.name));

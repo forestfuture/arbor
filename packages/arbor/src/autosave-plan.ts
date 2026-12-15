@@ -11,8 +11,7 @@ import {
   unlink,
   type Linked,
 } from "./autosave.ts";
-import { prepareDestroy, prepareWrites } from "./lifecycle.ts";
-import type { Claimed, SavePlan } from "./write-plans.ts";
+import type { Claimed, Planners, SavePlan } from "./write-plans.ts";
 import { isReportedInvalid } from "./associated-validation.ts";
 import { validityOf, type ValidationPass } from "./validation-pass.ts";
 import { prepareLeaving } from "./dependents.ts";
@@ -101,18 +100,23 @@ function copyErrors(owner: Model, { name }: ResolvedAssociation, record: Model):
 export async function prepareBefore(
   owner: Model,
   claimed: Claimed,
+  planners: Planners,
 ): Promise<PlannedBefore | Refusal> {
   const before = autosavedBefore(owner, claimed);
-  const planned = await prepareEach(owner, before.saved, claimed);
+  const planned = await prepareEach(owner, before.saved, claimed, planners);
   if (!Array.isArray(planned)) return planned;
-  const destroyed = await prepareEach(owner, before.destroyed, claimed);
+  const destroyed = await prepareEach(owner, before.destroyed, claimed, planners);
   if (!Array.isArray(destroyed)) return destroyed;
   return { pointedAt: before.pointedAt, planned, destroyed };
 }
 
 /** The saves and destroys of the records `owner` writes after itself, prepared once its own is. */
-export async function prepareAfter(owner: Model, claimed: Claimed): Promise<Planned[] | Refusal> {
-  return prepareEach(owner, autosavedAfter(owner, claimed), claimed);
+export async function prepareAfter(
+  owner: Model,
+  claimed: Claimed,
+  planners: Planners,
+): Promise<Planned[] | Refusal> {
+  return prepareEach(owner, autosavedAfter(owner, claimed), claimed, planners);
 }
 
 /**
@@ -123,13 +127,14 @@ async function prepareEach(
   owner: Model,
   linked: readonly Linked[],
   claimed: Claimed,
+  planners: Planners,
 ): Promise<Planned[] | Refusal> {
   const plans: Planned[] = [];
   for (const each of linked) {
     if (claimed.has(each.record)) continue;
     const plan = each.destroys
-      ? await prepareMarked(owner, each, claimed)
-      : await prepareWrites(each.record, claimed);
+      ? await prepareMarked(owner, each, claimed, planners)
+      : await planners.write(each.record, claimed);
     if (plan.status !== "ready") return plan;
     plans.push({ ...each, plan });
   }
@@ -144,14 +149,15 @@ async function prepareMarked(
   owner: Model,
   { association, record }: Linked,
   claimed: Claimed,
+  planners: Planners,
 ): Promise<Ready | Refusal> {
   // A belongsTo's owner no longer points at the record, so its dependents leave the owner out.
   const plan =
     association.definition.kind === "belongsTo"
       ? await prepareLeaving(record, { owner, foreignKey: association.definition.foreignKey }, () =>
-          prepareDestroy(record, claimed),
+          planners.destroy(record, claimed),
         )
-      : await prepareDestroy(record, claimed);
+      : await planners.destroy(record, claimed);
   if (plan.status !== "ready") return { status: "notDestroyed", reason: plan.reason };
   const left = stageOf(record, [], () => [
     { statements: [], commit: () => forget(owner, association, record), after: async () => {} },
