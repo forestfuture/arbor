@@ -30,12 +30,14 @@ npx skills add forestfuture/arbor
 To install the copy shipped with your installed version, sync skills from `node_modules`:
 
 ```sh
-npx skills experimental_sync
+npx skills sync
 ```
 
-:::note
-The skills CLI marks `experimental_sync` as experimental, so its name may change.
-:::
+In a monorepo, run either command from the workspace root, so the skill is installed for the whole repository. There, `sync` needs `--recursive` to find Arbor, because without it the skills CLI reads only the root’s own dependencies:
+
+```sh
+npx skills sync --recursive
+```
 
 ## Pointing AGENTS.md at the guide
 
