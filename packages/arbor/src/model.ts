@@ -1,4 +1,4 @@
-// `Model.define({...})` and `Model`: the record class, its attribute accessors and its declarations (validations, error messages), and the types naming its associations (`includes`' specs); its shared statics are in model-statics.ts.
+// `Model.define({...})` and `Model`: the record class, its attribute accessors and its declarations (validations, normalizations), and the types naming its associations (`includes`' specs); its shared statics are in model-statics.ts, and those for error messages in locale-statics.ts.
 import { enumValuesOf, type EnumMapping, type EnumValues } from "./enum-values.ts";
 import type { EnumMethods, EnumStatics } from "./enum-methods.ts";
 import type { QueryListener } from "./executor.ts";
@@ -58,7 +58,7 @@ import {
 import type { Relation } from "./relation.ts";
 import type { Scope, Scoped } from "./relation-scopes.ts";
 import { defineStatics } from "./model-statics.ts";
-import { LocalizedStatics } from "./localized-statics.ts";
+import { LocaleStatics } from "./locale-statics.ts";
 import { requireWritable } from "./readonly-records.ts";
 import { noTouching } from "./no-touching.ts";
 import { currentRelation } from "./current-database.ts";
@@ -225,7 +225,7 @@ export type AttributesOf<M> = M extends { readonly [attributeTypes]?: infer A } 
  * methods, statics, callbacks and scopes declared there are shared by every Model built on it.
  * It has no table, so it's never used as a Model itself.
  */
-export class Model extends LocalizedStatics {
+export class Model extends LocaleStatics {
   /** The table's name: inferred from `modelName` (`BlogPost` → `blog_posts`) unless set. */
   declare static table: string;
   /**

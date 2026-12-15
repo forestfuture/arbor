@@ -41,6 +41,24 @@ describe("the locale a request's Accept-Language header chooses", () => {
     expect(ApplicationRecord.localeFor("pl-PL, pl;q=0")).toBe("en");
   });
 
+  test("a language with a weight of 0 refuses its regions as well as itself", () => {
+    expect(ApplicationRecord.localeFor("pt-PT, pt;q=0")).toBe("en");
+  });
+
+  test("a weight the header's grammar doesn't allow skips its entry", () => {
+    expect(
+      ApplicationRecord.localeFor("pl;q=1e-1, de;q=0x1, pt;q=.5, fr-CA;q=0.12345, pl;q=0.2"),
+    ).toBe("pl");
+  });
+
+  test("an entry with two weights is skipped", () => {
+    expect(ApplicationRecord.localeFor("pl;q=0.9;q=0.1, de;q=0.5")).toBe("de");
+  });
+
+  test("an entry with a parameter other than its weight is skipped", () => {
+    expect(ApplicationRecord.localeFor("pl;level=1, de;q=0.5")).toBe("de");
+  });
+
   test("a wildcard chooses the default locale at its weight", () => {
     expect(ApplicationRecord.localeFor("*;q=0.9, pl;q=0.8")).toBe("en");
   });
@@ -77,6 +95,30 @@ describe("the locale a request's Accept-Language header chooses", () => {
 });
 
 describe("the locales an app has", () => {
+  test("a base class's locales come before those of a class extending it", () => {
+    class SpanishRecord extends Model {
+      static {
+        this.humanAttributeNames({ name: "Nombre" }, { locale: "es-AR" });
+      }
+    }
+    class Customer extends SpanishRecord {
+      static {
+        this.errorMessages({ blank: "es obligatorio" }, { locale: "es-MX" });
+      }
+    }
+
+    expect(Customer.localeFor("es")).toBe("es-AR");
+  });
+
+  test("a default locale this runtime lacks is still the one without a match", () => {
+    class MisnamedRecord extends Model {
+      static override defaultLocale = "en_US";
+      static override locales = { pl: {} };
+    }
+
+    expect(MisnamedRecord.localeFor(null)).toBe("en_US");
+  });
+
   test("a Model has the locales its own calls name, beside its base class's", () => {
     class Product extends ApplicationRecord {
       static {
@@ -115,7 +157,7 @@ describe("the locales an app has", () => {
     expect(BritishRecord.localeFor("en-AU")).toBe("en-GB");
   });
 
-  test("of several regions of a language, the first declared is chosen otherwise", () => {
+  test("of several regions of a language, none the default locale's, the first declared is chosen", () => {
     class SpanishRecord extends Model {
       static override locales = { "es-MX": {}, "es-ES": {} };
     }
