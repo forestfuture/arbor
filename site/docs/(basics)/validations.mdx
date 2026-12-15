@@ -20,6 +20,7 @@ seo:
 | change a message                       | `message: "…"`, or `this.errorMessages({ blank: "…" })`           |
 | pick plural forms for another language | `static override defaultLocale = "pl"`                            |
 | keep each language in a file           | `static override locales = { pl }`                                |
+| choose a request’s language            | `ApplicationRecord.localeFor(request)`                            |
 | read messages in each user’s language  | `withLocale("pl", () => record.errors.fullMessages())`            |
 
 ## The Models
@@ -334,11 +335,17 @@ Rails takes plural rules from the current I18n locale, with the rails-i18n gem f
 
 ### Choosing a language for each request
 
-When your users speak different languages, [keep each language in a file](#keeping-each-language-in-a-file), as `ApplicationRecord` does with `locales/pl.json`. Then read the messages inside `withLocale` with the user’s language:
+When your users speak different languages, [keep each language in a file](#keeping-each-language-in-a-file), as `ApplicationRecord` does with `locales/pl.json`. Choose each request’s locale with `localeFor` on your base class, then read the messages inside `withLocale` with it:
 
 <include>/_excerpts/pages/validations/examples/per-request.mdx</include>
 
-`withLocale` runs its function with that locale for every message read inside it, including in the code it awaits. The user’s language can come from their settings or the request’s `Accept-Language` header. Outside `withLocale`, messages read in the default locale.
+`localeFor` reads the request’s `Accept-Language` header, which a browser sends with the languages its user prefers, most preferred first. It returns the first of them your app has messages for: its default locale, its locale files’ locales, or a locale its `errorMessages` or `humanAttributeNames` calls name. A user’s `pl-PL` matches your `pl`, and `pt` matches your `pt-BR`. Without a header or a match, it returns the default locale. It also takes the header’s text, such as a framework’s `c.req.header("Accept-Language")`.
+
+:::note
+A language the user saved in your app should win over the header: `withLocale(user.locale ?? ApplicationRecord.localeFor(request), …)`.
+:::
+
+`withLocale` runs its function with that locale for every message read inside it, including in the code it awaits. Outside `withLocale`, messages read in the default locale.
 
 A message the locale lacks falls back in this order:
 
@@ -356,7 +363,7 @@ Like `withDatabase`, `withLocale` needs [Node.js compatibility](./connecting#usi
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
-Rails keeps the current locale per thread and sets it with `I18n.with_locale`. Here `withLocale` keeps it for the code it runs. Rails falls back to another locale only when fallbacks are turned on. Here a message always falls back.
+Rails keeps the current locale per thread and sets it with `I18n.with_locale`. Here `withLocale` keeps it for the code it runs. Rails leaves choosing it from `Accept-Language` to the app or a gem. Here `localeFor` does it. Rails falls back to another locale only when fallbacks are turned on. Here a message always falls back.
 
 </Callout>
 
