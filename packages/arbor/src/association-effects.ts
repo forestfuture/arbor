@@ -28,7 +28,10 @@ interface SaveEffects {
 /**
  * What saving `record` writes through its associations, prepared before its before-callbacks run:
  * the new records it points at (its belongsTo records), whose keys it needs. A record one of
- * them refused refuses the save.
+ * them refused refuses the save. Its records join the batch that writes `record`, at every
+ * level, except where a key the database generates has to be written first: a new record it
+ * points at is then written a batch before it, and the records saved after it a batch after.
+ * Those on another database (#228) are written there, by the association.
  */
 export async function saveEffects(
   record: Model,
@@ -41,7 +44,8 @@ export async function saveEffects(
   return {
     status: "ready",
     async plan(ownWrite) {
-      // A hasOne's new record removes the one it replaces, in the batch that writes it (#40).
+      // A hasOne's new record removes the one it replaces in the batch that writes it, before it,
+      // but after any new record whose key the database generates (#40).
       const removal = await prepareReplacement(record, claimed, planners);
       // Before the touches: a hasOne doesn't touch the records its own autosaves write (#497).
       leaveToAutosaves(autosavedAfter(record, claimed), claimed);

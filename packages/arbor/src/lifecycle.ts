@@ -224,9 +224,8 @@ export async function prepareSave(
 }
 
 /**
- * A validated record's before-callbacks and writes, then its autosaved records' (and theirs,
- * at every level). If the owner's key is known, its records join its batch; if D1 generates
- * it, they follow in the next one, once the owner is written.
+ * A validated record's save: the records it autosaves before it, then its before-callbacks, then
+ * its write with everything else it writes through its associations (`saveEffects`).
  */
 async function prepareWrites(record: Model, claimed: Claimed): Promise<SavePlan> {
   // An autosaved record comes here without prepareSave's check (#358).
