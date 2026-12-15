@@ -82,13 +82,15 @@ export async function destroyEffects(
   claimed: Claimed,
   planners: Planners,
 ): Promise<DestroyEffects | Exclude<DestroyPlan, Ready>> {
-  const hasRow = !record[state].isNew;
-  const dependents = hasRow ? await prepareDependents(record, claimed, planners) : noDependents;
+  const dependents = record[state].isNew
+    ? noDependents
+    : await prepareDependents(record, claimed, planners);
   if (dependents.status !== "ready") return dependents;
   return {
     status: "ready",
     async plan(ownWrite) {
-      const touches = hasRow ? await touchesOf(record, "destroy", claimed) : [];
+      // Read again: the record's around-callbacks have run up to its write since.
+      const touches = record[state].isNew ? [] : await touchesOf(record, "destroy", claimed);
       const own = stageOf(record, [record], () => [ownWrite, ...touches]);
       // Dependents first: their records go before the owner's row, which they may point at. Those
       // on another database (#228) are written there, before it.
