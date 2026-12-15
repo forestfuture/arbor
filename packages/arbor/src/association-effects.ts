@@ -9,8 +9,11 @@ import { state } from "./record-state.ts";
 import { combine, inGroup, stageOf, type PreparedWrite, type Ready } from "./unit-of-work.ts";
 import type { Claimed, DestroyPlan, Planners, SavePlan } from "./write-plans.ts";
 
-/** A save its associations refused: a record it autosaves was. */
+/** Why a save won't be written: a record it autosaves was refused. */
 type SaveRefusal = Exclude<SavePlan, Ready>;
+
+/** Why a destroy won't be written: a restriction on its dependents refused it. */
+type DestroyRefusal = Exclude<DestroyPlan, Ready>;
 
 /**
  * A save's association effects, the first part prepared: the records it autosaves before its
@@ -81,7 +84,7 @@ export async function destroyEffects(
   record: Model,
   claimed: Claimed,
   planners: Planners,
-): Promise<DestroyEffects | Exclude<DestroyPlan, Ready>> {
+): Promise<DestroyEffects | DestroyRefusal> {
   const dependents = record[state].isNew
     ? noDependents
     : await prepareDependents(record, claimed, planners);
