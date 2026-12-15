@@ -1,10 +1,19 @@
 // Choosing a request's locale from its Accept-Language header, among the locales an app has (#857): the header's languages by weight, each matched exactly, by its language, then by another region of it.
+import { ancestors } from "./ancestors.ts";
 import { declaredByClass } from "./declarations.ts";
 import { isObject, localesAsGiven } from "./locale-files.ts";
 import { canonicalLocale } from "./locales.ts";
 
-/** What `localeFor` reads: a request, its `Accept-Language` header's text, or no header. */
-type AcceptLanguage = Request | string | null | undefined;
+/**
+ * What `localeFor` reads: a request, its `Accept-Language` header's text, or no header.
+ * @unnamed
+ */
+export type AcceptLanguage = Request | string | null | undefined;
+
+/** A class whose locales `localeFor` chooses among. */
+interface LocaleOwner {
+  readonly defaultLocale: string;
+}
 
 /** One language the header accepts, in canonical case (or `*`), and its weight, from 0 to 1. */
 interface Preference {
@@ -30,19 +39,29 @@ function languageOf(locale: string): string {
   }
 }
 
-/** A weight's text as a number from 0 to 1; none when it isn't one. */
-function weightOf(text: string): number | undefined {
-  const trimmed = text.trim();
-  const weight = trimmed === "" ? Number.NaN : Number(trimmed);
-  return weight >= 0 && weight <= 1 ? weight : undefined;
+/** Whether every character of `text` is one of `allowed`. */
+function isOnly(text: string, allowed: string): boolean {
+  return text.split("").every((character) => allowed.includes(character));
 }
 
-/** The weight an entry's parameters give: 1 without a `q`; none when its `q` isn't a weight. */
-function weightIn(parameters: readonly string[]): number | undefined {
-  const q = parameters.find((parameter) => parameter.split("=")[0]?.trim().toLowerCase() === "q");
-  if (q === undefined) return 1;
-  const [, value, ...rest] = q.split("=");
-  return value === undefined || rest.length > 0 ? undefined : weightOf(value);
+/**
+ * A weight as the header writes it, `0` to `1` with up to three decimals (`0.8`, `1.000`), as a
+ * number; none for any other text.
+ */
+function parsedWeight(text: string): number | undefined {
+  const [whole, decimals = "", ...rest] = text.split(".");
+  if (rest.length > 0 || decimals.length > 3) return undefined;
+  if (whole === "0" && isOnly(decimals, "0123456789")) return Number(`0.${decimals}`);
+  return whole === "1" && isOnly(decimals, "0") ? 1 : undefined;
+}
+
+/** The weight an entry's parameters give: 1 without any; none unless they're one `q=` weight. */
+function entryWeight(parameters: readonly string[]): number | undefined {
+  if (parameters.length === 0) return 1;
+  const [name, value, ...rest] = parameters[0]!.split("=");
+  const isWeight =
+    parameters.length === 1 && rest.length === 0 && name?.trim().toLowerCase() === "q";
+  return isWeight && value !== undefined ? parsedWeight(value.trim()) : undefined;
 }
 
 /** One entry of the header, as `pl-PL;q=0.9`; none when it's malformed. */
@@ -50,7 +69,7 @@ function preferenceOf(entry: string): Preference | undefined {
   const [range = "", ...parameters] = entry.split(";");
   const trimmed = range.trim();
   const tag = trimmed === "*" ? "*" : canonicalOrNone(trimmed);
-  const weight = weightIn(parameters);
+  const weight = entryWeight(parameters);
   return tag === undefined || trimmed === "" || weight === undefined ? undefined : { tag, weight };
 }
 
@@ -61,20 +80,25 @@ function preferencesIn(header: string): Preference[] {
   return preferences.toSorted((a, b) => b.weight - a.weight);
 }
 
-/** The locales an `errorMessages` or `humanAttributeNames` call names, the base class's first. */
+/** The locales a class's calls name and those of the classes it extends, class by class, base class first. */
 function calledLocales(model: object): string[] {
-  return (["errorMessages", "humanAttributeNames"] as const).flatMap((kind) =>
-    declaredByClass(model, kind)
-      .toReversed()
-      .flatMap(({ values }) => values.flatMap(({ locale }) => locale ?? [])),
-  );
+  const byClass = new Map<object, string[]>();
+  for (const kind of ["errorMessages", "humanAttributeNames"] as const) {
+    for (const { from, values } of declaredByClass(model, kind)) {
+      const named = values.flatMap(({ locale }) => locale ?? []);
+      byClass.set(from, [...(byClass.get(from) ?? []), ...named]);
+    }
+  }
+  return ancestors(model)
+    .toReversed()
+    .flatMap((each) => byClass.get(each) ?? []);
 }
 
 /**
  * The locales a class has, in canonical case and in turn: its default locale, its locale files',
  * then those its calls and those of the classes it extends name.
  */
-function appLocales(model: { readonly defaultLocale: string }): string[] {
+function appLocales(model: LocaleOwner): string[] {
   const files = localesAsGiven(model)?.locales;
   const given = [model.defaultLocale, ...(isObject(files) ? Object.keys(files) : [])];
   const locales = [...given, ...calledLocales(model)].flatMap((tag) => canonicalOrNone(tag) ?? []);
@@ -92,25 +116,36 @@ function matchOf(tag: string, locales: readonly string[]): string | undefined {
 }
 
 /**
+ * The app's locales the header doesn't refuse: a language with a weight of 0 refuses its locale,
+ * and each region of it (`pt;q=0` refuses `pt-BR` too).
+ */
+function acceptableLocales(
+  locales: readonly string[],
+  preferences: readonly Preference[],
+): string[] {
+  const refused = preferences.filter(({ tag, weight }) => weight === 0 && tag !== "*");
+  return locales.filter(
+    (locale) => !refused.some(({ tag }) => locale === tag || locale.startsWith(`${tag}-`)),
+  );
+}
+
+/**
  * The locale a request's `Accept-Language` header chooses among those a class has: the first of
  * its languages, by weight, that matches one, else the class's default locale. Never throws.
  */
-export function localeFor(
-  model: { readonly defaultLocale: string },
-  source: AcceptLanguage,
-): string {
+export function localeFor(model: LocaleOwner, request: AcceptLanguage): string {
   const header =
-    typeof source === "string" ? source : (source?.headers.get("Accept-Language") ?? "");
-  const locales = appLocales(model);
-  const fallback = locales[0] ?? model.defaultLocale;
+    typeof request === "string" ? request : (request?.headers.get("Accept-Language") ?? "");
+  const defaultLocale = canonicalOrNone(model.defaultLocale) ?? model.defaultLocale;
   const preferences = preferencesIn(header);
-  // A language with a weight of 0 isn't acceptable, so no other entry chooses it either.
-  const refused = new Set(preferences.filter(({ weight }) => weight === 0).map(({ tag }) => tag));
-  const open = locales.filter((locale) => !refused.has(locale));
+  const acceptable = acceptableLocales(appLocales(model), preferences);
   for (const { tag, weight } of preferences) {
     if (weight === 0) continue;
-    const found = tag === "*" ? open.find((locale) => locale === fallback) : matchOf(tag, open);
+    const found =
+      tag === "*"
+        ? acceptable.find((locale) => locale === defaultLocale)
+        : matchOf(tag, acceptable);
     if (found !== undefined) return found;
   }
-  return fallback;
+  return defaultLocale;
 }

@@ -1603,7 +1603,7 @@ It catches `abort()` and returns `false`; every other error propagates, a `stric
 _Portable._
 
 _Guide:_ [validations](<../site/docs/(basics)/validations.mdx>).
-_Code:_ `arbor/src/errors-collection.ts`, `arbor/src/error-messages.ts`, `arbor/src/current-locale.ts`, `arbor/src/locales.ts`, `arbor/src/locale-files.ts`, `arbor/src/locale-file-checks.ts`, `arbor/src/localized-statics.ts`, `arbor/src/accept-language.ts`.
+_Code:_ `arbor/src/errors-collection.ts`, `arbor/src/error-messages.ts`, `arbor/src/current-locale.ts`, `arbor/src/locales.ts`, `arbor/src/locale-files.ts`, `arbor/src/locale-file-checks.ts`, `arbor/src/locale-statics.ts`, `arbor/src/accept-language.ts`.
 
 ```ts
 record.errors.add("email", "is invalid", { type: "invalid" }); // type defaults to "invalid"
@@ -1656,11 +1656,11 @@ Only English messages are built in; a `translate()` hook (#852) and importing ra
 **Choosing a request's locale (#857).**
 `Model.localeFor(request)`, a static, returns the locale a request's `Accept-Language` header chooses among those the class it's called on has: its `defaultLocale`, the keys of its `locales`, and the locales its `errorMessages` and `humanAttributeNames` calls name, with those of each class it extends; a subclass's own calls aren't the base class's.
 It takes a `Request` (reading its `Accept-Language` header), the header's text, or `null` or `undefined`, and returns one of those locales in canonical case, ready for `withLocale`.
-The header's entries are split on `,` and `;`, without a regex; an entry whose tag `Intl.getCanonicalLocales` rejects, or whose `q` isn't a number from 0 to 1, is skipped, and the rest are used.
-The entries are tried by weight (`q`, 1 when not given), highest first, entries of the same weight in the header's order; for each, the app's locale that's the same tag, else the tag's language alone (`pt-BR` → `pt`), else the first of the app's locales with that language (`pt` or `pt-PT` → `pt-BR`), the default locale first, then in the order above.
+The header's entries are split on `,` and `;`, without a regex; an entry whose tag `Intl.getCanonicalLocales` rejects, with a parameter other than one `q`, or whose `q` isn't a weight as the header's grammar writes it (`0` to `1`, with up to three decimals) is skipped, and the rest are used.
+The entries are tried by weight (`q`, 1 when not given), highest first, entries of the same weight in the header's order; for each, the app's locale that's the same tag, else the tag's language alone (`pt-BR` → `pt`), else the first of the app's locales with that language (`pt` or `pt-PT` → `pt-BR`), in the order above: the default locale, the `locales` keys, then the calls' locales class by class, the base class first.
 So a weaker match on the first choice wins over an exact match on a later one.
 `*` matches the default locale at its weight.
-An entry with a weight of 0 is never chosen, and the locale it names isn't chosen for another entry either.
+An entry with a weight of 0 is never chosen, and neither its locale nor a region of it (`pt;q=0` refuses `pt-BR`) is chosen for another entry; the default locale is still returned when nothing else matches.
 With no header, an empty one, or no match, it returns the default locale; it never throws.
 `withLocale` takes only a locale, so an app chooses it explicitly: `withLocale(user.locale ?? ApplicationRecord.localeFor(request), fn)`.
 
