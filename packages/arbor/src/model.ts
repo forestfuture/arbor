@@ -26,13 +26,8 @@ import {
 } from "./secure-passwords.ts";
 import { type GivenOptions, recordJSON, type ToJSONOptions } from "./record-json.ts";
 import { AssociationNotLoaded, RecordNotDestroyed } from "./errors.ts";
-import {
-  destroyLifecycle,
-  refusalError,
-  reloadRecord,
-  saveLifecycle,
-  validateRecord,
-} from "./lifecycle.ts";
+import { destroyLifecycle, reloadRecord, saveLifecycle, validateRecord } from "./lifecycle.ts";
+import { refusalError } from "./write-plans.ts";
 import { associationOf, readAssociation } from "./association-fields.ts";
 import { defineModelName } from "./table-names.ts";
 import {

@@ -25,13 +25,7 @@ import {
 } from "./autosave-plan.ts";
 import { noDependents, prepareDependents } from "./dependents.ts";
 import { prepareReplacement, withRemoval } from "./has-one-replacement.ts";
-import {
-  CallbackAbort,
-  RecordInvalid,
-  RecordNotDestroyed,
-  RecordNotFound,
-  RecordNotSaved,
-} from "./errors.ts";
+import { CallbackAbort, RecordNotFound } from "./errors.ts";
 import { addFailure, clearErrors } from "./errors-collection.ts";
 import {
   afterRollbackOf,
@@ -70,6 +64,13 @@ import { runValidations, type UniquenessOptions } from "./validations.ts";
 import { hashPasswords, passwordConfirmations, passwordFailures } from "./secure-passwords.ts";
 import { generateTokens } from "./secure-tokens.ts";
 import { clearRequestCaches } from "./request-store.ts";
+import {
+  refusalError,
+  type Claimed,
+  type DestroyPlan,
+  type NotDestroyed,
+  type SavePlan,
+} from "./write-plans.ts";
 
 /**
  * What a lifecycle run ended with. Refusals are outcomes (the non-throwing methods return
@@ -80,12 +81,6 @@ export type Outcome =
   | { status: "invalid" }
   | { status: "aborted"; reason: string }
   | NotDestroyed;
-
-/** A save refused because a record it destroys (marked for destruction, #37) refused its destroy. */
-interface NotDestroyed {
-  status: "notDestroyed";
-  reason: string;
-}
 
 /** What a destroy lifecycle run ended with. */
 export type DestroyOutcome =
@@ -191,36 +186,6 @@ function validationsOf(record: Model) {
 
 /** A plan with nothing to write: its record is already part of the write. */
 const nothing: Ready = { status: "ready", stages: [], before: [], after: [] };
-
-/** A save, prepared: every before-callback has run, autosaved records' included. */
-export type SavePlan =
-  | Ready
-  | { status: "invalid" }
-  | { status: "aborted"; reason: string }
-  | NotDestroyed;
-
-/** A destroy, prepared: `beforeDestroy` and its dependents' callbacks and checks have run. */
-export type DestroyPlan =
-  | Ready
-  | { status: "aborted"; reason: string }
-  | { status: "restricted"; reason: string };
-
-/**
- * Records already part of the write being prepared, so a batch writes each record once: one
- * saved through its owner's autosave isn't saved again, nor is a record listed twice.
- */
-export type Claimed = Set<Model>;
-
-/** The error a refused save or destroy throws where there's no `false` to return. */
-export function refusalError(
-  record: Model,
-  plan: Exclude<SavePlan | DestroyPlan, Ready>,
-  kind: "save" | "destroy",
-): Error {
-  if (plan.status === "invalid") return new RecordInvalid(record);
-  if (plan.status === "notDestroyed") return new RecordNotDestroyed(plan.reason);
-  return kind === "save" ? new RecordNotSaved(plan.reason) : new RecordNotDestroyed(plan.reason);
-}
 
 function aborted(record: Model): { status: "aborted"; reason: string } {
   return { status: "aborted", reason: record[state].abortReason ?? "" };

@@ -1466,7 +1466,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
 _Portable._
 
 _Guide:_ [persistence](<../site/docs/(basics)/persistence.mdx>).
-_Code:_ `arbor/src/lifecycle.ts`, `arbor/src/insert-trees.ts`, `arbor/src/model.ts`, `arbor/src/model-statics.ts`.
+_Code:_ `arbor/src/lifecycle.ts`, `arbor/src/write-plans.ts`, `arbor/src/insert-trees.ts`, `arbor/src/model.ts`, `arbor/src/model-statics.ts`.
 
 | Method                                           | Resolves to                                  | Domain errors                                                         |
 | ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------- |
