@@ -77,7 +77,8 @@ function shownSource(source: string): string {
 }
 
 /**
- * An example as shown: the snippet file's imports that the region uses, then the region. So
+ * An example as shown: the snippet file's imports that the region uses (and doesn't declare
+ * itself), then the region. So
  * every example says where its names come from, and both come from the type-checked file.
  * A page project's `./src/models/user` is shown as the app's `./models/user`. Elsewhere, the
  * snippets' own model files (any relative import) are shown as `./models`, and the generated
@@ -89,7 +90,11 @@ export function exampleBlock(file: string, region: string): string | undefined {
   const body = regionOf(code, region);
   if (body === undefined) return undefined;
   const uses = codeOnly(body);
-  const isUsed = (name: string) => new RegExp(`\\b${bindingOf(name)}\\b`).test(uses);
+  // A name the region declares itself, such as its own ApplicationRecord, isn't imported.
+  const isDeclared = (name: string) =>
+    new RegExp(`\\b(?:class|const|let|function)\\s+${bindingOf(name)}\\b`).test(uses);
+  const isUsed = (name: string) =>
+    new RegExp(`\\b${bindingOf(name)}\\b`).test(uses) && !isDeclared(name);
   const bySource = new Map<string, string[]>();
   const add = (source: string, names: string[]) =>
     bySource.set(source, [...(bySource.get(source) ?? []), ...names]);
