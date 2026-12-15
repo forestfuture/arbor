@@ -17,8 +17,7 @@ import { compileDelete, compileExists, compileSelect, compileUpdate } from "./co
 import { compileInsert } from "./insert-trees.ts";
 import { savingGroups } from "./autosave.ts";
 import { validateAutosaves } from "./autosave-plan.ts";
-import { saveEffects } from "./association-effects.ts";
-import { noDependents, prepareDependents } from "./dependents.ts";
+import { destroyEffects, saveEffects } from "./association-effects.ts";
 import { CallbackAbort, RecordNotFound } from "./errors.ts";
 import { addFailure, clearErrors } from "./errors-collection.ts";
 import {
@@ -43,17 +42,8 @@ import {
   lockFailure,
   lockOf,
 } from "./optimistic-locking.ts";
-import { touchesOf } from "./association-touch.ts";
 import { counterChanges } from "./record-counters.ts";
-import {
-  combine,
-  inGroup,
-  runStages,
-  stageOf,
-  stagesOf,
-  type PreparedWrite,
-  type Ready,
-} from "./unit-of-work.ts";
+import { runStages, stagesOf, type PreparedWrite, type Ready } from "./unit-of-work.ts";
 import { runValidations, type UniquenessOptions } from "./validations.ts";
 import { hashPasswords, passwordConfirmations, passwordFailures } from "./secure-passwords.ts";
 import { generateTokens } from "./secure-tokens.ts";
@@ -238,7 +228,7 @@ export async function prepareSave(
  * at every level). If the owner's key is known, its records join its batch; if D1 generates
  * it, they follow in the next one, once the owner is written.
  */
-export async function prepareWrites(record: Model, claimed: Claimed): Promise<SavePlan> {
+async function prepareWrites(record: Model, claimed: Claimed): Promise<SavePlan> {
   // An autosaved record comes here without prepareSave's check (#358).
   requireWritable(record, "save");
   claimed.add(record);
@@ -373,23 +363,15 @@ export async function prepareDestroy(record: Model, claimed: Claimed): Promise<D
   recordState.requireLive("be destroyed");
   recordState.abortReason = undefined;
   if (!(await runAbortableCallbacks(record, "beforeDestroy"))) return aborted(record);
-  const dependents = recordState.isNew
-    ? noDependents
-    : await prepareDependents(record, claimed, planners);
-  if (dependents.status !== "ready") return dependents;
+  const effects = await destroyEffects(record, claimed, planners);
+  if (effects.status !== "ready") return effects;
   const wrapped = await startDestroy(record);
   if (wrapped instanceof CallbackAbort) {
     recordState.abortReason = wrapped.reason;
     return aborted(record);
   }
   waitWith(claimed, wrapped);
-  const write = destroyWrite(record, wrapped);
-  const touches = recordState.isNew ? [] : await touchesOf(record, "destroy", claimed);
-  const own = stageOf(record, [record], () => [write, ...touches]);
-  // Dependents first: their records go before the owner's row, which they may point at. Those
-  // on another database (#228) are written there, before it.
-  const stages = inGroup(combine([[dependents.here], [own]]), record);
-  return { status: "ready", stages, before: dependents.elsewhere, after: [] };
+  return effects.plan(destroyWrite(record, wrapped));
 }
 
 /**

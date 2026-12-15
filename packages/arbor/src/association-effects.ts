@@ -2,11 +2,12 @@
 import { autosavedAfter } from "./autosave.ts";
 import { assemble, linkOwner, prepareAfter, prepareBefore } from "./autosave-plan.ts";
 import { prepareReplacement, withRemoval } from "./has-one-replacement.ts";
-import { leaveToAutosaves, touchesOfSave } from "./association-touch.ts";
+import { leaveToAutosaves, touchesOf, touchesOfSave } from "./association-touch.ts";
+import { noDependents, prepareDependents } from "./dependents.ts";
 import type { Model } from "./model.ts";
 import { state } from "./record-state.ts";
-import { stageOf, type PreparedWrite, type Ready } from "./unit-of-work.ts";
-import type { Claimed, Planners, SavePlan } from "./write-plans.ts";
+import { combine, inGroup, stageOf, type PreparedWrite, type Ready } from "./unit-of-work.ts";
+import type { Claimed, DestroyPlan, Planners, SavePlan } from "./write-plans.ts";
 
 /** A save its associations refused: a record it autosaves was. */
 type SaveRefusal = Exclude<SavePlan, Ready>;
@@ -53,6 +54,42 @@ export async function saveEffects(
       const after = await prepareAfter(record, claimed, planners);
       if (!Array.isArray(after)) return after;
       return withRemoval(assemble(record, own, before, after), removal, record);
+    },
+  };
+}
+
+/**
+ * A destroy's association effects, the first part prepared: its dependents. The record's
+ * around-callbacks start next, then `plan` prepares the rest around its write.
+ */
+interface DestroyEffects {
+  status: "ready";
+  /** The destroy's plan around the record's own write, `ownWrite`, already built. */
+  plan(ownWrite: PreparedWrite): Promise<Ready>;
+}
+
+/**
+ * What destroying `record` writes through its associations, prepared once `beforeDestroy` has
+ * run: its `dependent:` strategies, or the restriction that refuses it. A record that was never
+ * saved has no dependents and touches nothing.
+ */
+export async function destroyEffects(
+  record: Model,
+  claimed: Claimed,
+  planners: Planners,
+): Promise<DestroyEffects | Exclude<DestroyPlan, Ready>> {
+  const hasRow = !record[state].isNew;
+  const dependents = hasRow ? await prepareDependents(record, claimed, planners) : noDependents;
+  if (dependents.status !== "ready") return dependents;
+  return {
+    status: "ready",
+    async plan(ownWrite) {
+      const touches = hasRow ? await touchesOf(record, "destroy", claimed) : [];
+      const own = stageOf(record, [record], () => [ownWrite, ...touches]);
+      // Dependents first: their records go before the owner's row, which they may point at. Those
+      // on another database (#228) are written there, before it.
+      const stages = inGroup(combine([[dependents.here], [own]]), record);
+      return { status: "ready", stages, before: dependents.elsewhere, after: [] };
     },
   };
 }
