@@ -145,7 +145,7 @@ The text of a validation error, looked up from its type (`blank`, `tooShort`, or
 _Avoid_: Translation, locale string, i18n key
 
 **Locale**:
-The language error messages are read in, as a BCP 47 tag (`"pl"`, `"pt-BR"`): the one `withLocale` sets for the code it runs, else the Model's **default locale** (`static defaultLocale`, `"en"` unless set). `errorMessages` and `humanAttributeNames` take a `locale` for the messages and names they declare, and a **locale file** holds a locale's. A message the locale lacks falls back to its language without the region, then the default locale, then the built-in English.
+The language error messages are read in, as a BCP 47 tag (`"pl"`, `"pt-BR"`): the one `withLocale` sets for the code it runs (often the one `localeFor` chooses from a request's `Accept-Language` header), else the Model's **default locale** (`static defaultLocale`, `"en"` unless set). `errorMessages` and `humanAttributeNames` take a `locale` for the messages and names they declare, and a **locale file** holds a locale's. A message the locale lacks falls back to its language without the region, then the default locale, then the built-in English.
 _Avoid_: Language (in code), current locale (for `defaultLocale`)
 
 **Locale file**:

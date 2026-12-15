@@ -6,6 +6,7 @@ import { Invoice } from "./src/models/invoice";
 import { Member } from "./src/models/member";
 import { Playlist } from "./src/models/playlist";
 import { Product } from "./src/models/product";
+import { ApplicationRecord } from "./src/models/application-record";
 import { schema } from "./src/db/schema";
 
 export async function checking() {
@@ -118,19 +119,22 @@ export async function readingMessages() {
   return product;
 }
 
-export async function inEachUsersLanguage() {
-  // #region per-request
-  const product = Product.build({ name: "", priceCents: 0 });
-  await product.isValid(); // false
+// #region per-request
+export const worker = {
+  async fetch(request: Request): Promise<Response> {
+    const product = Product.build({ name: "", priceCents: 0 });
+    await product.isValid(); // false
 
-  // In a request from a user who reads Polish:
-  await withLocale("pl", () => product.errors.fullMessages());
-  // ["Nazwa nie może być pusta",
-  //  "Nazwa musi mieć co najmniej 3 znaki",
-  //  "Cena musi być większa niż 0"]
-  // #endregion per-request
-  return product;
-}
+    // A browser that reads Polish sends "Accept-Language: pl-PL, pl;q=0.9, en;q=0.8":
+    const locale = ApplicationRecord.localeFor(request); // "pl"
+    const errors = await withLocale(locale, () => product.errors.fullMessages());
+    // ["Nazwa nie może być pusta",
+    //  "Nazwa musi mieć co najmniej 3 znaki",
+    //  "Cena musi być większa niż 0"]
+    return Response.json({ errors }, { status: 422 });
+  },
+};
+// #endregion per-request
 
 export function inPolish() {
   // #region plural-forms
