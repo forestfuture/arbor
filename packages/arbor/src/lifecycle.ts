@@ -69,6 +69,7 @@ import {
   type Claimed,
   type DestroyPlan,
   type NotDestroyed,
+  type Planners,
   type SavePlan,
 } from "./write-plans.ts";
 
@@ -248,14 +249,14 @@ export async function prepareWrites(record: Model, claimed: Claimed): Promise<Sa
   requireWritable(record, "save");
   claimed.add(record);
   // New belongsTo records first: the record needs their keys.
-  const before = await prepareBefore(record, claimed);
+  const before = await prepareBefore(record, claimed, planners);
   if ("status" in before) return before;
   const isInsert = record[state].isNew;
   const wrapped = await beforeWrite(record, isInsert);
   if (wrapped === undefined) return aborted(record);
   waitWith(claimed, wrapped);
   // A hasOne's new record removes the one it replaces in its own batch (#40).
-  const removal = await prepareReplacement(record, claimed);
+  const removal = await prepareReplacement(record, claimed, planners);
   // A hasOne's touch leaves the records saved after the record to their own saves (#497).
   leaveToAutosaves(autosavedAfter(record, claimed), claimed);
   const touches = await touchesOfSave(record, isInsert, claimed);
@@ -263,7 +264,7 @@ export async function prepareWrites(record: Model, claimed: Claimed): Promise<Sa
     linkOwner(record, before);
     return [saveWrite(record, isInsert, wrapped), ...touches];
   });
-  const after = await prepareAfter(record, claimed);
+  const after = await prepareAfter(record, claimed, planners);
   if (!Array.isArray(after)) return after;
   return withRemoval(assemble(record, own, before, after), removal, record);
 }
@@ -353,6 +354,13 @@ function saveWrite(record: Model, isInsert: boolean, wrapped: Wrapped): Prepared
   };
 }
 
+/** The planners the association modules call for the records a write writes through them. */
+export const planners: Planners = {
+  save: prepareSave,
+  write: prepareWrites,
+  destroy: prepareDestroy,
+};
+
 /**
  * The destroy lifecycle: can this record be used → beforeDestroy → its `dependent:` strategies
  * → aroundDestroy, wrapping the DELETE by the stored key (skipped for a never-saved record:
@@ -383,7 +391,9 @@ export async function prepareDestroy(record: Model, claimed: Claimed): Promise<D
   recordState.requireLive("be destroyed");
   recordState.abortReason = undefined;
   if (!(await runAbortableCallbacks(record, "beforeDestroy"))) return aborted(record);
-  const dependents = recordState.isNew ? noDependents : await prepareDependents(record, claimed);
+  const dependents = recordState.isNew
+    ? noDependents
+    : await prepareDependents(record, claimed, planners);
   if (dependents.status !== "ready") return dependents;
   const wrapped = await startDestroy(record);
   if (wrapped instanceof CallbackAbort) {

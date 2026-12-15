@@ -28,6 +28,19 @@ export type DestroyPlan =
  */
 export type Claimed = Set<Model>;
 
+/**
+ * The lifecycle's planners, which the association modules call for the records a write writes
+ * through them: passed in, so they don't import the lifecycle that imports them.
+ */
+export interface Planners {
+  /** A record's save, validated first. */
+  save(record: Model, claimed: Claimed): Promise<SavePlan>;
+  /** A record's save, already validated with its owner. */
+  write(record: Model, claimed: Claimed): Promise<SavePlan>;
+  /** A record's destroy. */
+  destroy(record: Model, claimed: Claimed): Promise<DestroyPlan>;
+}
+
 /** The error a refused save or destroy throws where there's no `false` to return. */
 export function refusalError(
   record: Model,
