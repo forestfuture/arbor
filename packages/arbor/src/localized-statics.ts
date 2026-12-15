@@ -1,4 +1,4 @@
-// The statics for error messages in each language (#88, #214, #211, #856): `defaultLocale`, `locales`, `errorMessages`, `humanAttributeNames` and `humanAttributeName`, between Model and its record methods, so model.ts stays the record class's own.
+// The statics for error messages in each language (#88, #214, #211, #856, #857): `defaultLocale`, `locales`, `localeFor`, `errorMessages`, `humanAttributeNames` and `humanAttributeName`, between Model and its record methods, so model.ts stays the record class's own.
 import {
   declareMessages,
   declareNames,
@@ -8,6 +8,7 @@ import {
   type LocaleOption,
 } from "./error-messages.ts";
 import type { LocaleFiles } from "./locale-files.ts";
+import { localeFor } from "./accept-language.ts";
 import type { AbstractModelClass, ModelClass } from "./model.ts";
 import { ReadonlyMarks } from "./readonly-marks.ts";
 
@@ -59,5 +60,17 @@ export abstract class LocalizedStatics extends ReadonlyMarks {
     { locale }: LocaleOption = {},
   ): void {
     declareNames(this, names as Readonly<Record<string, string>>, locale);
+  }
+
+  /**
+   * The locale a request's `Accept-Language` header chooses, among those this class has: its
+   * `defaultLocale`, its `locales` files', and those its `errorMessages` and `humanAttributeNames`
+   * calls name, and those of the classes it extends. The header's languages are tried by weight,
+   * each matched exactly, then by its language (`pt-BR` → `pt`), then by another region of it
+   * (`pt` → `pt-BR`); without a match, it's the default locale. Takes a Request, the header's
+   * text or `null`, and never throws (#857).
+   */
+  static localeFor(request: Request | string | null | undefined): string {
+    return localeFor(this, request);
   }
 }
