@@ -15,16 +15,10 @@ import { enumValidations } from "./enum-values.ts";
 import { filteredValues, shownKey } from "./filtering.ts";
 import { compileDelete, compileExists, compileSelect, compileUpdate } from "./compiler.ts";
 import { compileInsert } from "./insert-trees.ts";
-import { autosavedAfter, savingGroups } from "./autosave.ts";
-import {
-  assemble,
-  linkOwner,
-  prepareAfter,
-  prepareBefore,
-  validateAutosaves,
-} from "./autosave-plan.ts";
+import { savingGroups } from "./autosave.ts";
+import { validateAutosaves } from "./autosave-plan.ts";
+import { saveEffects } from "./association-effects.ts";
 import { noDependents, prepareDependents } from "./dependents.ts";
-import { prepareReplacement, withRemoval } from "./has-one-replacement.ts";
 import { CallbackAbort, RecordNotFound } from "./errors.ts";
 import { addFailure, clearErrors } from "./errors-collection.ts";
 import {
@@ -49,7 +43,7 @@ import {
   lockFailure,
   lockOf,
 } from "./optimistic-locking.ts";
-import { leaveToAutosaves, touchesOf, touchesOfSave } from "./association-touch.ts";
+import { touchesOf } from "./association-touch.ts";
 import { counterChanges } from "./record-counters.ts";
 import {
   combine,
@@ -248,25 +242,13 @@ export async function prepareWrites(record: Model, claimed: Claimed): Promise<Sa
   // An autosaved record comes here without prepareSave's check (#358).
   requireWritable(record, "save");
   claimed.add(record);
-  // New belongsTo records first: the record needs their keys.
-  const before = await prepareBefore(record, claimed, planners);
-  if ("status" in before) return before;
+  const effects = await saveEffects(record, claimed, planners);
+  if (effects.status !== "ready") return effects;
   const isInsert = record[state].isNew;
   const wrapped = await beforeWrite(record, isInsert);
   if (wrapped === undefined) return aborted(record);
   waitWith(claimed, wrapped);
-  // A hasOne's new record removes the one it replaces in its own batch (#40).
-  const removal = await prepareReplacement(record, claimed, planners);
-  // A hasOne's touch leaves the records saved after the record to their own saves (#497).
-  leaveToAutosaves(autosavedAfter(record, claimed), claimed);
-  const touches = await touchesOfSave(record, isInsert, claimed);
-  const own = stageOf(record, [record], () => {
-    linkOwner(record, before);
-    return [saveWrite(record, isInsert, wrapped), ...touches];
-  });
-  const after = await prepareAfter(record, claimed, planners);
-  if (!Array.isArray(after)) return after;
-  return withRemoval(assemble(record, own, before, after), removal, record);
+  return effects.plan(() => saveWrite(record, isInsert, wrapped));
 }
 
 /**

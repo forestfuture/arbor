@@ -1,0 +1,58 @@
+// What a save or destroy writes through its record's associations, and in what order: autosaves, a replaced hasOne record, touches and dependents, around the record's own write.
+import { autosavedAfter } from "./autosave.ts";
+import { assemble, linkOwner, prepareAfter, prepareBefore } from "./autosave-plan.ts";
+import { prepareReplacement, withRemoval } from "./has-one-replacement.ts";
+import { leaveToAutosaves, touchesOfSave } from "./association-touch.ts";
+import type { Model } from "./model.ts";
+import { state } from "./record-state.ts";
+import { stageOf, type PreparedWrite, type Ready } from "./unit-of-work.ts";
+import type { Claimed, Planners, SavePlan } from "./write-plans.ts";
+
+/** A save its associations refused: a record it autosaves was. */
+type SaveRefusal = Exclude<SavePlan, Ready>;
+
+/**
+ * A save's association effects, the first part prepared: the records it autosaves before its
+ * record. The record's before-callbacks run next, then `plan` prepares the rest around its write.
+ */
+interface SaveEffects {
+  status: "ready";
+  /**
+   * The save's plan around the record's own write, which `ownWrite` builds when the record's
+   * stage runs, once the record points at the records saved before it.
+   */
+  plan(ownWrite: () => PreparedWrite): Promise<SavePlan>;
+}
+
+/**
+ * What saving `record` writes through its associations, prepared before its before-callbacks run:
+ * the new records it points at (its belongsTo records), whose keys it needs. A record one of
+ * them refused refuses the save.
+ */
+export async function saveEffects(
+  record: Model,
+  claimed: Claimed,
+  planners: Planners,
+): Promise<SaveEffects | SaveRefusal> {
+  const before = await prepareBefore(record, claimed, planners);
+  if ("status" in before) return before;
+  const isInsert = record[state].isNew;
+  return {
+    status: "ready",
+    async plan(ownWrite) {
+      // A hasOne's new record removes the one it replaces, in the batch that writes it (#40).
+      const removal = await prepareReplacement(record, claimed, planners);
+      // Before the touches: a hasOne doesn't touch the records its own autosaves write (#497).
+      leaveToAutosaves(autosavedAfter(record, claimed), claimed);
+      const touches = await touchesOfSave(record, isInsert, claimed);
+      const own = stageOf(record, [record], () => {
+        // Once nothing can refuse the save, just before its write is built.
+        linkOwner(record, before);
+        return [ownWrite(), ...touches];
+      });
+      const after = await prepareAfter(record, claimed, planners);
+      if (!Array.isArray(after)) return after;
+      return withRemoval(assemble(record, own, before, after), removal, record);
+    },
+  };
+}
