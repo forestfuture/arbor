@@ -21,7 +21,7 @@ import {
  * A saved owner's new hasOne record, and the record it replaces: the one loaded then, none
  * (`null`), or `undefined` when nothing was loaded, so it's read when the new record is written.
  */
-export interface Replacement {
+interface Replacement {
   owner: Model;
   association: ResolvedAssociation;
   replaced: Model | null | undefined;
@@ -44,29 +44,36 @@ function replacedBy(owner: Model, association: ResolvedAssociation): Model | nul
 }
 
 /** `replacedBy`, and an unsaved record built through the association stops replacing it. */
-export function takeReplaced(
-  owner: Model,
-  association: ResolvedAssociation,
-): Model | null | undefined {
+function takeReplaced(owner: Model, association: ResolvedAssociation): Model | null | undefined {
   const replaced = replacedBy(owner, association);
   const loaded = owner[state].associations.get(association.name)?.value as Model | null | undefined;
   if (loaded !== undefined && loaded !== null) replacing.delete(loaded);
   return replaced;
 }
 
-/** Makes `record`, new for a saved owner, replace `replaced` when it's written. */
-export function markReplacing(record: Model, replacement: Replacement): void {
-  replacing.set(record, replacement);
-}
-
-/** What `record` replaces when it's written, if anything. */
-export function replacementOf(record: Model): Replacement | undefined {
-  return replacing.get(record);
-}
-
-/** `record` replaces nothing any more. */
-export function forgetReplacing(record: Model): void {
-  replacing.delete(record);
+/**
+ * `record` made the owner's hasOne record: on a saved owner, it replaces the record the
+ * association held when it's written, and a record built through the association before it no
+ * longer does. Returns what gives the association's built record and `record` back what they
+ * replaced before, for a `set` that fails.
+ */
+export function adoptReplacing(
+  owner: Model,
+  association: ResolvedAssociation,
+  record: Model,
+): () => void {
+  const [built] = owner[state].autosaves.built(association.name);
+  const builtReplacement = built === undefined ? undefined : replacing.get(built);
+  const own = replacing.get(record);
+  const replaced = takeReplaced(owner, association);
+  if (!owner[state].isNew) replacing.set(record, { owner, association, replaced });
+  return () => {
+    replacing.delete(record);
+    if (own !== undefined) replacing.set(record, own);
+    if (built !== undefined && builtReplacement !== undefined) {
+      replacing.set(built, builtReplacement);
+    }
+  };
 }
 
 /**
