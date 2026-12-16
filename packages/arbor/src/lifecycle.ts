@@ -233,7 +233,7 @@ async function prepareWrites(record: Model, claimed: Claimed): Promise<SavePlan>
   claimed.add(record);
   const effects = await saveEffects(record, claimed, planners);
   if (effects.status !== "ready") return effects;
-  const isInsert = record[state].isNew;
+  const { isInsert } = effects;
   const wrapped = await beforeWrite(record, isInsert);
   if (wrapped === undefined) return aborted(record);
   waitWith(claimed, wrapped);
