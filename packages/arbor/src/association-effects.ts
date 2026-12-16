@@ -21,6 +21,8 @@ type DestroyRefusal = Exclude<DestroyPlan, Ready>;
  */
 interface SaveEffects {
   status: "ready";
+  /** Whether the save inserts its record: read once, after the records it points at are prepared. */
+  isInsert: boolean;
   /**
    * The save's plan around the record's own write, which `ownWrite` builds when the record's
    * stage runs, once the record points at the records saved before it.
@@ -46,6 +48,7 @@ export async function saveEffects(
   const isInsert = record[state].isNew;
   return {
     status: "ready",
+    isInsert,
     async plan(ownWrite) {
       // A hasOne's new record removes the one it replaces in the batch that writes it, before it,
       // but after any new record whose key the database generates (#40).
