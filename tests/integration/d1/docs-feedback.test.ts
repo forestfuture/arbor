@@ -157,3 +157,15 @@ describe("POST /api/feedback", () => {
     expect([response.status, keys, await rows()]).toEqual([429, ["203.0.113.7"], []]);
   });
 });
+
+describe("every other request to the guide", () => {
+  test.each([
+    ["a page", "/models", 200],
+    ["a path with no page", "/nowhere", 404],
+    ["a path under the endpoint's", "/api/feedback/more", 404],
+  ])("gets what the built site answers for %s", async (_, path, status) => {
+    const response = await guide.fetch(new Request(`https://arbor.forestfuture.dev${path}`), env());
+
+    expect(response.status).toBe(status);
+  });
+});
