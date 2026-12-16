@@ -13,7 +13,7 @@ import type { Claimed, DestroyPlan, Planners, SavePlan } from "./write-plans.ts"
 type SaveRefusal = Exclude<SavePlan, Ready>;
 
 /** Why a destroy won't be written: a restriction on its dependents refused it. */
-type DestroyRefusal = Exclude<DestroyPlan, Ready>;
+type DestroyRefusal = Extract<DestroyPlan, { status: "restricted" }>;
 
 /**
  * A save's association effects, the first part prepared: the records it autosaves before its
