@@ -109,4 +109,21 @@ describe("POST /api/feedback", () => {
 
     expect([response.status, await rows()]).toEqual([400, []]);
   });
+
+  test("refuses a body over 8 KB with 413, and keeps nothing", async () => {
+    const response = await post({
+      event: "feedback_comment",
+      props: { ...models, comment: "x".repeat(8 * 1024) },
+    });
+
+    expect([response.status, await rows()]).toEqual([413, []]);
+  });
+
+  test("keeps the longest comment Blume sends, in characters of three bytes each", async () => {
+    const comment = "語".repeat(1000);
+
+    const response = await post({ event: "feedback_comment", props: { ...models, comment } });
+
+    expect([response.status, await rows()]).toEqual([204, [{ ...models, helpful: 1, comment }]]);
+  });
 });

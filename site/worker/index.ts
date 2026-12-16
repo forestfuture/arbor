@@ -17,6 +17,12 @@ export interface Env {
 
 const endpoint = "/api/feedback";
 
+/**
+ * The largest body the endpoint reads: a comment is at most 1,000 characters, up to 4 KB in
+ * UTF-8, with room for the page's path and title.
+ */
+const maxBytes = 8 * 1024;
+
 /** A reader's answer about one page: a rating, and the comment that came with it, if any. */
 interface Answer {
   path: string;
@@ -35,10 +41,22 @@ export default {
 /** A POST to the endpoint: the answer it holds, stored, or the reason it was refused. */
 async function receive(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") return refuse(405, { allow: "POST" });
-  const answer = read(parse(await request.text()));
+  const body = await text(request);
+  if (body === undefined) return refuse(413);
+  const answer = read(parse(body));
   if (!answer) return refuse(400);
   await store(answer, env);
   return new Response(null, { status: 204 });
+}
+
+/**
+ * The request's body as text, or undefined when it's over `maxBytes`. The declared length is
+ * checked first, so a large body is refused unread.
+ */
+async function text(request: Request): Promise<string | undefined> {
+  if (Number(request.headers.get("content-length")) > maxBytes) return undefined;
+  const bytes = await request.arrayBuffer();
+  return bytes.byteLength > maxBytes ? undefined : new TextDecoder().decode(bytes);
 }
 
 /** A body's JSON, or undefined when it isn't JSON. */
