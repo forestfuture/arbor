@@ -68,4 +68,16 @@ describe("POST /api/feedback", () => {
     expect(response.status).toBe(204);
     expect(await rows()).toEqual([{ path: "/models", title: "Models", helpful: 1, comment: null }]);
   });
+
+  test("keeps a reader's comment on a page as its own row, with the rating it came with", async () => {
+    const response = await post({
+      event: "feedback_comment",
+      props: { helpful: "no", path: "/querying", title: "Querying", comment: "Show joins." },
+    });
+
+    expect(response.status).toBe(204);
+    expect(await rows()).toEqual([
+      { path: "/querying", title: "Querying", helpful: 0, comment: "Show joins." },
+    ]);
+  });
 });

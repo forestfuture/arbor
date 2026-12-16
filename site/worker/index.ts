@@ -21,8 +21,10 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (new URL(request.url).pathname !== endpoint) return env.ASSETS.fetch(request);
     const { props } = JSON.parse(await request.text());
-    await env.FEEDBACK.prepare("INSERT INTO feedback (path, title, helpful) VALUES (?, ?, ?)")
-      .bind(props.path, props.title, props.helpful === "yes" ? 1 : 0)
+    await env.FEEDBACK.prepare(
+      "INSERT INTO feedback (path, title, helpful, comment) VALUES (?, ?, ?, ?)",
+    )
+      .bind(props.path, props.title, props.helpful === "yes" ? 1 : 0, props.comment ?? null)
       .run();
     return new Response(null, { status: 204 });
   },
