@@ -51,7 +51,7 @@ function post(body: unknown, limit = unlimited): Promise<Response> {
   const request = new Request("https://arbor.forestfuture.dev/api/feedback", {
     method: "POST",
     body: typeof body === "string" ? body : JSON.stringify(body),
-    headers: { "cf-connecting-ip": "203.0.113.7" },
+    headers: { "cf-connecting-ip": "203.0.113.7", "user-agent": "Mozilla/5.0 (Reader)" },
   });
   return guide.fetch(request, env(limit));
 }
@@ -155,6 +155,28 @@ describe("POST /api/feedback", () => {
     const response = await post({ event: "feedback", props: models }, spent);
 
     expect([response.status, keys, await rows()]).toEqual([429, ["203.0.113.7"], []]);
+  });
+});
+
+describe("what the endpoint leaves behind", () => {
+  test("sets no cookie, whether it keeps an answer or refuses one", async () => {
+    const kept = await post({
+      event: "feedback",
+      props: { helpful: "yes", path: "/", title: "Arbor" },
+    });
+    const refused = await post("not JSON");
+
+    expect([kept.headers.get("set-cookie"), refused.headers.get("set-cookie")]).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  test("keeps neither the reader's IP address nor their user agent", async () => {
+    await post({ event: "feedback", props: { helpful: "yes", path: "/", title: "Arbor" } });
+
+    const { results } = await db.prepare("SELECT * FROM feedback").all();
+    expect(JSON.stringify(results)).not.toMatch(/203\.0\.113\.7|Mozilla/);
   });
 });
 
