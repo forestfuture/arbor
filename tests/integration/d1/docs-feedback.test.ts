@@ -89,4 +89,24 @@ describe("POST /api/feedback", () => {
 
     expect([response.status, response.headers.get("allow")]).toEqual([405, "POST"]);
   });
+
+  const models = { helpful: "yes", path: "/models", title: "Models" };
+
+  test.each([
+    ["a body that isn't JSON", "helpful=yes"],
+    ["JSON that isn't an event", null],
+    ["an event other than a rating or a comment", { event: "search", props: models }],
+    [
+      "a rating that's neither yes nor no",
+      { event: "feedback", props: { ...models, helpful: "maybe" } },
+    ],
+    ["a rating with no path", { event: "feedback", props: { helpful: "yes", title: "Models" } }],
+    ["a rating with no title", { event: "feedback", props: { helpful: "yes", path: "/models" } }],
+    ["a comment event with no comment", { event: "feedback_comment", props: models }],
+    ["a comment that isn't text", { event: "feedback_comment", props: { ...models, comment: 42 } }],
+  ])("refuses %s as a bad request, and keeps nothing", async (_, body) => {
+    const response = await post(body);
+
+    expect([response.status, await rows()]).toEqual([400, []]);
+  });
 });

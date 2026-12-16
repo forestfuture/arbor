@@ -35,20 +35,36 @@ export default {
 /** A POST to the endpoint: the answer it holds, stored, or the reason it was refused. */
 async function receive(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") return refuse(405, { allow: "POST" });
-  const answer = read(JSON.parse(await request.text()));
+  const answer = read(parse(await request.text()));
+  if (!answer) return refuse(400);
   await store(answer, env);
   return new Response(null, { status: 204 });
 }
 
-/** The answer in a posted event. */
-function read(event: { props: Record<string, string> }): Answer {
-  const { props } = event;
-  return {
-    path: props.path!,
-    title: props.title!,
-    helpful: props.helpful === "yes",
-    comment: props.comment ?? null,
-  };
+/** A body's JSON, or undefined when it isn't JSON. */
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The answer in a posted event: Blume's `{ event, props }`, for a `feedback` rating or a
+ * `feedback_comment`. Undefined when the event is anything else, or its properties aren't a
+ * rating's.
+ */
+function read(posted: unknown): Answer | undefined {
+  const { event, props } = (posted ?? {}) as { event?: unknown; props?: Record<string, unknown> };
+  const { helpful, path, title, comment } = props ?? {};
+  if (helpful !== "yes" && helpful !== "no") return undefined;
+  if (typeof path !== "string" || typeof title !== "string") return undefined;
+  if (event === "feedback") return { path, title, helpful: helpful === "yes", comment: null };
+  if (event === "feedback_comment" && typeof comment === "string") {
+    return { path, title, helpful: helpful === "yes", comment };
+  }
+  return undefined;
 }
 
 async function store(answer: Answer, env: Env): Promise<void> {
