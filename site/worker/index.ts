@@ -48,7 +48,7 @@ export default {
 async function receive(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") return refuse(405, { allow: "POST" });
   if (!(await withinLimit(request, env))) return refuse(429);
-  const body = await text(request);
+  const body = await bodyUpToMax(request);
   if (body === undefined) return refuse(413);
   const answer = read(parse(body));
   if (!answer) return refuse(400);
@@ -67,19 +67,29 @@ async function withinLimit(request: Request, env: Env): Promise<boolean> {
 }
 
 /**
- * The request's body as text, or undefined when it's over `maxBytes`. The declared length is
- * checked first, so a large body is refused unread.
+ * The request's body as text, or undefined once it passes `maxBytes`. It's read a chunk at a time
+ * and dropped at the chunk that passes, so a large body costs no more than the cap, declared length
+ * or not.
  */
-async function text(request: Request): Promise<string | undefined> {
-  if (Number(request.headers.get("content-length")) > maxBytes) return undefined;
-  const bytes = await request.arrayBuffer();
-  return bytes.byteLength > maxBytes ? undefined : new TextDecoder().decode(bytes);
+async function bodyUpToMax(request: Request): Promise<string | undefined> {
+  const reader = request.body?.getReader();
+  const decoder = new TextDecoder();
+  let [text, size] = ["", 0];
+  for (let chunk = await reader?.read(); chunk && !chunk.done; chunk = await reader?.read()) {
+    size += chunk.value.byteLength;
+    if (size > maxBytes) {
+      await reader?.cancel();
+      return undefined;
+    }
+    text += decoder.decode(chunk.value, { stream: true });
+  }
+  return text + decoder.decode();
 }
 
 /** A body's JSON, or undefined when it isn't JSON. */
-function parse(text: string): unknown {
+function parse(body: string): unknown {
   try {
-    return JSON.parse(text);
+    return JSON.parse(body);
   } catch {
     return undefined;
   }
@@ -104,6 +114,7 @@ function read(posted: unknown): Answer | undefined {
  * Control characters a terminal acts on, such as an escape that clears the screen or writes the
  * clipboard: C0 but tab and newline, DEL, and C1. `wrangler d1 execute` prints rows unescaped.
  */
+// oxlint-disable-next-line no-control-regex -- matching control characters is what it's for
 const controls = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
 
 /** `text` without control characters, so reading it in a terminal can't act on it. */

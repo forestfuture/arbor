@@ -151,6 +151,26 @@ describe("POST /api/feedback", () => {
     expect([response.status, await rows()]).toEqual([413, []]);
   });
 
+  test("stops reading a body that declares no length once it passes 8 KB", async () => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        if (pulled > 100) controller.close();
+        else controller.enqueue(new Uint8Array(1024).fill(120));
+      },
+    });
+    const request = new Request("https://arbor.forestfuture.dev/api/feedback", {
+      method: "POST",
+      body,
+      duplex: "half",
+    } as RequestInit);
+
+    const response = await guide.fetch(request, env());
+
+    expect([response.status, pulled < 20]).toEqual([413, true]);
+  });
+
   test("keeps the longest comment Blume sends, in characters of three bytes each", async () => {
     const comment = "語".repeat(1000);
 
