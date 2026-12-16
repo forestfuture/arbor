@@ -98,11 +98,12 @@ function read(posted: unknown): Answer | undefined {
 
 /**
  * Whether the built site serves `path` as a page: an HTML answer with 200 from `ASSETS`, asked on
- * this host. Only a page's own path, as a reader's address bar holds it, can be one.
+ * this host. Only a page's own path, as a reader's address bar holds it, can be one. The 404 page
+ * is served with 200 at `/404` too, but has no rating.
  */
 async function isPage(path: string, request: Request, env: Env): Promise<boolean> {
   const url = pageUrl(path, request.url);
-  if (!url) return false;
+  if (!url || path === "/404") return false;
   const page = await env.ASSETS.fetch(new Request(url, { method: "HEAD" }));
   return page.status === 200 && (page.headers.get("content-type") ?? "").startsWith("text/html");
 }

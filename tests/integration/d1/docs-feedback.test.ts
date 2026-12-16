@@ -6,8 +6,11 @@ import { createTestDatabase, type TestDatabase } from "../../support/d1.ts";
 // the arbor-docs-feedback D1 database (#245).
 const migration = new URL("../../../site/migrations/0001_feedback.sql", import.meta.url);
 
-/** The guide's pages, by path: the built site's HTML files, which `ASSETS` serves. */
-const pages = new Set(["/", "/models", "/querying"]);
+/**
+ * The built site's HTML files, by path, which `ASSETS` serves with 200. The 404 page is one of
+ * them, at `/404`, though it isn't a page of the guide.
+ */
+const pages = new Set(["/", "/models", "/querying", "/404"]);
 
 /**
  * `ASSETS` serving the built guide: its pages as HTML, `/llms.txt` as text, and the 404 page for
@@ -135,6 +138,7 @@ describe("POST /api/feedback", () => {
   test.each([
     ["a path the guide has no page at", "/nowhere"],
     ["a file that isn't a page", "/llms.txt"],
+    ["the 404 page", "/404"],
     ["a path that names another host", "//example.com/models"],
     ["a path that isn't from the site's root", "models"],
     ["a page's path with a query", "/models?ref=elsewhere"],
