@@ -1,4 +1,6 @@
 import { defineConfig } from "blume";
+import { script } from "blume/analytics";
+import { feedbackScript } from "./feedback-script.ts";
 
 export default defineConfig({
   // The site's name, which also names Blume's generated skill: "Arbor" makes it `arbor`, so the
@@ -13,9 +15,11 @@ export default defineConfig({
   // HomeHeader.astro show the same files everywhere else.
   logo: { image: { light: "/icon.svg", dark: "/icon-dark.svg" } },
   // Cloudflare Web Analytics counts page views, turned on for the zone in the dashboard. Adding
-  // Blume's cloudflare() adapter as well would count each view twice. It has no event API, so the
-  // page rating stays off until its votes have somewhere to go.
-  feedback: false,
+  // Blume's cloudflare() adapter as well would count each view twice, and it has no event API. So
+  // each page's rating and comment go to the guide's own Worker instead, which keeps them in the
+  // arbor-docs-feedback D1 database (worker/, #245). Neither sets a cookie.
+  analytics: [script({ content: feedbackScript })],
+  feedback: { comments: true },
   theme: {
     accent: { light: "#9651e0", dark: "#ad7de3" },
     // No `fonts`: the headings' font, Bogue Light, is licensed for the web but can't be committed,
