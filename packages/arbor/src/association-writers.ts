@@ -6,10 +6,9 @@ import { RecordNotSaved } from "./errors.ts";
 import type { Executor } from "./executor.ts";
 import { planners } from "./lifecycle.ts";
 import {
+  clearReplacing,
   forgetReplacing,
   markReplacing,
-  removeReplaced,
-  replacedBy,
   replacementOf,
   takeReplaced,
 } from "./has-one-replacement.ts";
@@ -185,11 +184,7 @@ async function setOne(
     return;
   }
   // Removed before anything changes here, so a removal that throws leaves the association as it was.
-  if (!owner[state].isNew) {
-    const replacement = { owner, association, replaced: replacedBy(owner, association) };
-    await removeReplaced(replacement, planners);
-  }
-  takeReplaced(owner, association);
+  await clearReplacing(owner, association, planners);
   owner[state].associations.set(name, association.keyAttributes, null);
   owner[state].autosaves.clear(name);
 }

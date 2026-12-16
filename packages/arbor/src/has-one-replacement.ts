@@ -34,10 +34,7 @@ const replacing = new WeakMap<Model, Replacement>();
  * The record `owner`'s hasOne holds now, which a new one replaces: an unsaved one built through it
  * passes on the record it was to replace.
  */
-export function replacedBy(
-  owner: Model,
-  association: ResolvedAssociation,
-): Model | null | undefined {
+function replacedBy(owner: Model, association: ResolvedAssociation): Model | null | undefined {
   const loaded = owner[state].associations.get(association.name);
   if (loaded === undefined) return undefined;
   const record = loaded.value as Model | null;
@@ -115,8 +112,25 @@ export function withRemoval(plan: Ready, removal: Ready | undefined, record: Mod
   };
 }
 
+/**
+ * A hasOne's `set(null)`: on a saved owner, the record the association holds removed now, by
+ * `dependent:`; then no record built through it replaces that record any more. A removal that
+ * throws changes nothing.
+ */
+export async function clearReplacing(
+  owner: Model,
+  association: ResolvedAssociation,
+  planners: Planners,
+): Promise<void> {
+  if (!owner[state].isNew) {
+    const replacement = { owner, association, replaced: replacedBy(owner, association) };
+    await removeReplaced(replacement, planners);
+  }
+  takeReplaced(owner, association);
+}
+
 /** `set(null)` on a saved owner: the record it replaces removed now, by `dependent:`. */
-export async function removeReplaced(replacement: Replacement, planners: Planners): Promise<void> {
+async function removeReplaced(replacement: Replacement, planners: Planners): Promise<void> {
   const old = await replacedRecord(null, replacement);
   if (old === null) return;
   await withClaimedRecords(async (claimed) => {
