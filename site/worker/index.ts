@@ -23,6 +23,12 @@ const endpoint = "/api/feedback";
  */
 const maxBytes = 8 * 1024;
 
+/** The longest comment Blume's box takes, in UTF-16 code units, as a string's length counts. */
+const maxComment = 1000;
+
+/** The longest page title kept: the guide's are far shorter. */
+const maxTitle = 200;
+
 /** A reader's answer about one page: a rating, and the comment that came with it, if any. */
 interface Answer {
   path: string;
@@ -88,12 +94,24 @@ function read(posted: unknown): Answer | undefined {
   const { event, props } = (posted ?? {}) as { event?: unknown; props?: Record<string, unknown> };
   const { helpful, path, title, comment } = props ?? {};
   if (helpful !== "yes" && helpful !== "no") return undefined;
-  if (typeof path !== "string" || typeof title !== "string") return undefined;
-  if (event === "feedback") return { path, title, helpful: helpful === "yes", comment: null };
-  if (event === "feedback_comment" && typeof comment === "string") {
-    return { path, title, helpful: helpful === "yes", comment };
-  }
-  return undefined;
+  if (typeof path !== "string" || !isTextUpTo(title, maxTitle)) return undefined;
+  const note = commentIn(event, comment);
+  return note === undefined
+    ? undefined
+    : { path, title, helpful: helpful === "yes", comment: note };
+}
+
+/**
+ * The comment an event carries: null for a rating, the text for a comment, or undefined when the
+ * event is neither, or its comment isn't text Blume would send.
+ */
+function commentIn(event: unknown, comment: unknown): string | null | undefined {
+  if (event === "feedback") return null;
+  return event === "feedback_comment" && isTextUpTo(comment, maxComment) ? comment : undefined;
+}
+
+function isTextUpTo(value: unknown, length: number): value is string {
+  return typeof value === "string" && value.length <= length;
 }
 
 /**

@@ -112,6 +112,14 @@ describe("POST /api/feedback", () => {
     ["a rating with no title", { event: "feedback", props: { helpful: "yes", path: "/models" } }],
     ["a comment event with no comment", { event: "feedback_comment", props: models }],
     ["a comment that isn't text", { event: "feedback_comment", props: { ...models, comment: 42 } }],
+    [
+      "a comment longer than Blume's 1,000 characters",
+      { event: "feedback_comment", props: { ...models, comment: "x".repeat(1001) } },
+    ],
+    [
+      "a title longer than 200 characters",
+      { event: "feedback", props: { ...models, title: "x".repeat(201) } },
+    ],
   ])("refuses %s as a bad request, and keeps nothing", async (_, body) => {
     const response = await post(body);
 
