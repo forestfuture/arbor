@@ -98,12 +98,27 @@ function read(posted: unknown): Answer | undefined {
 
 /**
  * Whether the built site serves `path` as a page: an HTML answer with 200 from `ASSETS`, asked on
- * this host. A path that doesn't start at the site's root, or that names another host, never is.
+ * this host. Only a page's own path, as a reader's address bar holds it, can be one.
  */
 async function isPage(path: string, request: Request, env: Env): Promise<boolean> {
-  if (!path.startsWith("/") || path.startsWith("//")) return false;
-  const page = await env.ASSETS.fetch(new Request(new URL(path, request.url), { method: "HEAD" }));
+  const url = pageUrl(path, request.url);
+  if (!url) return false;
+  const page = await env.ASSETS.fetch(new Request(url, { method: "HEAD" }));
   return page.status === 200 && (page.headers.get("content-type") ?? "").startsWith("text/html");
+}
+
+/**
+ * `path` on the guide's own host, when it's a path as the URL parser would write it: on this host,
+ * with no query or fragment, and nothing the parser changes, such as a dot segment, a backslash or
+ * a tab. So the path stored is the one the page check answered for.
+ */
+function pageUrl(path: string, base: string): URL | undefined {
+  try {
+    const url = new URL(path, base);
+    return url.origin === new URL(base).origin && url.pathname === path ? url : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 async function store(answer: Answer, env: Env): Promise<void> {
