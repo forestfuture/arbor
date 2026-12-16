@@ -1,5 +1,6 @@
 // A validation pass (#343): one record's validation and those of the records validated with it, at every level, each validated once, and a cycle ended.
-import { validation, type Claimed, type Validity } from "./lifecycle.ts";
+import { validation, type Validity } from "./lifecycle.ts";
+import type { Claimed } from "./write-plans.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
 import { customContextOf, type ValidationContexts } from "./validation-context.ts";

@@ -1,13 +1,8 @@
 // Writing several records' saves or destroys as one, on their database: all of them, or none if one refuses.
 import { withClaimedRecords } from "./around-callbacks.ts";
 import { pinBefore } from "./executor.ts";
-import {
-  prepareDestroy,
-  prepareSave,
-  refusalError,
-  type DestroyPlan,
-  type SavePlan,
-} from "./lifecycle.ts";
+import { prepareDestroy, prepareSave } from "./lifecycle.ts";
+import { refusalError, type DestroyPlan, type SavePlan } from "./write-plans.ts";
 import type { Model } from "./model.ts";
 import { linksOf } from "./record-state.ts";
 import { combine, inGroup, runStages, type Ready, type Stage } from "./unit-of-work.ts";

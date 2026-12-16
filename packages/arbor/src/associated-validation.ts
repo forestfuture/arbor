@@ -1,6 +1,6 @@
 // `validatesAssociated` (#343): an association's records, loaded if they aren't, validated with their owner in its validation pass.
 import { readAssociation } from "./association-fields.ts";
-import type { Claimed } from "./lifecycle.ts";
+import type { Claimed } from "./write-plans.ts";
 import type { Model } from "./model.ts";
 import { state } from "./record-state.ts";
 import { validityOf, type ValidationPass } from "./validation-pass.ts";

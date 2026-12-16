@@ -4,6 +4,7 @@ import { throughHasOne } from "./through-writes.ts";
 import { cachedRead } from "./associations.ts";
 import { RecordNotSaved } from "./errors.ts";
 import type { Executor } from "./executor.ts";
+import { planners } from "./lifecycle.ts";
 import {
   forgetReplacing,
   markReplacing,
@@ -185,7 +186,8 @@ async function setOne(
   }
   // Removed before anything changes here, so a removal that throws leaves the association as it was.
   if (!owner[state].isNew) {
-    await removeReplaced({ owner, association, replaced: replacedBy(owner, association) });
+    const replacement = { owner, association, replaced: replacedBy(owner, association) };
+    await removeReplaced(replacement, planners);
   }
   takeReplaced(owner, association);
   owner[state].associations.set(name, association.keyAttributes, null);

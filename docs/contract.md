@@ -1079,7 +1079,7 @@ _Code:_ `arbor/src/record-state.ts`, `arbor/src/attribute.ts`.
 _Portable._
 
 _Guide:_ [associations](<../site/docs/(basics)/associations.mdx>).
-_Code:_ `arbor/src/association-fields.ts`, `arbor/src/associations.ts`, `arbor/src/association-writers.ts`, `arbor/src/foreign-keys.ts`, `arbor/src/resolved-association.ts`, `arbor/src/linked-keys.ts`, `arbor/src/owned-collection.ts`, `arbor/src/point-back-at-owner.ts`, `arbor/src/inverse-associations.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-scopes.ts`, `arbor/src/collection-methods.ts`, `arbor/src/autosave.ts`, `arbor/src/autosave-plan.ts`, `arbor/src/dependents.ts`, `arbor/src/destroyed-through.ts`, `arbor/src/preload.ts`, `arbor/src/through-associations.ts`, `arbor/src/model-class.ts`, `arbor/src/through-preload.ts`, `arbor/src/polymorphic-checks.ts`, `arbor/src/polymorphic-preload.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/owners-counter.ts`, `arbor/src/sql/`, `arbor/src/association-touch.ts`, `arbor/src/no-touching.ts`, `arbor/src/loaded-associations.ts`, `arbor/src/pending-autosaves.ts`, `arbor/src/through-writes.ts`, `arbor/src/required-associations.ts`.
+_Code:_ `arbor/src/association-fields.ts`, `arbor/src/associations.ts`, `arbor/src/association-writers.ts`, `arbor/src/foreign-keys.ts`, `arbor/src/resolved-association.ts`, `arbor/src/linked-keys.ts`, `arbor/src/owned-collection.ts`, `arbor/src/point-back-at-owner.ts`, `arbor/src/inverse-associations.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-scopes.ts`, `arbor/src/collection-methods.ts`, `arbor/src/autosave.ts`, `arbor/src/autosave-plan.ts`, `arbor/src/association-effects.ts`, `arbor/src/dependents.ts`, `arbor/src/destroyed-through.ts`, `arbor/src/preload.ts`, `arbor/src/through-associations.ts`, `arbor/src/model-class.ts`, `arbor/src/through-preload.ts`, `arbor/src/polymorphic-checks.ts`, `arbor/src/polymorphic-preload.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/owners-counter.ts`, `arbor/src/sql/`, `arbor/src/association-touch.ts`, `arbor/src/no-touching.ts`, `arbor/src/loaded-associations.ts`, `arbor/src/pending-autosaves.ts`, `arbor/src/through-writes.ts`, `arbor/src/required-associations.ts`.
 
 ```ts
 class User extends Model.define({ id: { type: "integer", null: false } }) {
@@ -1466,7 +1466,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
 _Portable._
 
 _Guide:_ [persistence](<../site/docs/(basics)/persistence.mdx>).
-_Code:_ `arbor/src/lifecycle.ts`, `arbor/src/insert-trees.ts`, `arbor/src/model.ts`, `arbor/src/model-statics.ts`.
+_Code:_ `arbor/src/lifecycle.ts`, `arbor/src/write-plans.ts`, `arbor/src/insert-trees.ts`, `arbor/src/model.ts`, `arbor/src/model-statics.ts`.
 
 | Method                                           | Resolves to                                  | Domain errors                                                         |
 | ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------- |
