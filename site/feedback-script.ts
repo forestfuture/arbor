@@ -1,5 +1,7 @@
 // The script on every guide page that posts a reader's rating and comment to the guide's Worker (#245), which keeps them in D1.
 
+import { commentEvent, endpoint, ratingEvent } from "./worker/index.ts";
+
 /**
  * An inline script for Blume's `script()` adapter. Blume fires every event it tracks as a
  * `blume:track` CustomEvent on `window`, with `{ event, props }` in `detail`. This one posts only a
@@ -10,6 +12,6 @@
  */
 export const feedbackScript = `window.addEventListener("blume:track", (e) => {
   const { event, props } = e.detail || {};
-  if (event !== "feedback" && event !== "feedback_comment") return;
-  navigator.sendBeacon("/api/feedback", JSON.stringify({ event, props }));
+  if (event !== ${JSON.stringify(ratingEvent)} && event !== ${JSON.stringify(commentEvent)}) return;
+  navigator.sendBeacon(${JSON.stringify(endpoint)}, JSON.stringify({ event, props }));
 });`;

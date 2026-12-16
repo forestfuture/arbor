@@ -15,7 +15,12 @@ export interface Env {
   FEEDBACK_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
 
-const endpoint = "/api/feedback";
+/** Where a guide page posts its reader's answers. */
+export const endpoint = "/api/feedback";
+
+/** Blume's events for a rating and for a comment, the only two the endpoint keeps. */
+export const ratingEvent = "feedback";
+export const commentEvent = "feedback_comment";
 
 /**
  * The largest body the endpoint reads: a comment is at most 1,000 characters, up to 4 KB in
@@ -127,8 +132,8 @@ function plain(text: string): string {
  * event is neither, or its comment isn't text Blume would send.
  */
 function commentIn(event: unknown, comment: unknown): string | null | undefined {
-  if (event === "feedback") return null;
-  return event === "feedback_comment" && isTextUpTo(comment, maxComment) ? comment : undefined;
+  if (event === ratingEvent) return null;
+  return event === commentEvent && isTextUpTo(comment, maxComment) ? comment : undefined;
 }
 
 function isTextUpTo(value: unknown, length: number): value is string {
