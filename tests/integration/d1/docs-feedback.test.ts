@@ -126,6 +126,22 @@ describe("POST /api/feedback", () => {
     expect([response.status, await rows()]).toEqual([400, []]);
   });
 
+  test("keeps a title and comment without control characters a terminal would act on", async () => {
+    const response = await post({
+      event: "feedback_comment",
+      props: {
+        ...models,
+        title: "Models\u001b[2J",
+        comment: "Clear\u001b]52;c;aGk=\u0007 page\r\n\tThanks\u009b",
+      },
+    });
+
+    expect([response.status, await rows()]).toEqual([
+      204,
+      [{ ...models, title: "Models[2J", helpful: 1, comment: "Clear]52;c;aGk= page\n\tThanks" }],
+    ]);
+  });
+
   test("refuses a body over 8 KB with 413, and keeps nothing", async () => {
     const response = await post({
       event: "feedback_comment",

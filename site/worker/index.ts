@@ -96,9 +96,19 @@ function read(posted: unknown): Answer | undefined {
   if (helpful !== "yes" && helpful !== "no") return undefined;
   if (typeof path !== "string" || !isTextUpTo(title, maxTitle)) return undefined;
   const note = commentIn(event, comment);
-  return note === undefined
-    ? undefined
-    : { path, title, helpful: helpful === "yes", comment: note };
+  if (note === undefined) return undefined;
+  return { path, title: plain(title), helpful: helpful === "yes", comment: note && plain(note) };
+}
+
+/**
+ * Control characters a terminal acts on, such as an escape that clears the screen or writes the
+ * clipboard: C0 but tab and newline, DEL, and C1. `wrangler d1 execute` prints rows unescaped.
+ */
+const controls = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
+
+/** `text` without control characters, so reading it in a terminal can't act on it. */
+function plain(text: string): string {
+  return text.replace(controls, "");
 }
 
 /**
