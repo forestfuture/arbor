@@ -80,4 +80,13 @@ describe("POST /api/feedback", () => {
       { path: "/querying", title: "Querying", helpful: 0, comment: "Show joins." },
     ]);
   });
+
+  test("refuses a method other than POST, naming POST", async () => {
+    const response = await guide.fetch(
+      new Request("https://arbor.forestfuture.dev/api/feedback"),
+      env(),
+    );
+
+    expect([response.status, response.headers.get("allow")]).toEqual([405, "POST"]);
+  });
 });
