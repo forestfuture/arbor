@@ -30,7 +30,8 @@ export type Claimed = Set<Model>;
 
 /**
  * The lifecycle's planners, which the association modules call for the records a write writes
- * through them: passed in, so they don't import the lifecycle that imports them.
+ * through them. They're passed in, so the modules the lifecycle imports to plan a write don't
+ * import it back themselves (other modules they use still do, at run time).
  */
 export interface Planners {
   /** A record's save, validated first. */
