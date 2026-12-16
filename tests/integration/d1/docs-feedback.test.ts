@@ -137,6 +137,13 @@ describe("POST /api/feedback", () => {
     ["a file that isn't a page", "/llms.txt"],
     ["a path that names another host", "//example.com/models"],
     ["a path that isn't from the site's root", "models"],
+    ["a page's path with a query", "/models?ref=elsewhere"],
+    ["a page's path with a fragment", "/models#top"],
+    ["a path that reaches a page through a dot segment", "/querying/../models"],
+    ["a path that reaches a page through an encoded dot segment", "/querying/%2e%2e/models"],
+    ["a path that a backslash turns into another host", "/\\example.com/models"],
+    ["a path with a tab in it", "/\t/models"],
+    ["a path that isn't a URL", "/\\["],
   ])("refuses %s with 404, and keeps nothing", async (_, path) => {
     const response = await post({ event: "feedback", props: { ...models, path } });
 
