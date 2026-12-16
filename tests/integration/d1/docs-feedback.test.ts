@@ -9,13 +9,18 @@ const migration = new URL("../../../site/migrations/0001_feedback.sql", import.m
 /** The guide's pages, by path: the built site's HTML files, which `ASSETS` serves. */
 const pages = new Set(["/", "/models", "/querying"]);
 
-/** `ASSETS` serving the built guide: its pages as HTML, and the 404 page for anything else. */
+/**
+ * `ASSETS` serving the built guide: its pages as HTML, `/llms.txt` as text, and the 404 page for
+ * anything else.
+ */
 const assets: Env["ASSETS"] = {
   async fetch(request) {
     const { pathname } = new URL(request.url);
-    const status = pages.has(pathname) ? 200 : 404;
+    if (pathname === "/llms.txt") {
+      return new Response("# Arbor", { headers: { "content-type": "text/plain" } });
+    }
     return new Response("<!doctype html>", {
-      status,
+      status: pages.has(pathname) ? 200 : 404,
       headers: { "content-type": "text/html; charset=utf-8" },
     });
   },
@@ -125,5 +130,16 @@ describe("POST /api/feedback", () => {
     const response = await post({ event: "feedback_comment", props: { ...models, comment } });
 
     expect([response.status, await rows()]).toEqual([204, [{ ...models, helpful: 1, comment }]]);
+  });
+
+  test.each([
+    ["a path the guide has no page at", "/nowhere"],
+    ["a file that isn't a page", "/llms.txt"],
+    ["a path that names another host", "//example.com/models"],
+    ["a path that isn't from the site's root", "models"],
+  ])("refuses %s with 404, and keeps nothing", async (_, path) => {
+    const response = await post({ event: "feedback", props: { ...models, path } });
+
+    expect([response.status, await rows()]).toEqual([404, []]);
   });
 });
