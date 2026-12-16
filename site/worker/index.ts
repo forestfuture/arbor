@@ -45,6 +45,7 @@ async function receive(request: Request, env: Env): Promise<Response> {
   if (body === undefined) return refuse(413);
   const answer = read(parse(body));
   if (!answer) return refuse(400);
+  if (!(await isPage(answer.path, request, env))) return refuse(404);
   await store(answer, env);
   return new Response(null, { status: 204 });
 }
@@ -83,6 +84,16 @@ function read(posted: unknown): Answer | undefined {
     return { path, title, helpful: helpful === "yes", comment };
   }
   return undefined;
+}
+
+/**
+ * Whether the built site serves `path` as a page: an HTML answer with 200 from `ASSETS`, asked on
+ * this host. A path that doesn't start at the site's root, or that names another host, never is.
+ */
+async function isPage(path: string, request: Request, env: Env): Promise<boolean> {
+  if (!path.startsWith("/") || path.startsWith("//")) return false;
+  const page = await env.ASSETS.fetch(new Request(new URL(path, request.url), { method: "HEAD" }));
+  return page.status === 200 && (page.headers.get("content-type") ?? "").startsWith("text/html");
 }
 
 async function store(answer: Answer, env: Env): Promise<void> {
