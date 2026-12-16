@@ -29,6 +29,9 @@ const assets: Env["ASSETS"] = {
   },
 };
 
+/** A reader's "yes" for the guide's Models page, as Blume sends it. */
+const modelsPage = { helpful: "yes", path: "/models", title: "Models" };
+
 /** A rate limit that lets everyone through. */
 const unlimited: Env["FEEDBACK_LIMIT"] = { limit: async () => ({ success: true }) };
 
@@ -68,10 +71,7 @@ async function rows() {
 
 describe("POST /api/feedback", () => {
   test("keeps a reader's rating of a page", async () => {
-    const response = await post({
-      event: "feedback",
-      props: { helpful: "yes", path: "/models", title: "Models" },
-    });
+    const response = await post({ event: "feedback", props: modelsPage });
 
     expect(response.status).toBe(204);
     expect(await rows()).toEqual([{ path: "/models", title: "Models", helpful: 1, comment: null }]);
@@ -98,27 +98,28 @@ describe("POST /api/feedback", () => {
     expect([response.status, response.headers.get("allow")]).toEqual([405, "POST"]);
   });
 
-  const models = { helpful: "yes", path: "/models", title: "Models" };
-
   test.each([
     ["a body that isn't JSON", "helpful=yes"],
     ["JSON that isn't an event", null],
-    ["an event other than a rating or a comment", { event: "search", props: models }],
+    ["an event other than a rating or a comment", { event: "search", props: modelsPage }],
     [
       "a rating that's neither yes nor no",
-      { event: "feedback", props: { ...models, helpful: "maybe" } },
+      { event: "feedback", props: { ...modelsPage, helpful: "maybe" } },
     ],
     ["a rating with no path", { event: "feedback", props: { helpful: "yes", title: "Models" } }],
     ["a rating with no title", { event: "feedback", props: { helpful: "yes", path: "/models" } }],
-    ["a comment event with no comment", { event: "feedback_comment", props: models }],
-    ["a comment that isn't text", { event: "feedback_comment", props: { ...models, comment: 42 } }],
+    ["a comment event with no comment", { event: "feedback_comment", props: modelsPage }],
+    [
+      "a comment that isn't text",
+      { event: "feedback_comment", props: { ...modelsPage, comment: 42 } },
+    ],
     [
       "a comment longer than Blume's 1,000 characters",
-      { event: "feedback_comment", props: { ...models, comment: "x".repeat(1001) } },
+      { event: "feedback_comment", props: { ...modelsPage, comment: "x".repeat(1001) } },
     ],
     [
       "a title longer than 200 characters",
-      { event: "feedback", props: { ...models, title: "x".repeat(201) } },
+      { event: "feedback", props: { ...modelsPage, title: "x".repeat(201) } },
     ],
   ])("refuses %s as a bad request, and keeps nothing", async (_, body) => {
     const response = await post(body);
@@ -130,7 +131,7 @@ describe("POST /api/feedback", () => {
     const response = await post({
       event: "feedback_comment",
       props: {
-        ...models,
+        ...modelsPage,
         title: "Models\u001b[2J",
         comment: "Clear\u001b]52;c;aGk=\u0007 page\r\n\tThanks\u009b",
       },
@@ -138,14 +139,21 @@ describe("POST /api/feedback", () => {
 
     expect([response.status, await rows()]).toEqual([
       204,
-      [{ ...models, title: "Models[2J", helpful: 1, comment: "Clear]52;c;aGk= page\n\tThanks" }],
+      [
+        {
+          ...modelsPage,
+          title: "Models[2J",
+          helpful: 1,
+          comment: "Clear]52;c;aGk= page\n\tThanks",
+        },
+      ],
     ]);
   });
 
   test("refuses a body over 8 KB with 413, and keeps nothing", async () => {
     const response = await post({
       event: "feedback_comment",
-      props: { ...models, comment: "x".repeat(8 * 1024) },
+      props: { ...modelsPage, comment: "x".repeat(8 * 1024) },
     });
 
     expect([response.status, await rows()]).toEqual([413, []]);
@@ -174,9 +182,12 @@ describe("POST /api/feedback", () => {
   test("keeps the longest comment Blume sends, in characters of three bytes each", async () => {
     const comment = "語".repeat(1000);
 
-    const response = await post({ event: "feedback_comment", props: { ...models, comment } });
+    const response = await post({ event: "feedback_comment", props: { ...modelsPage, comment } });
 
-    expect([response.status, await rows()]).toEqual([204, [{ ...models, helpful: 1, comment }]]);
+    expect([response.status, await rows()]).toEqual([
+      204,
+      [{ ...modelsPage, helpful: 1, comment }],
+    ]);
   });
 
   test.each([
@@ -193,9 +204,26 @@ describe("POST /api/feedback", () => {
     ["a path with a tab in it", "/\t/models"],
     ["a path that isn't a URL", "/\\["],
   ])("refuses %s with 404, and keeps nothing", async (_, path) => {
-    const response = await post({ event: "feedback", props: { ...models, path } });
+    const response = await post({ event: "feedback", props: { ...modelsPage, path } });
 
     expect([response.status, await rows()]).toEqual([404, []]);
+  });
+
+  test("sets no cookie, whether it keeps an answer or refuses one", async () => {
+    const kept = await post({ event: "feedback", props: modelsPage });
+    const refused = await post("not JSON");
+
+    expect([kept.headers.get("set-cookie"), refused.headers.get("set-cookie")]).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  test("keeps neither the reader's IP address nor their user agent", async () => {
+    await post({ event: "feedback", props: modelsPage });
+
+    const { results } = await db.prepare("SELECT * FROM feedback").all();
+    expect(JSON.stringify(results)).not.toMatch(/203\.0\.113\.7|Mozilla/);
   });
 
   test("refuses a client over the rate limit with 429, counting by its IP address", async () => {
@@ -207,31 +235,9 @@ describe("POST /api/feedback", () => {
       },
     };
 
-    const response = await post({ event: "feedback", props: models }, spent);
+    const response = await post({ event: "feedback", props: modelsPage }, spent);
 
     expect([response.status, keys, await rows()]).toEqual([429, ["203.0.113.7"], []]);
-  });
-});
-
-describe("what the endpoint leaves behind", () => {
-  test("sets no cookie, whether it keeps an answer or refuses one", async () => {
-    const kept = await post({
-      event: "feedback",
-      props: { helpful: "yes", path: "/", title: "Arbor" },
-    });
-    const refused = await post("not JSON");
-
-    expect([kept.headers.get("set-cookie"), refused.headers.get("set-cookie")]).toEqual([
-      null,
-      null,
-    ]);
-  });
-
-  test("keeps neither the reader's IP address nor their user agent", async () => {
-    await post({ event: "feedback", props: { helpful: "yes", path: "/", title: "Arbor" } });
-
-    const { results } = await db.prepare("SELECT * FROM feedback").all();
-    expect(JSON.stringify(results)).not.toMatch(/203\.0\.113\.7|Mozilla/);
   });
 });
 
