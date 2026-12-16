@@ -142,4 +142,18 @@ describe("POST /api/feedback", () => {
 
     expect([response.status, await rows()]).toEqual([404, []]);
   });
+
+  test("refuses a client over the rate limit with 429, counting by its IP address", async () => {
+    const keys: string[] = [];
+    const spent: Env["FEEDBACK_LIMIT"] = {
+      limit: async ({ key }) => {
+        keys.push(key);
+        return { success: false };
+      },
+    };
+
+    const response = await post({ event: "feedback", props: models }, spent);
+
+    expect([response.status, keys, await rows()]).toEqual([429, ["203.0.113.7"], []]);
+  });
 });

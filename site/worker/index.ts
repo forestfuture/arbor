@@ -41,6 +41,7 @@ export default {
 /** A POST to the endpoint: the answer it holds, stored, or the reason it was refused. */
 async function receive(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") return refuse(405, { allow: "POST" });
+  if (!(await withinLimit(request, env))) return refuse(429);
   const body = await text(request);
   if (body === undefined) return refuse(413);
   const answer = read(parse(body));
@@ -48,6 +49,15 @@ async function receive(request: Request, env: Env): Promise<Response> {
   if (!(await isPage(answer.path, request, env))) return refuse(404);
   await store(answer, env);
   return new Response(null, { status: 204 });
+}
+
+/**
+ * Whether the client may post again, counted by its IP address. The limiter holds the address only
+ * in memory, and nothing stores it.
+ */
+async function withinLimit(request: Request, env: Env): Promise<boolean> {
+  const key = request.headers.get("cf-connecting-ip") ?? "";
+  return (await env.FEEDBACK_LIMIT.limit({ key })).success;
 }
 
 /**
