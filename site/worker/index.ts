@@ -17,15 +17,48 @@ export interface Env {
 
 const endpoint = "/api/feedback";
 
+/** A reader's answer about one page: a rating, and the comment that came with it, if any. */
+interface Answer {
+  path: string;
+  title: string;
+  helpful: boolean;
+  comment: string | null;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (new URL(request.url).pathname !== endpoint) return env.ASSETS.fetch(request);
-    const { props } = JSON.parse(await request.text());
-    await env.FEEDBACK.prepare(
-      "INSERT INTO feedback (path, title, helpful, comment) VALUES (?, ?, ?, ?)",
-    )
-      .bind(props.path, props.title, props.helpful === "yes" ? 1 : 0, props.comment ?? null)
-      .run();
-    return new Response(null, { status: 204 });
+    return receive(request, env);
   },
 };
+
+/** A POST to the endpoint: the answer it holds, stored, or the reason it was refused. */
+async function receive(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "POST") return refuse(405, { allow: "POST" });
+  const answer = read(JSON.parse(await request.text()));
+  await store(answer, env);
+  return new Response(null, { status: 204 });
+}
+
+/** The answer in a posted event. */
+function read(event: { props: Record<string, string> }): Answer {
+  const { props } = event;
+  return {
+    path: props.path!,
+    title: props.title!,
+    helpful: props.helpful === "yes",
+    comment: props.comment ?? null,
+  };
+}
+
+async function store(answer: Answer, env: Env): Promise<void> {
+  await env.FEEDBACK.prepare(
+    "INSERT INTO feedback (path, title, helpful, comment) VALUES (?, ?, ?, ?)",
+  )
+    .bind(answer.path, answer.title, answer.helpful ? 1 : 0, answer.comment)
+    .run();
+}
+
+function refuse(status: number, headers?: Record<string, string>): Response {
+  return new Response(null, { status, headers });
+}
