@@ -21,22 +21,22 @@ function page() {
   return { beacons, track };
 }
 
-const models = { helpful: "yes", path: "/models", title: "Models" };
+const modelsPage = { helpful: "yes", path: "/models", title: "Models" };
 
 describe("the guide's feedback script", () => {
   test("posts a reader's rating to /api/feedback", () => {
     const { beacons, track } = page();
 
-    track("feedback", models);
+    track("feedback", modelsPage);
 
     expect(beacons).toEqual([
-      ["/api/feedback", JSON.stringify({ event: "feedback", props: models })],
+      ["/api/feedback", JSON.stringify({ event: "feedback", props: modelsPage })],
     ]);
   });
 
   test("posts a reader's comment to /api/feedback", () => {
     const { beacons, track } = page();
-    const props = { ...models, comment: "Show joins." };
+    const props = { ...modelsPage, comment: "Show joins." };
 
     track("feedback_comment", props);
 
