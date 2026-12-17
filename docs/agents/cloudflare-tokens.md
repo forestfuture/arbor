@@ -74,7 +74,7 @@ The files are cached for a year, so a changed font gets a new name rather than r
 
 Each guide page asks "Was this page helpful?" and offers a box for a comment. The page posts each answer to `/api/feedback` on the guide's own host, and the guide's Worker (`site/worker/`) keeps it in the D1 database `arbor-docs-feedback`, one row per answer, in the `feedback` table. A comment is its own row, with the rating it came with, so a plain rating is a row whose `comment` is null. Rows hold the page's path and title, the rating, the comment and when it arrived, and nothing about the reader. They're kept until deleted by hand. Readers can write anything in the box, so treat comments as they might hold personal details.
 
-The docs token can't create or migrate a database. Create it once, with Wrangler logged in as an account member. `--binding FEEDBACK --update-config` makes Wrangler write the new database's ID into the `FEEDBACK` entry of `site/wrangler.jsonc`, in place of the placeholder, and the migration then reaches the new database. Without it, `migrations apply` goes to the placeholder ID and fails. Commit the ID.
+The docs token can't create or migrate a database, so the database was created once, with Wrangler logged in as an account member, and its ID is committed in `site/wrangler.jsonc`. To create it again, as in a fork, run these from `site/` in a checkout that holds `site/migrations/`. `--binding FEEDBACK --update-config` makes Wrangler write the new database's ID into the `FEEDBACK` entry of `site/wrangler.jsonc`, so the migration reaches the new database. Commit the ID.
 
 ```bash
 cd site
