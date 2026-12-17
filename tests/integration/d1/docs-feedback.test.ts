@@ -260,6 +260,21 @@ describe("POST /api/feedback", () => {
   });
 
   test.each([
+    ["written short", "2001:db8:1:2::7", "2001:db8:1:2::/64"],
+    ["written in full", "2001:0db8:0001:0002:0000:0000:0000:0007", "2001:db8:1:2::/64"],
+    ["in capitals", "2001:DB8:1:2:FFFF:FFFF:FFFF:FFFF", "2001:db8:1:2::/64"],
+    ["with zeros in its network", "2001:db8::7", "2001:db8:0:0::/64"],
+    ["with an IPv4 address at its end", "::ffff:192.0.2.7", "0:0:0:0::/64"],
+  ])("counts an IPv6 client %s by its /64 network", async (_, address, network) => {
+    const keys: string[] = [];
+    const headers = { ...reader, "cf-connecting-ip": address };
+
+    await post({ event: "feedback", props: modelsPage }, spentLimit(keys), headers);
+
+    expect(keys).toEqual([network]);
+  });
+
+  test.each([
     ["a post another site's page makes", { ...reader, origin: "https://elsewhere.example" }],
     [
       "a post from the guide's other scheme",
