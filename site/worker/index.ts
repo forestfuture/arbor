@@ -78,8 +78,27 @@ function isFromTheGuide(request: Request): boolean {
  * in memory, and nothing stores it.
  */
 async function hasPostsLeft(request: Request, env: Env): Promise<boolean> {
-  const key = request.headers.get("cf-connecting-ip") ?? "";
+  const key = clientKey(request.headers.get("cf-connecting-ip") ?? "");
   return (await env.FEEDBACK_LIMIT.limit({ key })).success;
+}
+
+/**
+ * What a client's posts are counted under: an IPv4 address whole, and an IPv6 address by its /64
+ * network, written `2001:db8:1:2::/64`. A network is usually given a whole /64, so one client can
+ * post from any of its addresses.
+ */
+function clientKey(address: string): string {
+  if (!address.includes(":")) return address;
+  const [front = "", back = ""] = address.toLowerCase().split("::");
+  const [head, tail] = [groups(front), groups(back)];
+  const zeros = Array.from({ length: Math.max(0, 8 - head.length - tail.length) }, () => "0");
+  const network = [...head, ...zeros, ...tail].slice(0, 4);
+  return `${network.map((group) => Number.parseInt(group, 16).toString(16)).join(":")}::/64`;
+}
+
+/** The colon-separated groups of part of an IPv6 address, none for an empty part. */
+function groups(part: string): string[] {
+  return part ? part.split(":") : [];
 }
 
 /**
