@@ -52,6 +52,7 @@ export default {
 /** A POST to the endpoint: the answer it holds, stored, or the reason it was refused. */
 async function receive(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") return refuse(405, { allow: "POST" });
+  if (!isFromTheGuide(request)) return refuse(403);
   if (!(await hasPostsLeft(request, env))) return refuse(429);
   const body = await bodyUpToMax(request);
   if (body === undefined) return refuse(413);
@@ -60,6 +61,16 @@ async function receive(request: Request, env: Env): Promise<Response> {
   if (!(await isPage(answer.path, request, env))) return refuse(404);
   await store(answer, env);
   return new Response(null, { status: 204 });
+}
+
+/**
+ * Whether a guide page made the post: its `Origin` is the guide's own. A browser sends a page's
+ * `Origin` with every POST, and a page can't change it, so another site can't have its visitors
+ * post here. A client that isn't a browser can send any `Origin` it likes, which the rate limit
+ * is for.
+ */
+function isFromTheGuide(request: Request): boolean {
+  return request.headers.get("origin") === new URL(request.url).origin;
 }
 
 /**

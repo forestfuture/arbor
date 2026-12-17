@@ -52,14 +52,38 @@ function env(limit = unlimited): Env {
   return { FEEDBACK: db, ASSETS: assets, FEEDBACK_LIMIT: limit };
 }
 
-/** A reader's answer, as the guide's forwarding script posts it. */
-function post(body: unknown, limit = unlimited): Promise<Response> {
+/** The headers a reader's browser sends with a guide page's post. */
+const reader = {
+  origin: "https://arbor.forestfuture.dev",
+  "cf-connecting-ip": "203.0.113.7",
+  "user-agent": "Mozilla/5.0 (Reader)",
+};
+
+/**
+ * A reader's answer, as the guide's forwarding script posts it, with `headers` in place of the
+ * reader's own.
+ */
+function post(
+  body: unknown,
+  limit = unlimited,
+  headers: Record<string, string> = reader,
+): Promise<Response> {
   const request = new Request("https://arbor.forestfuture.dev/api/feedback", {
     method: "POST",
     body: typeof body === "string" ? body : JSON.stringify(body),
-    headers: { "cf-connecting-ip": "203.0.113.7", "user-agent": "Mozilla/5.0 (Reader)" },
+    headers,
   });
   return guide.fetch(request, env(limit));
+}
+
+/** A rate limit that's spent, and records the key each post was counted under. */
+function spentLimit(keys: string[]): Env["FEEDBACK_LIMIT"] {
+  return {
+    limit: async ({ key }) => {
+      keys.push(key);
+      return { success: false };
+    },
+  };
 }
 
 async function rows() {
@@ -171,6 +195,7 @@ describe("POST /api/feedback", () => {
     const request = new Request("https://arbor.forestfuture.dev/api/feedback", {
       method: "POST",
       body,
+      headers: reader,
       duplex: "half",
     } as RequestInit);
 
@@ -228,16 +253,29 @@ describe("POST /api/feedback", () => {
 
   test("refuses a client over the rate limit with 429, counting by its IP address", async () => {
     const keys: string[] = [];
-    const spent: Env["FEEDBACK_LIMIT"] = {
-      limit: async ({ key }) => {
-        keys.push(key);
-        return { success: false };
-      },
-    };
 
-    const response = await post({ event: "feedback", props: modelsPage }, spent);
+    const response = await post({ event: "feedback", props: modelsPage }, spentLimit(keys));
 
     expect([response.status, keys, await rows()]).toEqual([429, ["203.0.113.7"], []]);
+  });
+
+  test.each([
+    ["a post another site's page makes", { ...reader, origin: "https://elsewhere.example" }],
+    [
+      "a post from the guide's other scheme",
+      { ...reader, origin: "http://arbor.forestfuture.dev" },
+    ],
+    ["a post with no Origin header", { "cf-connecting-ip": reader["cf-connecting-ip"] }],
+  ])("refuses %s with 403, before counting it, and keeps nothing", async (_, headers) => {
+    const keys: string[] = [];
+
+    const response = await post(
+      { event: "feedback", props: modelsPage },
+      spentLimit(keys),
+      headers,
+    );
+
+    expect([response.status, keys, await rows()]).toEqual([403, [], []]);
   });
 });
 
