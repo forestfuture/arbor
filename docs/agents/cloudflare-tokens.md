@@ -102,7 +102,7 @@ The account is on the Free plan, whose daily allowance of Worker requests and D1
 - **When rate exceeds**: 5 requests per 10 seconds.
 - **Then take action**: Block, for a **Duration** of 10 seconds.
 
-The Free plan allows one rate limiting rule per zone, counted by IP, over 10 seconds, with a 10-second block, so this rule is the zone's only one. A reader rates and comments once per page, far under 5 posts in 10 seconds.
+The Free plan allows one rate limiting rule per zone, counted by IP, over 10 seconds, with a 10-second block, so this rule is the zone's only one. It took the place of Cloudflare's suggested leaked-credentials rule, which blocks repeated logins with a leaked password: nothing on the zone takes a password, so that rule never matched. Leaked-credentials detection itself stays on without it. A reader rates and comments once per page, far under 5 posts in 10 seconds.
 
 ## Replacing a token
 
