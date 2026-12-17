@@ -92,7 +92,17 @@ npx wrangler d1 execute arbor-docs-feedback --remote --json --command "SELECT id
 npx wrangler d1 execute arbor-docs-feedback --remote --command "DELETE FROM feedback WHERE id = 42"
 ```
 
-The endpoint takes posts from anyone, so it refuses what isn't a reader's answer: a path the built site doesn't serve as a page, a body over 8 KB, and more than 10 posts a minute from one IP address, which the `FEEDBACK_LIMIT` rate limit holds only in memory. Neither the endpoint nor Cloudflare Web Analytics sets a cookie.
+The endpoint takes posts from anyone, so it refuses what isn't a reader's answer: a post whose `Origin` isn't the guide's own, a path the built site doesn't serve as a page, a body over 8 KB, and more than 10 posts a minute from one client. The `FEEDBACK_LIMIT` rate limit counts an IPv4 address whole and an IPv6 address by its /64 network, and holds them only in memory. Neither the endpoint nor Cloudflare Web Analytics sets a cookie.
+
+The account is on the Free plan, whose daily allowance of Worker requests and D1 row writes every Worker and database in it shares. So a zone rate limiting rule stops a flood of posts before it reaches the Worker. The docs token can't edit WAF rules, so the rule was added once in the dashboard, on the `forestfuture.dev` zone, under **Security rules** → **Create rule** → **Rate limiting rules**:
+
+- **Rule name**: `Guide feedback`.
+- **Field**: URI Path, equals `/api/feedback`.
+- **With the same characteristics**: IP.
+- **When rate exceeds**: 5 requests per 10 seconds.
+- **Then take action**: Block, for a **Duration** of 10 seconds.
+
+The Free plan allows one rate limiting rule per zone, counted by IP, over 10 seconds, with a 10-second block, so this rule is the zone's only one. A reader rates and comments once per page, far under 5 posts in 10 seconds.
 
 ## Replacing a token
 

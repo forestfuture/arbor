@@ -24,7 +24,7 @@
       "migrations_dir": "migrations",
     },
   ],
-  // Each client's posts to /api/feedback, by IP address, held only in the limiter.
+  // Each client's posts to /api/feedback, by IPv4 address or IPv6 /64, held only in the limiter.
   "ratelimits": [
     { "name": "FEEDBACK_LIMIT", "namespace_id": "2450", "simple": { "limit": 10, "period": 60 } },
   ],
