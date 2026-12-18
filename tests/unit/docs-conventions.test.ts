@@ -75,8 +75,11 @@ function colonChains(line: string): string[] {
     .filter((clause) => clause !== "" && isClause(clause));
 }
 
-/** Pronouns that open a clause as its subject, as in “…still print: they keep values out…” */
-const pronouns = new Set("it it’s they they’re you this that there".split(" "));
+/**
+ * Pronouns that open a clause as its subject, as in “…still print: they keep values out…”, alone
+ * or in a contraction, such as “it’s” or “there’s”.
+ */
+const pronouns = new Set("it they you this that there".split(" "));
 
 /** Words that open a noun phrase, which a clause can have as its subject; “`” is a code span. */
 const subjects = new Set("a an the each every one only no its their those `".split(" "));
@@ -84,7 +87,7 @@ const subjects = new Set("a an the each every one only no its their those `".spl
 /** Verbs that make a noun phrase a clause, as in “…the other way: the rule runs in…” */
 const verbs = new Set(
   [
-    "is are isn’t aren’t does doesn’t can can’t has keeps holds returns",
+    "is are isn’t aren’t does doesn’t can can’t cannot has hasn’t keeps holds returns",
     "runs throws writes becomes gets fails counts",
   ]
     .join(" ")
@@ -98,7 +101,7 @@ const verbs = new Set(
  */
 function isClause(text: string): boolean {
   const [first = ""] = words(text);
-  if (imperatives.has(first) || pronouns.has(first)) return true;
+  if (imperatives.has(first) || pronouns.has(first.split("’")[0] ?? "")) return true;
   const subject = /^(?:`[^`]*`|[^`,])*/.exec(text)?.[0] ?? "";
   return subjects.has(first) && words(subject).some((word) => verbs.has(word));
 }
@@ -258,6 +261,12 @@ describe("the colon-chain check", () => {
       "it’s never typed, read, or written",
     ]);
     expect(colonChains("Two names stay reserved: `id` and `type`.")).toEqual([]);
+    expect(colonChains("No rows match: there’s nothing to delete.")).toEqual([
+      "there’s nothing to delete",
+    ]);
+    expect(colonChains("Pick any name: you’re free to change it later.")).toEqual([
+      "you’re free to change it later",
+    ]);
   });
 
   test("flags a clause after a colon with a subject and a verb before its first comma", () => {
@@ -270,6 +279,12 @@ describe("the colon-chain check", () => {
     expect(colonChains("Each needs a key: a value, a name, or a code that is unique.")).toEqual([]);
     expect(colonChains("It reads the type: an `integer` column, and so on.")).toEqual([]);
     expect(colonChains("It throws: `a: the value is text, not a number`.")).toEqual([]);
+    expect(colonChains("Saving is skipped: the row hasn’t changed.")).toEqual([
+      "the row hasn’t changed",
+    ]);
+    expect(colonChains("Keep it short: a name cannot hold a space.")).toEqual([
+      "a name cannot hold a space",
+    ]);
   });
 
   test("skips a list item's bold label, whose colon belongs to the label, and table rows", () => {

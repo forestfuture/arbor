@@ -107,7 +107,7 @@ export class Post extends ApplicationRecord {
 
 ### 4. Use them in your Worker
 
-Queries start from the Model, and use its binding during the request: there’s nothing to connect. (For a D1 Session or per-request logging, see [Connections](https://arbor.forestfuture.dev/connecting).)
+Queries start from the Model, and use its binding during the request, so there’s nothing to connect. (For a D1 Session or per-request logging, see [Connections](https://arbor.forestfuture.dev/connecting).)
 
 ```ts
 // src/index.ts
