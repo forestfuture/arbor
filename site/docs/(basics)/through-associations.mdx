@@ -154,7 +154,7 @@ A `hasOne` that goes through another `hasOne` has `set`, and no `build` or `crea
 
 ## Spotting read-only associations
 
-Writes need a join Model: the association has to go through a `hasMany` (a `hasOne`, for a `hasOne`), and follow a `belongsTo` from there, with neither going through another. Any other write throws `ReadonlyAssociation`, naming the association that stops it. `writers` is read-only, since it goes through `articles`, which goes through `taggings`.
+Writes need a join Model. The association has to go through a `hasMany` (a `hasOne`, for a `hasOne`), and follow a `belongsTo` from there, with neither going through another. Any other write throws `ReadonlyAssociation`, naming the association that stops it. `writers` is read-only, since it goes through `articles`, which goes through `taggings`.
 
 `insert`, `insertAll`, `upsert`, and `upsertAll` throw `ReadonlyAssociation` on any association through another, since they write no join records.
 

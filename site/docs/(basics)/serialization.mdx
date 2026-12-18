@@ -153,7 +153,7 @@ Account {
 - **Filtered attributes** print as `[FILTERED]`, without quotes so it can’t be mistaken for a string, and in a distinct color when the terminal shows colors. An attribute with no value still prints `null`.
 - **Unsaved changes** print the new value and the old one: `'Johnny' (was 'Alice')`. Once the record is saved, the flag goes. A changed filtered attribute prints `[FILTERED] (changed)`, and so does a column a partial record never loaded. A new record flags nothing, since all of it is unsaved.
 - **A partial record** prints only the columns it loaded, and bytes print as how many there are: `<3 bytes of binary data>`.
-- **Hidden attributes** still print: they keep values out of `toJSON()`, not out of your console. Printing never loads an association.
+- **Hidden attributes** still print. They keep values out of `toJSON()`, not out of your console. Printing never loads an association.
 
 A Relation prints the SELECT it would send, without sending it, with a filtered attribute’s value in `params` as `[FILTERED]`:
 
