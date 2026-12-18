@@ -68,10 +68,13 @@ function colonChains(line: string): string[] {
     .filter((clause) => clause !== "" && isClause(clause));
 }
 
+/** Pronouns that open a clause as its subject, as in “…still print: they keep values out…” */
+const pronouns = new Set("it it’s they they’re you this that there".split(" "));
+
 /** Whether the text after a colon is a sentence of its own, rather than a list or a name. */
 function isClause(text: string): boolean {
   const [first = ""] = words(text);
-  return imperatives.has(first);
+  return imperatives.has(first) || pronouns.has(first);
 }
 
 /** A text's words, in lowercase, with each code span as a single “`”. */
@@ -189,5 +192,15 @@ describe("the colon-chain check", () => {
       "use `offset(1).first()`",
     ]);
     expect(colonChains("Choose a color: red, green, or blue.")).toEqual([]);
+  });
+
+  test("flags a clause after a colon whose subject is a pronoun", () => {
+    expect(
+      colonChains("Hidden attributes still print: they keep values out of `toJSON()`."),
+    ).toEqual(["they keep values out of `toJSON()`"]);
+    expect(colonChains("It ignores the column: it’s never typed, read, or written.")).toEqual([
+      "it’s never typed, read, or written",
+    ]);
+    expect(colonChains("Two names stay reserved: `id` and `type`.")).toEqual([]);
   });
 });
