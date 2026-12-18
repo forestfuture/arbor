@@ -8,9 +8,10 @@ export class User extends ApplicationRecord {
   static active = this.scope((q) => q.where({ isActive: true }));
 
   static {
-    this.validates("email", { presence: true, uniqueness: true });
-    this.beforeSave((user) => {
-      user.email = user.email.toLowerCase();
+    // Lowercased before it's validated, so uniqueness compares the email as it's stored.
+    this.beforeValidation((user) => {
+      user.email = user.email?.toLowerCase();
     });
+    this.validates("email", { presence: true, uniqueness: true });
   }
 }

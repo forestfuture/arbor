@@ -120,7 +120,7 @@ describe("Getting started", () => {
 
   test("POST signs up a user with a first post; a taken email is a 422 with its errors", async () => {
     const created = await request("POST", { email: "Jane@Example.com" });
-    const again = await request("POST", { email: "jane@example.com" });
+    const again = await request("POST", { email: "Jane@Example.com" });
 
     expect(created.status).toBe(201);
     expect(await created.json()).toMatchObject({ email: "jane@example.com", isActive: true });
