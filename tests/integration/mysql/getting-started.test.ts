@@ -10,6 +10,8 @@ import { openMysqlDatabase, type MysqlDatabase } from "../../support/mysql.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
 const scratch = scratchDirs();
+// Starting the server takes vpx a few seconds, more in CI.
+const serveTimeout = 60_000;
 
 describe("Getting started on MySQL", () => {
   let database: MysqlDatabase;
@@ -25,8 +27,12 @@ describe("Getting started on MySQL", () => {
     },
   );
 
-  test("its app answers the tutorial's requests on Node", async () => {
-    const cwd = await migratedApp(scratch("getting-started-"), "mysql", { url: database.url });
-    await expectTheTutorialsRequests(await serveOnNode(cwd, database.url));
-  });
+  test(
+    "its app answers the tutorial's requests on Node",
+    async () => {
+      const cwd = await migratedApp(scratch("getting-started-"), "mysql", { url: database.url });
+      await expectTheTutorialsRequests(await serveOnNode(cwd, database.url));
+    },
+    serveTimeout,
+  );
 });
