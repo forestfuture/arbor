@@ -103,7 +103,7 @@ Give each row its key to have its rows returned. An upsert whose rows don’t gi
 
 MySQL’s `ON DUPLICATE KEY UPDATE` updates the row that any unique index finds, and can’t name the index to match on. An upsert matches on all of them, so `uniqueBy` other than the primary key throws a `TypeError`. Skipping a duplicate leaves the row as it was, and never hides another error, as `INSERT IGNORE` would.
 
-An upsert’s `rowsAffected` is MySQL’s: a row it inserted counts once, a row it updated twice, and a clashing row it left as it was once. Rows it left as they were are also returned.
+An upsert’s `rowsAffected` is MySQL’s count. A row it inserted counts once, a row it updated twice, and a clashing row it left as it was once. Rows it left as they were are also returned.
 
 ## Text compares in the column’s collation
 
