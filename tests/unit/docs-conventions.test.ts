@@ -50,6 +50,37 @@ function missingOxfordCommas(line: string): string[] {
   return [...plain.matchAll(listWithoutComma)].map(([list]) => list);
 }
 
+/**
+ * A colon and what follows it, to the end of its sentence, or a code span, read whole so a colon or
+ * a full stop inside it counts for nothing.
+ */
+const colonClauses = /`[^`]*`|: +((?:`[^`]*`|[^`.!?])+)/g;
+
+/** Verbs that open an instruction, as in “…throws too: use `start` instead.” */
+const imperatives = new Set(
+  "use add run remove reload stop write see call pass give set declare build put start".split(" "),
+);
+
+/** The clauses in a line of prose that a colon chains to the sentence before them. */
+function colonChains(line: string): string[] {
+  return [...line.matchAll(colonClauses)]
+    .map(([, clause]) => clause?.trim() ?? "")
+    .filter((clause) => clause !== "" && isClause(clause));
+}
+
+/** Whether the text after a colon is a sentence of its own, rather than a list or a name. */
+function isClause(text: string): boolean {
+  const [first = ""] = words(text);
+  return imperatives.has(first);
+}
+
+/** A text's words, in lowercase, with each code span as a single “`”. */
+function words(text: string): string[] {
+  return [...text.matchAll(/`[^`]*`|[\p{L}’'-]+/gu)].map(([word]) =>
+    word.startsWith("`") ? "`" : word.toLowerCase(),
+  );
+}
+
 /** A page's prose, with its front matter's description, which is shown as prose too. */
 function proseWithDescription(text: string): string[] {
   const frontMatter = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? "";
@@ -146,5 +177,17 @@ describe("the Oxford comma check", () => {
     const [line] = prose("Set `a<b`, `c` and `d`<br>", true);
 
     expect(missingOxfordCommas(line ?? "")).toEqual(["`a<b`, `c` and `d`"]);
+  });
+});
+
+describe("the colon-chain check", () => {
+  test("flags an instruction after a colon", () => {
+    expect(colonChains("An `offset()` throws too: use `start` instead.")).toEqual([
+      "use `start` instead",
+    ]);
+    expect(colonChains("There’s no `second` or `third`: use `offset(1).first()`.")).toEqual([
+      "use `offset(1).first()`",
+    ]);
+    expect(colonChains("Choose a color: red, green, or blue.")).toEqual([]);
   });
 });
