@@ -174,7 +174,7 @@ The schema file plays the part of Rails’ `schema.rb`, and each base class is n
 - A file beside a folder of the same name (`src/db/schema.ts` next to `src/db/schema/`), which would take over that folder’s imports.
 - Two bindings whose names would give the same base class (`DB` and `db`).
 - A local database that isn’t there, or a server it can’t reach. On a fresh clone, the D1 database has no tables until you run `arbor migrate`.
-- Migrations the local database hasn’t applied yet. It names them: run `arbor migrate` first.
+- Migrations the local database hasn’t applied yet. It names them. Run `arbor migrate` first.
 - A Model whose table the database doesn’t have, a Model file that fails to load, or a Model exported as `default`. The error names the file, and the last good schema is kept.
 
 :::warning[Coming from Drizzle or Prisma?]
@@ -292,7 +292,7 @@ On D1 and SQLite, each column becomes an attribute by the first of these that ap
    | `BLOB`                                              | `binary`                                         |
    | anything else                                       | `string`                                         |
 
-3. **The column’s name**, only for a column declared exactly `TEXT` or `INTEGER`: `…_at` `TEXT` is a `datetime`, and `is_…` or `has_…` `INTEGER` is a `boolean` (with a note, since it’s a guess).
+3. **The column’s name**, only for a column declared exactly `TEXT` or `INTEGER`. A `…_at` `TEXT` column is a `datetime`, and an `is_…` or `has_…` `INTEGER` column is a `boolean` (with a note, since it’s a guess).
 
 Also:
 
