@@ -46,7 +46,7 @@ Pass `where` an object of attributes that must all match:
 <include>/_excerpts/pages/conditions/examples/where.mdx</include>
 
 - `null` matches NULL. An array matches any of its values, and is bound as one value, so it can be any length.
-- Values are [cast to the attribute’s type](./attribute-types#casting-assigned-values), so text from a query string works as it is: `where({ isActive: "false" })` finds inactive users. A value that can’t be cast matches nothing: `findBy` resolves to `null`, and `find` throws `RecordNotFound`.
+- Values are [cast to the attribute’s type](./attribute-types#casting-assigned-values), so text from a query string works as it is. `where({ isActive: "false" })` finds inactive users. A value that can’t be cast matches nothing, so `findBy` resolves to `null`, and `find` throws `RecordNotFound`.
 - `undefined` throws `TypeError`. Leave the key out, or use `null`.
 - A value of an attribute with a [normalization](./models#normalizing-attributes) is normalized first, so `findBy({ email: " Jane@Example.com" })` finds `jane@example.com`.
 
@@ -114,7 +114,7 @@ Values are always bound, as they are, so a `Date` is ISO text. To write a value 
 `value` works for any attribute, and writes a boolean as 0 or 1 and a JSON value as text. It casts as assigning would, so a value the attribute can’t hold throws `TypeError` naming the attribute, when `where` is given the fragment. A filtered attribute’s value is hidden from `onQuery`, as it is anywhere else.
 
 :::warning[Datetimes stored as Unix time]
-For a datetime [stored as a Unix time](./adopt-a-database#reading-unix-timestamps), a bare `Date`, or an ISO datetime string, beside its column throws `TypeError`. Inside an expression, such as `abs(${column("publishedAt")} - ${date})`, or an `IN` list, nothing can tell, and the integer is compared with text: `>` matches nothing and `<` matches every row. Use `value` there.
+For a datetime [stored as a Unix time](./adopt-a-database#reading-unix-timestamps), a bare `Date`, or an ISO datetime string, beside its column throws `TypeError`. Inside an expression, such as `abs(${column("publishedAt")} - ${date})`, or an `IN` list, nothing can tell, and the integer is compared with text, so `>` matches nothing and `<` matches every row. Use `value` there.
 :::
 
 ## Replacing conditions
@@ -132,7 +132,7 @@ Drop parts of a query with `unscope`, or keep only some with `only`:
 - The parts are `"where"`, `"order"`, `"limit"`, `"offset"`, `"select"`, `"distinct"`, `"includes"`, `"joins"`, `"leftJoins"`, and `"createWith"`. `{ where: "role" }` drops only the conditions on those attributes.
 - A [joined Model](./joins#filtering-by-a-joined-model)’s attributes go under the association’s name, in `rewhere` and in `unscope`: `unscope({ where: { author: "name" } })`.
 - A default scope’s parts are dropped too. To start without the default scope, use [`unscoped()`](./scopes#leaving-the-default-scope-out).
-- On an association, the link to its owner stays: `user.posts().unscope("where")` is still the user’s posts, and so is `rewhere({ userId })`. Start from `Post` to read past the owner.
+- On an association, the link to its owner stays. `user.posts().unscope("where")` is still the user’s posts, and so is `rewhere({ userId })`. Start from `Post` to read past the owner.
 - Merging a Relation built with `unscope` drops those parts from the Relation it’s merged into.
 - A join can’t be dropped while a merged condition or order uses it. That throws `IncompatibleRelation`.
 

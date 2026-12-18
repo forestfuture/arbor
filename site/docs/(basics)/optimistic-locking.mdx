@@ -87,7 +87,7 @@ When a comment [touches](./touching) its article, the article’s `lockVersion` 
 
 Rails names the error `ActiveRecord::StaleObjectError`, and its `attempted_action` is `action` here.
 
-Rails’ `locking_column` and `lock_optimistically = false` aren’t here: a table locks when it has `lock_version`.
+Rails’ `locking_column` and `lock_optimistically = false` aren’t here. A table locks when it has `lock_version`.
 
 When a comment touches a locked article, Rails checks the article’s version and can refuse the comment’s save. Here the touch adds 1 to the article’s version without checking it.
 

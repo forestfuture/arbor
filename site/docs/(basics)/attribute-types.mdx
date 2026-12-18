@@ -144,7 +144,7 @@ The error shows at most 60 characters of the value, and none of a [filtered attr
 - For a `binary`: text, an array of numbers, or another typed array.
 
 :::note
-A `json` attribute stores what `JSON.stringify` writes: a `Map` becomes `{}` and `NaN` becomes `null`. Convert them before assigning. After a save, the record holds what was stored.
+A `json` attribute stores what `JSON.stringify` writes, so a `Map` becomes `{}` and `NaN` becomes `null`. Convert them before assigning. After a save, the record holds what was stored.
 :::
 
 ## Reading stored cells
@@ -170,8 +170,8 @@ See [Fixing cells of the wrong type](./adopt-a-database#fixing-cells-of-the-wron
 
 Conditions are cast the same way, so `where({ stock: "42" })` finds 42. A condition value that can’t be cast matches nothing, so `find("abc")` on an integer or `uuid` key throws `RecordNotFound`.
 
-- A condition reads a number as its digits for a `string` attribute, and a record built from that Relation starts with what it matched: `where({ name: 7 }).build()` has the name `"7"`.
-- A key copied from another record through an association is cast too, so an integer key written into a text foreign key becomes its digits. Text copied into an integer or UUID key must spell it exactly: `"9"` becomes 9, and `"09"` throws `TypeError`.
+- A condition reads a number as its digits for a `string` attribute, and a record built from that Relation starts with what it matched. `where({ name: 7 }).build()` has the name `"7"`.
+- A key copied from another record through an association is cast too, so an integer key written into a text foreign key becomes its digits. Text copied into an integer or UUID key must spell it exactly. `"9"` becomes 9, and `"09"` throws `TypeError`.
 - A key linked to a `datetime` kept as a Unix time is the integer it stores. An integer foreign key finds the record whose Unix time it holds, in a join, a preload, or a lazy read. A record built through the association gets that integer.
 - A `json` value JSON can’t write matches nothing, never the rows whose cell is `NULL`. In a list, it’s left out and the rest still match.
 
@@ -183,6 +183,6 @@ Rails holds a `decimal` as a `BigDecimal`, a `date` as a `Date`, and a `time` as
 
 <Callout type="info" title="Beyond Rails" icon="/ruby.svg">
 
-Rails casts leniently: `"12abc"` becomes `12`, `1.7` becomes `1`, any other text is `true`, `""` is `nil`, and so is text that isn’t a UUID for a `uuid`. Arbor refuses each, so `inStock=no` from a form can’t save `true`, and an empty field can’t silently become `null`.
+Rails casts leniently. `"12abc"` becomes `12`, `1.7` becomes `1`, any other text is `true`, `""` is `nil`, and so is text that isn’t a UUID for a `uuid`. Arbor refuses each, so `inStock=no` from a form can’t save `true`, and an empty field can’t silently become `null`.
 
 </Callout>

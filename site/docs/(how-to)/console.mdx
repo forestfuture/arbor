@@ -163,7 +163,7 @@ It copies the same database `--remote` opens: your `preview_database_id` when th
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
   Rails’ `console --sandbox` opens a transaction and rolls it back when you leave. A D1 database
   can’t keep a transaction open between lines, so Arbor copies the database instead. A copy also
-  keeps out what a rolled-back transaction can’t: on MySQL, a schema change commits the transaction
+  keeps out what a rolled-back transaction can’t. On MySQL, a schema change commits the transaction
   it’s in.
 </Callout>
 
@@ -256,14 +256,14 @@ npx arbor console -e 'await User.count()'
 - **Everything else is on stderr:** which database and Models it opened, the SQL with `--verbose`, and a refusal to start.
 - **A failure exits 1.** Its stack goes to stderr, no result goes to stdout, and no statement after it runs. Success exits 0.
 - **Join statements with `;`.** The last value is the result: `-e 'await User.create({ name: "Dan" }); await User.count()'`.
-- **It keeps no history,** ignores what is piped to it, and has no time limit: stop it with Ctrl-C, or run it under `timeout`.
+- **It keeps no history,** ignores what is piped to it, and has no time limit. Stop it with Ctrl-C, or run it under `timeout`.
 
 :::note
 Await every call. `User.find(1)` without `await` prints `Promise { <pending> }`, and a promise you don’t await may not finish before the console exits, and its failure isn’t reported.
 :::
 
 :::note
-Put the code in single quotes, so your shell leaves `$`, `!`, and backticks alone. With `--remote`, `$(…)` makes stdout a pipe, so there is no terminal to ask: add `--yes`, as in `npx arbor console --remote --yes -e 'await User.count()'`.
+Put the code in single quotes, so your shell leaves `$`, `!`, and backticks alone. With `--remote`, `$(…)` makes stdout a pipe, so there is no terminal to ask. Add `--yes`, as in `npx arbor console --remote --yes -e 'await User.count()'`.
 :::
 
 ## Running a few lines at once

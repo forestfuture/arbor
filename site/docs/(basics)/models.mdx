@@ -188,7 +188,7 @@ A Model’s name is its class name, read with `modelName`:
 
 - The [generated schema](./schema) lists the Model by its name, and its table name, its foreign keys, and its error messages are made from it.
 - If your bundler renames classes, set `static override modelName = "BlogPost"`, so the Model keeps its name once bundled. Without it, a bundler that renames `User` to `e` makes the first query throw `InvalidModel`, because no Model named `e` is in the generated schema. Wrangler keeps class names by default, even when minifying.
-- A subclass inherits a `modelName` its parent sets. Otherwise, each class has its own: `FeaturedProduct.modelName` is `"FeaturedProduct"`, though it shares `Product`’s table.
+- A subclass inherits a `modelName` its parent sets. Otherwise, each class has its own. `FeaturedProduct.modelName` is `"FeaturedProduct"`, though it shares `Product`’s table.
 
 ## Naming tables
 
@@ -205,7 +205,7 @@ A Model takes its table name from its name, snake_case and pluralized, unless it
 A class with no name to take one from must set `static table`.
 
 :::note
-Pluralization follows English rules, quirks included: `Human` becomes `humen` and `Leaf` becomes `leafs`. There’s no way to add your own rules, so set `table` instead.
+Pluralization follows English rules, quirks included, so `Human` becomes `humen` and `Leaf` becomes `leafs`. You can’t add your own rules, but you can set `table`.
 :::
 
 ## Mapping columns

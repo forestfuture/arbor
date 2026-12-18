@@ -71,7 +71,7 @@ Each change is written in the same atomic batch as the comment, so the count can
 
 <include>/_excerpts/pages/counter-caches/examples/size.mdx</include>
 
-- An association reads the counter named for it: `comments` reads `commentsCount`. If its counter has another name, name it on the `hasMany` too, as `Forum` does.
+- An association reads the counter named for it. `comments` reads `commentsCount`. If its counter has another name, name it on the `hasMany` too, as `Forum` does.
 - An association with any other name counts its rows, so one narrowed by a scope counts only its own records.
 - `count()` always counts the rows.
 
