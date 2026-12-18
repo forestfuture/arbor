@@ -163,7 +163,7 @@ It copies the same database `--remote` opens: your `preview_database_id` when th
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
   Rails’ `console --sandbox` opens a transaction and rolls it back when you leave. A D1 database
   can’t keep a transaction open between lines, so Arbor copies the database instead. A copy also
-  keeps out what a rolled-back transaction can’t: on MySQL, a schema change commits the transaction
+  keeps out what a rolled-back transaction can’t. On MySQL, a schema change commits the transaction
   it’s in.
 </Callout>
 
