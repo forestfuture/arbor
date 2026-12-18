@@ -17,7 +17,7 @@ The guide reads like Laravel's documentation: friendly, direct, and quick to sca
 - **Explain why only when a default would surprise.** The library's internals stay out of the guide.
 - **Use the Oxford comma** in every list of three or more: “narrows, orders, or pages”, “`save`, `update`, and `destroy`”. `tests/unit/docs-conventions.test.ts` fails on a list of code spans or single words without it, in the guide and the READMEs.
 - **Use smart quotes and apostrophes in prose** (“ ” ‘ ’), never straight ones (" '), in the guide, the README, and the sidebar. Code, inline code, URLs, and front matter keep straight quotes, since there they're syntax.
-- **Cut** hedges, restatements, "Note that", sentences chained with colons, and summaries of what was just shown. `tests/unit/docs-conventions.test.ts` fails on a colon followed by an instruction, a pronoun's clause, or a noun phrase with a verb before its first comma, in the guide and the READMEs. A list item's bold label and a table row are skipped, and a colon that introduces a list takes an opt-out in `notChains`, with a reason.
+- **Cut** hedges, restatements, "Note that", sentences chained with colons, and summaries of what was just shown. `tests/unit/docs-conventions.test.ts` fails on a colon followed by an instruction, a pronoun's clause, or a phrase that opens with an article, a determiner, or a code span and holds one of the check's verbs before its first comma, in the guide and the READMEs. Its word lists are short, so review still catches the rest. A list item's bold label and a table row are skipped, and a colon that introduces a list takes an opt-out in `notChains`, with a reason.
 
 ## Before and after
 
