@@ -23,7 +23,7 @@ seo:
 - **How strong your password hash is.** The default, PBKDF2-SHA256, runs 100,000 iterations, the most Workers allow and about a sixth of OWASP’s 600,000. Each hash also takes about 10–40 ms of CPU time, more than the Workers Free plan’s 10 ms. For a stronger hash, give `securePassword` an algorithm of your own, as [Choosing the hash](./passwords-and-tokens#choosing-the-hash) shows, on a plan with the CPU time it needs.
 - **Keeping the signing secret secret.** Anyone with `SECRET_KEY_BASE` can sign tokens for any record. Set it with `wrangler secret put`, never in `wrangler.jsonc` or the repository, and [rotate it](./passwords-and-tokens#setting-the-signing-secret) if it leaks. A signed id or a token can be used again until it expires, so give one that grants access a short `expiresIn`. A token isn’t tied to a database, so with a database per tenant, [put the tenant in its purpose or `dependsOn`](./passwords-and-tokens#setting-the-signing-secret).
 - **Authorization.** Whether this user may read or change this record is your app’s decision.
-- **Formats and ranges.** Casting checks types, not meaning, so check them with [validations](./validations).
+- **Formats and ranges.** Casting checks types, not meaning. Check formats and ranges with [validations](./validations).
 - **Bare values inside `sql` fragments.** A value with no attribute isn’t hidden from listeners. Write it as `column("token").value(token)`, and it’s filtered like the attribute’s other values.
 - **Which associations a request may include.** A name from `?include=` only matches a Model’s own associations, but each level of a chain adds a subquery. Allow only the include paths you mean.
 
