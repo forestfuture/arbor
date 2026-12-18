@@ -5,6 +5,8 @@ seo:
   description: "Serialize Arbor records with toJSON and Response.json, include associations, pick attributes, hide secrets from responses and logs, and print records."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                        | Write                                                                    |
@@ -63,11 +65,39 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/serialization/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/serialization/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/serialization/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/serialization/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/serialization/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/serialization/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/serialization/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Serializing records
 

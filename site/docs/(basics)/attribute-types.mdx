@@ -5,6 +5,8 @@ seo:
   description: "Arbor attribute types, from string, decimal, and datetime to json and binary, how each is stored on D1, SQLite, Postgres, and MySQL, and how values are cast."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | Type       | JavaScript     | D1 and SQLite column                         | Postgres column     | MySQL column                      |
@@ -33,13 +35,39 @@ The examples use this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/attribute-types/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/attribute-types/migrations/0001_create_products.sql</include>
+</CodeGroup>
 
-<include meta="Postgres">
+<View title="D1">
+
+<include meta="migrations/0001_create_products.sql">
+  /_excerpts/pages/attribute-types/migrations/0001_create_products.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_products.sql">
   /_excerpts/pages/attribute-types/postgres/0001_create_products.sql
 </include>
 
-</CodeGroup>
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_products.sql">
+  /_excerpts/pages/attribute-types/mysql/0001_create_products.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_products.sql">
+  /_excerpts/pages/attribute-types/migrations/0001_create_products.sql
+</include>
+
+</View>
 
 ## Assigning values
 

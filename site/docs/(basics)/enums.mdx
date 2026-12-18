@@ -5,6 +5,8 @@ seo:
   description: "Arbor enums: declare an attribute’s names as a list or with stored values, use their predicates, setters, and scopes, and read enums from CHECKs."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                  | Write                                                         |
@@ -35,11 +37,39 @@ The examples use these Models. Their attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/enums/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/enums/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/enums/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/enums/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/enums/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/enums/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/enums/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Declaring enums
 

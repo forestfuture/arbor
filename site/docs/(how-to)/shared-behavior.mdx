@@ -5,6 +5,8 @@ seo:
   description: "Share methods, callbacks, and scopes across every Arbor Model by writing them once on your app’s ApplicationRecord base class."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                      | Write, on `ApplicationRecord`                            |
@@ -32,11 +34,39 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/shared-behavior/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/shared-behavior/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/shared-behavior/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/shared-behavior/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/shared-behavior/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/shared-behavior/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/shared-behavior/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Sharing methods, callbacks, and scopes
 
