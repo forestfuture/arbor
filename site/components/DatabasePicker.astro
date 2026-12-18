@@ -1,0 +1,106 @@
+---
+// The page's Database picker: labels Blume's view picker "Database" and keeps it and the page's
+// `<Tabs syncKey="db">` groups on one choice. Picking a database switches every such group to the tab
+// of the same title, and picking such a tab switches the picker. A page shows it with
+// `<DatabasePicker />` and a `<View title>` for each database: D1, Postgres, MySQL, SQLite.
+//
+// It leans on two parts of Blume that its docs don't promise: Tabs groups sync through a
+// `blume-tabs-change` event on `document`, and the view picker keeps its choice on
+// `<body data-blume-view>`, set from its `<select>`'s `change` event. Check both on each Blume upgrade.
+/** The picker's visible label, which is its accessible name too. */
+const label = "Database";
+/** The `syncKey` of the tab groups that follow the picker. */
+const syncKey = "db";
+// Drawn with CSS, not added to the DOM, so the label is there before the page paints and nothing
+// shifts once the script runs. Only the page that holds this component gets it. The picker draws
+// its own chevron too: the browser's sits against the right border, inside Blume's padding.
+const chevron =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E";
+const pickerStyle = `blume-view-switcher::before {
+  content: ${JSON.stringify(label)};
+  color: var(--color-muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+blume-view-switcher select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("${chevron}");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}`;
+---
+
+<arbor-database-picker data-sync-key={syncKey} data-label={label} hidden></arbor-database-picker>
+<style is:inline set:html={pickerStyle}></style>
+
+<script>
+  const TABS_EVENT = "blume-tabs-change";
+
+  /** The sync keys this page ties to its view, one per `<DatabasePicker>`. */
+  const syncKeys = (): Set<string> =>
+    new Set(
+      [...document.querySelectorAll<HTMLElement>("arbor-database-picker")].map(
+        (element) => element.dataset.syncKey ?? ""
+      )
+    );
+
+  const currentView = (): string | undefined => document.body.dataset.blumeView;
+
+  /** Switches every tied tab group to the tab titled like the view. */
+  const showInTabs = (title: string) => {
+    for (const key of syncKeys()) {
+      document.dispatchEvent(new CustomEvent(TABS_EVENT, { detail: { key, title } }));
+    }
+  };
+
+  /**
+   * Picks the view through the picker's own `<select>`, so Blume remembers it across pages and
+   * writes `?view=` as it does for a reader's pick.
+   */
+  const showInView = (title: string) => {
+    const select = document.querySelector<HTMLSelectElement>("blume-view-switcher select");
+    if (!select || ![...select.options].some((option) => option.value === title)) {
+      return;
+    }
+    select.value = title;
+    select.dispatchEvent(new Event("change"));
+  };
+
+  // A tab picked in a tied group: the view follows. A title that is already the view ends here,
+  // which stops the loop back from the body watcher below.
+  document.addEventListener(TABS_EVENT, (event) => {
+    const { key, title } = (event as CustomEvent<{ key?: string; title?: string }>).detail ?? {};
+    if (title && syncKeys().has(key ?? "") && title !== currentView()) {
+      showInView(title);
+    }
+  });
+
+  // A view picked, or chosen on load from the link or the reader's last pick: the tabs follow.
+  // The client router brings a new <body> with each page, so watch the one each page brings.
+  let watcher: MutationObserver | undefined;
+  document.addEventListener("astro:page-load", () => {
+    watcher?.disconnect();
+    if (syncKeys().size === 0) {
+      return;
+    }
+    // A screen reader hears the visible label as the picker's name, not Blume's "Select view".
+    const label = document.querySelector<HTMLElement>("arbor-database-picker")?.dataset.label;
+    const select = document.querySelector("blume-view-switcher select");
+    if (label && select) {
+      select.setAttribute("aria-label", label);
+    }
+    watcher = new MutationObserver(() => {
+      const view = currentView();
+      if (view) {
+        showInTabs(view);
+      }
+    });
+    watcher.observe(document.body, { attributes: true, attributeFilter: ["data-blume-view"] });
+    const view = currentView();
+    if (view) {
+      showInTabs(view);
+    }
+  });
+</script>
