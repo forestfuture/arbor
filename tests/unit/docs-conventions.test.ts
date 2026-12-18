@@ -61,9 +61,16 @@ const imperatives = new Set(
   "use add run remove reload stop write see call pass give set declare build put start".split(" "),
 );
 
-/** The clauses in a line of prose that a colon chains to the sentence before them. */
+/** A list item's bold label, and the colon after it: “- **Names**: ” or “- **Rows** (#1): ”. */
+const label = /^\s*(?:[-*]|\d+\.) \*\*[^*]+\*\*(?: \([^)]*\))?: /;
+
+/**
+ * The clauses in a line of prose that a colon chains to the sentence before them. A table row's
+ * cells are notes, not sentences, and a list item's label isn't part of its sentence.
+ */
 function colonChains(line: string): string[] {
-  return [...line.matchAll(colonClauses)]
+  if (line.trimStart().startsWith("|")) return [];
+  return [...line.replace(label, "").matchAll(colonClauses)]
     .map(([, clause]) => clause?.trim() ?? "")
     .filter((clause) => clause !== "" && isClause(clause));
 }
@@ -232,5 +239,17 @@ describe("the colon-chain check", () => {
     ]);
     expect(colonChains("Each needs a key: a value, a name, or a code that is unique.")).toEqual([]);
     expect(colonChains("It reads the type: an `integer` column, and so on.")).toEqual([]);
+  });
+
+  test("skips a list item's bold label, whose colon belongs to the label, and table rows", () => {
+    expect(colonChains("- **Errors:** a write that can’t be prepared is refused.")).toEqual([]);
+    expect(colonChains("- **Names**: `snake_case` becomes `camelCase`.")).toEqual([]);
+    expect(colonChains("- **Across databases** ([#435]): an association is read per hop.")).toEqual(
+      [],
+    );
+    expect(colonChains("| Low | Fixed before merging: `init` writes nothing |")).toEqual([]);
+    expect(colonChains("- **Hidden attributes** still print: they keep values out.")).toEqual([
+      "they keep values out",
+    ]);
   });
 });
