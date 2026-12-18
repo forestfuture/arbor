@@ -174,6 +174,23 @@ const notLists = new Set([
   "README.md: `having`, `size`, `exists`, `hasMoreThanOne`, named and default", // “named and default scopes” is one item
 ]);
 
+/**
+ * Colons the colon-chain check reads wrongly, by page and the start of what follows: a list, or a
+ * noun phrase holding a verb of its own, rather than a clause.
+ */
+const notChains: { page: string; excerpt: string; reason: string }[] = [
+  {
+    page: "(background)/schema.md",
+    excerpt: "the column’s declared type first",
+    reason: "a list of the two things the convention reads, in order",
+  },
+  {
+    page: "(basics)/attribute-types.mdx",
+    excerpt: "a value JSON can’t write",
+    reason: "a list item naming what a `json` attribute refuses",
+  },
+];
+
 describe("the guide's pages and the READMEs", () => {
   test("use the Oxford comma in lists of three or more", () => {
     const missing = [...pages, ...readmes()].flatMap(({ name, text }) =>
@@ -184,6 +201,19 @@ describe("the guide's pages and the READMEs", () => {
     );
 
     expect(missing).toEqual([]);
+  });
+
+  test("never chain sentences with a colon", () => {
+    const chained = [...pages, ...readmes()].flatMap(({ name, text }) =>
+      proseWithDescription(text)
+        .flatMap(colonChains)
+        .filter((clause) =>
+          notChains.every(({ page, excerpt }) => page !== name || !clause.startsWith(excerpt)),
+        )
+        .map((clause) => `${name}: ${clause}`),
+    );
+
+    expect(chained).toEqual([]);
   });
 });
 
