@@ -7,7 +7,7 @@ export default defineConfig({
   // package's own skill (agents.skills) replaces it, at /skill.md too.
   title: "Arbor",
   description:
-    "Arbor: an Active Record ORM for TypeScript on Cloudflare D1 and PostgreSQL, built for Cloudflare Workers.",
+    "Arbor: an Active Record ORM for TypeScript on Cloudflare D1, PostgreSQL, MySQL, and SQLite, built for Cloudflare Workers.",
   github: { owner: "forestfuture", repo: "arbor", dir: "site" },
   lastModified: "git",
   // The mark for each color mode, also the favicons (Blume finds icon.svg and its -dark sibling by
@@ -33,7 +33,7 @@ export default defineConfig({
   agents: {
     llmsTxt: {
       details:
-        "Arbor ORM is `@forestfuture/arbor` on npm, an Active Record ORM for TypeScript on Cloudflare D1 and PostgreSQL, built for Cloudflare Workers, with an adapter for each database inside it: `@forestfuture/arbor/d1` for D1, and `@forestfuture/arbor/postgresql` for Postgres. Install its agent skill, with the rules for writing Arbor code, using `npx skills add forestfuture/arbor`. Every behavior the tests prove is in the [behavior contract](https://github.com/forestfuture/arbor/blob/main/docs/contract.md). The installed package ships this guide for its own version at `node_modules/@forestfuture/arbor/llms-full.txt`.",
+        "Arbor ORM is `@forestfuture/arbor` on npm, an Active Record ORM for TypeScript on Cloudflare D1, PostgreSQL, MySQL, and SQLite, built for Cloudflare Workers, with an adapter for each database inside it: `@forestfuture/arbor/d1` for D1, `@forestfuture/arbor/postgresql` for Postgres, `@forestfuture/arbor/mysql` for MySQL and MariaDB, and `@forestfuture/arbor/sqlite` for a SQLite file on Node.js or Bun. Install its agent skill, with the rules for writing Arbor code, using `npx skills add forestfuture/arbor`. Every behavior the tests prove is in the [behavior contract](https://github.com/forestfuture/arbor/blob/main/docs/contract.md). The installed package ships this guide for its own version at `node_modules/@forestfuture/arbor/llms-full.txt`.",
     },
     // Published at /.well-known/agent-skills/arbor/SKILL.md, in place of Blume's generated skill.
     skills: "../packages/arbor/skills",
