@@ -262,19 +262,19 @@ Outside a Worker, the database given to `withDatabase` serves every D1 Model, wh
 
 <View title="Postgres">
 
-Outside a Worker, the database given to `withDatabase` serves every Postgres Model while the binding’s environment variable, such as `DATABASE_URL`, is unset. Once it’s set, only a database on the one it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
+Outside a Worker, the database given to `withDatabase` serves every Postgres Model while the variable your binding names is unset. Once it’s set, only a database on the one it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
 
 </View>
 
 <View title="MySQL">
 
-Outside a Worker, the database given to `withDatabase` serves every MySQL Model while the binding’s environment variable, such as `DATABASE_URL`, is unset. Once it’s set, only a database on the one it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
+Outside a Worker, the database given to `withDatabase` serves every MySQL Model while the variable your binding names is unset. Once it’s set, only a database on the one it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
 
 </View>
 
 <View title="SQLite">
 
-The database given to `withDatabase` serves every SQLite Model while the binding’s environment variable, such as `DATABASE_URL`, is unset. Once it’s set, only a database on the file it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
+The database given to `withDatabase` serves every SQLite Model while the variable your binding names is unset. Once it’s set, only a database on the file it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
 
 </View>
 
@@ -309,7 +309,7 @@ Each test file gets its own database.
 <View title="D1">
 
 :::note
-If your Worker uses [`withSession`](./read-your-own-writes), call `fetch` without `withDatabase`. Pass the test’s binding, `database.binding`, as `env.DB` instead, and `withSession` opens it for the request.
+If your Worker uses [`withSession`](./read-your-own-writes), call `fetch` without `withDatabase`. Pass `database.binding` as `env.DB` instead, and `withSession` opens it for the request.
 :::
 
 :::note

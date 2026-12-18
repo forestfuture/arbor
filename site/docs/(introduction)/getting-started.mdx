@@ -48,7 +48,9 @@ A Worker project with `nodejs_compat`, and a [Hyperdrive](https://developers.clo
   /_excerpts/getting-started/databases/postgres/wrangler.jsonc
 </include>
 
+:::note
 Hyperdrive needs a password in a local connection string, even for a server that asks for none.
+:::
 
 </Tab>
 <Tab title="Node" icon="hexagon">
@@ -74,7 +76,9 @@ A Worker project with `nodejs_compat`, and a [Hyperdrive](https://developers.clo
 
 <include meta="wrangler.jsonc">/_excerpts/getting-started/databases/mysql/wrangler.jsonc</include>
 
+:::note
 Hyperdrive needs a password in a local connection string, even for a server that asks for none.
+:::
 
 </Tab>
 <Tab title="Node" icon="hexagon">
@@ -223,7 +227,7 @@ It writes `arbor.jsonc`, which names `DATABASE_URL` as a SQLite database, on the
 
 ## Generating the Models
 
-The generator writes a table’s migration and its Model in one step, like `rails generate model`. Generate users first, since each post belongs to a user:
+The generator writes a table’s migration and its Model in one step. Generate users first, since each post belongs to a user:
 
 ```sh
 npx arbor g model User 'email:string!:unique' 'isActive:boolean!=true'
@@ -334,7 +338,8 @@ Give it posts, a scope for active users, and rules for saving:
 
 - `user.posts()` finds the user’s posts, and `dependent: "destroy"` destroys them with the user.
 - `User.active()` finds active users.
-- `beforeValidation` and `validates` run on every save. Lowercasing the email first means `uniqueness` compares it as it’s stored. An invalid user isn’t saved, and `user.errors` says why.
+- `normalizes` lowercases every email assigned, so `uniqueness` compares it as it’s stored.
+- `validates` runs on every save. An invalid user isn’t saved, and `user.errors` says why.
 
 ## Using the Models
 
@@ -398,7 +403,7 @@ npx wrangler dev
 
 <include meta="src/server.ts">/_excerpts/getting-started/src/server.ts</include>
 
-Start it with [tsx](https://tsx.is), which runs TypeScript, with `DATABASE_URL` set:
+[tsx](https://tsx.is) runs TypeScript. Start the server with it while `DATABASE_URL` is set:
 
 ```sh
 npx tsx src/server.ts
@@ -427,7 +432,7 @@ npx wrangler dev
 
 <include meta="src/server.ts">/_excerpts/getting-started/src/server.ts</include>
 
-Start it with [tsx](https://tsx.is), which runs TypeScript, with `DATABASE_URL` set:
+[tsx](https://tsx.is) runs TypeScript. Start the server with it while `DATABASE_URL` is set:
 
 ```sh
 npx tsx src/server.ts
@@ -444,7 +449,7 @@ npx tsx src/server.ts
 
 <include meta="src/server.ts">/_excerpts/getting-started/src/server.ts</include>
 
-Start it with [tsx](https://tsx.is), which runs TypeScript, with `DATABASE_URL` naming your file:
+[tsx](https://tsx.is) runs TypeScript. Start the server with it, and set `DATABASE_URL` to your file:
 
 ```sh
 DATABASE_URL=storage/development.sqlite3 npx tsx src/server.ts
@@ -461,7 +466,7 @@ curl -X POST http://localhost:8787 -d '{"email":"Jane@Example.com"}'
 curl http://localhost:8787
 ```
 
-The list includes Jane and her first post, with her email lowercased by `beforeValidation`. Sign her up again, and you’ll get a `422` with `["Email has already been taken"]`.
+The list includes Jane and her first post, with her email lowercased by `normalizes`. Sign her up again, and you’ll get a `422` with `["Email has already been taken"]`.
 
 ## Next steps
 
