@@ -50,7 +50,7 @@ An `onQuery` listener is called once for every statement, writes and batches inc
 | `error`         | The database’s error, when it failed                                |
 | `cached`        | `true` when the read was answered from memory                       |
 
-Send these wherever you like. A listener never changes a query’s outcome: one that throws is logged with `console.error`, and the query’s result stands.
+Send these wherever you like. A listener never changes a query’s outcome. One that throws is logged with `console.error`, and the query’s result stands.
 
 Set a listener in one of two places:
 

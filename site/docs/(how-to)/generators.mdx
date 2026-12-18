@@ -81,7 +81,7 @@ The name can be written `AddSlugToPosts` or `add_slug_to_posts`. Apply each migr
 SQLite can’t add a required column without a default, so the generator refuses one. Give it a default, `slug:string!=draft`, or leave out the `!`.
 
 :::warning[A default and a unique index don’t mix on a table with rows]
-`g migration AddSlugToPosts 'slug:string!=draft:unique'` is accepted, but applying it to a table with more than one row fails: every row gets `draft`, which the unique index refuses. Add the column without the index, fill it in, then add the index in a later migration.
+`g migration AddSlugToPosts 'slug:string!=draft:unique'` is accepted, but applying it to a table with more than one row fails. Every row gets `draft`, and the unique index refuses it. Add the column without the index, fill it in, then add the index in a later migration.
 :::
 
 ## Referencing the same table
