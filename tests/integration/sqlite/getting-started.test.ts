@@ -9,6 +9,8 @@ import {
 import { scratchDirs } from "../../support/scratch.ts";
 
 const scratch = scratchDirs();
+// Starting the server takes vpx a few seconds, more in CI.
+const serveTimeout = 60_000;
 const file = "storage/development.sqlite3";
 
 describe("Getting started on SQLite", () => {
@@ -16,8 +18,12 @@ describe("Getting started on SQLite", () => {
     await expectTheCommandsOutput(scratch("getting-started-"), "sqlite", "node");
   });
 
-  test("its app answers the tutorial's requests on Node", async () => {
-    const cwd = await migratedApp(scratch("getting-started-"), "sqlite", { path: file });
-    await expectTheTutorialsRequests(await serveOnNode(cwd, file));
-  });
+  test(
+    "its app answers the tutorial's requests on Node",
+    async () => {
+      const cwd = await migratedApp(scratch("getting-started-"), "sqlite", { path: file });
+      await expectTheTutorialsRequests(await serveOnNode(cwd, file));
+    },
+    serveTimeout,
+  );
 });

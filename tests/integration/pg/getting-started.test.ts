@@ -6,15 +6,18 @@ import {
   migratedApp,
   serveOnNode,
 } from "../../support/getting-started.ts";
-import { openPgDatabase, type PgDatabase } from "../../support/pg.ts";
+import { openPgSchema, type PgSchema } from "../../support/pg.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
 const scratch = scratchDirs();
+// Starting the server takes vpx a few seconds, more in CI.
+const serveTimeout = 60_000;
 
 describe("Getting started on Postgres", () => {
-  let database: PgDatabase;
+  // A schema of its own: the app on Node reaches it through the URL's search_path.
+  let database: PgSchema;
   beforeAll(async () => {
-    database = await openPgDatabase();
+    database = await openPgSchema([]);
   });
   afterAll(() => database.dispose());
 
@@ -25,8 +28,12 @@ describe("Getting started on Postgres", () => {
     },
   );
 
-  test("its app answers the tutorial's requests on Node", async () => {
-    const cwd = await migratedApp(scratch("getting-started-"), "postgres", { url: database.url });
-    await expectTheTutorialsRequests(await serveOnNode(cwd, database.url));
-  });
+  test(
+    "its app answers the tutorial's requests on Node",
+    async () => {
+      const cwd = await migratedApp(scratch("getting-started-"), "postgres", { url: database.url });
+      await expectTheTutorialsRequests(await serveOnNode(cwd, database.url));
+    },
+    serveTimeout,
+  );
 });
