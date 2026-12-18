@@ -53,7 +53,7 @@ Load an association for every record at once with `includes`, one query per asso
 
 <include>/_excerpts/pages/preloading/examples/preload.mdx</include>
 
-- The example sends four queries, however many authors there are. On D1, the whole tree goes [in one round trip](./d1#sending-queries-in-one-round-trip) with the authors’ own query. On Postgres, the queries run one after another. An association to [another database](./several-databases#associating-models-on-different-databases) takes one more.
+- The example sends four queries, however many authors there are. On D1, the whole tree goes [in one round trip](./d1#sending-queries-in-one-round-trip) with the authors’ own query. On Postgres, MySQL, and SQLite, the queries run one after another. An association to [another database](./several-databases#associating-models-on-different-databases) takes one more.
 - `author.loaded("profile")` reads a preloaded association synchronously, and throws `AssociationNotLoaded` if it wasn’t loaded, so a template never sends a query. `author.isLoaded("profile")` checks first.
 - With a `limit` or `offset`, `includes` ends the order with the primary key, so the preloads find the same records the query loads.
 

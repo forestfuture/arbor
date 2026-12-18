@@ -102,7 +102,7 @@ A survey with no answer is invalid too, unless you declare `validate: { allowNul
 
 ## Reading enums from the database
 
-`arbor schema` writes the names a database restricts a column to into the generated schema, with the enum’s methods off. A Postgres enum type does it, and so does a `CHECK` such as the `tasks` table’s. Turn the methods on with `enum: true`, as `Task` does:
+`arbor schema` writes the names a database restricts a column to into the generated schema, with the enum’s methods off. A Postgres enum type or a MySQL `ENUM` column does it, and so does a `CHECK` such as the `tasks` table’s. Turn the methods on with `enum: true`, as `Task` does:
 
 <include>/_excerpts/pages/enums/examples/generated-on.mdx</include>
 

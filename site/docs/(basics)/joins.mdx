@@ -145,10 +145,10 @@ Some associations can’t be joined. Joining one, or naming it in `whereMissing`
 
 - Rails builds the SQL for a merged Model the query doesn’t join, and the database rejects it when the query runs. Arbor throws `IncompatibleRelation` when you write it.
 - Rails applies a merged Relation’s `limit` to the whole query. Arbor refuses it.
-- Rails leaves `distinct` with an order on a joined table to the database, which Postgres refuses and SQLite runs. Arbor throws `IncompatibleRelation` on both.
+- Rails leaves `distinct` with an order on a joined table to the database, which Postgres and MySQL refuse and SQLite runs. Arbor throws `IncompatibleRelation` on every database.
 - With a `hasMany` join, Rails’ `find(1, 2)` counts the duplicate rows and raises `RecordNotFound`. Arbor returns each record once.
 - With a `hasMany` join, Rails’ `destroy_all` destroys a record once for each of its rows, running its callbacks each time. Arbor destroys each record once.
-- Rails joins a text key to an integer or UUID key with no cast, which Postgres refuses when the query runs. Arbor compares them as text on both databases.
+- Rails joins a text key to an integer or UUID key with no cast, which Postgres refuses when the query runs. Arbor compares them as text on every database.
 - Rails builds the SQL for conditions on a table the query doesn’t join, and the database rejects it when the query runs. Arbor throws `IncompatibleRelation` when you write it.
 - Rails’ `eager_load` isn’t here. A JOIN repeats rows, such as a post’s for each of its comments. On D1, preloading sends the whole tree in one round trip. Join the association to filter by it, and preload it too.
 

@@ -79,7 +79,7 @@ The generators follow `rails generate model` and `rails generate migration`. A c
 - `merge` replaces the order rather than appending to it.
 - `merge` of another Model needs a join to it, and takes only its conditions and order. Anything else throws `IncompatibleRelation` when you write the query.
 - `find(1, 2)` on a `hasMany` join returns each record once.
-- `distinct()` with an order on a joined Model throws `IncompatibleRelation` on every database. Rails leaves it to the database, and only Postgres refuses it.
+- `distinct()` with an order on a joined Model throws `IncompatibleRelation` on every database. Rails leaves it to the database, and Postgres and MySQL refuse it.
 - `last()` can’t reverse an `sql` fragment order, and throws `IrreversibleOrder`, rather than trying to parse SQL.
 - `find(1, 1)` always returns an array, so its return type follows its arguments.
 - `dependent:` strategies run after the owner’s `beforeDestroy` callbacks, wherever they’re declared, so an `abort()` always protects the records.
@@ -89,7 +89,7 @@ The generators follow `rails generate model` and `rails generate migration`. A c
 
 ## Left out on purpose
 
-- **`transaction do … end`, `lock`, and `with_lock`.** D1 can’t hold a transaction open across awaits, and the API is the same on both databases, so neither has them. A [batch](#writing-atomically) takes the place of a transaction, and [optimistic locking](./optimistic-locking) with `lockVersion` takes the place of a row lock.
+- **`transaction do … end`, `lock`, and `with_lock`.** D1 can’t hold a transaction open across awaits, and the API is the same on every database, so none has them. A [batch](#writing-atomically) takes the place of a transaction, and [optimistic locking](./optimistic-locking) with `lockVersion` takes the place of a row lock.
 - **A migration DSL.** There’s no `create_table` or `add_column`. Migrations are plain SQL files, which [`arbor migrate`](./command-line#arbor-migrate) applies and `arbor schema` reads. See [Schema changes](./change-a-table).
 - **Single-table inheritance.** A [subclass shares its parent’s table](./models#defining-models). A query returns records of the Model it starts from, typed as that Model. No `type` column picks each row’s class, so a query’s type is known when you write it.
 - **`eager_load`.** A JOIN repeats rows, such as a post’s for each of its comments. On D1, [preloading](./preloading) sends the whole tree in one round trip. To filter by an association, use [`joins`](./joins) and preload it too.

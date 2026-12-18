@@ -36,7 +36,7 @@ The examples use these Models, whose attributes come from their tables through t
 </CodeGroup>
 
 :::note
-The examples use D1’s `connect`, from `@forestfuture/arbor/d1`. On Postgres, `connect` comes from `@forestfuture/arbor/postgresql` and takes your Hyperdrive binding. See [PostgreSQL](./postgresql#connecting).
+The examples use D1’s `connect`, from `@forestfuture/arbor/d1`. Each adapter has its own: on [Postgres](./postgresql#connecting) and [MySQL](./mysql#connecting), `connect` takes your Hyperdrive binding or a connection string, and on [SQLite](./sqlite#connecting) a file’s path.
 :::
 
 ## Using the binding
@@ -45,7 +45,7 @@ Each Model names the binding it queries, so a Model queries by itself during any
 
 <include>/_excerpts/pages/connecting/src/app.ts</include>
 
-`arbor schema` writes the binding into the generated schema your app’s base class holds. On D1 it comes from your Wrangler config’s `d1_databases`, and on Postgres from your `arbor.jsonc`.
+`arbor schema` writes the binding into the generated schema your app’s base class holds. On D1 it comes from your Wrangler config’s `d1_databases`, and on Postgres, MySQL, and SQLite from your `arbor.jsonc`.
 
 Records remember their database, so `user.save()` and `user.posts()` use the same one later.
 
@@ -54,7 +54,7 @@ Build records with `User.build(…)`. A record made with `new User()` has no dat
 :::
 
 :::note
-A D1 binding is only there during a request, inside a Worker. Tests and scripts that run in Node get their database from `withDatabase`. See [Testing](./testing). On Postgres, Node reads the binding from the environment variable of that name. See [PostgreSQL](./postgresql#connecting).
+A D1 binding is only there during a request, inside a Worker. Tests and scripts that run in Node get their database from `withDatabase`. See [Testing](./testing). On Postgres, MySQL, and SQLite, Node and Bun read the binding from the environment variable of that name. See each adapter’s page.
 :::
 
 ## Using the request’s database
@@ -66,7 +66,7 @@ Some things belong to one request, such as a D1 Session that reads its own write
 Every query started from a Model inside it, and everything it awaits, uses that database instead of the binding.
 
 :::warning[Node.js compatibility]
-`withDatabase` uses Workers’ `AsyncLocalStorage`. It’s on by default for compatibility dates from 2026-08-04. For an earlier date, add `"compatibility_flags": ["nodejs_compat"]` to your Wrangler config, or `withDatabase` throws `NoDatabase`. On D1, only `withDatabase` and [`noTouching`](./touching#turning-touches-off) need it. On Postgres, `pg` needs it too.
+`withDatabase` uses Workers’ `AsyncLocalStorage`. It’s on by default for compatibility dates from 2026-08-04. For an earlier date, add `"compatibility_flags": ["nodejs_compat"]` to your Wrangler config, or `withDatabase` throws `NoDatabase`. On D1, only `withDatabase` and [`noTouching`](./touching#turning-touches-off) need it. On Postgres and MySQL, `pg` and `mysql2` need it too.
 :::
 
 These pages use a request’s database:
