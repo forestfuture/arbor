@@ -32,7 +32,7 @@ Coming from an earlier release? See [Upgrading](https://arbor.forestfuture.dev/u
 
 ## A quick look
 
-A [Worker](https://developers.cloudflare.com/workers/) is a function that runs at Cloudflare’s edge, and [D1](https://developers.cloudflare.com/d1/) is its SQLite database. Arbor sits between the two: you describe each table once as a **Model**, and your Worker reads and writes **records** instead of rows.
+A [Worker](https://developers.cloudflare.com/workers/) is a function that runs at Cloudflare’s edge, and [D1](https://developers.cloudflare.com/d1/) is its SQLite database. Arbor sits between the two. You describe each table once as a **Model**, and your Worker reads and writes **records** instead of rows.
 
 ### 1. Bind a D1 database
 
@@ -179,7 +179,7 @@ Most of it will feel familiar. The main difference is naming: attributes are cam
 
 ## How it compares
 
-Query builders such as [Drizzle](https://orm.drizzle.team) and [Kysely](https://kysely.dev) are SQL-first: you write queries against a typed schema, and rows come back as plain objects. Arbor is an Active Record ORM: rows come back as records that know how to validate, save, destroy, and load their associations, with the conventions of Ruby on Rails. Its value is a coherent, rigorously tested lifecycle rather than advanced type inference. If you know Rails, you already know most of it.
+Query builders such as [Drizzle](https://orm.drizzle.team) and [Kysely](https://kysely.dev) are SQL-first. You write queries against a typed schema, and rows come back as plain objects. Arbor is an Active Record ORM: rows come back as records that know how to validate, save, destroy, and load their associations, with the conventions of Ruby on Rails. Its value is a coherent, rigorously tested lifecycle rather than advanced type inference. If you know Rails, you already know most of it.
 
 ## Versioning
 
