@@ -86,10 +86,8 @@ export class User extends ApplicationRecord {
   static active = this.scope((q) => q.where({ isActive: true }));
 
   static {
+    this.normalizes("email", { with: (email) => email.toLowerCase() });
     this.validates("email", { presence: true, uniqueness: true });
-    this.beforeSave((user) => {
-      user.email = user.email.toLowerCase();
-    });
   }
 }
 ```

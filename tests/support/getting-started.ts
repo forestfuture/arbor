@@ -32,8 +32,8 @@ function packageJson(database: TutorialDatabase): string {
   return JSON.stringify({ dependencies: Object.fromEntries(names.map((name) => [name, "*"])) });
 }
 
-/** A config file, with its `$schema` link left out, since a scratch app's finds this repo's. */
-const configOf = (path: string) => ({ ...(parseJsonc(readFileSync(path, "utf8")) as object) });
+/** A config file's settings. */
+const configOf = (path: string) => parseJsonc(readFileSync(path, "utf8"));
 
 /**
  * Runs the tutorial's `init` and two `g model` commands in `folder/my-app`, as a reader would in
@@ -120,7 +120,10 @@ const adapterSource = (adapter: string) => [
   new URL(`../../packages/arbor/src/adapters/${adapter}/index.ts`, import.meta.url).pathname,
 ];
 
-/** The app's src/server.ts, run as the tutorial runs it, with DATABASE_URL set; stopped after the test. */
+/**
+ * The app's src/server.ts, run with this repo's TypeScript runner as the tutorial runs it with tsx,
+ * with DATABASE_URL set (a file's path, on SQLite); stopped after the test.
+ */
 export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL> {
   const port = String(20_000 + Math.floor(Math.random() * 20_000));
   const server = spawn("vpx", ["src/server.ts"], {

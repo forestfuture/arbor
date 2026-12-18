@@ -154,13 +154,13 @@ The console copies `.wrangler/state`.
 
 <View title="Postgres">
 
-Postgres and MySQL don’t have a sandbox yet.
+Postgres doesn’t have a sandbox yet.
 
 </View>
 
 <View title="MySQL">
 
-Postgres and MySQL don’t have a sandbox yet.
+MySQL doesn’t have a sandbox yet.
 
 </View>
 
@@ -173,6 +173,8 @@ The console copies the database’s file.
 :::note
 The copy lives in your system’s temp folder until the console exits. A console that’s killed outright leaves it there. On D1, a write your dev server makes while the copy is taken may be copied only in part.
 :::
+
+<View title="D1">
 
 Add `--remote` to try changes on a copy of your remote D1 database:
 
@@ -214,6 +216,8 @@ It copies the same database `--remote` opens: your `preview_database_id` when th
   keeps out what a rolled-back transaction can’t. On MySQL, a schema change commits the transaction
   it’s in.
 </Callout>
+
+</View>
 
 ## Choosing what to open
 
@@ -292,13 +296,37 @@ remote> await User.count()
 A change is made to the real database, for good. `await user.destroy()` deletes that row from your remote database.
 :::
 
+<View title="D1">
+
 The console signs in with your Wrangler login, or with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment, and takes the account from `account_id` in your Wrangler config when it names one. When Cloudflare refuses, the console prints its reason and how to sign in.
+
+</View>
+
+<View title="Postgres">
+
+The console connects to the `remoteUrl` your [`arbor.jsonc`](./command-line#declaring-your-databases) declares, so the machine that runs it needs that URL’s variable, password included, and a route to the server.
+
+</View>
+
+<View title="MySQL">
+
+The console connects to the `remoteUrl` your [`arbor.jsonc`](./command-line#declaring-your-databases) declares, so the machine that runs it needs that URL’s variable, password included, and a route to the server.
+
+</View>
+
+<View title="SQLite">
+
+A SQLite file has no remote database, so the console refuses `--remote`.
+
+</View>
 
 There’s no one to type the name unless both your input and output are a terminal, so a piped session refuses unless you add `--yes`, which is how a script opens it:
 
 ```sh
 echo 'await User.count()' | npx arbor console --remote --yes
 ```
+
+<View title="D1">
 
 What you type isn’t kept unless you add `--history`, and then it goes in `.wrangler/arbor-history-remote`, a file of its own, so the up arrow never offers a local session a line you typed against the real database.
 
@@ -309,6 +337,8 @@ The binding needs a `database_id`. If it also has a `preview_database_id`, Wrang
 :::note
 A token needs **D1: Edit** and **Workers Scripts: Edit**, and the account needs a `workers.dev` subdomain, as `wrangler dev` needs for a remote binding.
 :::
+
+</View>
 
 ## Running one piece of code
 
