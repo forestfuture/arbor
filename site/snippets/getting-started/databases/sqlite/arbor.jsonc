@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/@forestfuture/arbor/config-schema.json",
+  "databases": {
+    "DATABASE_URL": {
+      "adapter": "sqlite",
+      "path": "storage/development.sqlite3",
+    },
+  },
+}

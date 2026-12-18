@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/@forestfuture/arbor/config-schema.json",
+  "databases": {
+    "DATABASE_URL": {
+      "adapter": "postgresql",
+      "url": "postgres://localhost:5432/my_app_development",
+    },
+  },
+}
