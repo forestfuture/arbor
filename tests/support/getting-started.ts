@@ -1,5 +1,6 @@
 // Getting started on each database but D1 (site/snippets/getting-started/databases/<database>/): its files are what the tutorial's commands write, and its app answers on Node through src/server.ts.
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -126,12 +127,19 @@ const adapterSource = (adapter: string) => [
  */
 export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL> {
   const port = String(20_000 + Math.floor(Math.random() * 20_000));
+  // In a process group of its own, so stopping it stops the Node process vpx starts too, and its
+  // connections close before the test's database is dropped.
   const server = spawn("vpx", ["src/server.ts"], {
     cwd,
     env: { ...process.env, DATABASE_URL: databaseUrl, PORT: port },
     stdio: ["ignore", "ignore", "inherit"],
+    detached: true,
   });
-  onTestFinished(() => void server.kill());
+  const exited = once(server, "exit");
+  onTestFinished(async () => {
+    process.kill(-server.pid!, "SIGTERM");
+    await exited;
+  });
   const url = new URL(`http://localhost:${port}/`);
   await vi.waitFor(() => fetch(url), { timeout: 20_000, interval: 200 });
   return url;
