@@ -1,0 +1,4 @@
+CREATE TABLE `users` (
+  `id` CHAR(36) PRIMARY KEY,
+  `email` VARCHAR(255) NOT NULL
+) DEFAULT CHARSET=utf8mb4;

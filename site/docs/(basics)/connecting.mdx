@@ -5,6 +5,8 @@ seo:
   description: "How Arbor queries find their database: the Model’s binding, withDatabase for one request, its cache of identical reads, connect(env.DB), and NoDatabase."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 Most apps only use the binding.
@@ -29,11 +31,39 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/connecting/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/connecting/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/connecting/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/connecting/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/connecting/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/connecting/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/connecting/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 :::note
 The examples use D1’s `connect`, from `@forestfuture/arbor/d1`. Each adapter has its own: on [Postgres](./postgresql#connecting) and [MySQL](./mysql#connecting), `connect` takes your Hyperdrive binding or a connection string, and on [SQLite](./sqlite#connecting) a file’s path.

@@ -5,6 +5,8 @@ seo:
   description: "Filter Arbor queries with where, whereNot, or, comparisons like gte and between, contains and eq for text, sql fragments, rewhere, and unscope."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To match                      | Write                                                   | SQL                         |
@@ -33,11 +35,39 @@ The examples use this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/conditions/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/conditions/migrations/0001_create_users.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/conditions/postgres/0001_create_users.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/conditions/migrations/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/conditions/postgres/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/conditions/mysql/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/conditions/migrations/0001_create_users.sql
+</include>
+
+</View>
 
 ## Matching values
 

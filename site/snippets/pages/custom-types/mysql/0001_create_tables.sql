@@ -1,0 +1,10 @@
+CREATE TABLE `products` (
+  `id` CHAR(36) PRIMARY KEY,
+  `name` VARCHAR(255) NOT NULL,
+  `price_cents` BIGINT NOT NULL
+) DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `shirts` (
+  `id` CHAR(36) PRIMARY KEY,
+  `name` VARCHAR(255) NOT NULL,
+  `sizes` VARCHAR(255) NOT NULL DEFAULT ''
+) DEFAULT CHARSET=utf8mb4;

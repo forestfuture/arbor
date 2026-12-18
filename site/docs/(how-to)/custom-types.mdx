@@ -5,6 +5,8 @@ seo:
   description: "Define a custom Arbor attribute type, such as money in cents or a list of sizes, stored in its column as a built-in type, and use it on any Model."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                     | Write                                                               |
@@ -30,11 +32,39 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/custom-types/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/custom-types/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/custom-types/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/custom-types/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/custom-types/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/custom-types/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/custom-types/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Defining a type
 

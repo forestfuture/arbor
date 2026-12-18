@@ -5,6 +5,8 @@ seo:
   description: "Every error Arbor throws, from RecordNotFound and RecordInvalid to constraint errors, how to catch them with ArborError, and when each is thrown."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                  | Check                                                       |
@@ -24,11 +26,39 @@ The examples use this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/errors/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/errors/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/errors/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/errors/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/errors/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/errors/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/errors/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Checking for Arbor’s errors
 
