@@ -1,11 +1,12 @@
 {
   // Examples are written as a Worker project would write them: bundler resolution and Workers
-  // types. The package's own name comes from the root config's `paths`, mapped to src/.
+  // types. Node's types are there too, for Getting started's src/server.ts, which serves the same
+  // app on Node. The package's own name comes from the root config's `paths`, mapped to src/.
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "module": "esnext",
     "moduleResolution": "bundler",
-    "types": ["@cloudflare/workers-types"],
+    "types": ["@cloudflare/workers-types", "node"],
     "declaration": false
   },
   "include": ["."]

@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/@forestfuture/arbor/config-schema.json",
+  "databases": {
+    "DATABASE_URL": {
+      "adapter": "mysql",
+      "url": "mysql://root@localhost:3306/my_app_development",
+    },
+  },
+}
