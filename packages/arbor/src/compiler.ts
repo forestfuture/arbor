@@ -15,6 +15,7 @@ import {
   isJoining,
   JoinedOrder,
   Negated,
+  Conjunction,
   JoinedConditions,
   type Condition,
   type OrderTerm,
@@ -234,6 +235,7 @@ function conditionOf(context: Context, condition: Condition): Predicate {
   if (condition instanceof Negated) {
     return { kind: "not", term: conditionOf(context, condition.condition) };
   }
+  if (condition instanceof Conjunction) return allOf(context, condition.conditions);
   if (condition instanceof SafeSql) return fragmentOf(condition, source);
   if (condition instanceof LinkedTo) return linkedToOf(context, condition);
   if (condition instanceof JoinedConditions) {

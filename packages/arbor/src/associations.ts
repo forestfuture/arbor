@@ -20,7 +20,9 @@ import { state } from "./record-state.ts";
 import { collectionMethods, type CollectionMethods } from "./collection-methods.ts";
 import { ownedCollection } from "./owned-collection.ts";
 import { pointLoadedBack } from "./point-back-at-owner.ts";
-import { ofOwner, type Relation, type Scoped } from "./relation.ts";
+import type { Relation } from "./relation.ts";
+import { ofOwner } from "./relation-scopes.ts";
+import type { Scoped } from "./relation-scopes.ts";
 import { checkTouch } from "./association-touch.ts";
 import { checkCounterCache } from "./counter-caches.ts";
 import { linkOf, resolveAssociation, type ResolvedAssociation } from "./resolved-association.ts";
@@ -187,7 +189,11 @@ export interface HasOne<C extends ModelClass> {
  * `user.posts()`: a Relation of the associated records, with the target's scopes, and the
  * collection methods (`push`, `delete`, `destroy`, `clear`) that only the association itself has.
  */
-export type HasMany<C extends ModelClass> = () => HasManyCollection<InstanceType<C>, ScopesOf<C>>;
+export type HasMany<C extends ModelClass> = (() => HasManyCollection<
+  InstanceType<C>,
+  ScopesOf<C>
+>) &
+  CollectionMark<InstanceType<C>>;
 
 /**
  * `note.tags()` for an association through another (#59): a Relation of its records, which
@@ -196,10 +202,22 @@ export type HasMany<C extends ModelClass> = () => HasManyCollection<InstanceType
  * its own `deleteAll` and `destroyAll` remove them. Inserting and upserting, which make none, are typed `never`,
  * so it's still a Relation, for `or`, `merge` and a batch's `updateAll`.
  */
-export type HasManyThrough<C extends ModelClass> = () => Scoped<InstanceType<C>, ScopesOf<C>> &
+export type HasManyThrough<C extends ModelClass> = (() => Scoped<InstanceType<C>, ScopesOf<C>> &
   CollectionMethods<InstanceType<C>> & {
     readonly [W in ThroughWrite]: never;
-  };
+  }) &
+  CollectionMark<InstanceType<C>>;
+
+/**
+ * Type-only: marks a hasMany accessor with its target's records, so telling an association apart
+ * and finding its records don't read its Relation, whose scopes may still be inferring (#838).
+ * @unnamed
+ */
+export interface CollectionMark<M> {
+  readonly [collectionTarget]: M;
+}
+
+declare const collectionTarget: unique symbol;
 
 /** The writes a through association's own Relation refuses (#434): they make no join records. */
 type ThroughWrite = "insert" | "insertAll" | "upsert" | "upsertAll";

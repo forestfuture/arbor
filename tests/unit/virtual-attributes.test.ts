@@ -95,11 +95,12 @@ describe("declaring a virtual attribute", () => {
     );
   });
 
-  test("with a generated id is a compile error, and an InvalidModel", () => {
+  test("with a generated id is a compile error on the generated interface, and an InvalidModel", () => {
     const generated = {
-      // @ts-expect-error -- a generated id is a stored key, and a virtual attribute isn't stored
       token: { type: "string", virtual: true, generateId: true },
     } as const satisfies Overrides;
+    // @ts-expect-error -- a generated id is a stored key, and a virtual attribute isn't stored
+    expectTypeOf<TableAttributes<typeof users, typeof generated>>().toBeObject();
     class Generated extends AppRecord {
       static override table = "users";
       static override attributes: Overrides = generated as never;
@@ -109,11 +110,12 @@ describe("declaring a virtual attribute", () => {
     );
   });
 
-  test("with an enum is a compile error, and an InvalidModel", () => {
+  test("with an enum is a compile error on the generated interface, and an InvalidModel", () => {
     const listed = {
-      // @ts-expect-error -- an enum's values are stored, and a virtual attribute isn't
       plan: { type: "string", virtual: true, enum: ["free", "paid"] },
     } as const satisfies Overrides;
+    // @ts-expect-error -- an enum's values are stored, and a virtual attribute isn't
+    expectTypeOf<TableAttributes<typeof users, typeof listed>>().toBeObject();
     class Listed extends AppRecord {
       static override table = "users";
       static override attributes: Overrides = listed as never;

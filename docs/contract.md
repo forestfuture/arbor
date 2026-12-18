@@ -255,6 +255,10 @@ class User extends ApplicationRecord.define({
 - A hand-declared Model's attributes are declared once, in the object passed to `define` (`Model.define({...})`, or `ApplicationRecord.define({...})` to build on the app's base class), and TypeScript infers the instance properties from it: no `declare`, no second declaration (ADR-0007).
   An entry is a type name, a custom type (below), or `{ type, column?, null?, default?, generateId?, storage?, enum?, prefix?, suffix?, scopes?, instanceMethods?, validate? }`.
   Any other key in an entry is a compile error (#102).
+  An entry's `default` returns the attribute's value type, or `null` when it's nullable, and any other value is a compile error (#74).
+  A `json` attribute's default returns any value.
+  An enum's default returns any string, since TypeScript infers `() => "draft"` as returning `string`; a misspelled name throws when the record is built.
+  A generated Model's override is checked the same way, against its own `type` or the generated attribute's, and the error is reported on the Model's interface in the generated schema.
 - **Narrowing (#232).**
   `declare status: "draft" | "published"` in a Model's class narrows that attribute's property type, for reading and assigning it.
   Nothing checks the value at runtime, and `build`, `where` and the other methods that take attributes still take the column's type.
@@ -510,7 +514,7 @@ class User extends ApplicationRecord.define({
 _Portable._
 
 _Guide:_ [command-line](<../site/docs/(basics)/command-line.mdx>).
-_Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters.ts`, `arbor/cli/project/databases.ts`, `arbor/cli/project/config-file.ts`, `arbor/cli/project/migration-runner.ts`, `arbor/cli/project/versions.ts`, `arbor/cli/project/transaction-control.ts`, `arbor/cli/migrate/`, `arbor/cli/adapters/d1/plugin.ts`, `arbor/cli/adapters/d1/databases.ts`, `arbor/cli/adapters/d1/migrate.ts`, `arbor/cli/adapters/d1/installed-wrangler.ts`, `arbor/cli/adapters/postgresql/plugin.ts`, `arbor/cli/adapters/postgresql/config.ts`, `arbor/cli/adapters/postgresql/runner.ts`, `arbor/cli/bin.ts`, `arbor/cli/plan.ts`, `arbor/cli/subcommand.ts`, `arbor/cli/init/`, `arbor/cli/adapters/d1/init.ts`, `arbor/cli/adapters/postgresql/init.ts`, `arbor/cli/adapters/postgresql/wrangler.ts`, `arbor/cli/adapters/postgresql/urls.ts`, `arbor/cli/adapters/postgresql/client.ts`, `arbor/cli/adapters/postgresql/drivers.ts`, `arbor/cli/adapters/postgresql/migrate.ts`, `arbor/cli/adapters/postgresql/transaction-control.ts`, `arbor/cli/adapters/sqlite/plugin.ts`, `arbor/cli/adapters/sqlite/config.ts`, `arbor/cli/adapters/sqlite/file.ts`, `arbor/cli/adapters/sqlite/connection.ts`, `arbor/cli/adapters/sqlite/init.ts`, `arbor/cli/adapters/sqlite/migrate.ts`, `arbor/cli/adapters/sqlite/runner.ts`, `arbor/cli/adapters/sqlite/transaction-control.ts`, `arbor/cli/project/connection-strings.ts`, `arbor/cli/adapters/mysql/plugin.ts`, `arbor/cli/adapters/mysql/config.ts`, `arbor/cli/adapters/mysql/drivers.ts`, `arbor/cli/adapters/mysql/targets.ts`, `arbor/cli/adapters/mysql/init.ts`, `arbor/cli/adapters/mysql/wrangler.ts`, `arbor/cli/adapters/mysql/migrate.ts`, `arbor/cli/adapters/mysql/runner.ts`, `arbor/cli/adapters/mysql/statements.ts`, `arbor/cli/adapters/mysql/transaction-control.ts`.
+_Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters.ts`, `arbor/cli/project/databases.ts`, `arbor/cli/project/config-file.ts`, `arbor/cli/project/migration-runner.ts`, `arbor/cli/project/versions.ts`, `arbor/cli/project/transaction-control.ts`, `arbor/cli/migrate/`, `arbor/cli/adapters/d1/plugin.ts`, `arbor/cli/adapters/d1/databases.ts`, `arbor/cli/adapters/d1/migrate.ts`, `arbor/cli/adapters/d1/wrangler-cli.ts`, `arbor/cli/adapters/d1/installed-wrangler.ts`, `arbor/cli/adapters/postgresql/plugin.ts`, `arbor/cli/adapters/postgresql/config.ts`, `arbor/cli/adapters/postgresql/runner.ts`, `arbor/cli/bin.ts`, `arbor/cli/plan.ts`, `arbor/cli/subcommand.ts`, `arbor/cli/init/`, `arbor/cli/adapters/d1/init.ts`, `arbor/cli/adapters/postgresql/init.ts`, `arbor/cli/adapters/postgresql/wrangler.ts`, `arbor/cli/adapters/postgresql/urls.ts`, `arbor/cli/adapters/postgresql/client.ts`, `arbor/cli/adapters/postgresql/drivers.ts`, `arbor/cli/adapters/postgresql/migrate.ts`, `arbor/cli/adapters/postgresql/transaction-control.ts`, `arbor/cli/adapters/sqlite/plugin.ts`, `arbor/cli/adapters/sqlite/config.ts`, `arbor/cli/adapters/sqlite/file.ts`, `arbor/cli/adapters/sqlite/connection.ts`, `arbor/cli/adapters/sqlite/init.ts`, `arbor/cli/adapters/sqlite/migrate.ts`, `arbor/cli/adapters/sqlite/runner.ts`, `arbor/cli/adapters/sqlite/transaction-control.ts`, `arbor/cli/project/connection-strings.ts`, `arbor/cli/adapters/mysql/plugin.ts`, `arbor/cli/adapters/mysql/config.ts`, `arbor/cli/adapters/mysql/drivers.ts`, `arbor/cli/adapters/mysql/targets.ts`, `arbor/cli/adapters/mysql/init.ts`, `arbor/cli/adapters/mysql/wrangler.ts`, `arbor/cli/adapters/mysql/migrate.ts`, `arbor/cli/adapters/mysql/runner.ts`, `arbor/cli/adapters/mysql/statements.ts`, `arbor/cli/adapters/mysql/transaction-control.ts`.
 
 - One command, `arbor`, comes with `@forestfuture/arbor` (#278): `init`, `schema`, `g model`, `g migration`, `console` (`c`) and `migrate`.
   There's no `d1-record` command.
@@ -717,10 +721,14 @@ export class Visit extends ApplicationRecord.define({ id: "integer", path: "stri
   A schema with no `models` list (`DatabaseSchema`'s `models` is optional for this alone) checks nothing, which is how `arbor schema` loads the Models.
 - **Overrides** go in the class: `static override attributes = {...} as const`.
   Without `as const` it's a compile error on the class (TS2417), since a widened `string` isn't an attribute type.
-  An override is a type name (`"integer"`), a custom type (`price: money`), or `{ type?, null?, default?, generateId?, storage?, enum?, prefix?, suffix?, scopes?, instanceMethods?, validate? }` merged into the generated spec; a key left `undefined` changes nothing, the column can't change, and an attribute can't be added.
+  An override is a type name (`"integer"`), a custom type (`price: money`), or `{ type?, null?, default?, generateId?, storage?, precision?, scale?, enum?, prefix?, suffix?, scopes?, instanceMethods?, validate?, secureToken?, readonly? }` merged into the generated spec; a key left `undefined` changes nothing, the column can't change, and an attribute can't be added.
   A key that isn't one of the table's attributes, or anything else that isn't an override, is an `InvalidModel` naming the Model and attribute when its attributes are first read, so plain JavaScript and casts get the same rules, and `arbor schema` reports it.
-  It isn't a compile error: a check that knows the table, from inside the class, would refer to itself.
-  The record's TypeScript types follow the merged spec, read from the class's own `static attributes`, so an edit needs no regeneration; like a hand-declared Model's, a `default` isn't type-checked against the attribute's type yet (#74).
+  An attribute the table doesn't have isn't a compile error: a check that knows the table, from inside the class, would refer to itself.
+  The record's TypeScript types follow the merged spec, read from the class's own `static attributes`, so an edit needs no regeneration.
+  An override's `default` is type-checked as a hand-declared Model's is, and a mismatch is reported on the Model's interface in the generated schema (#74).
+  A key the override's own `type` can't have (digits on anything but a `decimal`, a secure token or password on anything but a `string`) is a compile error on the Model's `static attributes`, and the message names the attribute and the key (#582, #824).
+  The Model's interface in the generated schema refuses a key no spec has, a key the type the override makes can't have, its own or else the generated one, and keys that can't go together: a `default` beside `generateId: true`, `readonly` beside a secure token, and `generateId`, `storage`, `enum` or `readonly` beside `virtual: true`.
+  Its message names the attribute and the key.
   An override that changes the `type` without giving a `default` drops the generated one, which was for the old type: the column's own default applies on insert (#81).
   A `default` that returns a value the type can't cast throws `TypeError` when a record is built.
   A `default` replaces a generated `generateId`, and `generateId` a generated `default`; changing the `type` drops `generateId` too; `generateId: false` turns it off, and `generateId: true` turns it on for a `string` or `uuid` attribute, so `id: { type: "uuid", null: false, generateId: true }` makes a D1 `TEXT` key a `uuid` that's still made in code (#507).
@@ -808,10 +816,10 @@ Both then print the next step (`npx arbor migrate`, which applies the migration 
 _Portable: the session, its commands and `-e` are the core's; each adapter opens its own database._
 
 _Guide:_ [console](<../site/docs/(how-to)/console.mdx>), [command-line](<../site/docs/(basics)/command-line.mdx>).
-_Code:_ `arbor/cli/console/`, `arbor/cli/adapters/d1/binding.ts`, `arbor/cli/adapters/d1/installed-wrangler.ts`, `arbor/cli/adapters/d1/remote.ts`, `arbor/cli/adapters/postgresql/open.ts`, `arbor/cli/adapters/postgresql/targets.ts`, `arbor/cli/adapters/mysql/open.ts`, `arbor/cli/adapters/mysql/targets.ts`, `arbor/cli/adapters/sqlite/open.ts`.
+_Code:_ `arbor/cli/console/`, `arbor/cli/adapters/d1/binding.ts`, `arbor/cli/adapters/d1/installed-wrangler.ts`, `arbor/cli/adapters/d1/remote.ts`, `arbor/cli/adapters/d1/sandbox.ts`, `arbor/cli/adapters/d1/remote-sandbox.ts`, `arbor/cli/adapters/d1/wrangler-cli.ts`, `arbor/cli/adapters/postgresql/open.ts`, `arbor/cli/adapters/postgresql/targets.ts`, `arbor/cli/adapters/mysql/open.ts`, `arbor/cli/adapters/mysql/targets.ts`, `arbor/cli/adapters/sqlite/open.ts`.
 See ADR-0014.
 
-- `arbor console` (also `c`; options `--database`, `--models`, `--config`, `--no-history`, `--history`, `--verbose`, `--remote`, `--yes`, `-e`/`--eval`) opens the project's database in a REPL (#104).
+- `arbor console` (also `c`; options `--database`, `--models`, `--config`, `--no-history`, `--history`, `--verbose`, `--remote`, `--sandbox`, `--yes`, `-e`/`--eval`) opens the project's database in a REPL (#104).
   (Postgres) It opens a `pg` Pool on the database's `url` (with `--remote`, its `remoteUrl`), from the `pg` the project's PostgreSQL adapter imports, passes it to the project's `connect`, and ends it when the console closes; it prints `Local database DB (shop_development on localhost)` after any notes, and `--remote` asks for the database's name, from the connection string.
   (MySQL) It opens a mysql2 Pool the same way, talking as the adapter's own connections do (`utf8mb4`, integers past 2^53 kept whole), and prints the database's name and host as on Postgres.
   (SQLite) It hands the project's `connect` the absolute path of the file the entry's `path` names, with `{ driver }` when the entry names one, so values bind as they do in the app (#694); the library keeps the file open for the process.
@@ -838,7 +846,7 @@ See ADR-0014.
   The REPL closes as soon as its input ends, so piped input is held back until they are done.
 - **History** is kept on a terminal only, in the plugin's `stateFolder` (`<config dir>/.wrangler` on D1, `<config dir>/node_modules/.cache/arbor` on Postgres and /sqlite), as `arbor-history`; `--no-history` keeps nothing (a line can hold a token or an email).
   A remote session keeps none unless `--history` is given, and then in `arbor-history-remote` beside it, so an up arrow never offers a line typed against the real database to a local session; `--history` with `--no-history` is a usage error.
-- **The prompt** is `local> ` or `remote> `, the latter red on a terminal.
+- **The prompt** is `local> ` or `remote> `, the latter red on a terminal; `sandbox> ` or `remote sandbox> ` with `--sandbox`, never red.
 - **`--remote`** opens the chosen binding on the project's real D1 through Wrangler's remote proxy: the temporary config's entry is marked `remote: true` whatever the project's config says, `remoteBindings` is `true`, and nothing is persisted locally.
   The temporary config carries the project's `account_id`.
   The database is the one Wrangler uses, `preview_database_id` before `database_id`; the session says "Remote preview database" when it is the preview one.
@@ -881,7 +889,18 @@ See ADR-0014.
 - **Needs** Node 22.5 or later, or 24.16 or later (26.1 on Node 26) on /sqlite.
   On D1 it also needs a Node the project's Wrangler supports, since it runs that Wrangler; the D1 plugin has no Node check of its own (#719).
   It starts with any notes about the project's databases (`Note: wrangler.jsonc has the D1 database LOGS, …`), before `--remote` asks for a name, then prints the database (`Local database DB (.wrangler/state)`) and the Models (`Models: Post, User`).
-- Not yet: `--sandbox` (#107, which records why it is a discardable copy and not a transaction).
+- **`--sandbox`** opens a copy of the database, never the database itself, and discards it when the console closes (#107).
+  A sandbox is a discardable copy, never a transaction: D1 refuses `BEGIN` and `SAVEPOINT`, and a batch on PostgreSQL or MySQL runs its own transaction on a client of its own, which an outer one can't hold.
+  The copy is made in a new folder in the OS temp folder (`arbor-sandbox-…`), removed when the console closes, when the process exits before it does, or when `SIGTERM` or `SIGHUP` ends it (and Ctrl-C's `SIGINT` while the copy is still being made, such as during a remote export; once the copy is open, Ctrl-C stops a line, as in any session); a process killed outright (`SIGKILL`) leaves it behind.
+  It prints `Sandbox: changes are discarded on exit` after the database's line, and the prompt says `sandbox> `.
+  `-e` runs its code on the copy.
+  (D1) Wrangler's local D1 state (`.wrangler/state/v3/d1`, each `.sqlite` with its `-wal` and `-shm`) is copied file by file, and `getPlatformProxy` persists to the copy; a write the dev server makes while it's copied may be copied only in part.
+  (SQLite) The file is copied with `VACUUM INTO`, a consistent copy even while another process writes; a file that isn't there is refused, as without `--sandbox`.
+  (Postgres, MySQL) It's refused (`--sandbox isn't available on PostgreSQL yet`, exit 1).
+  (D1) **`--remote --sandbox`** asks for the database's name as `--remote` does (`--yes` skips it), saying `It is copied to this computer, and only the copy changes. Exporting it blocks it until the export finishes.`; it copies the database `--remote` opens, `preview_database_id` before `database_id`, and says "Remote preview database" when it is the preview one.
+  The project's own Wrangler runs `wrangler d1 export <binding> --remote` to a dump in the sandbox's folder, then `wrangler d1 execute <binding> --local --file` imports it into a local D1 there, and the dump is deleted; both read a Wrangler config in the sandbox's folder holding only the binding's entry, its `database_id` the copied database's id (Wrangler's export has no way to ask for the preview database), with the project's `account_id`; nothing is written to Cloudflare, and the remote proxy is never started.
+  Wrangler's output, which holds a presigned download URL, is never shown: a failure prints its error line with any URL as `<url>` (`Wrangler couldn't export DB: …`, exit 1).
+  It prints `Remote database DB (name, id …)`, then `Exported DB in 3.8 s`, then the sandbox line; the prompt is `remote sandbox> `, and history follows `--remote`'s rule.
 
 ## Scopes
 
@@ -1060,7 +1079,7 @@ _Code:_ `arbor/src/record-state.ts`, `arbor/src/attribute.ts`.
 _Portable._
 
 _Guide:_ [associations](<../site/docs/(basics)/associations.mdx>).
-_Code:_ `arbor/src/association-fields.ts`, `arbor/src/associations.ts`, `arbor/src/association-writers.ts`, `arbor/src/foreign-keys.ts`, `arbor/src/resolved-association.ts`, `arbor/src/linked-keys.ts`, `arbor/src/owned-collection.ts`, `arbor/src/point-back-at-owner.ts`, `arbor/src/inverse-associations.ts`, `arbor/src/relation-state.ts`, `arbor/src/collection-methods.ts`, `arbor/src/autosave.ts`, `arbor/src/autosave-plan.ts`, `arbor/src/dependents.ts`, `arbor/src/destroyed-through.ts`, `arbor/src/preload.ts`, `arbor/src/through-associations.ts`, `arbor/src/model-class.ts`, `arbor/src/through-preload.ts`, `arbor/src/polymorphic-checks.ts`, `arbor/src/polymorphic-preload.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/owners-counter.ts`, `arbor/src/sql/`, `arbor/src/association-touch.ts`, `arbor/src/no-touching.ts`, `arbor/src/loaded-associations.ts`, `arbor/src/pending-autosaves.ts`, `arbor/src/through-writes.ts`, `arbor/src/required-associations.ts`.
+_Code:_ `arbor/src/association-fields.ts`, `arbor/src/associations.ts`, `arbor/src/association-writers.ts`, `arbor/src/foreign-keys.ts`, `arbor/src/resolved-association.ts`, `arbor/src/linked-keys.ts`, `arbor/src/owned-collection.ts`, `arbor/src/point-back-at-owner.ts`, `arbor/src/inverse-associations.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-scopes.ts`, `arbor/src/collection-methods.ts`, `arbor/src/autosave.ts`, `arbor/src/autosave-plan.ts`, `arbor/src/association-effects.ts`, `arbor/src/dependents.ts`, `arbor/src/destroyed-through.ts`, `arbor/src/preload.ts`, `arbor/src/through-associations.ts`, `arbor/src/model-class.ts`, `arbor/src/through-preload.ts`, `arbor/src/polymorphic-checks.ts`, `arbor/src/polymorphic-preload.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/owners-counter.ts`, `arbor/src/sql/`, `arbor/src/association-touch.ts`, `arbor/src/no-touching.ts`, `arbor/src/loaded-associations.ts`, `arbor/src/pending-autosaves.ts`, `arbor/src/through-writes.ts`, `arbor/src/required-associations.ts`.
 
 ```ts
 class User extends Model.define({ id: { type: "integer", null: false } }) {
@@ -1447,7 +1466,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
 _Portable._
 
 _Guide:_ [persistence](<../site/docs/(basics)/persistence.mdx>).
-_Code:_ `arbor/src/lifecycle.ts`, `arbor/src/insert-trees.ts`, `arbor/src/model.ts`, `arbor/src/model-statics.ts`.
+_Code:_ `arbor/src/lifecycle.ts`, `arbor/src/write-plans.ts`, `arbor/src/insert-trees.ts`, `arbor/src/model.ts`, `arbor/src/model-statics.ts`.
 
 | Method                                           | Resolves to                                  | Domain errors                                                         |
 | ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------- |
@@ -1584,7 +1603,7 @@ It catches `abort()` and returns `false`; every other error propagates, a `stric
 _Portable._
 
 _Guide:_ [validations](<../site/docs/(basics)/validations.mdx>).
-_Code:_ `arbor/src/errors-collection.ts`, `arbor/src/error-messages.ts`.
+_Code:_ `arbor/src/errors-collection.ts`, `arbor/src/error-messages.ts`, `arbor/src/current-locale.ts`, `arbor/src/locales.ts`, `arbor/src/locale-files.ts`, `arbor/src/locale-file-checks.ts`, `arbor/src/locale-statics.ts`, `arbor/src/accept-language.ts`.
 
 ```ts
 record.errors.add("email", "is invalid", { type: "invalid" }); // type defaults to "invalid"
@@ -1603,22 +1622,58 @@ An entry keeps its type and values, and its message is looked up each time it's 
 `toArray()` gives `values` only for an entry that has some, a copy, and never the attribute's value.
 
 **Error messages (#88).**
-`this.errorMessages(messages: ErrorMessages)`, called in a class's `static {}` (the app's base class or a Model): messages by type (`blank: "is required"`), and under `attributes` by attribute, then type.
+`this.errorMessages(messages: ErrorMessages, { locale }?)`, called in a class's `static {}` (the app's base class or a Model): messages by type (`blank: "is required"`), and under `attributes` by attribute, then type.
 It's a declaration, kept with validations and callbacks: a subclass starts from its parent's, a class's calls add up (a later call's message wins, type by type, for each attribute too), and calling it once the class is sealed (first use) is `InvalidModel`.
 On a Model, the keys of `attributes` are typed to its attributes, associations and `"base"`; on a class without attributes, any string.
-A message is a string, or `{ one?, other }`, chosen by `Intl.PluralRules("en")` from the entry's `count` (`other` without one).
+A message is a string, or forms by plural category, `{ zero?, one?, two?, few?, many?, other }` (#214), chosen from the entry's `count` by the plural rules of the locale the message was found in: `Intl.PluralRules(locale).select(count)`, except that a given `zero` is used for 0 in any language, as Rails' i18n does; `other` for a form the message doesn't give, or without a count.
+A built-in message, which is English, always takes English rules, whatever the locale.
+A Model's `static defaultLocale` (#211, a BCP 47 tag, `"en"` unless set, inherited as statics are, so the nearest class's wins) is the locale messages read in outside `withLocale`.
+A `defaultLocale` that `Intl.PluralRules.supportedLocalesOf` rejects or returns nothing for (`"pl_PL"`, a language the runtime lacks) is `InvalidModel` at first use, naming the locale and the Model, rather than English forms.
+`defaultLocale` is a Model static, so no scope can use the name.
 `restrictDependentDestroy` is `{ hasOne, hasMany }`.
-The lookup, first match wins, Rails' order for a Model and its ancestors: for the record's Model, then each class it extends (the app's base class included), its own calls' `attributes.<attribute>.<type>`, then their `<type>` (own keys only, read with `Object.hasOwn`); then the built-in English, Rails' en.yml.
+The lookup, first match wins, Rails' order for a Model and its ancestors: in each lookup locale in turn, for the record's Model, then each class it extends (the app's base class included), its own calls' `attributes.<attribute>.<type>` in that locale, then their `<type>` (own keys only, read with `Object.hasOwn`); then the built-in English, Rails' en.yml.
+Every class is searched in one locale before the next, so a base class's message in the current locale wins over a Model's in the default locale.
 Unlike Rails' two shared scopes, where `activerecord.errors.messages.<type>` beats `errors.attributes.<attribute>.<type>`, the app's base class tries the attribute's message first, as every class does.
 Placeholders: `%{count}` and any value given to `errors.add`; `%{attribute}` (the human attribute name); `%{model}` (the Model's `modelName` in words: `BlogPost` → "Blog post", as Rails' `model_name.human`); `%{value}` (the attribute's current value: empty for `base`, null, or an attribute not loaded, `[FILTERED]` for a filtered attribute, an ISO string for a Date, JSON for an object).
 An unknown placeholder is left as written.
 `errors.add` with a type no class or built-in message has throws `TypeError` naming where to add one, and adds nothing; without a type or a message, it throws `TypeError`.
 
 **Attribute names.**
-`this.humanAttributeNames({ createdAt: "Signed up" })`, declared the same way and typed the same way, looked up nearest class first (a later call first), else the attribute in words (`createdAt` → "Created at").
+`this.humanAttributeNames({ createdAt: "Signed up" }, { locale }?)`, declared the same way and typed the same way, looked up in each lookup locale in turn, nearest class first (a later call first), else the attribute in words (`createdAt` → "Created at").
 `Model.humanAttributeName(attribute)` returns it; `fullMessages()` and `%{attribute}` use it.
 A name in `errorMessages`' `attributes` or `humanAttributeNames` declared by a class with attributes (the Model, or a Model it extends) that isn't its attribute, association or `"base"` is `InvalidModel` at first use; those of a class without attributes (the app's base class) apply where a Model has the attribute.
-Locales: #211.
+
+**Locales (#211).**
+`withLocale(locale, fn)` runs `fn` with `locale` as the current locale, for the code it runs and everything it awaits, in an AsyncLocalStorage of its own (ADR-0012), and resolves to what `fn` returns; a nested call's locale wins inside it.
+Without Node.js compatibility it throws `ArborError`, as `withDatabase` does.
+A locale `Intl.PluralRules.supportedLocalesOf` rejects or returns nothing for is an `ArborError` from `withLocale`, before `fn` runs, and `InvalidModel` from an `errorMessages` or `humanAttributeNames` call that names it.
+An `errorMessages` or `humanAttributeNames` call without a `locale` is in the `defaultLocale` of the Model reading it, so a base class's messages serve a Model that sets another.
+Locales are compared in canonical case (`Intl.getCanonicalLocales`), so `"pt-br"` is `"pt-BR"`.
+The lookup locales, in turn and without repeats: the current locale (else the Model's `defaultLocale`), its language alone (`"pt-BR"` → `"pt"`), the Model's `defaultLocale`, and its language alone.
+A message is looked up in the locale current when it's read, not when it was added.
+Only English messages are built in; a `translate()` hook (#852) and importing rails-i18n files (#853) are deferred.
+
+**Choosing a request's locale (#857).**
+`Model.localeFor(request)`, a static, returns the locale a request's `Accept-Language` header chooses among those the class it's called on has: its `defaultLocale`, the keys of its `locales`, and the locales its `errorMessages` and `humanAttributeNames` calls name, with those of each class it extends; a subclass's own calls aren't the base class's.
+It takes a `Request` (reading its `Accept-Language` header), the header's text, or `null` or `undefined`, and returns one of those locales in canonical case, ready for `withLocale`.
+The header's entries are split on `,` and `;`, without a regex; an entry whose tag `Intl.getCanonicalLocales` rejects, with a parameter other than one `q`, or whose `q` isn't a weight as the header's grammar writes it (`0` to `1`, with up to three decimals) is skipped, and the rest are used.
+The entries are tried by weight (`q`, 1 when not given), highest first, entries of the same weight in the header's order; for each, the app's locale that's the same tag, else the tag's language alone (`pt-BR` → `pt`), else the first of the app's locales with that language (`pt` or `pt-PT` → `pt-BR`), in the order above: the default locale, the `locales` keys, then the calls' locales class by class, the base class first.
+So a weaker match on the first choice wins over an exact match on a later one.
+`*` matches the default locale at its weight.
+An entry with a weight of 0 is never chosen, and neither its locale nor a region of it (`pt;q=0` refuses `pt-BR`) is chosen for another entry; the default locale is still returned when nothing else matches.
+With no header, an empty one, or no match, it returns the default locale; it never throws.
+`withLocale` takes only a locale, so an app chooses it explicitly: `withLocale(user.locale ?? ApplicationRecord.localeFor(request), fn)`.
+
+**Locale files (#856).**
+`static locales = { en, pl }` registers a locale file for each locale, by its key, a BCP 47 tag compared in canonical case; usually JSON the app imports (`import pl from "../locales/pl.json"`), typed as `LocaleFile`, which a JSON import with well-formed messages satisfies.
+It's a static, so the nearest class that sets it gives the files a Model reads, and no scope can use the name.
+Arbor reads only a file's `arbor` key: `messages` and `attributes`, for every Model, as `errorMessages` and `humanAttributeNames` take them, and `models`, each Model's part by its `modelName` in camelCase (`LineItem` → `lineItem`), with `attributes` (names, as `humanAttributeNames` takes them) and `messages` (as `errorMessages` takes them).
+Other keys are the app's.
+A file is read as declarations in its locale: a Model's part on that Model, ranked below its own calls, and the file's `messages` and `attributes` on the class that sets `locales`, below that class's calls.
+Names in the file's `attributes` and `messages.attributes` apply where a Model has the attribute, as a base class's do, so they aren't checked against one Model.
+So in one locale the lookup is a Model's calls, its part of the file, then each class it extends in turn the same way, then the file's `messages` at the class that sets `locales`.
+A class's part is read at the class whose `modelName` it is, so a class that inherits its `modelName` (`static modelName` set on a class it extends) reads that class's part below that class's calls, and a class without a part of its own reads the part of the Model it extends.
+A file is checked when a Model is first used, and a problem is `InvalidModel` naming the Model, the locale and the key: `locales` that isn't an object, a locale without plural rules, a locale given twice in different case, a file, `arbor`, `models` or part that isn't an object, a message that isn't text or plural forms with `other`, a plural form outside `zero`, `one`, `two`, `few`, `many` and `other`, an attribute name that isn't text (in a part or in `attributes`), a Model part the base class's `schema.models` has no Model for (unchecked without a schema), and a name in the parts the Model reads that isn't its attribute, association or `"base"`.
 
 ## Validators
 
@@ -1664,7 +1719,9 @@ Default messages (Rails' English, replaced through `errorMessages`): `blank` "ca
 - `numericality`: `{ onlyInteger, greaterThan, greaterThanOrEqualTo, lessThan, lessThanOrEqualTo, equalTo, otherThan, in, odd, even }`, or `true` (#395).
   Only real numbers pass: a numeric string such as `"12"` is `notANumber`, so convert form input first.
   A built-in `decimal` attribute's text passes (#391), compared exactly with each bound (a bound of `NaN` orders against nothing, and `±Infinity` beyond every decimal, as for a number), and `onlyInteger` refuses one with a point.
-  Its six bounds are checked as `comparison`'s are, each a number or a function of the record; a function may return null, which skips the bound, or a decimal's text, which compares with a decimal attribute (with a number attribute it throws `TypeError`, as in `comparison`).
+  Its six bounds are checked as `comparison`'s are, each a number or a function of the record; a function may return null, which skips the bound, or a decimal's text, which compares with a decimal attribute.
+  On a number attribute, decimal text is a compile error (#804), and it throws `TypeError` if given anyway, as in `comparison`.
+  `numericality` on an attribute that isn't an integer, real or decimal is a compile error (#828), since its value is never a number and always fails with `notANumber`; an enum attribute and a custom type take it, as their values decide.
   `in` takes a range made by `between`, or a function of the record returning one or null: `between(1, 10)` includes both ends, as Rails' `1..10`, and `between(1, 10, { excludeEnd: true })` leaves out the end, as `1...10`; `%{count}` shows it in Rails' form, `1..10` or `1...10`, each end shown as a bound is; a comparison `between` didn't make (`gte(1)`) throws `TypeError` (`Item: numericality's "in" on "quantity" takes between(start, end)`).
   `odd` and `even` judge the value's whole part, as Rails truncates with `to_i`, so 3.5 is odd and a decimal's text is truncated at its point; `±Infinity`, which only a custom type can hold, is neither.
   The options are checked in a fixed order: `onlyInteger` (which stops the rest), `greaterThan`, `greaterThanOrEqualTo`, `lessThan`, `lessThanOrEqualTo`, `equalTo`, `otherThan`, `in`, `odd`, `even`; Rails checks them in the order they're written.
@@ -1673,6 +1730,9 @@ Default messages (Rails' English, replaced through `errorMessages`): `blank` "ca
   A built-in `decimal` attribute's text compares exactly as a number (#391), with a bound that's a number or decimal text, cast as an assigned value (`NaN` and `±Infinity` order as they do against a number); any other bound throws `TypeError` (`Order: "total" (a decimal) can't be compared with a string that isn't a decimal`).
   A blank value (null, or a string that's only whitespace) fails once with `blank`, as in Rails (with `presence` in the same call, it gets `blank` from each); a bound that's null is skipped (Rails adds Ruby's comparison error).
   A value and bound of different kinds, or of a kind that doesn't compare, throw `TypeError` (`Event: "endsAt" (a number) can't be compared with a Date`).
+  Each bound is typed by the attribute's declared type (#804, #828): an integer or real attribute takes numbers, a decimal numbers or strings, since its value is text that compares with either, a datetime Dates, and a string, uuid, date or time attribute strings; another kind is a compile error.
+  A boolean, json or binary attribute takes no `comparison`, a compile error, since its values don't order.
+  An enum attribute and a custom type are typed by their value instead (a number for a number, a Date for a Date, and numbers or strings for a string), as their declared type isn't their value's, and so is an attribute of a record type that isn't known.
   A bound of `NaN` or an invalid Date orders against nothing, so only `otherThan` holds (an invalid Date shows as "Invalid Date").
   `%{count}` shows a Date bound as an ISO string, and a function's result that one of the record's loaded filtered attributes holds (matched as `equalTo` matches) as `[FILTERED]`, in the message and in `toArray()`'s `values`; a bound given as a value is shown as written.
 - `acceptance`: `true`, or `{ accept: [...] }`; the accepted values are `[true, "1"]` unless given.
@@ -1886,7 +1946,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [querying](<../site/docs/(basics)/querying.mdx>), and [persistence](<../site/docs/(basics)/persistence.mdx>) for finding or creating, and [untrusted-input](<../site/docs/(how-to)/untrusted-input.mdx>) for its refused lists.
-_Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/record-creation.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-checks.ts`, `arbor/src/load.ts`, `arbor/src/query.ts`, `arbor/src/query-rewrites.ts`, `arbor/src/list-order.ts`, `arbor/src/joins.ts`, `arbor/src/query-tables.ts`, `arbor/src/compiler.ts`, `arbor/src/condition-values.ts`, `arbor/src/sql/`, `arbor/src/comparisons.ts`, `arbor/src/text-matches.ts`, `arbor/src/sql.ts`, `arbor/src/fragment-guard.ts`.
+_Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/record-creation.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-checks.ts`, `arbor/src/load.ts`, `arbor/src/query.ts`, `arbor/src/query-rewrites.ts`, `arbor/src/list-order.ts`, `arbor/src/joins.ts`, `arbor/src/where-conditions.ts`, `arbor/src/condition-names.ts`, `arbor/src/query-tables.ts`, `arbor/src/compiler.ts`, `arbor/src/condition-values.ts`, `arbor/src/sql/`, `arbor/src/comparisons.ts`, `arbor/src/text-matches.ts`, `arbor/src/sql.ts`, `arbor/src/fragment-guard.ts`.
 
 - Every modifier returns a new Relation.
   Building a Relation never queries D1.
@@ -1984,12 +2044,17 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
 - `find()`, `findBy()` and `findByOrThrow()` keep the Relation's where conditions, scopes and includes, ignore its limit, offset and `select()`, and always load full rows.
   They ignore its order too, except that `find` with several ids returns them in the Relation's order when it has one (see above).
 - **`rewhere(conds)` (#350)**, as Rails' `rewhere`, drops the conditions on the attributes `conds` names, then adds `conds` as `where` does.
-  An object condition loses those keys; a `whereNot` or `or` condition goes when every attribute it names is one of them, and stays when it names others too; an `sql` fragment, and a joined Model's conditions from `merge`, always stay.
+  An object condition loses those keys; a `whereNot` or `or` condition goes when every attribute it names is one of them, and stays when it names others too; an `sql` fragment always stays.
+  A joined association's attributes go under its name, `rewhere({ author: { role: "guest" } })` (#837), as in `where`, and the same rule applies on that join to its conditions from `where` and from `merge` alike; an association the query doesn't join throws `IncompatibleRelation`, and a join's own `ON` (its `scope:` and default scope) stays.
   A default scope's condition on the attribute is replaced too.
   `rewhere` takes an object only: a fragment throws `TypeError`, since it names no attributes to replace.
 - **`unscope(...parts)` and `only(...parts)` (#350)**, as Rails' `unscope` and `only`.
   The parts are `"where"`, `"order"`, `"limit"`, `"offset"`, `"select"`, `"distinct"`, `"includes"`, `"joins"` (the inner joins), `"leftJoins"` and `"createWith"`; an unknown one throws `TypeError` (Rails' `group` and `having` aren't parts: a grouped Relation is its own type).
   `unscope({ where: "role" })`, or a list of attributes, drops the conditions on them as `rewhere` does, and an unknown attribute throws `UnknownAttribute`.
+  A joined association's go under its name (#837): `{ where: { author: "role" } }`, a list (`{ author: ["role", "email"] }`), nested for a deeper join (`{ author: { profile: "bio" } }`), and in a list with the Model's own (`{ where: ["title", { author: "role" }] }`); an unknown association throws `UnknownAssociation`, and one the query doesn't join `IncompatibleRelation`.
+  An unscope `merge` carries drops them by their join path.
+  A `whereMissing` or `whereAssociated` check is a condition on its join's link attribute, so naming that attribute drops or replaces it, as `unscope("where")` drops it.
+  A merged association Relation's link to its owner is a joined condition like any other there; only the query's own link stays.
   `only` keeps the parts it names and drops the rest.
   A default scope's parts are dropped like any other, and so is an association's `scope:`, but an association's link to its owner never is (#350, decision 5 as revised): its foreign key, a polymorphic one's type, and a through association's subquery stay through `unscope("where")`, `unscope({ where })`, `rewhere`, `only` and an unscope `merge` carries, and a rewrite that drops an `or` holding it ANDs it on again.
   `merge` and `or` keep the link of the Relation they're given as well as the receiver's.
@@ -2022,7 +2087,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   - A joining query qualifies its own Model's columns with its table, and loads only them (`SELECT "posts".*`); a query without joins compiles as before.
     A joined table goes by its table's name, or when that's taken in the query, by Rails' alias, `<plural association>_<table joined to>` (`"users_posts"`), then with `_2`, `_3`, … So a hand-written fragment can name a joined table's columns by its table's name.
   - A `hasMany` join returns a record once for each linked record, as in Rails; `distinct()` removes the duplicates.
-    Every terminal works on the joined rows: `count()` counts what `toArray()` returns, duplicates included, and `pluck`, the calculations, `exists`, `first`/`last`/`take`, `paginate` and `includes` read the query's own Model.
+    Every terminal works on the joined rows: `count()` counts what `toArray()` returns, duplicates included, and `pluck`, the calculations, `exists`, `first`/`last`/`take`, `paginate` and `includes` read the query's own Model, unless `pluck` or `pick` names a joined attribute (below).
     `sole()` counts the rows too, so a record joined twice throws `SoleRecordExceeded`, as in Rails.
     `find(1, 2)` returns each record once (Rails raises `RecordNotFound`, counting the duplicates).
     `destroyAll()` destroys each record once, its callbacks and `dependent:` strategies included, and resolves to each once (Rails destroys it once for each row).
@@ -2032,8 +2097,30 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
     A merged Relation with a `limit`, `offset`, `select`, `distinct()`, `includes` or joins of its own, or of a Model the query doesn't join or joins more than once, throws `IncompatibleRelation` when the query is written (Rails builds SQL the database rejects, or applies the limit to the whole query).
     A record built from a joined Relation takes only its own Model's equality conditions.
   - `distinct()` with an order on a joined Model throws `IncompatibleRelation`, on every database: Postgres can't sort distinct rows by a column they don't hold.
-  - Not built yet: conditions keyed by association (#438), `whereMissing`/`whereAssociated` (#439), `column()` naming a joined attribute (#440), and selecting or plucking joined attributes (#441).
-    An association through another (#59) throws `IncompatibleRelation` when joined, at any level, until joins through one are built (#452): one join would skip the records it goes through.
+  - `whereMissing("author", …)` (#439), as Rails' `where.missing`, left-joins each association named and keeps the records whose joined row's link attribute (the target's side of the join's `ON`) is NULL: those no record links to, the association's `scope:` and its Model's default scopes deciding which records count, as they're in the `ON`.
+    `whereAssociated("author", …)`, as Rails' `where.associated`, joins each one and keeps the records whose joined link attribute isn't NULL, so a `hasMany` finds a record once for each linked record, as `joins` does.
+    Rails checks the target's primary key; the link attribute finds the same rows, since a joined row's link is never NULL, and needs no primary key.
+    They take association names, not nested specs, as Rails does, and refuse what `joins` refuses, when the query is written.
+    `joins` of the same association makes the join inner, so `whereMissing` then finds nothing, as in Rails; `unscope("leftJoins")` throws, as the check uses the join, and `unscope("where")` drops the check and keeps the join.
+  - `where` and `whereNot` take a joined association's conditions under its name (#438), as Rails' `where(author: { role: "admin" })`: `joins("author").where({ title: "A", author: { role: "admin" } })`, a nested association's under its parent's (`{ author: { profile: { … } } }`), each on its join's table, so a Model joined twice is told apart by its path.
+    They take what the target's `where` takes (values, lists, comparisons, text matches, `null`), checked and normalized as the target's.
+    An association the query doesn't join, at any depth, throws `IncompatibleRelation` when the query is written (Rails leaves it to the database); a record, list, fragment or other value in place of an object of attributes throws `TypeError`, and a record, list or fragment is a compile error too (`where({ author: record })` is #437).
+    `whereNot` negates the whole object, the joined conditions with the Model's own, as Rails does.
+    `rewhere` and `unscope({ where })` take them too (#837, above).
+    `findBy`, `findByOrThrow`, `findSoleBy`, `exists`, `destroyBy` and `deleteBy` take them too, as they're `where(conditions)` and a terminal.
+    A record built from the Relation takes only its own equality conditions, and `findOrCreateBy` and its family, whose conditions become a new record's attributes, refuse them.
+  - `pluck` and `pick` take a joined association's attributes by its path (#441), as Rails' `pluck(:title, "authors.name")` names their table: `joins("author").pluck("title", "author.name")`, a nested association's under its parent's (`"author.profile.bio"`), and an association through another's from the table its hops end at.
+    Each is read as the joined Model reads its attribute (a `Date`, an enum's name, json), and an alias resolves to the attribute it names.
+    A row a left join links to nothing reads `null`, so each joined value is typed as its attribute or `null`, since a Relation's type doesn't say which of its joins are left joins.
+    A name is checked when the query is written, before anything is sent, `none()` included: an association the query doesn't join, at any depth, throws `IncompatibleRelation`; an unknown association `UnknownAssociation`; an unknown attribute, or a virtual one, `UnknownAttribute`; and the compiler refuses one too, listing the names at the level it goes wrong.
+    Each value is selected under a name of its own, so two tables' columns of one name come back apart, and `distinct()` removes rows whose plucked values repeat.
+    A joined value is in no loaded record, so plucking one always queries.
+    A joined value comes from the rows the join's `ON` admits (its `scope:` and its Model's default scopes).
+  - Not built yet: `column()` naming a joined attribute (#440), selecting a joined attribute onto records (#846), and joined attributes in `count`, the calculations and `group` (#847).
+    An association through another (#59) is joined a hop at a time (#452), as Rails joins a `has_many :through`: the association it goes through, then its source, each in turn (nested ones too), `joins("projects")` writing `INNER JOIN "assignments" … INNER JOIN "projects" …`.
+    Each hop's `ON` holds its scope and its Model's default scopes; the last hop's holds the through association's records' conditions (its source's scope, its own, and its Model's default scopes), so it joins the records reading it finds.
+    Conditions, `merge()`, a merged order and nested joins under its name apply to the table its hops end at; the tables before it have no path, so `merge()` of their Model throws unless it's joined by its own name, which joins its table again, as Rails does (each through join has its own tables).
+    `leftJoins` left-joins every hop, and `whereMissing` and `whereAssociated` check its last table's link.
 - **Finding or creating (#346).**
   `findOrCreateBy(attrs, init?)` is `findBy(attrs)`, or else `create(attrs, init)`; `findOrCreateByOrThrow` creates with `createOrThrow`; `findOrInitializeBy(attrs, init?)` builds instead, awaiting `init`, and writes nothing.
   Found, they send one SELECT and call no `init`.
@@ -2077,7 +2164,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
 _Portable._
 
 _Guide:_ [querying](<../site/docs/(basics)/querying.mdx>).
-_Code:_ `arbor/src/relation.ts`, `arbor/src/calculations.ts`, `arbor/src/grouping.ts`, `arbor/src/find.ts`, `arbor/src/one-record.ts`, `arbor/src/record-counts.ts`, `arbor/src/load.ts`, `arbor/src/pagination.ts`, `arbor/src/batch-iteration.ts`, `arbor/src/count-questions.ts`, `arbor/src/finder-order.ts`.
+_Code:_ `arbor/src/relation.ts`, `arbor/src/calculations.ts`, `arbor/src/joined-values.ts`, `arbor/src/grouping.ts`, `arbor/src/find.ts`, `arbor/src/one-record.ts`, `arbor/src/record-counts.ts`, `arbor/src/load.ts`, `arbor/src/pagination.ts`, `arbor/src/batch-iteration.ts`, `arbor/src/count-questions.ts`, `arbor/src/finder-order.ts`.
 
 - `toArray`, `first`, `last`, `take`, `find`, `findBy`, `findByOrThrow`.
 - **Finders that must find (#349).**

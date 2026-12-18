@@ -10,6 +10,7 @@ import type { AttributesOf, Model, SpecsOf } from "./model.ts";
 import type { QueryDescription } from "./query.ts";
 import { checkFragment } from "./relation-checks.ts";
 import { atMostOne } from "./finder-order.ts";
+import { isJoinedName, joinedValues } from "./joined-values.ts";
 import { SafeSql } from "./sql.ts";
 
 /** Two or more of a Model's attributes, as `pluck` and `pick` take them for tuples. */
@@ -75,23 +76,34 @@ function storedOf(records: readonly Model[] | undefined): readonly Model[] | und
 
 /** The values `pluck` gives: read from `loaded` when there are loaded records, else queried. */
 async function valuesOf(
-  { query, writer, runner }: ValueSource,
+  source: ValueSource,
   attributes: readonly string[],
   method: string,
   loaded: readonly Model[] | undefined,
 ): Promise<unknown[]> {
   if (attributes.length === 0) throw new TypeError(`${method}() needs at least one attribute`);
-  const resolved = attributes.map((name) => attributeFor(query.model, name));
-  const values =
-    loaded === undefined
-      ? (await runner.rows(() => compileSelect(writer(), query, { attributes }))).map((row) =>
-          resolved.map((attribute) => attribute.read(row[attribute.column])),
-        )
-      : loaded.map((record) =>
-          // Copies, as a query would give, never the records' own objects.
-          resolved.map((attribute) => attribute.copy(Reflect.get(record, attribute.name))),
-        );
+  const values = attributes.some(isJoinedName)
+    ? // A joined Model's values are in no loaded record, so they're always queried (#441).
+      await joinedValues(source, attributes, method)
+    : await ownValues(source, attributes, loaded);
   return attributes.length === 1 ? values.map(([value]) => value) : values;
+}
+
+/** The rows of the query's own Model's `attributes`, from `loaded` when there are loaded records. */
+async function ownValues(
+  { query, writer, runner }: ValueSource,
+  attributes: readonly string[],
+  loaded: readonly Model[] | undefined,
+): Promise<unknown[][]> {
+  const resolved = attributes.map((name) => attributeFor(query.model, name));
+  if (loaded !== undefined) {
+    return loaded.map((record) =>
+      // Copies, as a query would give, never the records' own objects.
+      resolved.map((attribute) => attribute.copy(Reflect.get(record, attribute.name))),
+    );
+  }
+  const rows = await runner.rows(() => compileSelect(writer(), query, { attributes }));
+  return rows.map((row) => resolved.map((attribute) => attribute.read(row[attribute.column])));
 }
 
 /**
@@ -176,6 +188,12 @@ const numberTypes = ["integer", "real", "decimal"] as const satisfies readonly A
 /** The types with no minimum or maximum: Postgres has none of a boolean, json or bytes. */
 const unorderedTypes = ["boolean", "json", "binary"] as const satisfies readonly AttributeType[];
 
+/** A type a sum or an average takes, and `numericality` too (#828). */
+export type NumberType = (typeof numberTypes)[number];
+
+/** A type with no order: no minimum or maximum, and no `comparison` (#828). */
+export type UnorderedType = (typeof unorderedTypes)[number];
+
 /** Whether `type` is one of `types`. */
 function isOneOf(types: readonly AttributeType[], type: AttributeType): boolean {
   return types.includes(type);
@@ -226,7 +244,7 @@ export type StoredTypeOf<S> = (S extends { type: infer T } ? T : S) extends infe
 export type NumberAttribute<M> = {
   [K in keyof SpecsOf<M>]: SpecsOf<M>[K] extends { enum: EnumValues }
     ? never
-    : StoredTypeOf<SpecsOf<M>[K]> extends (typeof numberTypes)[number]
+    : StoredTypeOf<SpecsOf<M>[K]> extends NumberType
       ? K
       : never;
 }[keyof SpecsOf<M>] &
@@ -235,9 +253,7 @@ export type NumberAttribute<M> = {
 
 /** The attributes of record type `M` with a minimum and maximum: not booleans, json or bytes. */
 export type OrderedAttribute<M> = {
-  [K in keyof SpecsOf<M>]: StoredTypeOf<SpecsOf<M>[K]> extends (typeof unorderedTypes)[number]
-    ? never
-    : K;
+  [K in keyof SpecsOf<M>]: StoredTypeOf<SpecsOf<M>[K]> extends UnorderedType ? never : K;
 }[keyof SpecsOf<M>] &
   keyof AttributesOf<M> &
   string;

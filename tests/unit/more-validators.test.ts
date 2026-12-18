@@ -310,6 +310,7 @@ describe("comparison with null, and values it can't compare", () => {
     class Rota extends Model.define({ id: "integer", startsAt: "datetime", hours: "integer" }) {
       static table = "rotas";
       static {
+        // @ts-expect-error -- a Date doesn't compare with an integer; untyped code still gives one
         this.validates("hours", { comparison: { lessThan: (rota) => rota.startsAt } });
       }
     }

@@ -13,6 +13,7 @@ class Price extends Model.define({
   static {
     this.validates("amount", { numericality: { greaterThan: 0, lessThanOrEqualTo: 9.99 } });
     this.validates("units", { numericality: { onlyInteger: true }, allowNull: true });
+    // @ts-expect-error -- a string attribute takes no numericality; untyped code still gives one
     this.validates("label", { numericality: true, allowNull: true });
   }
 }
@@ -103,6 +104,7 @@ describe("comparison on a decimal", () => {
     class Sample extends Model.define({ id: "integer", total: "decimal" }) {
       static table = "samples";
       static {
+        // @ts-expect-error -- a Date doesn't compare with a decimal; untyped code still gives one
         this.validates("total", { comparison: { greaterThan: bound } });
       }
     }

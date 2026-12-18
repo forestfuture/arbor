@@ -9,6 +9,16 @@ export async function joining() {
   return commented;
 }
 
+export async function joiningThrough() {
+  // #region joins-through
+  const praised = await Author.joins("comments")
+    .where({ comments: { body: "Great read" } })
+    .distinct()
+    .toArray(); // the authors with a “Great read” comment on one of their articles
+  // #endregion joins-through
+  return praised;
+}
+
 export async function leftJoining() {
   // #region left-joins
   const everyAuthor = await Author.leftJoins("profile").toArray(); // with a profile or not
@@ -16,16 +26,43 @@ export async function leftJoining() {
   return everyAuthor;
 }
 
+export async function findingByLink() {
+  // #region where-missing
+  const withoutProfile = await Author.whereMissing("profile").toArray();
+  const withArticles = await Author.whereAssociated("articles").distinct().toArray();
+  // #endregion where-missing
+  return { withoutProfile, withArticles };
+}
+
+export async function filteringByJoined() {
+  // #region joined-conditions
+  const byJane = await Article.joins("author")
+    .where({ author: { name: "Jane" } })
+    .toArray();
+  const janesWithoutBio = await Article.joins({ author: "profile" })
+    .where({ title: "Getting started", author: { name: "Jane", profile: { bio: null } } })
+    .toArray();
+  // #endregion joined-conditions
+  return { byJane, janesWithoutBio };
+}
+
+export async function readingJoined() {
+  // #region joined-values
+  const bylines = await Article.joins("author").pluck("title", "author.name");
+  // [["Getting started", "Jane"], …]
+  const bios = await Author.leftJoins("profile").pluck("name", "profile.bio");
+  // an author without a profile reads null: [["Sam", null], …]
+  // #endregion joined-values
+  return { bylines, bios };
+}
+
 export async function merging() {
   // #region merge
-  const byJane = await Article.joins("author")
-    .merge(Author.where({ name: "Jane" }))
-    .toArray();
   const byAuthorName = await Article.joins("author")
     .merge(Author.order({ name: "asc" }))
     .toArray();
   // #endregion merge
-  return { byJane, byAuthorName };
+  return byAuthorName;
 }
 
 export async function joiningAcrossKeyTypes() {

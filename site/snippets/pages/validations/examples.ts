@@ -1,3 +1,4 @@
+import { Model, withLocale } from "@forestfuture/arbor";
 import { Account } from "./src/models/account";
 import { Booking } from "./src/models/booking";
 import { Event } from "./src/models/event";
@@ -5,6 +6,8 @@ import { Invoice } from "./src/models/invoice";
 import { Member } from "./src/models/member";
 import { Playlist } from "./src/models/playlist";
 import { Product } from "./src/models/product";
+import { ApplicationRecord } from "./src/models/application-record";
+import { schema } from "./src/db/schema";
 
 export async function checking() {
   // #region is-valid
@@ -114,4 +117,45 @@ export async function readingMessages() {
   Product.humanAttributeName("priceCents"); // "Price"
   // #endregion messages
   return product;
+}
+
+// #region per-request
+export const worker = {
+  async fetch(request: Request): Promise<Response> {
+    const product = Product.build({ name: "", priceCents: 0 });
+    await product.isValid(); // false
+
+    // A browser that reads Polish sends "Accept-Language: pl-PL, pl;q=0.9, en;q=0.8":
+    const locale = ApplicationRecord.localeFor(request); // "pl"
+    const errors = await withLocale(locale, () => product.errors.fullMessages());
+    // ["Nazwa nie może być pusta",
+    //  "Nazwa musi mieć co najmniej 3 znaki",
+    //  "Cena musi być większa niż 0"]
+    return Response.json({ errors }, { status: 422 });
+  },
+};
+// #endregion per-request
+
+export function inPolish() {
+  // #region plural-forms
+  // An app in Polish: its base class sets the default locale, and gives each form Polish has.
+  abstract class ApplicationRecord extends Model {
+    static override schema = schema;
+    static override defaultLocale = "pl";
+
+    static {
+      this.errorMessages({
+        tooShort: {
+          one: "jest za krótki (minimum to 1 znak)",
+          few: "jest za krótki (minimum to %{count} znaki)",
+          many: "jest za krótki (minimum to %{count} znaków)",
+          other: "jest za krótki (minimum to %{count} znaku)",
+        },
+      });
+    }
+  }
+  // length: { minimum: 3 } reads "jest za krótki (minimum to 3 znaki)",
+  // and a minimum of 5 "jest za krótki (minimum to 5 znaków)".
+  // #endregion plural-forms
+  return ApplicationRecord;
 }

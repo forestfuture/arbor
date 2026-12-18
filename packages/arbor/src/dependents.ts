@@ -5,10 +5,10 @@ import { DeleteRestriction } from "./errors.ts";
 import { addFailure } from "./errors-collection.ts";
 import { humanAttributeName } from "./error-messages.ts";
 import { destroyingThrough } from "./destroyed-through.ts";
-import { prepareDestroy, refusalError, type Claimed } from "./lifecycle.ts";
+import { refusalError, type Claimed, type Planners } from "./write-plans.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
-import type { Scoped } from "./relation.ts";
+import type { Scoped } from "./relation-scopes.ts";
 import { statementParts, type Statement } from "./statement.ts";
 import { preparedWrites } from "./prepared-writes.ts";
 import { resolveAssociation, type ResolvedAssociation } from "./resolved-association.ts";
@@ -41,7 +41,11 @@ export const noDependents: Dependents = {
  * callbacks and dependents); then the `deleteAll`/`delete`/`nullify` statements. The caller
  * writes those on its database in one batch with the owner's DELETE, and the others before it.
  */
-export async function prepareDependents(owner: Model, claimed: Claimed): Promise<DependentsPlan> {
+export async function prepareDependents(
+  owner: Model,
+  claimed: Claimed,
+  planners: Planners,
+): Promise<DependentsPlan> {
   const model = modelOf(owner);
   const dependencies = [...associationsOf(model)]
     .filter(([, definition]) => definition.dependent !== undefined)
@@ -53,7 +57,7 @@ export async function prepareDependents(owner: Model, claimed: Claimed): Promise
   const here: Stage[] = [];
   const elsewhere: Stage[] = [];
   for (const association of dependencies) {
-    const destroyed = await destroyRecords(owner, association, claimed);
+    const destroyed = await destroyRecords(owner, association, claimed, planners);
     here.push(...destroyed.here);
     elsewhere.push(...destroyed.elsewhere);
   }
@@ -168,12 +172,15 @@ async function destroyRecords(
   owner: Model,
   association: ResolvedAssociation,
   claimed: Claimed,
+  planners: Planners,
 ): Promise<{ here: Stage[]; elsewhere: Stage[] }> {
   const destroyed = { here: [] as Stage[], elsewhere: [] as Stage[] };
   if (association.definition.dependent !== "destroy") return destroyed;
   for (const record of await recordsOf(owner, association).toArray()) {
     const { foreignKey } = association.definition;
-    const plan = await destroyingThrough(record, foreignKey, () => prepareDestroy(record, claimed));
+    const plan = await destroyingThrough(record, foreignKey, () =>
+      planners.destroy(record, claimed),
+    );
     if (plan.status !== "ready") throw refusalError(record, plan, "destroy");
     if (association.isCrossDatabase) {
       destroyed.elsewhere.push(...stagesOf(plan));

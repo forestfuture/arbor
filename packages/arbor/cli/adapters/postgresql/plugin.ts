@@ -19,6 +19,7 @@ export const cli: CliAdapter = {
   remote: (chosen) => remoteTarget(chosen),
   // Ignored wherever node_modules is, with no line of its own in .gitignore.
   stateFolder: ({ configFile }) => join(dirname(configFile), "node_modules/.cache/arbor"),
-  open: (_cwd, chosen, options) => openDatabase(chosen, options),
+  open: async (_cwd, chosen, options) =>
+    options.sandbox ? "--sandbox isn't available on PostgreSQL yet" : openDatabase(chosen, options),
   migrate,
 };

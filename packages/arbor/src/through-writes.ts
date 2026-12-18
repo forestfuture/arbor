@@ -11,7 +11,8 @@ import { forget } from "./autosave.ts";
 import { RecordNotSaved } from "./errors.ts";
 import { requireTargets, saveTogether, type CollectionMethods } from "./collection-methods.ts";
 import { destroyTogether } from "./records-together.ts";
-import { refusalError, saveLifecycle, type Outcome } from "./lifecycle.ts";
+import { saveLifecycle, type Outcome } from "./lifecycle.ts";
+import { refusalError } from "./write-plans.ts";
 import type { Model, ModelClass } from "./model.ts";
 import {
   ownedCollection,
@@ -21,7 +22,8 @@ import {
 } from "./owned-collection.ts";
 import { state } from "./record-state.ts";
 import { queryOf } from "./query.ts";
-import { type Relation, type Scoped } from "./relation.ts";
+import type { Relation } from "./relation.ts";
+import type { Scoped } from "./relation-scopes.ts";
 import { preparedWrites } from "./prepared-writes.ts";
 import type { QueryDescription } from "./query.ts";
 import { countedOut } from "./owners-counter.ts";

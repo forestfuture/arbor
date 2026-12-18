@@ -1,6 +1,5 @@
-// `Model.define({...})` and `Model`: the record class, its attribute accessors and its declarations (validations, error messages), and the types naming its associations (`includes`' specs); its shared statics are in model-statics.ts.
-import { enumValuesOf } from "./enum-values.ts";
-import type { EnumMapping, EnumValues } from "./enum-values.ts";
+// `Model.define({...})` and `Model`: the record class, its attribute accessors and its declarations (validations, normalizations), and the types naming its associations (`includes`' specs); its shared statics are in model-statics.ts, and those for error messages in locale-statics.ts.
+import { enumValuesOf, type EnumMapping, type EnumValues } from "./enum-values.ts";
 import type { EnumMethods, EnumStatics } from "./enum-methods.ts";
 import type { QueryListener } from "./executor.ts";
 import type {
@@ -14,7 +13,6 @@ import { type Permitted, permitted, type RequiredAttributes, required } from "./
 import { type AttributeConversions, conversionsFor } from "./attribute-conversions.ts";
 import { defaultFilterAttributes, type FilterAttribute } from "./filtering.ts";
 import type { Errors } from "./errors-collection.ts";
-import { humanAttributeName, type ErrorMessages } from "./error-messages.ts";
 import { declare } from "./declarations.ts";
 import { checkNormalizedName, type NormalizeOptions } from "./normalization.ts";
 import { defineModel, type SpecsOrWidened } from "./defined-model.ts";
@@ -28,13 +26,8 @@ import {
 } from "./secure-passwords.ts";
 import { type GivenOptions, recordJSON, type ToJSONOptions } from "./record-json.ts";
 import { AssociationNotLoaded, RecordNotDestroyed } from "./errors.ts";
-import {
-  destroyLifecycle,
-  refusalError,
-  reloadRecord,
-  saveLifecycle,
-  validateRecord,
-} from "./lifecycle.ts";
+import { destroyLifecycle, reloadRecord, saveLifecycle, validateRecord } from "./lifecycle.ts";
+import { refusalError } from "./write-plans.ts";
 import { associationOf, readAssociation } from "./association-fields.ts";
 import { defineModelName } from "./table-names.ts";
 import {
@@ -42,6 +35,7 @@ import {
   defineGeneratedStatics,
   type AsSpecs,
   type AttributeOverrides,
+  type CheckedOverrides,
   type DatabaseSchema,
   type OverriddenSpecs,
 } from "./generated-model.ts";
@@ -51,14 +45,15 @@ import { inspectRecord } from "./record-inspect.ts";
 import {
   readyModel,
   type BelongsTo,
-  type HasManyThrough,
+  type CollectionMark,
   type HasOne,
   type HasOneThrough,
   type PolymorphicBelongsTo,
 } from "./associations.ts";
-import type { Relation, Scope, Scoped } from "./relation.ts";
+import type { Relation } from "./relation.ts";
+import type { Scope, Scoped } from "./relation-scopes.ts";
 import { defineStatics } from "./model-statics.ts";
-import { ReadonlyMarks } from "./readonly-marks.ts";
+import { LocaleStatics } from "./locale-statics.ts";
 import { requireWritable } from "./readonly-records.ts";
 import { noTouching } from "./no-touching.ts";
 import { currentRelation } from "./current-database.ts";
@@ -101,18 +96,17 @@ export type ScopesOf<C> = {
 };
 
 /**
- * What `loaded()` returns for an association accessor: its records, or its record or null.
+ * What `loaded()` returns for an association accessor: its records, or its record or null. A
+ * hasMany's records come from its mark, not its Relation, whose scopes may still be inferring (#838).
  * @unnamed
  */
-export type LoadedValue<F> = F extends () => Promise<infer R>
-  ? R
-  : F extends () => { toArray(): Promise<infer T> }
-    ? T
-    : never;
+export type LoadedValue<F> =
+  F extends CollectionMark<infer M> ? M[] : F extends () => Promise<infer R> ? R : never;
 
 /**
  * Any association accessor, whatever its target: by shape, since a Relation of one Model isn't
- * assignable to a Relation of the library's base class.
+ * assignable to a Relation of the library's base class; a hasMany by its mark, since its shape
+ * holds its target's scopes, which a scope reaching it may still be inferring (#838).
  * @unnamed
  */
 // oxlint-disable-next-line typescript/no-explicit-any -- any Model's association
@@ -122,15 +116,14 @@ type AnyAssociation =
   | PolymorphicBelongsTo<Any>
   | HasOne<Any>
   | HasOneThrough<Any>
-  | HasManyThrough<Any>
-  | (() => Relation<Any, Any>);
+  | CollectionMark<Any>;
 
 /**
  * The names of a record's hasMany accessors, through another included (from their fields' types).
  * @unnamed
  */
 export type CollectionName<R> = {
-  [K in keyof R]: R[K] extends () => Relation<Any, Any> ? K : never;
+  [K in keyof R]: R[K] extends CollectionMark<Any> ? K : never;
 }[keyof R] &
   string;
 
@@ -186,6 +179,12 @@ declare const attributeSpecs: unique symbol;
  */
 export type SpecsOf<M> = M extends { readonly [attributeSpecs]?: infer S } ? S : never;
 
+/**
+ * The spec of record type `M`'s attribute `K`, or `never` where `M` has none for it.
+ * @unnamed
+ */
+type SpecOf<M, K> = K extends keyof SpecsOf<M> ? SpecsOf<M>[K] : never;
+
 /** The names of a record type's enum attributes. */
 type EnumAttributeKey<M> = {
   [K in keyof SpecsOf<M>]: SpecsOf<M>[K] extends { enum: EnumValues } ? K : never;
@@ -211,15 +210,6 @@ export interface ChangeOptions<V = unknown> {
 }
 
 /**
- * What a Model's error messages and attribute names can name: its attributes, its associations
- * and `"base"`; any name on a class without attributes (the app's base class).
- * @unnamed
- */
-export type ErrorAttributeName<R> = [AttributesOf<R>] extends [never]
-  ? string
-  : AttributeKey<R> | AssociationName<R> | "base";
-
-/**
  * The declared attributes of a record type, excluding methods and getters.
  * @unnamed
  */
@@ -230,7 +220,7 @@ export type AttributesOf<M> = M extends { readonly [attributeTypes]?: infer A } 
  * methods, statics, callbacks and scopes declared there are shared by every Model built on it.
  * It has no table, so it's never used as a Model itself.
  */
-export class Model extends ReadonlyMarks {
+export class Model extends LocaleStatics {
   /** The table's name: inferred from `modelName` (`BlogPost` → `blog_posts`) unless set. */
   declare static table: string;
   /**
@@ -293,11 +283,6 @@ export class Model extends ReadonlyMarks {
    */
   static noTouching<R>(fn: () => R | Promise<R>): Promise<R> {
     return noTouching(this, fn);
-  }
-
-  /** An attribute's name as error messages show it: from `humanAttributeNames`, or "Created at". */
-  static humanAttributeName(attribute: string): string {
-    return humanAttributeName(this as ModelClass, attribute);
   }
 
   /** Records on a page of `paginate()` when it isn't given `perPage` (#100). */
@@ -455,12 +440,21 @@ export class Model extends ReadonlyMarks {
   }
 
   /** Declares a validation, e.g. `this.validates("email", { presence: true })` in `static {}`. */
-  static validates<C extends AbstractModelClass>(
+  static validates<C extends AbstractModelClass, K extends AttributeKey<InstanceType<C>>>(
     this: C,
-    attribute: keyof AttributesOf<InstanceType<C>> & string,
-    options: ValidationOptions<InstanceType<C>, ContextOf<C>>,
+    attribute: K,
+    options: ValidationOptions<
+      InstanceType<C>,
+      ContextOf<C>,
+      NonNullable<AttributesOf<InstanceType<C>>[K]>,
+      SpecOf<InstanceType<C>, K>
+    >,
   ): void {
-    const validation: Validation = { attribute, options: options as ValidationOptions<never> };
+    // Kept untyped: each rule reads its bounds by the attribute's value when it runs.
+    const validation: Validation = {
+      attribute,
+      options: options as unknown as ValidationOptions<never>,
+    };
     // A generated Model's attributes are fixed when it's first used, and checked then.
     if (hasSettledAttributes(this)) checkValidatedNames(this, validation);
     declare(this, "validations", validation);
@@ -502,30 +496,6 @@ export class Model extends ReadonlyMarks {
       associated: true,
     };
     declare(this, "validations", validation);
-  }
-
-  /**
-   * Error messages in place of the built-in ones, by type (`blank`, or a type of your own), and
-   * under `attributes` by attribute and type. A Model's own win over those of the classes it
-   * extends, the app's base class's included; a later call's over an earlier one's (#88).
-   */
-  static errorMessages<C extends AbstractModelClass>(
-    this: C,
-    messages: ErrorMessages<ErrorAttributeName<InstanceType<C>>>,
-  ): void {
-    declare(this, "errorMessages", messages as ErrorMessages);
-  }
-
-  /**
-   * Attribute names as error messages show them, in place of the name made from the attribute
-   * ("createdAt" → "Created at"): `{ createdAt: "Signed up" }`. A Model's own win over those of
-   * the classes it extends (#88).
-   */
-  static humanAttributeNames<C extends AbstractModelClass>(
-    this: C,
-    names: { readonly [K in ErrorAttributeName<InstanceType<C>>]?: string },
-  ): void {
-    declare(this, "humanAttributeNames", names as Readonly<Record<string, string>>);
   }
 
   /** @internal This record's values, lifecycle and Snapshot; only `RecordState` changes them. */
@@ -858,9 +828,10 @@ useModelBase(Model, readyModel);
  * What a generated declaration adds to a Model's records: its table's attributes `A`, with the
  * Model's `static attributes` overrides `O` applied, typed, and its enums' methods (#340).
  */
-export type TableAttributes<A extends AttributeSpecs, O = {}> = AttributeProperties<
-  AsSpecs<OverriddenSpecs<A, O>>
-> &
+export type TableAttributes<
+  A extends AttributeSpecs,
+  O extends CheckedOverrides<A, O> = {},
+> = AttributeProperties<AsSpecs<OverriddenSpecs<A, O>>> &
   EnumMethods<OverriddenSpecs<A, O>> &
   SecurePasswordMethods<OverriddenSpecs<A, O>> &
   SecureTokenMethods<OverriddenSpecs<A, O>> & {

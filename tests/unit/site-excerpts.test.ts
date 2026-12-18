@@ -46,6 +46,28 @@ export class Post extends Model.define({ id: "integer" }) {}
 `);
   });
 
+  test("leave out an import whose name the region declares itself", () => {
+    const site = repository({
+      "site/snippets/guide/base.ts": `import { Model } from "@forestfuture/arbor";
+import { ApplicationRecord } from "./application-record";
+
+export const base = ApplicationRecord;
+
+// #region own-base
+abstract class ApplicationRecord extends Model {}
+// #endregion own-base
+`,
+      "packages/arbor/skills/arbor/SKILL.md": skill,
+    });
+    writeExcerpts(site);
+
+    expect(readFileSync(join(site, "docs/_excerpts/guide/base/own-base.ts"), "utf8"))
+      .toBe(`import { Model } from "@forestfuture/arbor";
+
+abstract class ApplicationRecord extends Model {}
+`);
+  });
+
   /** A page's project, as site/snippets/pages/posts/ holds it: its Model, schema and examples. */
   const project = (examples: string) => ({
     "site/snippets/pages/posts/src/db/schema.ts": 'export const posts = { views: "integer" };\n',
@@ -99,6 +121,31 @@ ${example.trimEnd()}
 
 </Visibility>
 `);
+  });
+
+  test("hide a page project's JSON files with its src/, so an example can import them", () => {
+    const site = repository({
+      ...project(`import { Post } from "./src/models/post";
+
+export function named(): void {
+  // #region named
+  Post.name;
+  // #endregion named
+}
+`),
+      "site/snippets/pages/posts/src/locales/pl.json": '{ "arbor": {} }\n',
+    });
+    writeExcerpts(site);
+
+    const partial = readFileSync(
+      join(site, "docs/_excerpts/pages/posts/examples/named.mdx"),
+      "utf8",
+    );
+    expect(partial).toContain("```ts twoslash\n// @resolveJsonModule\n// @filename: db/schema.ts");
+    expect(partial).toContain(`// @filename: locales/pl.json
+{ "arbor": {} }
+
+// @filename: models/post.ts`);
   });
 
   test("show an expected type error in Twoslash, without failing on it", () => {

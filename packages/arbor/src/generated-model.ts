@@ -21,7 +21,9 @@ import {
   type AttributeDefinition,
   type AttributeSpecs,
   type AttributeType,
-  type ValueSource,
+  type DefaultValue,
+  type NoDigits,
+  type NoSecret,
   virtualNullProblem,
 } from "./metadata.ts";
 import { state } from "./record-state.ts";
@@ -34,12 +36,13 @@ import {
   type SpecOverride,
 } from "./spec-keys.ts";
 import { bindTable, modelNameOf, ownValueSetter, tableize } from "./table-names.ts";
-import { defineSecureTokenMethods, type SecureTokenOptions } from "./secure-tokens.ts";
+import { defineSecureTokenMethods } from "./secure-tokens.ts";
 import {
   defineSecurePasswordMethods,
   rejectMissingDigests,
   withSecurePasswords,
   type SecurePasswordDeclaration,
+  type SecurePasswordOptions,
   type SecurePasswordSpecs,
 } from "./secure-passwords.ts";
 
@@ -60,71 +63,97 @@ type EnumOptions = Pick<
 
 /**
  * A change to a generated attribute: its type alone, or its type, nullability, default and
- * `generateId`, typed so `generateId` goes only with a string or a uuid (#507), and never with a default (#99); and
- * an enum on a string or an integer, whose stored values are of its type (#340); and `readonly`
- * on a column (#358).
+ * `generateId`, typed so `generateId` goes only with a string or a uuid (#507); and an enum on a
+ * string or an integer, whose stored values are of its type (#340). Digits go only with a
+ * decimal, and a secure token or password only with a string, so another type's is a compile
+ * error at the Model (#582). Each typed override is one member, so TypeScript's message names the wrong key;
+ * keys that can't go together are refused by `CheckedOverrides` on the generated interface (#824).
  */
 type AttributeOverride =
   | AttributeType
   | AnyCustomType
-  | (Pick<SpecOverride, "null" | "readonly"> & {
-      type?: "string";
-      storage?: never;
-      virtual?: false;
-      /** Or `true`: a generated enum's names, with its methods; `false`: none of it (#64). */
-      enum?: TextEnum | boolean;
-      /** A random token, generated for a new record (#355). */
-      secureToken?: boolean | SecureTokenOptions;
-    } & EnumOptions &
-      ValueSource)
-  | (Pick<SpecOverride, "null" | "readonly"> & {
+  | (StringOverride & {
+      type: "string";
+      virtual?: boolean;
+      /** A virtual password, kept as its digest (#355). */
+      securePassword?: true | SecurePasswordOptions;
+    } & NoDigits)
+  | (StringOverride & { type?: undefined; virtual?: false } & Pick<
+        SpecOverride,
+        "precision" | "scale"
+      >)
+  | (Pick<SpecOverride, "null" | "default" | "generateId" | "readonly"> & {
       type: "uuid";
       storage?: never;
       enum?: never;
-      virtual?: false;
-    } & ValueSource)
+      virtual?: boolean;
+    } & NoDigits &
+      NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
-      type?: "integer";
+      type: "integer";
+      generateId?: false;
+      storage?: never;
+      virtual?: boolean;
+      enum?: IntegerEnum;
+    } & EnumOptions &
+      NoDigits &
+      NoSecret)
+  | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
+      type?: undefined;
       generateId?: false;
       storage?: never;
       virtual?: false;
       enum: IntegerEnum;
-    } & EnumOptions)
+    } & EnumOptions &
+      NoDigits &
+      NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
-      type: Exclude<AttributeType, "string" | "uuid" | "datetime">;
+      type: Exclude<AttributeType, "string" | "uuid" | "datetime" | "decimal" | "integer">;
       generateId?: false;
       storage?: never;
       enum?: never;
-      virtual?: false;
-    })
+      virtual?: boolean;
+    } & NoDigits &
+      NoSecret)
+  | (Pick<SpecOverride, "null" | "default" | "readonly" | "precision" | "scale"> & {
+      type: "decimal";
+      generateId?: false;
+      storage?: never;
+      enum?: never;
+      virtual?: boolean;
+    } & NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "storage" | "readonly"> & {
       type: "datetime";
       generateId?: false;
       enum?: never;
-      virtual?: false;
-    })
+      virtual?: boolean;
+    } & NoDigits &
+      NoSecret)
   | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
       type: AnyCustomType;
       generateId?: false;
       storage?: never;
       enum?: never;
-      virtual?: false;
-    })
-  | VirtualAttribute
+      virtual?: boolean;
+    } & NoDigits &
+      NoSecret)
   | AttributeAlias
   | SecurePasswordDeclaration;
 
 /**
- * An attribute that isn't a column (#356): its type, and optionally nullability and a default,
- * the only keys an attribute with no column has.
+ * A string's override, or one that leaves the type to the table, whose keys `CheckedOverrides`
+ * checks against the generated type (#582). One object, not a union of the ways its keys may
+ * combine, so TypeScript's message for a wrong key names it (#824); `CheckedOverrides` refuses
+ * the combinations.
  */
-type VirtualAttribute = Pick<SpecOverride, "null" | "default"> & {
-  type: AttributeType | AnyCustomType;
-  virtual: true;
-  generateId?: never;
+type StringOverride = Pick<
+  SpecOverride,
+  "null" | "default" | "generateId" | "secureToken" | "readonly"
+> & {
   storage?: never;
-  enum?: never;
-};
+  /** Or `true`: a generated enum's names, with its methods; `false`: none of it (#64). */
+  enum?: TextEnum | boolean;
+} & EnumOptions;
 
 /** The type a spec declares, written either way. */
 type TypeOf<S> = S extends AttributeType | AnyCustomType
@@ -180,6 +209,56 @@ type Overridden<S, O> = O extends AttributeType | AnyCustomType
         GivenEnumKeys<O> &
         Pick<O, "secureToken" & keyof O>
     : S;
+
+/**
+ * A Model's overrides as they're checked where the generated schema declares the Model: each
+ * `default` typed by the attribute it overrides (#74), and a key no spec has, or one the
+ * generated type can't have when the override leaves the type to the table, refused, as is any
+ * key but `securePassword` on a secure password's declaration (#582).
+ * @unnamed
+ */
+export type CheckedOverrides<A, O> = {
+  readonly [K in keyof O]: O[K] extends AnyCustomType
+    ? O[K]
+    : O[K] extends { securePassword: unknown; type?: never }
+      ? O[K] & Record<Exclude<keyof O[K], "securePassword">, never>
+      : O[K] extends object
+        ? TypedOverrideDefault<K extends keyof A ? Overridden<A[K], O[K]> : O[K], O[K]> &
+            Record<Exclude<keyof O[K], OverrideKey>, never> &
+            (K extends keyof A ? KeysTypeRefuses<A[K], O[K]> : {}) &
+            CombinationRefusals<O[K]>
+        : O[K];
+};
+
+/**
+ * The keys refused beside others an override gives (#824): a default beside `generateId: true`,
+ * which makes the value itself (#99), `readonly` beside a secure token, which is regenerated
+ * (#358), and a column's keys beside `virtual: true`.
+ */
+type CombinationRefusals<O> = (O extends { generateId: true } ? { default?: never } : {}) &
+  (O extends { secureToken: true | object } ? { readonly?: false } : {}) &
+  (O extends { virtual: true } ? VirtualRefusals : {});
+
+/** What only a column has, refused beside `virtual: true` (#356): it's never stored or written. */
+type VirtualRefusals = { generateId?: false; storage?: never; enum?: never; readonly?: false };
+
+/** Every key an override may hold: a spec's keys other than `column`, and an alias's `aliasOf` (#509). */
+type OverrideKey = keyof SpecOverride | "aliasOf";
+
+/** An override with its `default` typed by the spec `S` it makes (#74). */
+type TypedOverrideDefault<S, O> = O extends { default: unknown }
+  ? Omit<O, "default"> & { readonly default?: () => DefaultValue<S> }
+  : O;
+
+/**
+ * The keys refused on an override by the type it makes, its own or else the generated one:
+ * digits except on a decimal, and a secure token or password except on a string (#582). The
+ * Model's own check refuses a typed override's too, but its message can name another key.
+ */
+type KeysTypeRefuses<S, O> =
+  TypeOf<Overridden<S, O>> extends infer T
+    ? (T extends "decimal" ? {} : NoDigits) & (T extends "string" ? {} : NoSecret)
+    : never;
 
 /**
  * A table's attributes after its overrides: changed ones merged, ignored ones gone, and virtual

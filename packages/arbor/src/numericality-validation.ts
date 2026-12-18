@@ -4,6 +4,8 @@ import {
   type Comparable,
   comparisonFailures,
   type ComparisonOptions,
+  type DeclaredBound,
+  type Refused,
   orderAgainst,
   shownBound,
 } from "./comparison-validation.ts";
@@ -12,32 +14,52 @@ import type { Failure } from "./errors-collection.ts";
 import type { ValidationSubject } from "./validations.ts";
 
 /**
- * A `numericality` bound: a number, or a function of the record (`(order) => order.limit`) that
- * returns one, or a decimal's text, or null to skip the bound.
+ * What a function's `numericality` bound returns for an attribute whose value is `V` (#804): a
+ * number, and a decimal's text too unless the value is a number.
  * @unnamed
  */
-type NumericalityBound<R> = number | ((record: R) => number | string | null);
+type NumericalityLimit<V> = [V] extends [number] ? number : number | string;
 
-/** The options of a `numericality` rule. `R` is the record type a function bound takes. */
-export interface NumericalityOptions<R = never> {
+/**
+ * A `numericality` bound: a number, or a function of the record (`(order) => order.limit`) that
+ * returns one, or a decimal's text for an attribute that isn't a number, or null to skip the bound.
+ * @unnamed
+ */
+type NumericalityBound<R, V> = number | ((record: R) => NumericalityLimit<V> | null);
+
+/**
+ * The options of a `numericality` rule. `R` is the record type a function bound takes, and `V`
+ * the validated attribute's value.
+ */
+export interface NumericalityOptions<R = never, V = unknown> {
   onlyInteger?: boolean;
-  greaterThan?: NumericalityBound<R>;
-  greaterThanOrEqualTo?: NumericalityBound<R>;
-  lessThan?: NumericalityBound<R>;
-  lessThanOrEqualTo?: NumericalityBound<R>;
-  equalTo?: NumericalityBound<R>;
-  otherThan?: NumericalityBound<R>;
+  greaterThan?: NumericalityBound<R, V>;
+  greaterThanOrEqualTo?: NumericalityBound<R, V>;
+  lessThan?: NumericalityBound<R, V>;
+  lessThanOrEqualTo?: NumericalityBound<R, V>;
+  equalTo?: NumericalityBound<R, V>;
+  otherThan?: NumericalityBound<R, V>;
   /**
    * A range the value must be in, made by `between`: `between(1, 10)` includes both ends, and
    * `{ excludeEnd: true }` leaves out the end. Or a function of the record that returns one, or
    * null to skip it.
    */
-  in?: Comparison<number> | ((record: R) => Comparison<number | string> | null);
+  in?: Comparison<number> | ((record: R) => Comparison<NumericalityLimit<V>> | null);
   /** The value's whole part is odd: 3.5 is odd. */
   odd?: boolean;
   /** The value's whole part is even: 4.5 is even. */
   even?: boolean;
 }
+
+/**
+ * What `numericality` takes for an attribute declared as `S`: its options, or `true`, for an
+ * integer, real or decimal attribute, or one whose spec doesn't decide; nothing for any other,
+ * whose value is never a number (#828).
+ * @unnamed
+ */
+export type NumericalityRule<R, V, S> = [number] extends [DeclaredBound<S>]
+  ? boolean | NumericalityOptions<R, V>
+  : Refused<"only an integer, real or decimal attribute takes numericality">;
 
 /**
  * Whether the whole part of a number, or of a decimal's text, is odd or even: undefined for one

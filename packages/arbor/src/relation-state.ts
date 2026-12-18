@@ -1,4 +1,4 @@
-// What a Relation is made of, for the modules that write through it, and what those writes take from it: its values for new rows, and whether its owner can have them.
+// What a Relation is made of: its constructor's arguments, and its state for the modules that write through it, and what those writes take from it: its values for new rows, and whether its owner can have them.
 import { assignedValues } from "./normalized-values.ts";
 import { attributeFor, castInherited } from "./attribute.ts";
 import { RecordNotSaved } from "./errors.ts";
@@ -15,6 +15,17 @@ export interface RelationState<M extends Model> {
   /** What a hasMany's owner already knows about it, or `unowned`. */
   readonly collection: OwnedCollection;
 }
+
+/** @internal What a Relation is made from; opaque outside the library. */
+export interface RelationParts<M extends Model> {
+  executor: Executor;
+  model: ModelClass<M>;
+  query?: QueryDescription;
+  collection?: OwnedCollection;
+}
+
+/** @internal The Relation constructor's arguments, for the library's own `new`. */
+export type RelationArgs<M extends Model> = [parts: RelationParts<M>];
 
 /** @internal A built record's values: those to assign, and those it keeps as they are. */
 export interface BuiltValues {

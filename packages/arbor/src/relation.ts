@@ -1,9 +1,9 @@
 // Relation: the chainable query (`where`, `order`, …), its finders, terminals, and bulk writes.
-import { checkedConditions } from "./normalized-values.ts";
 import { jointly, type Executor } from "./executor.ts";
 import { querySql, type QuerySql } from "./compiler.ts";
 import { includeTree } from "./preload.ts";
-import { mergedQuery, withJoins } from "./joins.ts";
+import { mergedQuery, withAssociated, withJoins, withMissing } from "./joins.ts";
+import { withWhere, withWhereNot } from "./where-conditions.ts";
 import { inspectCustom, type Inspect, type InspectOptions } from "./inspect-support.ts";
 import { inspectRelation } from "./relation-inspect.ts";
 import {
@@ -25,20 +25,26 @@ import {
   withUnscopesOf,
   withConditionsReplaced,
   withoutRecords,
-  type AttributeNames,
   type QueryPart,
 } from "./query-rewrites.ts";
+import type { UnscopedNames } from "./condition-names.ts";
 import {
   allOf,
   either,
   mergeTrees,
-  Negated,
   queryOf,
   type Condition,
   type QueryDescription,
 } from "./query.ts";
 import { attributeOf, columnOf } from "./metadata.ts";
-import type { AttributesOf, IncludeSpec, JoinSpec, Model, ModelClass } from "./model.ts";
+import type {
+  AssociationName,
+  AttributesOf,
+  IncludeSpec,
+  JoinSpec,
+  Model,
+  ModelClass,
+} from "./model.ts";
 import { SafeSql } from "./sql.ts";
 import {
   checkChanges,
@@ -47,6 +53,7 @@ import {
   scopeResultError,
   orderTerms,
   type Conditions,
+  type WhereConditions,
   type InsertOptions,
   type OrderSpec,
   writableQuery,
@@ -72,7 +79,9 @@ import {
 } from "./find-or-create.ts";
 import { destroyTogether } from "./records-together.ts";
 import { grouped, type GroupedRelation, type GroupTerms } from "./grouping.ts";
-import type { RelationState } from "./relation-state.ts";
+import type { RelationArgs, RelationParts, RelationState } from "./relation-state.ts";
+import type { Scope, Scoped } from "./relation-scopes.ts";
+import { applyScope, linkedToOwner, ofOwner } from "./relation-scopes.ts";
 import { counterSets, type CounterOptions, type Counters } from "./counters.ts";
 import { touchValues, type TouchArguments } from "./touch.ts";
 import { paginate, type CountlessPage, type Page, type PageOptions } from "./pagination.ts";
@@ -88,7 +97,6 @@ import {
   runCalculation,
   pick,
   pluck,
-  type AttributeList,
   type CalculatedValue,
   type ValueSource,
   type NumberAttribute,
@@ -96,33 +104,9 @@ import {
   type OrderedAttribute,
   requireOperation,
 } from "./calculations.ts";
+import type { PluckArgument, PluckList, PluckValue } from "./joined-values.ts";
 
 declare const scopeTypes: unique symbol;
-
-/** @internal The library's key for narrowing a Relation by its link to an association's owner (#350). */
-export const linkedToOwner = Symbol("linkedToOwner");
-
-/** @internal The library's key for making a hasMany Relation of an owner. */
-export const ofOwner = Symbol("ofOwner");
-
-/** @internal The library's key for running a scope on a Relation. */
-export const applyScope = Symbol("applyScope");
-
-/** A scope: receives the current Relation and its arguments, and returns a changed Relation. */
-// oxlint-disable-next-line typescript/no-explicit-any -- scope arguments are the scope's own business
-export type Scope<M extends Model> = (relation: Relation<M>, ...args: any[]) => Relation<M>;
-
-/** The scope methods a Model's scopes `S` add to its Relations: `active()`, `createdAfter(date)`. */
-export type ScopeMethods<M extends Model, S> = {
-  [K in keyof S]: S[K] extends (this: never, ...args: infer A) => unknown
-    ? (...args: A) => Scoped<M, S>
-    : never;
-};
-
-/** A Relation of Model records `M` with the Model's scope methods `S`. */
-export type Scoped<M extends Model, S = {}> = [keyof S] extends [never]
-  ? Relation<M, S>
-  : Relation<M, S> & ScopeMethods<M, S>;
 
 /** A lazy, immutable description of a query against one Model. */
 export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
@@ -151,32 +135,33 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
     this.#runner = runnerFor(executor, model, this.#query, this.#collection);
   }
 
-  where(conditions: Conditions<M> | SafeSql): Scoped<M, S> {
-    const checked = checkedConditions(this.#model, conditions, "where");
-    if (checked === undefined) return this.#scoped(this);
-    return this.#with({ conditions: [...this.#query.conditions, checked] });
+  /** The rows matching `conditions`: a joined association's go under its name (#438). */
+  where(conditions: Conditions<M> | SafeSql): Scoped<M, S>;
+  where(conditions: WhereConditions<M> | SafeSql): Scoped<M, S>;
+  where(conditions: WhereConditions<M> | SafeSql): Scoped<M, S> {
+    const query = withWhere(this.#query, conditions);
+    return query === this.#query ? this.#scoped(this) : this.#describing(query);
   }
 
   /** Negates the whole condition: `NOT (…)`. Rows where it is NULL are excluded too. */
-  whereNot(conditions: Conditions<M> | SafeSql): Scoped<M, S> {
-    const checked = checkedConditions(this.#model, conditions, "whereNot");
-    if (checked === undefined) return this.#scoped(this);
-    return this.#with({ conditions: [...this.#query.conditions, new Negated(checked)] });
+  whereNot(conditions: Conditions<M> | SafeSql): Scoped<M, S>;
+  whereNot(conditions: WhereConditions<M> | SafeSql): Scoped<M, S>;
+  whereNot(conditions: WhereConditions<M> | SafeSql): Scoped<M, S> {
+    const query = withWhereNot(this.#query, conditions);
+    return query === this.#query ? this.#scoped(this) : this.#describing(query);
   }
 
-  /**
-   * Replaces the conditions on these attributes with these: those on other attributes, and
-   * fragments, are kept.
-   */
-  rewhere(conditions: Conditions<M>): Scoped<M, S> {
+  /** Replaces the conditions on these attributes, a joined association's under its name (#837). */
+  rewhere(conditions: WhereConditions<M>): Scoped<M, S> {
     return this.#describing(withConditionsReplaced(this.#query, conditions));
   }
 
   /**
    * Drops parts of the query: `unscope("order", "limit")`, or the conditions
-   * on some attributes, `unscope({ where: "role" })`. A default scope's are dropped too.
+   * on some attributes, `unscope({ where: "role" })`, a joined association's under its name
+   * (`{ where: { author: "role" } }`). A default scope's are dropped too.
    */
-  unscope(...parts: (QueryPart | { where: AttributeNames<M> })[]): Scoped<M, S> {
+  unscope(...parts: (QueryPart | { where: UnscopedNames<M> })[]): Scoped<M, S> {
     return this.#describing(parts.reduce(unscoped, this.#query));
   }
 
@@ -293,6 +278,23 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   /** Joins associations as `joins()` does, but with `LEFT OUTER JOIN`: unlinked records stay. */
   leftJoins(...specs: JoinSpec<M>[]): Scoped<M, S> {
     return this.#describing(withJoins(this.#query, specs, "left", this.#executor));
+  }
+
+  /**
+   * Only the records that no record is linked to through any of the associations named (#439):
+   * `Post.whereMissing("author")`, a `LEFT OUTER JOIN` with the joined link attribute `IS NULL`.
+   */
+  whereMissing(...names: AssociationName<M>[]): Scoped<M, S> {
+    return this.#describing(withMissing(this.#query, names, this.#executor));
+  }
+
+  /**
+   * Only the records that a record is linked to through every association named (#439):
+   * `Post.whereAssociated("author")`, an `INNER JOIN` with the joined link attribute `IS NOT NULL`. A
+   * `hasMany` finds a record once for each linked record, as `joins()` does.
+   */
+  whereAssociated(...names: AssociationName<M>[]): Scoped<M, S> {
+    return this.#describing(withAssociated(this.#query, names, this.#executor));
   }
 
   /**
@@ -448,12 +450,16 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** Destroys the records matching `conditions`, as `where(conditions).destroyAll()` does. */
-  async destroyBy(conditions: Conditions<M> | SafeSql): Promise<M[]> {
+  async destroyBy(conditions: Conditions<M> | SafeSql): Promise<M[]>;
+  async destroyBy(conditions: WhereConditions<M> | SafeSql): Promise<M[]>;
+  async destroyBy(conditions: WhereConditions<M> | SafeSql): Promise<M[]> {
     return this.where(conditions).destroyAll();
   }
 
   /** Deletes the rows matching `conditions`, as `where(conditions).deleteAll()` does. */
-  async deleteBy(conditions: Conditions<M> | SafeSql): Promise<number> {
+  async deleteBy(conditions: Conditions<M> | SafeSql): Promise<number>;
+  async deleteBy(conditions: WhereConditions<M> | SafeSql): Promise<number>;
+  async deleteBy(conditions: WhereConditions<M> | SafeSql): Promise<number> {
     return this.where(conditions).deleteAll();
   }
 
@@ -495,7 +501,9 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** The first record matching `conditions` (in no particular order), or null. */
-  async findBy(conditions: Conditions<M> | SafeSql): Promise<M | null> {
+  async findBy(conditions: Conditions<M> | SafeSql): Promise<M | null>;
+  async findBy(conditions: WhereConditions<M> | SafeSql): Promise<M | null>;
+  async findBy(conditions: WhereConditions<M> | SafeSql): Promise<M | null> {
     const relation = this.where(conditions);
     return findOne(relation.#runner, relation.#query);
   }
@@ -544,7 +552,9 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** Like `findBy`, but throws `RecordNotFound` instead of returning null. */
-  async findByOrThrow(conditions: Conditions<M> | SafeSql): Promise<M> {
+  async findByOrThrow(conditions: Conditions<M> | SafeSql): Promise<M>;
+  async findByOrThrow(conditions: WhereConditions<M> | SafeSql): Promise<M>;
+  async findByOrThrow(conditions: WhereConditions<M> | SafeSql): Promise<M> {
     return foundOrThrow(this.#model, await this.findBy(conditions));
   }
 
@@ -557,7 +567,9 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** The only record matching `conditions`, as `where(conditions).sole()` finds it. */
-  async findSoleBy(conditions: Conditions<M> | SafeSql): Promise<M> {
+  async findSoleBy(conditions: Conditions<M> | SafeSql): Promise<M>;
+  async findSoleBy(conditions: WhereConditions<M> | SafeSql): Promise<M>;
+  async findSoleBy(conditions: WhereConditions<M> | SafeSql): Promise<M> {
     return this.where(conditions).sole();
   }
 
@@ -667,31 +679,36 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   /** Whether any record matches, optionally with extra conditions. */
-  async exists(conditions?: Conditions<M> | SafeSql): Promise<boolean> {
+  async exists(conditions?: Conditions<M> | SafeSql): Promise<boolean>;
+  async exists(conditions: WhereConditions<M> | SafeSql): Promise<boolean>;
+  async exists(conditions?: WhereConditions<M> | SafeSql): Promise<boolean> {
     return exists((conditions === undefined ? this : this.where(conditions)).#valueSource());
   }
 
   /**
-   * Converted values of one attribute, or tuples of several, in this Relation's order. A loaded
-   * association answers from its stored records, leaving out the ones built through it.
+   * Converted values of one attribute, or tuples of several, in this Relation's order. A joined
+   * Model's attribute is named by its association's path (`"author.name"`), and is `null` where a
+   * left join links nothing. A loaded association answers from its stored records, leaving out the
+   * ones built through it, unless a joined attribute is named.
    */
-  async pluck<K extends keyof AttributesOf<M> & string>(
-    attribute: K,
-  ): Promise<AttributesOf<M>[K][]>;
-  async pluck<const K extends AttributeList<M>>(
-    ...attributes: K
-  ): Promise<{ -readonly [I in keyof K]: AttributesOf<M>[K[I]] }[]>;
+  async pluck<const K extends string>(attribute: PluckArgument<M, K>): Promise<PluckValue<M, K>[]>;
+  async pluck<const K extends readonly [string, string, ...string[]]>(
+    ...attributes: PluckList<M, K>
+  ): Promise<{ -readonly [I in keyof K]: PluckValue<M, K[I]> }[]>;
   async pluck(...attributes: string[]): Promise<unknown[]> {
     return pluck(this.#valueSource(), attributes);
   }
 
-  /** The first row's value of one attribute, or tuple of several, in this Relation's order; or null. */
-  async pick<K extends keyof AttributesOf<M> & string>(
-    attribute: K,
-  ): Promise<AttributesOf<M>[K] | null>;
-  async pick<const K extends AttributeList<M>>(
-    ...attributes: K
-  ): Promise<{ -readonly [I in keyof K]: AttributesOf<M>[K[I]] } | null>;
+  /**
+   * The first row's value of one attribute, or tuple of several, in this Relation's order; or null.
+   * Takes a joined Model's attribute by its path, as `pluck` does.
+   */
+  async pick<const K extends string>(
+    attribute: PluckArgument<M, K>,
+  ): Promise<PluckValue<M, K> | null>;
+  async pick<const K extends readonly [string, string, ...string[]]>(
+    ...attributes: PluckList<M, K>
+  ): Promise<{ -readonly [I in keyof K]: PluckValue<M, K[I]> } | null>;
   async pick(...attributes: string[]): Promise<unknown> {
     return pick(this.#valueSource(), attributes);
   }
@@ -817,14 +834,3 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
     return new Class({ executor: this.#executor, model: this.#model, query, collection });
   }
 }
-
-/** What a Relation is made from; opaque outside the library. */
-interface RelationParts<M extends Model> {
-  executor: Executor;
-  model: ModelClass<M>;
-  query?: QueryDescription;
-  collection?: OwnedCollection;
-}
-
-/** The Relation constructor's arguments, for the library's own `new`. */
-export type RelationArgs<M extends Model> = [parts: RelationParts<M>];

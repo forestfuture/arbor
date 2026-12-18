@@ -1,4 +1,5 @@
-// `joins()` and `leftJoins()` (#24): the associations a query joins, worked out when it's written.
+// `joins()` and `leftJoins()` (#24): the associations a query joins, worked out when it's written; and `whereMissing()` and `whereAssociated()` (#439), a join with a check on it.
+import { associationOf } from "./association-fields.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import type { Executor } from "./executor.ts";
 import type { Model, ModelClass } from "./model.ts";
@@ -10,9 +11,11 @@ import {
   merged,
   mergeJoins,
   JoinedConditions,
+  Negated,
   type Condition,
   type Join,
   type JoinKind,
+  type JoinLink,
   type OrderTerm,
   type QueryDescription,
 } from "./query.ts";
@@ -40,6 +43,49 @@ export function withJoins(
 ): QueryDescription {
   const added = joinsFor(query.model, specs, { kind, root: query.model, executor });
   return { ...query, joins: mergeJoins(query.joins ?? [], added) };
+}
+
+/**
+ * `query` with the associations `names` left-joined, finding only the records none of them links to
+ * (`whereMissing()`, #439): the join's own link attribute is NULL, which a joined row's never is.
+ */
+export function withMissing(
+  query: QueryDescription,
+  names: readonly string[],
+  executor: Executor,
+): QueryDescription {
+  return withLinkChecks(query, names, "left", executor);
+}
+
+/**
+ * `query` with the associations `names` joined, and the join's link attribute not NULL
+ * (`whereAssociated()`, #439).
+ */
+export function withAssociated(
+  query: QueryDescription,
+  names: readonly string[],
+  executor: Executor,
+): QueryDescription {
+  return withLinkChecks(query, names, "inner", executor);
+}
+
+/** `query` with `names` joined as `kind`, and a check that each one's link is NULL or not. */
+function withLinkChecks(
+  query: QueryDescription,
+  names: readonly string[],
+  kind: JoinKind,
+  executor: Executor,
+): QueryDescription {
+  // Names only: a nested spec, which joins() takes, is no association's name.
+  for (const name of names) associationOf(query.model, name);
+  const joined = withJoins(query, names, kind, executor);
+  const checks = (joined.joins ?? [])
+    .filter((join) => names.includes(join.association))
+    .map(({ association, targetAttribute }) => {
+      const isNull = { [targetAttribute]: null };
+      return new JoinedConditions(association, [kind === "left" ? isNull : new Negated(isNull)]);
+    });
+  return { ...joined, conditions: [...joined.conditions, ...checks] };
 }
 
 /**
@@ -75,17 +121,42 @@ function joinOf(
   nested: readonly unknown[],
 ): Join {
   const association = resolveAssociation(model, name);
-  refusePolymorphic(association);
-  refuseThrough(association);
-  refuseOtherDatabase(association, joining.root);
+  const hops = hopsOf(association, joining.root);
+  const { executor } = joining;
+  const through = hops.slice(0, -1).map((hop) => linkOf(hop, scopeConditions(hop, executor)));
+  // The last table's ON holds the records reading the association finds: its source's scope too.
+  const last = linkOf(hops.at(-1)!, scopeConditions(association, executor));
   return {
+    ...last,
     association: name,
     kind: joining.kind,
+    joins: joinsFor(association.target, nested, joining),
+    ...(through.length > 0 && { through }),
+  };
+}
+
+/**
+ * The associations joining `association` links in turn: itself, or for one through another
+ * (#452), those of the association it goes through, then its source's.
+ */
+function hopsOf(association: ResolvedAssociation, root: ModelClass<Model>): ResolvedAssociation[] {
+  if (association.hops === undefined) {
+    refusePolymorphic(association);
+    refuseOtherDatabase(association, root);
+    return [association];
+  }
+  const { via, source } = association.hops;
+  return [...hopsOf(via, root), ...hopsOf(source, root)];
+}
+
+/** The table `association` links in, with `on` in its `ON`. */
+function linkOf(association: ResolvedAssociation, on: Condition[]): JoinLink {
+  return {
+    association: association.name,
     model: association.target,
     ownerAttribute: association.ownerAttribute,
     targetAttribute: association.targetAttribute,
-    on: scopeConditions(association, joining.executor),
-    joins: joinsFor(association.target, nested, joining),
+    on,
   };
 }
 
@@ -98,18 +169,6 @@ function refusePolymorphic(association: ResolvedAssociation): void {
     const models = association.branches.map((branch) => branch.target.name).join(", ");
     throw new IncompatibleRelation(
       `${association.label} can't be joined: it's polymorphic, so its records may be in any of ${models}`,
-    );
-  }
-}
-
-/**
- * Throws `IncompatibleRelation` for an association through another (#59): joining it needs a
- * join for each of its hops, which isn't built yet, and one join would skip the records between.
- */
-function refuseThrough(association: ResolvedAssociation): void {
-  if (association.hops !== undefined) {
-    throw new IncompatibleRelation(
-      `${association.label} can't be joined: it's through ${association.definition.through ?? "another association"}, and joins through another aren't built yet; join ${association.definition.through ?? "its first association"} and its source instead`,
     );
   }
 }
@@ -194,9 +253,9 @@ function refuseUnmergeable(query: QueryDescription, into: ModelClass<Model>): vo
 
 /** The path of the one join of `query` to `model`'s table. */
 function joinedPath(query: QueryDescription, model: ModelClass<Model>): string {
-  const paths = tablesOf(query)
-    .joined.filter(({ join }) => join.model === model)
-    .map(({ path }) => path);
+  const paths = tablesOf(query).joined.flatMap(({ join, path }) =>
+    join.model === model && path !== undefined ? [path] : [],
+  );
   const [path] = paths;
   if (path === undefined || paths.length > 1) {
     const how = path === undefined ? "doesn't join it" : `joins it ${paths.length} times`;

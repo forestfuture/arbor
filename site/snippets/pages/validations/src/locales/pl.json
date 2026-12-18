@@ -1,0 +1,22 @@
+{
+  "arbor": {
+    "messages": {
+      "tooShort": {
+        "one": "musi mieć co najmniej 1 znak",
+        "few": "musi mieć co najmniej %{count} znaki",
+        "many": "musi mieć co najmniej %{count} znaków",
+        "other": "musi mieć co najmniej %{count} znaku"
+      }
+    },
+    "attributes": { "createdAt": "Dodano" },
+    "models": {
+      "product": {
+        "attributes": { "name": "Nazwa", "priceCents": "Cena" },
+        "messages": {
+          "greaterThan": "musi być większa niż %{count}",
+          "attributes": { "name": { "blank": "nie może być pusta" } }
+        }
+      }
+    }
+  }
+}

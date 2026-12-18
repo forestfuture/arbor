@@ -99,7 +99,26 @@ questions:
   - id: filter-by-joined
     question: "How do I find articles whose author is named Jane?"
     expected:
-      - 'Article.joins("author").merge(Author.where({ name: "Jane" }))'
+      - 'Article.joins("author").where({ author: { name: "Jane" } })'
+      - "the association must be joined first"
+    routes: /joins
+  - id: join-through
+    question: "Authors have comments through their articles. How do I find the authors with a comment that says “Great read”, in one query?"
+    expected:
+      - 'Author.joins("comments").where({ comments: { body: "Great read" } }), joining the through association by its name'
+      - "add distinct() to get each author once"
+    routes: /joins
+  - id: where-missing
+    question: "How do I find the authors who have no profile?"
+    expected:
+      - 'Author.whereMissing("profile")'
+      - "it left-joins the association and keeps the rows where the profile's key is NULL"
+    routes: /joins
+  - id: where-associated-repeats
+    question: 'Author.whereAssociated("articles") returns the same author several times. Why, and how do I get each once?'
+    expected:
+      - "it joins the articles, so an author comes back once for each linked article"
+      - "add distinct() to get each author once"
     routes: /joins
   - id: join-text-key
     question: "My bookmarks table keeps each article's UUID in a TEXT column. Can I join it to articles, and what does it cost?"
@@ -243,6 +262,30 @@ questions:
     question: 'How do I change the "can''t be blank" message for every Model in my app?'
     expected:
       - 'call this.errorMessages({ blank: "…" }) in the static block of the app''s ApplicationRecord'
+    routes: /validations
+  - id: polish-plural-messages
+    question: "My app is in Polish. How do I give a length error message the right form for 3 characters and for 5?"
+    expected:
+      - 'set static override defaultLocale = "pl" on the app''s base class'
+      - "give the message one, few, many and other forms in this.errorMessages; few is used for 3 and many for 5"
+    routes: /validations
+  - id: messages-per-request-locale
+    question: "My users speak English or Polish. How do I show each one validation messages in their own language?"
+    expected:
+      - 'declare the Polish messages with this.errorMessages({...}, { locale: "pl" }) in the base class'
+      - "read the messages inside withLocale(locale, () => record.errors.fullMessages()), with the user's locale for each request"
+    routes: /validations
+  - id: messages-from-locale-files
+    question: "I want our translators to edit validation messages in a file per language, apart from the Models. How do I do that?"
+    expected:
+      - "put each language's messages in a JSON file such as locales/pl.json, under an arbor key: messages for every Model, and models.<model> for each Model's attribute names and messages"
+      - "import each file and register them on the base class with static override locales = { en, pl }"
+    routes: /validations
+  - id: locale-from-accept-language
+    question: "How do I show validation messages in the language a user's browser asks for?"
+    expected:
+      - "choose the locale with ApplicationRecord.localeFor(request), which reads the Accept-Language header among the locales the app has"
+      - "read the messages inside withLocale(locale, () => record.errors.fullMessages()), with a user's saved language winning over the header"
     routes: /validations
   - id: welcome-email-after-commit
     question: "How do I send a welcome email only after a new user has been saved to the database?"
@@ -563,3 +606,15 @@ questions:
       - "run the check on the database's own page (D1, SQLite, PostgreSQL or MySQL) to list the columns that hold one"
       - "keep those ids in a text column"
     routes: /adopt-a-database
+  - id: console-sandbox
+    question: "How can I try a destructive change in the console without it sticking?"
+    expected:
+      - "npx arbor console --sandbox opens a copy of the database, and every change is discarded on exit"
+      - "on D1 it copies .wrangler/state, on SQLite the database's file; Postgres and MySQL don't support it yet"
+    routes: /console
+  - id: console-remote-sandbox
+    question: "Can I experiment on a copy of my production D1 database from the console, and what does it cost?"
+    expected:
+      - "npx arbor console --remote --sandbox exports the remote database with Wrangler and opens a local copy, so nothing reaches Cloudflare"
+      - "the export blocks the remote database while it runs, and the copy is production data on your disk until the console exits"
+    routes: /console

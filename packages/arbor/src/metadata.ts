@@ -86,7 +86,7 @@ export interface SpecObject {
 type EnumValidation = boolean | { readonly allowNull?: boolean };
 
 /** Where a string or uuid attribute's value comes from when it isn't given: a default or `generateId`, never both. */
-export type ValueSource =
+type ValueSource =
   | { default?: () => unknown; generateId?: false }
   | { default?: never; generateId: true };
 
@@ -101,10 +101,10 @@ type NoEnum = {
 };
 
 /** An attribute that isn't a decimal: only a decimal has a precision and a scale (#398). */
-type NoDigits = { precision?: never; scale?: never };
+export type NoDigits = { precision?: never; scale?: never };
 
 /** An attribute that isn't a string: only a string has a secure token or a secure password (#355). */
-type NoSecret = { secureToken?: never; securePassword?: never };
+export type NoSecret = { secureToken?: never; securePassword?: never };
 
 /** A string's secure token, which `regenerate…()` changes, so it's never read-only (#358). */
 type TokenOrReadonly =
@@ -208,9 +208,24 @@ export type ExactSpecs<A> = {
             ExactSecurePassword<A[K]["securePassword"]> &
             Record<Exclude<keyof A[K], "securePassword">, never>
         : A[K] extends object
-          ? A[K] & Record<Exclude<keyof A[K], keyof SpecObject>, never>
+          ? Omit<A[K], "default"> &
+              TypedDefault<A[K]> &
+              Record<Exclude<keyof A[K], keyof SpecObject>, never>
           : A[K];
 };
+
+/** A spec's `default`, typed to return its attribute's value (#74). */
+type TypedDefault<S> = S extends { default: unknown } ? { default?: () => DefaultValue<S> } : {};
+
+/**
+ * What a spec's default returns: its value, and `null` too when it's nullable. A `json`'s value is
+ * `unknown`, so its default returns anything.
+ * An enum's returns any string, since TypeScript widens the name an arrow function returns to
+ * `string` while it infers the specs.
+ */
+export type DefaultValue<S> = S extends { enum: EnumValues }
+  ? string | (S extends { null: false } ? never : null)
+  : AttributeValue<S>;
 
 /** A secure password's `securePassword`, with any option it doesn't have typed `never` (#355). */
 type ExactSecurePassword<P> = {

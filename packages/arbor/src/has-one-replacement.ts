@@ -3,7 +3,7 @@ import { withClaimedRecords } from "./around-callbacks.ts";
 import { requireWritable } from "./readonly-records.ts";
 import { compileDelete } from "./compiler.ts";
 import { NotNullViolation, RecordNotSaved } from "./errors.ts";
-import { prepareDestroy, prepareSave, refusalError, type Claimed } from "./lifecycle.ts";
+import { refusalError, type Claimed, type Planners } from "./write-plans.ts";
 import { modelOf, type Model } from "./model.ts";
 import { state } from "./record-state.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
@@ -21,7 +21,7 @@ import {
  * A saved owner's new hasOne record, and the record it replaces: the one loaded then, none
  * (`null`), or `undefined` when nothing was loaded, so it's read when the new record is written.
  */
-export interface Replacement {
+interface Replacement {
   owner: Model;
   association: ResolvedAssociation;
   replaced: Model | null | undefined;
@@ -34,10 +34,7 @@ const replacing = new WeakMap<Model, Replacement>();
  * The record `owner`'s hasOne holds now, which a new one replaces: an unsaved one built through it
  * passes on the record it was to replace.
  */
-export function replacedBy(
-  owner: Model,
-  association: ResolvedAssociation,
-): Model | null | undefined {
+function replacedBy(owner: Model, association: ResolvedAssociation): Model | null | undefined {
   const loaded = owner[state].associations.get(association.name);
   if (loaded === undefined) return undefined;
   const record = loaded.value as Model | null;
@@ -47,29 +44,36 @@ export function replacedBy(
 }
 
 /** `replacedBy`, and an unsaved record built through the association stops replacing it. */
-export function takeReplaced(
-  owner: Model,
-  association: ResolvedAssociation,
-): Model | null | undefined {
+function takeReplaced(owner: Model, association: ResolvedAssociation): Model | null | undefined {
   const replaced = replacedBy(owner, association);
   const loaded = owner[state].associations.get(association.name)?.value as Model | null | undefined;
   if (loaded !== undefined && loaded !== null) replacing.delete(loaded);
   return replaced;
 }
 
-/** Makes `record`, new for a saved owner, replace `replaced` when it's written. */
-export function markReplacing(record: Model, replacement: Replacement): void {
-  replacing.set(record, replacement);
-}
-
-/** What `record` replaces when it's written, if anything. */
-export function replacementOf(record: Model): Replacement | undefined {
-  return replacing.get(record);
-}
-
-/** `record` replaces nothing any more. */
-export function forgetReplacing(record: Model): void {
-  replacing.delete(record);
+/**
+ * `record` made the owner's hasOne record: on a saved owner, it replaces the record the
+ * association held when it's written, and a record built through the association before it no
+ * longer does. Returns what gives the association's built record and `record` back what they
+ * replaced before, for a `set` that fails.
+ */
+export function adoptReplacing(
+  owner: Model,
+  association: ResolvedAssociation,
+  record: Model,
+): () => void {
+  const [built] = owner[state].autosaves.built(association.name);
+  const builtReplacement = built === undefined ? undefined : replacing.get(built);
+  const own = replacing.get(record);
+  const replaced = takeReplaced(owner, association);
+  if (!owner[state].isNew) replacing.set(record, { owner, association, replaced });
+  return () => {
+    replacing.delete(record);
+    if (own !== undefined) replacing.set(record, own);
+    if (built !== undefined && builtReplacement !== undefined) {
+      replacing.set(built, builtReplacement);
+    }
+  };
 }
 
 /**
@@ -80,6 +84,7 @@ export function forgetReplacing(record: Model): void {
 export async function prepareReplacement(
   record: Model,
   claimed: Claimed,
+  planners: Planners,
 ): Promise<Ready | undefined> {
   const replacement = replacing.get(record);
   if (replacement === undefined) return undefined;
@@ -88,7 +93,7 @@ export async function prepareReplacement(
     replacing.delete(record);
     return undefined;
   }
-  const removal = await prepareRemoval(old, replacement.association, claimed);
+  const removal = await prepareRemoval(old, replacement.association, claimed, planners);
   const done = stageOf(record, [], () => [
     { statements: [], commit: () => replacing.delete(record), after: async () => {} },
   ]);
@@ -114,12 +119,29 @@ export function withRemoval(plan: Ready, removal: Ready | undefined, record: Mod
   };
 }
 
+/**
+ * A hasOne's `set(null)`: on a saved owner, the record the association holds removed now, by
+ * `dependent:`; then no record built through it replaces that record any more. A removal that
+ * throws changes nothing.
+ */
+export async function clearReplacing(
+  owner: Model,
+  association: ResolvedAssociation,
+  planners: Planners,
+): Promise<void> {
+  if (!owner[state].isNew) {
+    const replacement = { owner, association, replaced: replacedBy(owner, association) };
+    await removeReplaced(replacement, planners);
+  }
+  takeReplaced(owner, association);
+}
+
 /** `set(null)` on a saved owner: the record it replaces removed now, by `dependent:`. */
-export async function removeReplaced(replacement: Replacement): Promise<void> {
+async function removeReplaced(replacement: Replacement, planners: Planners): Promise<void> {
   const old = await replacedRecord(null, replacement);
   if (old === null) return;
   await withClaimedRecords(async (claimed) => {
-    const removal = await prepareRemoval(old, replacement.association, claimed);
+    const removal = await prepareRemoval(old, replacement.association, claimed, planners);
     await runStages(stagesOf(removal), "set() needs its records");
   });
 }
@@ -153,10 +175,11 @@ async function prepareRemoval(
   old: Model,
   association: ResolvedAssociation,
   claimed: Claimed,
+  planners: Planners,
 ): Promise<Ready> {
   const { dependent } = association.definition;
   if (dependent === "destroy") {
-    const plan = await prepareDestroy(old, claimed);
+    const plan = await planners.destroy(old, claimed);
     if (plan.status !== "ready") throw refusalError(old, plan, "destroy");
     return plan;
   }
@@ -171,7 +194,7 @@ async function prepareRemoval(
     };
     return { status: "ready", stages: [stageOf(old, [old], () => [write])], before: [], after: [] };
   }
-  return nullify(old, association, claimed);
+  return nullify(old, association, claimed, planners);
 }
 
 /**
@@ -183,11 +206,12 @@ async function nullify(
   old: Model,
   association: ResolvedAssociation,
   claimed: Claimed,
+  planners: Planners,
 ): Promise<Ready> {
   // Refused before it's unlinked, so a read-only record keeps its key (#358).
   requireWritable(old, "save");
   const restore = unlinkInMemory(old, association);
-  const plan = await prepareSave(old, claimed);
+  const plan = await planners.save(old, claimed);
   if (plan.status === "ready") return undoneOnFailure(plan, old, association, restore);
   restore();
   throw new RecordNotSaved(failedToRemove(association.name));

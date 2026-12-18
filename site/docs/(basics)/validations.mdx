@@ -7,17 +7,21 @@ seo:
 
 ## At a glance
 
-| To                                    | Write                                                             |
-| ------------------------------------- | ----------------------------------------------------------------- |
-| declare a rule                        | `this.validates("email", { presence: true })`                     |
-| validate without saving               | `await record.isValid()`                                          |
-| read why a record is invalid          | `record.errors.fullMessages()`, `errors.get("email")`             |
-| run a rule only when creating         | `on: "create"`                                                    |
-| run rules for a step of your own      | `static validationContexts = ["signup"] as const`, `on: "signup"` |
-| check the context a rule runs in      | `record.isValidatingIn("signup")`                                 |
-| validate an association’s records too | `this.validatesAssociated("tracks")`                              |
-| add an error yourself                 | `record.errors.add("base", "…")`, in a validation callback        |
-| change a message                      | `message: "…"`, or `this.errorMessages({ blank: "…" })`           |
+| To                                     | Write                                                             |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| declare a rule                         | `this.validates("email", { presence: true })`                     |
+| validate without saving                | `await record.isValid()`                                          |
+| read why a record is invalid           | `record.errors.fullMessages()`, `errors.get("email")`             |
+| run a rule only when creating          | `on: "create"`                                                    |
+| run rules for a step of your own       | `static validationContexts = ["signup"] as const`, `on: "signup"` |
+| check the context a rule runs in       | `record.isValidatingIn("signup")`                                 |
+| validate an association’s records too  | `this.validatesAssociated("tracks")`                              |
+| add an error yourself                  | `record.errors.add("base", "…")`, in a validation callback        |
+| change a message                       | `message: "…"`, or `this.errorMessages({ blank: "…" })`           |
+| pick plural forms for another language | `static override defaultLocale = "pl"`                            |
+| keep each language in a file           | `static override locales = { pl }`                                |
+| choose a request’s language            | `ApplicationRecord.localeFor(request)`                            |
+| read messages in each user’s language  | `withLocale("pl", () => record.errors.fullMessages())`            |
 
 ## The Models
 
@@ -44,6 +48,8 @@ The examples use these Models, whose attributes come from their tables through t
 <include meta="application-record.ts">
   /_excerpts/pages/validations/src/models/application-record.ts
 </include>
+
+<include meta="pl.json">/_excerpts/pages/validations/src/locales/pl.json</include>
 
 <include meta="schema.ts">/_excerpts/pages/validations/src/db/schema.ts</include>
 
@@ -97,8 +103,8 @@ The default messages are in English: “can’t be blank”, “is too short (mi
 - **`absence`** passes what `presence` fails: `null` and a string that’s only whitespace. So `false` fails it.
 - **`inclusion`** is added for you by an [enum](./enums#reading-and-assigning-other-values) declared `validate: true`.
 - **`exclusion`** passes `null` unless the list holds it.
-- **`numericality`** only accepts numbers, so a numeric string such as `"12"` is `notANumber`. A [`decimal`](./attribute-types#storing-exact-numbers-days-and-times) attribute’s text is the exception: it’s compared with each bound as a number, exactly. Each bound can be a function of the record, as in `comparison`. `in` takes a range made by [`between`](./conditions#comparing-values): `in: between(1, 10)` includes both ends, and `between(1, 10, { excludeEnd: true })` leaves out 10. `odd` and `even` look at the value’s whole part, so 3.5 is odd.
-- **`comparison`** compares a number with a number, a string with a string, or a Date with a Date by its time. A `decimal` attribute compares as a number, with a number or a decimal’s text. A bound is a value, or a function of the record (see [Comparing with another attribute](#comparing-with-another-attribute)). A blank value fails once, as `blank`. Blank means `null` or a string that’s only whitespace. Comparing a number with a Date, or any two different kinds, throws `TypeError`. Against a bound of `NaN` or an invalid Date, only `otherThan` passes.
+- **`numericality`** only accepts numbers, so a numeric string such as `"12"` is `notANumber`, and `numericality` on an attribute that isn’t an `integer`, `real`, or `decimal` is a compile error. A [`decimal`](./attribute-types#storing-exact-numbers-days-and-times) attribute’s text is the exception: it’s compared with each bound as a number, exactly. Each bound can be a function of the record, as in `comparison`. `in` takes a range made by [`between`](./conditions#comparing-values): `in: between(1, 10)` includes both ends, and `between(1, 10, { excludeEnd: true })` leaves out 10. `odd` and `even` look at the value’s whole part, so 3.5 is odd.
+- **`comparison`** compares a number with a number, a string with a string, or a Date with a Date by its time. A `decimal` attribute compares as a number, with a number or a decimal’s text. A bound is a value, or a function of the record (see [Comparing with another attribute](#comparing-with-another-attribute)). A blank value fails once, as `blank`. Blank means `null` or a string that’s only whitespace. A bound of a kind the attribute’s type doesn’t compare with is a compile error, such as a number on a `string` attribute. A `boolean`, `json`, or `binary` attribute takes no `comparison`. Against a bound of `NaN` or an invalid Date, only `otherThan` passes.
 - **`acceptance`** is for a box that must be ticked. It passes `true` and `"1"`, or the values you give in `{ accept: [...] }`. A checkbox left unticked sends nothing, so `null` fails too. To let `null` pass, add `allowNull: true`. The box is usually a [virtual attribute](./models#adding-virtual-attributes), since the table needn’t keep it.
 - **`confirmation`** compares the attribute with a [virtual attribute](./models#adding-virtual-attributes) named for it, such as `emailConfirmation`. See [Confirming a value](#confirming-a-value).
 - **`uniqueness`** leaves the record itself out when updating, and never treats `null` as taken, since a UNIQUE index lets several rows hold NULL. `caseSensitive: false` compares with the database’s `lower()`: on D1, SQLite’s lowercases only ASCII letters.
@@ -279,7 +285,7 @@ Rails’ `errors.add(:starts_at, :on_the_hour)` is `errors.add("startsAt", { typ
 
 Pass `message` to `validates` to change one validation’s message, or call `this.errorMessages` in your app’s base class to change a message for every Model, as `ApplicationRecord` does with `tooShort`:
 
-Each key is a [built-in error type](#finding-a-built-in-message), or a type of your own. A message with a count, such as `tooShort`, can have a form for one and a form for any other count.
+Each key is a [built-in error type](#finding-a-built-in-message), or a type of your own. A message with a count, such as `tooShort`, can have a form for one and a form for any other count, and [a form for each count another language has](#writing-messages-in-another-language).
 
 A Model’s own messages win over the base class’s, and a later call’s over an earlier one’s. Messages under `attributes` apply to one attribute, as `Product`’s do. Each message is looked up when you read it:
 
@@ -306,14 +312,106 @@ A message can show these values:
 
 A value passed to `errors.add` with the type, such as `count`, fills in the placeholder of the same name.
 
+### Writing messages in another language
+
+Set `defaultLocale` on your base class, and give each form that language has:
+
+<include>/_excerpts/pages/validations/examples/plural-forms.mdx</include>
+
+`defaultLocale` is a language tag, such as `"pl"` or `"pt-BR"`. It chooses a message’s form from its count: `zero`, `one`, `two`, `few`, `many`, or `other`.
+
+- A form a message doesn’t give falls back to `other`.
+- A `zero` form, when given, is used for a count of 0 in any language.
+- The built-in English messages keep their English forms.
+- A Model can set its own `defaultLocale`, which wins over the base class’s.
+
+A tag this runtime has no plural rules for, such as `"pl_PL"`, throws `InvalidModel` when the Model is first used.
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+Rails takes plural rules from the current I18n locale, with the rails-i18n gem for languages other than English. Here they come from the locale a message is read in. Rails also uses a `zero` form for 0 whenever one is given.
+
+</Callout>
+
+### Choosing a language for each request
+
+When your users speak different languages, [keep each language in a file](#keeping-each-language-in-a-file), as `ApplicationRecord` does with `locales/pl.json`. Choose each request’s locale with `localeFor` on your base class, then read the messages inside `withLocale` with it:
+
+<include>/_excerpts/pages/validations/examples/per-request.mdx</include>
+
+`localeFor` reads the request’s `Accept-Language` header, which a browser sends with the languages its user prefers, most preferred first. It returns the first of them your app has messages for: its default locale, its locale files’ locales, or a locale its `errorMessages` or `humanAttributeNames` calls name. A user’s `pl-PL` matches your `pl`, and `pt` matches your `pt-BR`. Without a header or a match, it returns the default locale. It also takes the header’s text, such as a framework’s `c.req.header("Accept-Language")`.
+
+:::note
+A language the user saved in your app should win over the header: `withLocale(user.locale ?? ApplicationRecord.localeFor(request), …)`.
+:::
+
+`withLocale` runs its function with that locale for every message read inside it, including in the code it awaits. Outside `withLocale`, messages read in the default locale.
+
+A message the locale lacks falls back in this order:
+
+1. The locale’s language without its region, so `"pt-BR"` falls back to `"pt"`.
+2. The default locale, then its language without its region.
+3. The built-in English message.
+
+Every class is searched in one locale before the next locale is tried. So a base class’s Polish message wins over a Model’s English one.
+
+A tag matches in any case, so `"pt-br"` and `"pt-BR"` are the same locale. `withLocale` throws for a tag this runtime has no plural rules for, before it runs its function.
+
+:::note
+Like `withDatabase`, `withLocale` needs [Node.js compatibility](./connecting#using-the-requests-database).
+:::
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+Rails keeps the current locale per thread and sets it with `I18n.with_locale`. Here `withLocale` keeps it for the code it runs. Rails leaves choosing it from `Accept-Language` to the app or a gem. Here `localeFor` does it. Rails falls back to another locale only when fallbacks are turned on. Here a message always falls back.
+
+</Callout>
+
+### Keeping each language in a file
+
+Keep each language’s messages and names in a JSON file named for its locale, such as `locales/pl.json`. Import each file, and register them all on your base class with `static locales`, as `ApplicationRecord` does:
+
+```ts
+import { Model } from "@forestfuture/arbor";
+import en from "../locales/en.json";
+import pl from "../locales/pl.json";
+
+export abstract class ApplicationRecord extends Model {
+  static override locales = { en, pl };
+}
+```
+
+Each key of `locales` is a locale, and each value is that locale’s file. A Worker can’t read a folder, so the app names each file once.
+
+Arbor reads only the file’s `arbor` key, so the file can hold your app’s other text beside it. Under `arbor`:
+
+- **`messages`**: messages for every Model, written as `errorMessages` takes them.
+- **`attributes`**: attribute names for every Model, written as `humanAttributeNames` takes them.
+- **`models`**: each Model’s own part, by its `modelName` in camelCase, so `LineItem` is `lineItem`. A part has `attributes`, for its attribute names, and `messages`, for its own messages.
+
+A file ranks below code. In one locale, a Model’s `errorMessages` calls win over its part of the file. Its part of the file wins over the base class’s calls, which win over the file’s `messages` and `attributes`. A Model without a part of its own reads the part of the Model it extends.
+
+The first time a Model is used, its files are checked. A misspelled Model or attribute, a message that isn’t text or plural forms with `other`, or a locale this runtime has no plural rules for throws `InvalidModel` naming the locale and the key.
+
+:::note
+To keep a language in code instead, give `errorMessages` and `humanAttributeNames` its `locale`: `this.errorMessages({ blank: "jest wymagane" }, { locale: "pl" })`. A call that names a locale this runtime has no plural rules for throws `InvalidModel` when it’s made.
+:::
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+Rails loads every YAML file in `config/locales` by itself, with its messages under each locale’s `activerecord` key. Here you import each JSON file and register it with `static locales`, under an `arbor` key.
+
+</Callout>
+
 ### Looking messages up
 
 For each error, the first message found is used:
 
 1. A message given to `validates` or `errors.add`.
-2. The Model’s message for the attribute and type, then its message for the type.
-3. The same for each class the Model extends, your base class included.
-4. The built-in English message.
+2. The Model’s message for the attribute and type, then its message for the type: from its `errorMessages` calls, then from its part of the [locale file](#keeping-each-language-in-a-file).
+3. The same for each class the Model extends, your base class included, then the locale file’s `messages`.
+4. Steps 2 and 3 again in each [fallback locale](#choosing-a-language-for-each-request), such as `"pt"` for `"pt-BR"`.
+5. The built-in English message.
 
 A type with no message anywhere throws a `TypeError` when the error is added.
 
@@ -354,6 +452,6 @@ With a count of 1, the three `length` messages say “1 character”. `restrictD
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
-Rails looks messages up in its locale files, in nearly the same order: the Model’s, then its ancestors’, then the shared ones. Among the shared ones, Rails tries a message for the type before one for the attribute. Your base class tries the attribute’s first, as every class does. Arbor keeps messages on the classes instead, so a Model’s messages sit next to its validations. Their keys are Arbor’s error types, in camelCase. Rails shows “Translation missing” for a type with no message, where Arbor throws when the error is added. Messages in other languages aren’t here yet.
+Rails looks messages up in its locale files, in nearly the same order: the Model’s, then its ancestors’, then the shared ones. Among the shared ones, Rails tries a message for the type before one for the attribute. Your base class tries the attribute’s first, as every class does. Arbor keeps messages on the classes instead, so a Model’s messages sit next to its validations. Their keys are Arbor’s error types, in camelCase. Rails shows “Translation missing” for a type with no message, where Arbor throws when the error is added.
 
 </Callout>

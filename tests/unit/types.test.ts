@@ -5,7 +5,9 @@ import {
   belongsTo,
   between,
   column,
+  defineType,
   gte,
+  gt,
   hasMany,
   hasOne,
   incoming,
@@ -557,6 +559,89 @@ describe("types", () => {
     expectTypeOf(typeOnly).toBeFunction();
   });
 
+  test("whereMissing() and whereAssociated() take association names and keep scopes", () => {
+    class Writer extends Model.define({ id: "integer", role: "string" }) {
+      static table = "users";
+      static admins = this.scope((q) => q.where({ role: "admin" }));
+      pieces = hasMany(Piece, { foreignKey: "writerId" });
+    }
+    class Piece extends Model.define({ id: "integer", writerId: "integer" }) {
+      static table = "posts";
+      writer = belongsTo(Writer, { foreignKey: "writerId" });
+    }
+
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      expectTypeOf(Writer.whereMissing("pieces").admins()).toEqualTypeOf(Writer.admins());
+      expectTypeOf(db.model(Writer).whereAssociated("pieces").admins()).toEqualTypeOf(
+        Writer.admins(),
+      );
+      expectTypeOf(Piece.whereAssociated("writer").merge(Writer.admins())).toEqualTypeOf(
+        Piece.all(),
+      );
+      // @ts-expect-error unknown association
+      Piece.whereMissing("author");
+      // @ts-expect-error names only, not nested joins
+      Writer.whereAssociated({ pieces: "writer" });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("where() takes a joined association's conditions, typed by its Model", () => {
+    class Writer extends Model.define({ id: "integer", role: "string", age: "integer" }) {
+      static table = "users";
+      pieces = hasMany(Piece, { foreignKey: "writerId" });
+    }
+    class Piece extends Model.define({ id: "integer", writerId: "integer", title: "string" }) {
+      static table = "posts";
+      writer = belongsTo(Writer, { foreignKey: "writerId" });
+    }
+    // Scopes that rewrite conditions, on a Model whose association has one back to it.
+    class Editor extends Model.define({ id: "integer", role: "string" }) {
+      static table = "users";
+      drafts = hasMany(Draft, { foreignKey: "writerId" });
+    }
+    class Draft extends Model.define({ id: "integer", writerId: "integer", title: "string" }) {
+      static table = "posts";
+      editor = belongsTo(Editor, { foreignKey: "writerId" });
+      static retitled = this.scope((q) => q.rewhere({ title: "B" }));
+      static untitled = this.scope((q) => q.unscope({ where: "title" }));
+    }
+    // A scope's conditions on a Model that has no association back to it.
+    class Note extends Model.define({ id: "integer", writerId: "integer" }) {
+      static table = "posts";
+      writer = belongsTo(Writer, { foreignKey: "writerId" });
+      static byAdmins = this.scope((q) => q.joins("writer").where({ writer: { role: "admin" } }));
+    }
+
+    // Checked by the type checker only; never called.
+    const typeOnly = (writer: Writer) => {
+      expectTypeOf(Note.byAdmins()).toEqualTypeOf(Note.all());
+      expectTypeOf(Draft.retitled().untitled()).toEqualTypeOf(Draft.untitled());
+      Piece.joins("writer").where({ title: "A", writer: { age: gt(30), role: ["admin"] } });
+      Piece.joins({ writer: "pieces" }).whereNot({ writer: { pieces: { title: "B" } } });
+      expectTypeOf(Piece.joins("writer").findBy({ writer: { role: "admin" } })).toEqualTypeOf<
+        Promise<Piece | null>
+      >();
+      expectTypeOf(Piece.joins("writer").exists({ writer: { age: gt(30) } })).toEqualTypeOf<
+        Promise<boolean>
+      >();
+      // @ts-expect-error a Writer has no title
+      Piece.joins("writer").where({ writer: { title: "A" } });
+      // @ts-expect-error a Writer's age is a number
+      Piece.joins("writer").where({ writer: { age: "old" } });
+      // @ts-expect-error a record isn't conditions
+      Piece.joins("writer").where({ writer });
+      Piece.joins("writer").rewhere({ title: "B", writer: { role: "admin" } });
+      Piece.joins({ writer: "pieces" }).unscope({
+        where: ["title", { writer: ["role", { pieces: "title" }] }],
+      });
+      // @ts-expect-error a Writer has no title
+      Piece.joins("writer").unscope({ where: { writer: "title" } });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
   test("associations are typed from their fields, including includes() names", () => {
     class Author extends Model.define({ id: "integer" }) {
       static table = "users";
@@ -778,6 +863,134 @@ describe("types", () => {
       void withSession(request, binding, { session: "first-primary" }, ok);
       // @ts-expect-error fn returns the Response
       void withSession(request, binding, () => "ok");
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+});
+
+// A validator's bounds follow each attribute's declared type, not only its value's (#828).
+describe("validation bounds by declared type", () => {
+  class Listing extends Model.define({
+    id: "integer",
+    quantity: "integer",
+    price: "decimal",
+    label: "string",
+    opensOn: "date",
+    closesAt: "datetime",
+    active: "boolean",
+    settings: "json",
+    reference: "uuid",
+    opensAt: "time",
+    note: { type: "string", null: true },
+    photo: "binary",
+  }) {}
+
+  test("comparison bounds follow the attribute's declared type", () => {
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Listing.validates("label", { comparison: { greaterThan: "a" } });
+      // @ts-expect-error a string attribute doesn't compare with a number
+      Listing.validates("label", { comparison: { lessThan: 100 } });
+      // @ts-expect-error nor a date's text
+      Listing.validates("opensOn", { comparison: { lessThan: 100 } });
+      Listing.validates("opensOn", { comparison: { greaterThan: "2026-01-01" } });
+      Listing.validates("price", { comparison: { lessThan: 100, greaterThan: "0.5" } });
+      Listing.validates("quantity", { comparison: { lessThan: 100 } });
+      Listing.validates("closesAt", { comparison: { greaterThan: new Date() } });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("a uuid, time or nullable string attribute's comparison takes only strings", () => {
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Listing.validates("reference", { comparison: { otherThan: "00000000" } });
+      // @ts-expect-error a uuid doesn't compare with a number
+      Listing.validates("reference", { comparison: { lessThan: 1 } });
+      // @ts-expect-error nor a time of day
+      Listing.validates("opensAt", { comparison: { lessThan: 1 } });
+      // @ts-expect-error nor a nullable string
+      Listing.validates("note", { comparison: { lessThan: 1 }, allowNull: true });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("a boolean, json or binary attribute takes no comparison", () => {
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      // @ts-expect-error a boolean has no order to compare
+      Listing.validates("active", { comparison: {} });
+      // @ts-expect-error nor has json
+      Listing.validates("settings", { comparison: { equalTo: "a" } });
+      // @ts-expect-error nor has binary
+      Listing.validates("photo", { comparison: {} });
+      Listing.validates("active", { inclusion: [true, false] });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("numericality takes only an integer, real or decimal attribute", () => {
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Listing.validates("quantity", { numericality: { onlyInteger: true } });
+      Listing.validates("price", { numericality: { greaterThan: 0 } });
+      // @ts-expect-error a string attribute's value is never a number
+      Listing.validates("label", { numericality: true });
+      // @ts-expect-error nor a datetime's
+      Listing.validates("closesAt", { numericality: {} });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  // Guards: the spec map follows overrides, aliases and virtual attributes, as the value map does.
+  test("a generated Model's override changes what its bounds take", () => {
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Note.validates("openedAt", { comparison: { greaterThan: new Date(0) } });
+      // @ts-expect-error the override made openedAt a datetime, which compares with a Date
+      Note.validates("openedAt", { comparison: { greaterThan: 0 } });
+      // @ts-expect-error and takes no numericality, as an integer would
+      Note.validates("openedAt", { numericality: true });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("an alias takes the bounds of the attribute it names, and a virtual attribute its type's", () => {
+    class Booking extends Model.define({
+      id: "integer",
+      seats: "integer",
+      places: { aliasOf: "seats" },
+      code: { type: "string", virtual: true },
+    }) {}
+
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Booking.validates("places", { numericality: { lessThan: 10 } });
+      // @ts-expect-error a virtual string attribute takes no numericality
+      Booking.validates("code", { numericality: true });
+      Booking.validates("code", { comparison: { greaterThan: "A" } });
+    };
+    expectTypeOf(typeOnly).toBeFunction();
+  });
+
+  test("an enum and a custom type take the bounds of their values", () => {
+    /** A moment kept as its ISO text. */
+    const moment = defineType({
+      storedAs: "string",
+      cast: (input) => input as Date,
+      serialize: (value) => value.toISOString(),
+      deserialize: (stored) => new Date(stored),
+    });
+    class Event extends Model.define({
+      id: "integer",
+      status: { type: "string", enum: ["draft", "published"] },
+      startsAt: moment,
+    }) {}
+
+    // Checked by the type checker only; never called.
+    const typeOnly = () => {
+      Event.validates("startsAt", { comparison: { greaterThan: new Date(0) } });
+      Event.validates("status", { comparison: { otherThan: "draft" } });
     };
     expectTypeOf(typeOnly).toBeFunction();
   });

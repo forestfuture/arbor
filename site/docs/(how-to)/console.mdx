@@ -2,8 +2,23 @@
 title: Console
 description: "Try queries and fix records by hand in a console with your Models loaded."
 seo:
-  description: "Open an Arbor console on your local or remote database with your Models loaded, to try queries and fix records by hand, and see where its history lives."
+  description: "Open an Arbor console on your local or remote database with your Models loaded, to try queries, fix records by hand, or try changes in a sandbox."
 ---
+
+## At a glance
+
+| To                                   | Run                                         |
+| ------------------------------------ | ------------------------------------------- |
+| open your local database             | `npx arbor console` (or `npx arbor c`)      |
+| open another database                | `npx arbor console --database LOGS`         |
+| run one piece of code and exit       | `npx arbor console -e 'await User.count()'` |
+| see the SQL each line runs           | `npx arbor console --verbose`               |
+| try changes and throw them away      | `npx arbor console --sandbox`               |
+| open your remote database            | `npx arbor console --remote`                |
+| try changes on a copy of your remote | `npx arbor console --remote --sandbox`      |
+| open your remote one from a script   | `npx arbor console --remote --yes -e '…'`   |
+
+Every option is in [Choosing what to open](#choosing-what-to-open).
 
 ## Opening the console
 
@@ -78,19 +93,94 @@ Each line shows the Model, the time, the SQL, and the values it bound. Filtered 
 The SQL comes from the database’s own `onQuery`, so a listener you set on your base class still runs as well.
 :::
 
+## Trying changes in a sandbox
+
+Start with `--sandbox` to work on a copy of your database, which is thrown away when you leave:
+
+```sh
+npx arbor console --sandbox
+```
+
+```text
+Local database DB (.wrangler/state)
+Sandbox: changes are discarded on exit
+Models: Post, User
+
+sandbox> const user = await User.find(1)
+#=> undefined
+sandbox> await user.update({ name: "Sam" })
+#=> true
+```
+
+Every change stays in the copy. Your database never sees it, and neither does your dev server.
+
+`-e` works on a copy too, so you can see what a change would do without making it:
+
+```sh
+npx arbor console --sandbox -e 'await Post.destroyAll(); await Post.count()'
+```
+
+On D1, the console copies `.wrangler/state`. On SQLite, it copies the database’s file. Postgres and MySQL don’t have a sandbox yet.
+
+:::note
+The copy lives in your system’s temp folder until the console exits. A console that’s killed outright leaves it there. On D1, a write your dev server makes while the copy is taken may be copied only in part.
+:::
+
+Add `--remote` to try changes on a copy of your remote D1 database:
+
+```sh
+npx arbor console --remote --sandbox
+```
+
+The console exports it with your project’s Wrangler, loads the export into a local copy, and opens that, so nothing you do reaches Cloudflare. It signs in and takes `--yes` as [`--remote`](#opening-your-remote-database) does. It asks for the database’s name first:
+
+```text
+Remote database DB (shop, id 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d)
+It is copied to this computer, and only the copy changes. Exporting it blocks it until the export finishes.
+Type its name to continue, anything else cancels: shop
+```
+
+Then it says how long the export took:
+
+```text
+Remote database DB (shop, id 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d)
+Exported DB in 3.8 s
+Sandbox: changes are discarded on exit
+Models: Post, User
+
+remote sandbox> await User.count()
+#=> 42
+```
+
+:::warning[Exporting blocks your database]
+Your remote database can’t answer your app’s queries while Wrangler exports it. A small database takes a few seconds, and a large one takes longer, so try it on a quiet database first. The copy is your remote data on your disk until the console exits.
+:::
+
+:::note
+It copies the same database `--remote` opens: your `preview_database_id` when the binding has one. What you type isn’t kept unless you add `--history`, as in any remote session.
+:::
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+  Rails’ `console --sandbox` opens a transaction and rolls it back when you leave. A D1 database
+  can’t keep a transaction open between lines, so Arbor copies the database instead. A copy also
+  keeps out what a rolled-back transaction can’t: on MySQL, a schema change commits the transaction
+  it’s in.
+</Callout>
+
 ## Choosing what to open
 
-| Option              |                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------- |
-| `--database <name>` | The database to open. The first `arbor.jsonc` names by default.                                         |
-| `--models <path>`   | Where your Models are: a folder (`src/models` by default) or one file (`src/models.ts`).                |
-| `--config <file>`   | Use this config file, in place of `arbor.jsonc`.                                                        |
-| `--no-history`      | Don’t keep what you type in the history file.                                                           |
-| `--verbose`         | Print each statement a line runs, to begin with. `.verbose` turns it on and off.                        |
-| `-e, --eval <code>` | Run this code, print its result, and exit. See [Running one piece of code](#running-one-piece-of-code). |
-| `--remote`          | Open your remote database instead, after you type its name. See below.                                  |
-| `--yes`             | With `--remote`, don’t ask first. It’s also how to open it without a terminal.                          |
-| `--history`         | Keep what you type in a remote session, which isn’t kept unless you ask.                                |
+| Option              |                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `--database <name>` | The database to open. The first `arbor.jsonc` names by default.                                                   |
+| `--models <path>`   | Where your Models are: a folder (`src/models` by default) or one file (`src/models.ts`).                          |
+| `--config <file>`   | Use this config file, in place of `arbor.jsonc`.                                                                  |
+| `--no-history`      | Don’t keep what you type in the history file.                                                                     |
+| `--verbose`         | Print each statement a line runs, to begin with. `.verbose` turns it on and off.                                  |
+| `-e, --eval <code>` | Run this code, print its result, and exit. See [Running one piece of code](#running-one-piece-of-code).           |
+| `--remote`          | Open your remote database instead, after you type its name. See below.                                            |
+| `--sandbox`         | Open a copy of your database, and discard every change when you leave. See [above](#trying-changes-in-a-sandbox). |
+| `--yes`             | With `--remote`, don’t ask first. It’s also how to open it without a terminal.                                    |
+| `--history`         | Keep what you type in a remote session, which isn’t kept unless you ask.                                          |
 
 ## Finding your local data
 

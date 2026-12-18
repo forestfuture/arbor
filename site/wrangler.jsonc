@@ -1,15 +1,33 @@
 // The documentation site: Blume's static build, served at arbor.forestfuture.dev. Its old
 // hosts, d1-record.forestfuture.dev and active-record.forestfuture.dev, redirect here (redirect/).
+// The Worker (worker/) keeps the page ratings and comments readers post to /api/feedback, and
+// hands every other request to the built site (#245).
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "arbor-docs",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-09-01",
   "assets": {
     "directory": "dist",
+    "binding": "ASSETS",
     // Blume writes each page as <route>/index.html and links to it without a trailing slash.
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page",
   },
+  // Created once by hand, with its migrations applied by hand, so the docs deploy token needs no
+  // D1 permission (docs/agents/cloudflare-tokens.md).
+  "d1_databases": [
+    {
+      "binding": "FEEDBACK",
+      "database_name": "arbor-docs-feedback",
+      "database_id": "c362b035-3f46-4738-98e7-701b583f6285",
+      "migrations_dir": "migrations",
+    },
+  ],
+  // Each client's posts to /api/feedback, by IPv4 address or IPv6 /64, held only in the limiter.
+  "ratelimits": [
+    { "name": "FEEDBACK_LIMIT", "namespace_id": "2450", "simple": { "limit": 10, "period": 60 } },
+  ],
   "workers_dev": false,
   // The hostname's proxied DNS record is added once in the Cloudflare dashboard
   // (docs/agents/cloudflare-tokens.md); the route needs only Workers Routes: Edit.

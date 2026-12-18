@@ -55,7 +55,7 @@ export async function tablesIn(cwd: string, entry: { binding: string }, folder: 
     migrationsDir: join(cwd, folder),
     migrationsTable: "d1_migrations",
   };
-  const opened = await cli.open(cwd, chosen, { remote: false });
+  const opened = await cli.open(cwd, chosen, { remote: false, sandbox: false });
   if (typeof opened === "string") throw new Error(opened);
   try {
     const { results } = await (opened.binding as TestDatabase)

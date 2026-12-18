@@ -49,7 +49,7 @@ export function terminalStreams() {
       printed = "";
       input.write(`${line}\n`);
       await ready();
-      return printed.replace(/(?:^|\n)(?:local|remote)?> $/, "").trim();
+      return printed.replace(/(?:^|\n)(?:local|remote|sandbox|remote sandbox)?> $/, "").trim();
     },
   };
 }
