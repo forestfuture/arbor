@@ -1,18 +1,20 @@
 ---
 title: Testing
-description: "Test Models and your Worker against a real D1 database with Vitest and Miniflare."
+description: "Test Models and your Worker against a real database with Vitest."
 seo:
-  description: "Test Arbor Models and your Cloudflare Worker against a real D1 database with Vitest and Miniflare, with your migrations applied to each test database."
+  description: "Test Arbor Models and your Worker with Vitest against a real D1, Postgres, MySQL, or SQLite database, a fresh one per test file with your migrations applied."
 ---
+
+<DatabasePicker />
 
 ## At a glance
 
-| To                             | Write                                                        |
-| ------------------------------ | ------------------------------------------------------------ |
-| get a real D1 database in Node | Miniflare’s `getD1Database`, with your migrations applied    |
-| run a Model’s code in a test   | `withDatabase(connect(database.binding), async () => { … })` |
-| call your Worker in a test     | `withDatabase(…, () => worker.fetch(request))`               |
-| query a database you hold      | `connect(database.binding).model(User)`                      |
+| To                                      | Write                                                                  |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| get a fresh database for each test file | `testDatabase()` from `test/database.ts`, with your migrations applied |
+| run a Model’s code in a test            | `withDatabase(database.db, async () => { … })`                         |
+| call your Worker in a test              | `withDatabase(database.db, () => worker.fetch(request))`               |
+| query a database you hold               | `database.db.model(User)`                                              |
 
 ## The Model
 
@@ -26,13 +28,43 @@ The tests below check this Model and Worker, with the users table its migration 
 
 <include meta="schema.ts">/_excerpts/pages/testing/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/testing/migrations/0001_create_users.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/testing/postgres/0001_create_users.sql</include>
-
 </CodeGroup>
 
+<View title="D1">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/testing/migrations/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/testing/postgres/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/testing/mysql/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/testing/migrations/0001_create_users.sql
+</include>
+
+</View>
+
 ## Installing
+
+<View title="D1">
 
 [Miniflare](https://developers.cloudflare.com/workers/testing/miniflare/) runs Cloudflare’s runtime, D1 included, inside Node:
 
@@ -40,12 +72,47 @@ The tests below check this Model and Worker, with the users table its migration 
 npm install --save-dev vitest miniflare@4
 ```
 
+</View>
+
+<View title="Postgres">
+
+Your app already has `pg`, so the tests need only Vitest:
+
+```sh
+npm install --save-dev vitest
+```
+
+</View>
+
+<View title="MySQL">
+
+Your app already has `mysql2`, so the tests need only Vitest:
+
+```sh
+npm install --save-dev vitest
+```
+
+</View>
+
+<View title="SQLite">
+
+The tests open their databases with `node:sqlite`, which comes with Node, so they need only Vitest:
+
+```sh
+npm install --save-dev vitest
+```
+
+</View>
+
 ## Creating a test database
+
+<View title="D1">
 
 Start Miniflare with a D1 database, and apply a folder of migrations to it, in order:
 
-```ts test/d1.ts
+```ts test/database.ts
 import { readdirSync, readFileSync } from "node:fs";
+import { connect } from "@forestfuture/arbor/d1";
 import { Miniflare } from "miniflare";
 
 export async function testDatabase(folder = "migrations") {
@@ -61,9 +128,109 @@ export async function testDatabase(folder = "migrations") {
     if (statements.length > 0)
       await binding.batch(statements.map((statement) => binding.prepare(statement)));
   }
-  return { binding, dispose: () => mf.dispose() };
+  return { db: connect(binding), binding, dispose: () => mf.dispose() };
 }
 ```
+
+</View>
+
+<View title="Postgres">
+
+Create a database of its own on your test server, and apply a folder of migrations to it, in order. `dispose` drops it:
+
+```ts test/database.ts
+import { readdirSync, readFileSync } from "node:fs";
+import { connect } from "@forestfuture/arbor/postgresql";
+import pg from "pg";
+
+export async function testDatabase(folder = "migrations") {
+  // A new database on the test server, with each migration applied in order.
+  const url = new URL(process.env.TEST_DATABASE_URL!);
+  const name = `test_${crypto.randomUUID().replaceAll("-", "")}`;
+  const server = new pg.Client({ connectionString: url.href });
+  await server.connect();
+  await server.query(`CREATE DATABASE ${name}`);
+  url.pathname = `/${name}`;
+  const pool = new pg.Pool({ connectionString: url.href });
+  for (const file of readdirSync(folder).sort())
+    await pool.query(readFileSync(`${folder}/${file}`, "utf8"));
+  return {
+    db: connect(pool),
+    dispose: async () => {
+      await pool.end();
+      await server.query(`DROP DATABASE ${name}`);
+      await server.end();
+    },
+  };
+}
+```
+
+Set `TEST_DATABASE_URL` to a server your tests may create databases on, such as `postgres://localhost:5432/postgres`. The helper reads a variable of its own because your binding’s variable stays unset in tests, as [Testing Models](#testing-models) explains.
+
+</View>
+
+<View title="MySQL">
+
+Create a database of its own on your test server, and apply a folder of migrations to it, in order. MySQL takes one statement at a time, so each migration is split into its statements. `dispose` drops the database:
+
+```ts test/database.ts
+import { readdirSync, readFileSync } from "node:fs";
+import { connect } from "@forestfuture/arbor/mysql";
+import { createConnection, createPool } from "mysql2/promise";
+
+export async function testDatabase(folder = "migrations") {
+  // A new database on the test server, with each migration applied in order.
+  const url = new URL(process.env.TEST_DATABASE_URL!);
+  const name = `test_${crypto.randomUUID().replaceAll("-", "")}`;
+  const server = await createConnection(url.href);
+  await server.query(`CREATE DATABASE ${name}`);
+  url.pathname = `/${name}`;
+  const pool = createPool(url.href);
+  for (const file of readdirSync(folder).sort()) {
+    // Each migration's statements, without its comments, sent one at a time.
+    const statements = readFileSync(`${folder}/${file}`, "utf8")
+      .replace(/^\s*--.*$/gm, "")
+      .split(/;\s*$/m)
+      .map((statement) => statement.trim())
+      .filter(Boolean);
+    for (const statement of statements) await pool.query(statement);
+  }
+  return {
+    db: connect(pool),
+    dispose: async () => {
+      await pool.end();
+      await server.query(`DROP DATABASE ${name}`);
+      await server.end();
+    },
+  };
+}
+```
+
+Set `TEST_DATABASE_URL` to a server your tests may create databases on, such as `mysql://root@localhost:3306/mysql`. The helper reads a variable of its own because your binding’s variable stays unset in tests, as [Testing Models](#testing-models) explains.
+
+</View>
+
+<View title="SQLite">
+
+Open a database in memory, and apply a folder of migrations to it, in order:
+
+```ts test/database.ts
+import { readdirSync, readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { connect } from "@forestfuture/arbor/sqlite";
+
+export function testDatabase(folder = "migrations") {
+  // A new database in memory, with each migration applied in order.
+  const file = new DatabaseSync(":memory:");
+  for (const migration of readdirSync(folder).sort())
+    file.exec(readFileSync(`${folder}/${migration}`, "utf8"));
+  return { db: connect(file), dispose: () => file.close() };
+}
+```
+
+A database you pass to `connect` stays yours to close, so `dispose` closes it.
+
+</View>
 
 ## Testing Models
 
@@ -71,27 +238,48 @@ Outside a Worker there’s no binding, so run the test’s code inside `withData
 
 ```ts test/users.test.ts
 import { withDatabase } from "@forestfuture/arbor";
-import { connect } from "@forestfuture/arbor/d1";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { User } from "../src/models/user";
-import { testDatabase } from "./d1";
+import { testDatabase } from "./database";
 
 let database: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => (database = await testDatabase()));
 afterAll(() => database.dispose());
 
 test("emails are saved in lowercase", async () => {
-  await withDatabase(connect(database.binding), async () => {
+  await withDatabase(database.db, async () => {
     const user = await User.create({ email: "Jane@Example.com" });
     expect((await User.find(user.id)).email).toBe("jane@example.com");
   });
 });
 ```
 
-Outside a Worker, the database given to `withDatabase` serves every Model on its adapter, whatever binding its base class names. On Postgres, MySQL, and SQLite, that holds while the binding’s environment variable is unset. Once it’s set, only a database on the one it names serves. For code that takes a database explicitly, pass it one: `connect(database.binding).model(User)`.
+<View title="D1">
+
+Outside a Worker, the database given to `withDatabase` serves every D1 Model, whatever binding its base class names. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
+
+</View>
+
+<View title="Postgres">
+
+Outside a Worker, the database given to `withDatabase` serves every Postgres Model while the binding’s environment variable, such as `DATABASE_URL`, is unset. Once it’s set, only a database on the one it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
+
+</View>
+
+<View title="MySQL">
+
+Outside a Worker, the database given to `withDatabase` serves every MySQL Model while the binding’s environment variable, such as `DATABASE_URL`, is unset. Once it’s set, only a database on the one it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
+
+</View>
+
+<View title="SQLite">
+
+The database given to `withDatabase` serves every SQLite Model while the binding’s environment variable, such as `DATABASE_URL`, is unset. Once it’s set, only a database on the file it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
+
+</View>
 
 :::note[Reads are cached for the whole call]
-Inside `withDatabase`, a read you’ve already sent is [answered from memory](./connecting#caching-identical-reads) until Arbor writes. A test that changes rows with raw SQL, or a long script that checks a row again and again, would read the first answer. Give each test its own `withDatabase` call, call `db.clearRequestCache()` after a raw write, or open the database with `connect(binding, { cache: { request: false } })`.
+Inside `withDatabase`, a read you’ve already sent is [answered from memory](./connecting#caching-identical-reads) until Arbor writes. A test that changes rows with raw SQL, or a long script that checks a row again and again, would read the first answer. Give each test its own `withDatabase` call, call `db.clearRequestCache()` after a raw write, or pass `{ cache: { request: false } }` to `connect` in your helper.
 :::
 
 ## Testing your Worker
@@ -100,17 +288,16 @@ Call your Worker’s `fetch` handler inside `withDatabase` too, and its queries 
 
 ```ts test/worker.test.ts
 import { withDatabase } from "@forestfuture/arbor";
-import { connect } from "@forestfuture/arbor/d1";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import worker from "../src/index";
-import { testDatabase } from "./d1";
+import { testDatabase } from "./database";
 
 let database: Awaited<ReturnType<typeof testDatabase>>;
 beforeAll(async () => (database = await testDatabase()));
 afterAll(() => database.dispose());
 
 test("GET lists users", async () => {
-  const response = await withDatabase(connect(database.binding), () =>
+  const response = await withDatabase(database.db, () =>
     worker.fetch(new Request("https://example.com/")),
   );
   expect(response.status).toBe(200);
@@ -119,10 +306,30 @@ test("GET lists users", async () => {
 
 Each test file gets its own database.
 
+<View title="D1">
+
 :::note
-If your Worker uses [`withSession`](./read-your-own-writes), call `fetch` without `withDatabase`. Pass the test’s database as `env.DB` instead, and `withSession` opens it for the request.
+If your Worker uses [`withSession`](./read-your-own-writes), call `fetch` without `withDatabase`. Pass the test’s binding, `database.binding`, as `env.DB` instead, and `withSession` opens it for the request.
 :::
 
 :::note
 To run tests inside the Workers runtime itself, use Cloudflare’s [Vitest integration](https://developers.cloudflare.com/workers/testing/vitest-integration/).
 :::
+
+</View>
+
+<View title="Postgres">
+
+:::note
+To run tests inside the Workers runtime itself, use Cloudflare’s [Vitest integration](https://developers.cloudflare.com/workers/testing/vitest-integration/).
+:::
+
+</View>
+
+<View title="MySQL">
+
+:::note
+To run tests inside the Workers runtime itself, use Cloudflare’s [Vitest integration](https://developers.cloudflare.com/workers/testing/vitest-integration/).
+:::
+
+</View>

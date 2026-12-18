@@ -141,7 +141,7 @@ Then mock the module with your test databases as its `env`, using the `testDatab
 ```ts test/worker.test.ts
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import worker from "../src/index";
-import { testDatabase } from "./d1";
+import { testDatabase } from "./database";
 
 const env = vi.hoisted(() => ({}) as Env);
 vi.mock("cloudflare:workers", () => ({ env }));
