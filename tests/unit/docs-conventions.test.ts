@@ -71,10 +71,29 @@ function colonChains(line: string): string[] {
 /** Pronouns that open a clause as its subject, as in “…still print: they keep values out…” */
 const pronouns = new Set("it it’s they they’re you this that there".split(" "));
 
-/** Whether the text after a colon is a sentence of its own, rather than a list or a name. */
+/** Words that open a noun phrase, which a clause can have as its subject; “`” is a code span. */
+const subjects = new Set("a an the each every one only no its their those `".split(" "));
+
+/** Verbs that make a noun phrase a clause, as in “…the other way: the rule runs in…” */
+const verbs = new Set(
+  [
+    "is are isn’t aren’t does doesn’t can can’t has keeps holds returns",
+    "runs throws writes becomes gets fails counts",
+  ]
+    .join(" ")
+    .split(" "),
+);
+
+/**
+ * Whether the text after a colon is a sentence of its own, rather than a list or a name: an
+ * instruction, a pronoun's clause, or a noun phrase with a verb before the first comma. A list's
+ * items can hold verbs of their own, after that comma.
+ */
 function isClause(text: string): boolean {
   const [first = ""] = words(text);
-  return imperatives.has(first) || pronouns.has(first);
+  if (imperatives.has(first) || pronouns.has(first)) return true;
+  const [subject = ""] = text.split(",");
+  return subjects.has(first) && words(subject).some((word) => verbs.has(word));
 }
 
 /** A text's words, in lowercase, with each code span as a single “`”. */
@@ -202,5 +221,16 @@ describe("the colon-chain check", () => {
       "it’s never typed, read, or written",
     ]);
     expect(colonChains("Two names stay reserved: `id` and `type`.")).toEqual([]);
+  });
+
+  test("flags a clause after a colon with a subject and a verb before its first comma", () => {
+    expect(
+      colonChains("`exceptOn` works the other way: the rule runs in every context but those."),
+    ).toEqual(["the rule runs in every context but those"]);
+    expect(colonChains("It can be stored as the next number: `0.91` becomes `0.92`.")).toEqual([
+      "`0.91` becomes `0.92`",
+    ]);
+    expect(colonChains("Each needs a key: a value, a name, or a code that is unique.")).toEqual([]);
+    expect(colonChains("It reads the type: an `integer` column, and so on.")).toEqual([]);
   });
 });
