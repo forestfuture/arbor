@@ -5,6 +5,8 @@ seo:
   description: "The arbor command: initialize a project, generate the schema from your migrations, write migrations and Models, open a console, and apply migrations."
 ---
 
+<DatabasePicker />
+
 ## Running the command
 
 The `arbor` command comes with `@forestfuture/arbor`, so install the package first. Then run it from your project’s folder:
@@ -57,7 +59,13 @@ Note: DATABASE_URL's path is the default, storage/development.sqlite3; change it
 
 ## Declaring your databases
 
-`arbor.jsonc` sits beside your `package.json`. It names each of your databases by its binding, and the adapter it uses:
+`arbor.jsonc` sits beside your `package.json`. It names each of your databases by its binding, and the adapter it uses.
+
+Your generated schema names each database by its binding. The `$schema` line lets your editor complete and check the file. Each database names its own adapter, so one project can use D1 and Postgres together, as [Multiple databases](./several-databases#using-databases-on-different-adapters) shows. `"migrate": false` on an entry leaves that database to another app’s migrations, so `migrate` skips it. [Multiple databases](./several-databases#skipping-a-database-another-app-migrates) shows how.
+
+<View title="D1">
+
+On D1, an entry needs only its adapter:
 
 ```jsonc
 {
@@ -68,9 +76,7 @@ Note: DATABASE_URL's path is the default, storage/development.sqlite3; change it
 }
 ```
 
-Your generated schema names each database by its binding. The `$schema` line lets your editor complete and check the file. Each database names its own adapter, so one project can use D1 and Postgres together, as [Multiple databases](./several-databases#using-databases-on-different-adapters) shows. `"migrate": false` on an entry leaves that database to another app’s migrations, so `migrate` skips it. [Multiple databases](./several-databases#skipping-a-database-another-app-migrates) shows how.
-
-On D1, the rest of a database’s settings stay in your Wrangler config’s `d1_databases`, which must have its binding. A D1 database there that the file doesn’t name is left out, and every command notes it.
+The rest of a D1 database’s settings stay in your Wrangler config’s `d1_databases`, which must have its binding. A D1 database there that the file doesn’t name is left out, and every command notes it.
 
 By default, that’s the Wrangler config beside the file. If your Worker’s config is in another folder, name it with `wranglerConfig`. The path is relative to `arbor.jsonc`:
 
@@ -84,7 +90,11 @@ By default, that’s the Wrangler config beside the file. If your Worker’s con
 
 The database’s migrations folder and its local data in `.wrangler/state` are then beside that config, where `wrangler dev` finds them. `migrate` and the console run the `wrangler` installed there, or else your project’s.
 
-On Postgres and MySQL, the file holds a database’s settings:
+</View>
+
+<View title="Postgres">
+
+On Postgres, the file holds a database’s settings:
 
 ```jsonc
 {
@@ -101,18 +111,50 @@ On Postgres and MySQL, the file holds a database’s settings:
 
 | Setting         |                                                                          |
 | --------------- | ------------------------------------------------------------------------ |
-| `adapter`       | `postgresql` or `mysql`.                                                 |
+| `adapter`       | `postgresql`.                                                            |
 | `migrationsDir` | Its migrations folder, relative to the file (`migrations` by default).   |
 | `url`           | The local database: what `migrate`, `arbor schema`, and the console use. |
 | `remoteUrl`     | The real database, for `--remote`.                                       |
 
 `${NAME}` reads a variable from the environment, so a password stays out of the file. The command never prints a connection string, only its database and host. `--config` names another file.
 
-A MySQL connection string names its database: `mysql://root@localhost:3306/shop_development`.
+The command needs `pg` installed. It says to install it when it’s missing.
 
-On Postgres, the command needs `pg` installed, and on MySQL it needs `mysql2`. It says to install it when it’s missing.
+</View>
 
-On SQLite, the file holds a database’s settings too:
+<View title="MySQL">
+
+On MySQL, the file holds a database’s settings:
+
+```jsonc
+{
+  "databases": {
+    "HYPERDRIVE": {
+      "adapter": "mysql",
+      "migrationsDir": "migrations",
+      "url": "mysql://root@localhost:3306/shop_development",
+      "remoteUrl": "${PRODUCTION_DATABASE_URL}",
+    },
+  },
+}
+```
+
+| Setting         |                                                                          |
+| --------------- | ------------------------------------------------------------------------ |
+| `adapter`       | `mysql`.                                                                 |
+| `migrationsDir` | Its migrations folder, relative to the file (`migrations` by default).   |
+| `url`           | The local database: what `migrate`, `arbor schema`, and the console use. |
+| `remoteUrl`     | The real database, for `--remote`.                                       |
+
+`${NAME}` reads a variable from the environment, so a password stays out of the file. The command never prints a connection string, only its database and host. `--config` names another file.
+
+A MySQL connection string names its database. The command needs `mysql2` installed, and says to install it when it’s missing.
+
+</View>
+
+<View title="SQLite">
+
+On SQLite, the file holds a database’s settings:
 
 ```jsonc
 {
@@ -133,6 +175,8 @@ On SQLite, the file holds a database’s settings too:
 | `migrationsDir` | Its migrations folder, relative to the file (`migrations` by default).                                 |
 
 `${NAME}` in `path` reads a variable from the environment, so `"path": "${DATABASE_URL}"` finds the file your app uses. Your app reads a relative `DATABASE_URL` from the folder it runs in, so run it from the folder `arbor.jsonc` is in.
+
+</View>
 
 ## `arbor schema`
 
@@ -216,7 +260,15 @@ Then it writes `src/db/schema.ts` from the migrated database, as [`arbor schema`
 
 In CI, run `npx arbor migrate --check` on a fresh local database. It migrates it, then checks the committed schema against it instead of writing it, and exits 1 when it’s out of date. On Postgres and MySQL, CI needs a database service for your `url`.
 
-On D1, the step needs nothing else, since Wrangler keeps the local database in `.wrangler/state`. On SQLite, it needs nothing else either, since `migrate` creates the file. On Postgres, a GitHub Actions job adds a service for it, here for a `url` of `postgres://postgres:postgres@localhost:5432/app`:
+<View title="D1">
+
+The step needs nothing else, since Wrangler keeps the local database in `.wrangler/state`.
+
+</View>
+
+<View title="Postgres">
+
+A GitHub Actions job adds a Postgres service, here for a `url` of `postgres://postgres:postgres@localhost:5432/app`:
 
 ```yaml
 services:
@@ -233,7 +285,19 @@ steps:
   - run: npx arbor migrate --check
 ```
 
-On MySQL, the service is the `mysql:8.4` image, with `MYSQL_ROOT_PASSWORD` and `MYSQL_DATABASE` in its `env`, on port 3306.
+</View>
+
+<View title="MySQL">
+
+A GitHub Actions job adds a MySQL service: the `mysql:8.4` image, with `MYSQL_ROOT_PASSWORD` and `MYSQL_DATABASE` in its `env`, on port 3306.
+
+</View>
+
+<View title="SQLite">
+
+The step needs nothing else, since `migrate` creates the file.
+
+</View>
 
 With several databases, it migrates each one in turn. It goes in the order `arbor.jsonc` names them and stops at the first that fails. It skips a database set to `"migrate": false`. With `--remote`, it asks you to type each database’s name before it migrates any.
 
