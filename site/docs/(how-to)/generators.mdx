@@ -6,7 +6,7 @@ seo:
 ---
 
 :::note
-Each migration is written in your database’s own SQL. [Command line](./command-line#column-syntax) lists the types on D1 and on Postgres, and every option.
+Each migration is written in your database’s own SQL. [Command line](./command-line#column-syntax) lists the types on each database, and every option.
 :::
 
 ## Adding a table
@@ -31,7 +31,7 @@ npx arbor migrate
 
 The table is `products`, with an `id` generated in code, `created_at`, and `updated_at`.
 
-- **`--id integer`** gives it a key D1 generates instead.
+- **`--id integer`** gives it a key the database generates instead.
 - **`--no-timestamps`** leaves out the timestamps.
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
@@ -51,7 +51,7 @@ Each column is `name:type`, with optional marks:
 | `title`                | A `string`, the default type                                                     |
 | `email:string!:unique` | Required (`NOT NULL`), with a unique index                                       |
 | `count:integer!=0`     | Required, with a default of `0`                                                  |
-| `settings:json`        | JSON, checked by D1 (`CHECK (json_valid(settings))`)                             |
+| `settings:json`        | JSON, which the database checks is valid                                         |
 | `user:references`      | `user_id`, pointing at `users`, indexed; the Model gets `user = belongsTo(User)` |
 
 The [column syntax](./command-line#column-syntax) lists every type.

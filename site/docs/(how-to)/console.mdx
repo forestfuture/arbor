@@ -28,7 +28,7 @@ Run the console from your project’s folder. It opens your local database, or y
 npx arbor console
 ```
 
-On Postgres, it opens the `url` your [`arbor.jsonc`](./command-line#declaring-your-databases) declares, or with `--remote` its `remoteUrl`. The rest of this page shows D1.
+On Postgres and MySQL, it opens the `url` your [`arbor.jsonc`](./command-line#declaring-your-databases) declares, or with `--remote` its `remoteUrl`. On SQLite, it opens the file its `path` names. The rest of this page shows D1.
 
 It prints which database and Models it opened, then waits for a line:
 
