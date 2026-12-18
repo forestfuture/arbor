@@ -293,13 +293,13 @@ A Model’s own messages win over the base class’s, and a later call’s over 
 
 ### Naming attributes
 
-`fullMessages()` starts each message with the attribute’s name, made from the attribute itself: `createdAt` reads as “Created at”. To use another name, call `this.humanAttributeNames`, as the examples above do. Call it in the base class for every Model, or in a Model for its own attributes.
+`fullMessages()` starts each message with the attribute’s name, made from the attribute itself, so `createdAt` reads as “Created at”. To use another name, call `this.humanAttributeNames`, as the examples above do. Call it in the base class for every Model, or in a Model for its own attributes.
 
 :::note
 `Product.humanAttributeName("priceCents")` returns the same name, for a form’s label.
 :::
 
-In a Model, `attributes` and `humanAttributeNames` can only name the Model’s attributes, its associations, and `"base"`, so a misspelled name is a compile error. Names in the base class can be any attribute: a Model without that attribute ignores them.
+In a Model, `attributes` and `humanAttributeNames` can only name the Model’s attributes, its associations, and `"base"`, so a misspelled name is a compile error. Names in the base class can be any attribute. A Model without that attribute ignores them.
 
 ### Filling in placeholders
 

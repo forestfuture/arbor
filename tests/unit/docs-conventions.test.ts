@@ -88,7 +88,7 @@ const subjects = new Set("a an the each every one only no its their those `".spl
 const verbs = new Set(
   [
     "is are isn’t aren’t does doesn’t can can’t cannot has hasn’t keeps holds returns",
-    "runs throws writes becomes gets fails counts",
+    "runs throws writes becomes gets fails counts resolves matches reads ignores checks commits",
   ]
     .join(" ")
     .split(" "),
@@ -282,6 +282,12 @@ describe("the colon-chain check", () => {
     expect(colonChains("Each needs a key: a value, a name, or a code that is unique.")).toEqual([]);
     expect(colonChains("It reads the type: an `integer` column, and so on.")).toEqual([]);
     expect(colonChains("It throws: `a: the value is text, not a number`.")).toEqual([]);
+    expect(colonChains("A missing row isn’t an error: `findBy` resolves to `null`.")).toEqual([
+      "`findBy` resolves to `null`",
+    ]);
+    expect(colonChains("Old keys are harmless: a Model without them ignores them.")).toEqual([
+      "a Model without them ignores them",
+    ]);
     expect(colonChains("Saving is skipped: the row hasn’t changed.")).toEqual([
       "the row hasn’t changed",
     ]);

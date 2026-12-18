@@ -12,7 +12,7 @@ A Worker runs in an **isolate** that serves many requests at the same time, and 
 - **A D1 Session** keeps one user’s reads at least as new as their own writes. Shared, one user’s Session would serve another’s queries.
 - **An `onQuery` listener** might tag each query with its request’s ID. Shared, it would mix requests.
 
-Rails doesn’t keep its connection on the class either: each thread checks one out from a pool, and gives it back afterwards. The JavaScript equivalent of “per request, without passing it around” is `AsyncLocalStorage`, which follows a request through every `await`.
+Rails doesn’t keep its connection on the class either. Each thread checks one out from a pool, and gives it back afterwards. The JavaScript equivalent of “per request, without passing it around” is `AsyncLocalStorage`, which follows a request through every `await`.
 
 ## Three ways to find a database
 
