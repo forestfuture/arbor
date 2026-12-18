@@ -355,8 +355,8 @@ questions:
   - id: test-a-model
     question: "How do I test a Model in Vitest when there's no Worker binding?"
     expected:
-      - "create a D1 database with Miniflare and apply the migrations to it"
-      - "run the test's code inside withDatabase(connect(binding), async () => { … })"
+      - "create a test database with the migrations applied, such as D1 through Miniflare, with a testDatabase() helper"
+      - "run the test's code inside withDatabase(database.db, async () => { … })"
     routes: /testing
   - id: optional-belongs-to
     question: "A comment's belongsTo article is required. How do I let a comment be saved without one?"
@@ -457,7 +457,7 @@ questions:
   - id: test-worker
     question: "In a Vitest test, how do I call my Worker's fetch handler so its queries use the test's D1 database?"
     expected:
-      - "call worker.fetch(request) inside withDatabase(connect(binding), …)"
+      - "call worker.fetch(request) inside withDatabase(database.db, …)"
       - "a Worker that uses withSession gets the test's database as env.DB instead"
     routes: /testing
   - id: touch-on-comment
