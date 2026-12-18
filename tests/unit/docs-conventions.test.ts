@@ -62,7 +62,7 @@ const imperatives = new Set(
 );
 
 /** A list item's bold label, and the colon after it: “- **Names**: ” or “- **Rows** (#1): ”. */
-const label = /^\s*(?:[-*]|\d+\.) \*\*[^*]+\*\*(?: \([^)]*\))?: /;
+const boldLabel = /^\s*(?:[-*]|\d+\.) \*\*[^*]+\*\*(?: \([^)]*\))?: /;
 
 /**
  * The clauses in a line of prose that a colon chains to the sentence before them. A table row's
@@ -70,7 +70,7 @@ const label = /^\s*(?:[-*]|\d+\.) \*\*[^*]+\*\*(?: \([^)]*\))?: /;
  */
 function colonChains(line: string): string[] {
   if (line.trimStart().startsWith("|")) return [];
-  return [...line.replace(label, "").matchAll(colonClauses)]
+  return [...line.replace(boldLabel, "").matchAll(colonClauses)]
     .map(([, clause]) => clause?.trim() ?? "")
     .filter((clause) => clause !== "" && isClause(clause));
 }
@@ -294,6 +294,18 @@ describe("the colon-chain check", () => {
     expect(colonChains("Keep it short: a name cannot hold a space.")).toEqual([
       "a name cannot hold a space",
     ]);
+  });
+
+  test("flags the chains reviews caught by hand, as they were written", () => {
+    const caught = [
+      "`exceptOn` works the other way: the rule runs in every context except the ones it names.",
+      "An `offset()` throws too: use `start` instead.",
+      "There’s no `second` or `third`: use `offset(1).first()`.",
+      'A Relation’s equality conditions go over what is given, in every bulk write: `Post.where({ userId: 1 }).insert({ title: "Hi", userId: 2 })` writes `userId: 1`.',
+      "A number with many digits, or a very large or small one, can be stored as the number next to it: `0.9103171217409103` becomes `0.9103171217409104`.",
+    ];
+
+    expect(caught.filter((sentence) => colonChains(sentence).length === 0)).toEqual([]);
   });
 
   test("skips a list item's bold label, whose colon belongs to the label, and table rows", () => {
