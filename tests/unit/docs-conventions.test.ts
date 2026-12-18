@@ -99,7 +99,7 @@ const verbs = new Set(
 function isClause(text: string): boolean {
   const [first = ""] = words(text);
   if (imperatives.has(first) || pronouns.has(first)) return true;
-  const [subject = ""] = text.split(",");
+  const subject = /^(?:`[^`]*`|[^`,])*/.exec(text)?.[0] ?? "";
   return subjects.has(first) && words(subject).some((word) => verbs.has(word));
 }
 
@@ -239,6 +239,7 @@ describe("the colon-chain check", () => {
     ]);
     expect(colonChains("Each needs a key: a value, a name, or a code that is unique.")).toEqual([]);
     expect(colonChains("It reads the type: an `integer` column, and so on.")).toEqual([]);
+    expect(colonChains("It throws: `a: the value is text, not a number`.")).toEqual([]);
   });
 
   test("skips a list item's bold label, whose colon belongs to the label, and table rows", () => {
