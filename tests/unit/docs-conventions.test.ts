@@ -51,10 +51,10 @@ function missingOxfordCommas(line: string): string[] {
 }
 
 /**
- * A colon and what follows it, to the end of its sentence, or a code span, read whole so a colon or
- * a full stop inside it counts for nothing.
+ * A colon and what follows it, to the end of its sentence or the next colon, or a code span, read
+ * whole so a colon or a full stop inside it counts for nothing.
  */
-const colonClauses = /`[^`]*`|: +((?:`[^`]*`|[^`.!?])+)/g;
+const colonClauses = /`[^`]*`|: +((?:`[^`]*`|[^`.!?:])+)/g;
 
 /** Verbs that open an instruction, as in “…throws too: use `start` instead.” */
 const imperatives = new Set(
@@ -251,6 +251,9 @@ describe("the colon-chain check", () => {
       "use `offset(1).first()`",
     ]);
     expect(colonChains("Choose a color: red, green, or blue.")).toEqual([]);
+    expect(colonChains("It needs one thing first: a key: use `set` for it.")).toEqual([
+      "use `set` for it",
+    ]);
   });
 
   test("flags a clause after a colon whose subject is a pronoun", () => {
