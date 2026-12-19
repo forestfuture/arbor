@@ -263,11 +263,11 @@ describe("CI's SQLite job", () => {
 describe("CI's D1 Node floor job", () => {
   const job = () => ciJobs.get("d1-node-floor") ?? "";
 
-  test("runs Vite+ and the tests on Node 22.12.0, and checks it does", () => {
+  test("runs Vite+ and the tests on Node 22.19.0, and checks it does (#888)", () => {
     expect(job()).toMatch(
-      /uses: \.\/\.github\/actions\/setup-vp\n\s+with:\n\s+node-version: "22\.12\.0"/,
+      /uses: \.\/\.github\/actions\/setup-vp\n\s+with:\n\s+node-version: "22\.19\.0"/,
     );
-    expect(job()).toMatch(/VP_NODE_VERSION: "22\.12\.0"/);
+    expect(job()).toMatch(/VP_NODE_VERSION: "22\.19\.0"/);
     expect(job()).toContain("vp exec node --version");
   });
 
