@@ -1,5 +1,13 @@
 # @forestfuture/arbor
 
+## 0.19.1
+
+### Patch Changes
+
+- [#882](https://github.com/forestfuture/arbor/pull/882) [`74c5ca6`](https://github.com/forestfuture/arbor/commit/74c5ca65cdaf3bd735a060590892084a6cb7721f) Thanks [@christopherstyles](https://github.com/christopherstyles)! - The package description, README, and agent skill say Arbor runs on Cloudflare Workers, Node.js, and Bun, not only on Workers.
+
+- [#886](https://github.com/forestfuture/arbor/pull/886) [`39d294b`](https://github.com/forestfuture/arbor/commit/39d294bc3b7f2c39f6dcc770e26a7d4b0537695d) Thanks [@christopherstyles](https://github.com/christopherstyles)! - The error for a missing signing secret says how to set `SECRET_KEY_BASE` where your app runs: with `wrangler secret put` in a Worker, or as an environment variable on Node.js and Bun.
+
 ## 0.19.0
 
 ### Minor Changes
