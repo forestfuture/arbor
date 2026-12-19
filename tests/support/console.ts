@@ -3,7 +3,7 @@ import { startSession, type SessionOptions } from "../../packages/arbor/cli/cons
 
 /**
  * Whether this Node runs a TypeScript file as it is (22.18 and later), as the tests that start the
- * command's own `cli/bin.ts` need. CI's D1 job on the command's floor, 22.12, leaves them out.
+ * command's own `cli/bin.ts` need. CI's D1 job on the command's floor, 22.19, runs them too.
  */
 export const stripsTypes = Boolean(process.features.typescript);
 
