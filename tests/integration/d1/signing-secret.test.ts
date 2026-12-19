@@ -46,4 +46,13 @@ describe("a signing secret in a Worker", () => {
 
     expect((await db().model(SignedNote).findSigned(signedId))?.id).toBe(note.id);
   });
+
+  test("must be set, as one of the Worker's secrets", async () => {
+    delete workers.env.SECRET_KEY_BASE;
+    const note = await db().model(Note).create({ body: "Hello" });
+
+    await expect(note.signedId()).rejects.toThrow(
+      "set SECRET_KEY_BASE as a secret (wrangler secret put SECRET_KEY_BASE), or override signingSecret",
+    );
+  });
 });

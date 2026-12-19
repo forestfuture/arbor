@@ -1,6 +1,6 @@
 // The secrets a Model's tokens are signed with (#517): what its `signingSecret` returns from the
-// Worker's env (`SECRET_KEY_BASE` unless it says otherwise), newest first, read when a token is
-// made or checked.
+// Worker's env, or else process.env (`SECRET_KEY_BASE` unless it says otherwise), newest first,
+// read when a token is made or checked; a missing one says how to set it there (#885).
 import { InvalidModel } from "./errors.ts";
 import { signerFor, type Signer, type SigningFeature } from "./message-signing.ts";
 import { processEnv, workersEnv, type WorkersEnv } from "./workers-env.ts";
@@ -26,26 +26,38 @@ const MINIMUM_BYTES = 32;
  */
 let workerEnv: Promise<WorkersEnv | undefined> | undefined;
 
-/** The env secrets are read from: the Worker's, or else the process's (tests, scripts). */
-async function envForSecrets(): Promise<SigningEnv> {
+/** Where secrets are read from: the Worker's env, or else the process's (Node.js, Bun, tests). */
+interface SecretsSource {
+  readonly env: SigningEnv;
+  readonly inWorker: boolean;
+}
+
+async function sourceOfSecrets(): Promise<SecretsSource> {
   workerEnv ??= workersEnv(() => import("cloudflare:workers"));
-  const env = (await workerEnv) ?? processEnv();
-  return (env ?? {}) as SigningEnv;
+  const fromWorker = await workerEnv;
+  if (fromWorker) return { env: fromWorker as SigningEnv, inWorker: true };
+  return { env: (processEnv() ?? {}) as SigningEnv, inWorker: false };
+}
+
+/** How to set the default secret, where the secrets are read from. */
+function howToSetSecret(inWorker: boolean): string {
+  return inWorker
+    ? "set SECRET_KEY_BASE as a secret (wrangler secret put SECRET_KEY_BASE)"
+    : "set the SECRET_KEY_BASE environment variable";
 }
 
 /** A signer for `model`'s `feature` tokens; `InvalidModel` when its secrets are unset or short. */
 export async function signerOf(model: SigningModel, feature: SigningFeature): Promise<Signer> {
-  return signerFor(secretsOf(model, await envForSecrets()), feature);
+  return signerFor(secretsOf(model, await sourceOfSecrets()), feature);
 }
 
-function secretsOf(model: SigningModel, env: SigningEnv): string[] {
+function secretsOf(model: SigningModel, { env, inWorker }: SecretsSource): string[] {
   const given = model.signingSecret(env);
   const listed: readonly unknown[] = Array.isArray(given) ? given : [given];
   const secrets = listed.filter((secret) => secret !== undefined && secret !== null);
   if (secrets.length === 0) {
     throw new InvalidModel(
-      `${model.name} has no signing secret: set SECRET_KEY_BASE in the Worker's secrets ` +
-        "(wrangler secret put SECRET_KEY_BASE), or override signingSecret",
+      `${model.name} has no signing secret: ${howToSetSecret(inWorker)}, or override signingSecret`,
     );
   }
   for (const secret of secrets) {
