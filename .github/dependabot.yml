@@ -46,6 +46,16 @@ updates:
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: "@better-auth/test-utils"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # Wrangler 4.173 and Miniflare 5.20261208 need Node 22.19, above the 22.12 floor the
+      # d1-node-floor job tests. Held until the floor is decided (#888).
+      - dependency-name: "wrangler"
+        versions: [">=4.173.0"]
+      - dependency-name: "miniflare"
+        versions: [">=5.20261208.0"]
+      # mysql2 3.26 refuses the RSA public key exchange without TLS, which the workerd test's local
+      # Hyperdrive needs. Held until the /mysql entry handles it (#887).
+      - dependency-name: "mysql2"
+        versions: [">=3.26.0"]
 
   # The Wrangler that CI's docs-deploy job runs (#243), with a lockfile of its own and outside the
   # workspace, so the job holding the docs token never installs the site's dependencies.

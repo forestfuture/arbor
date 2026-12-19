@@ -14,7 +14,7 @@
     "@cloudflare/workers-types": "^5.20261112.1",
     "@forestfuture/arbor": "workspace:*",
     "bcryptjs": "^3.0.3",
-    "blume": "2.2.7",
+    "blume": "2.3.0",
     "wrangler": "^4.161.0"
   }
 }
