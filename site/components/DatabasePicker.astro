@@ -3,6 +3,7 @@
 // `<Tabs syncKey="db">` groups on one choice. Picking a database switches every such group to the tab
 // of the same title, and picking such a tab switches the picker. A page shows it with
 // `<DatabasePicker />` and a `<View title>` for each database: D1, Postgres, MySQL, SQLite.
+// On wide screens the header's picker (HeaderDatabasePicker) takes its place, and this one is hidden.
 //
 // It leans on two parts of Blume that its docs don't promise: Tabs groups sync through a
 // `blume-tabs-change` event on `document`, and the view picker keeps its choice on
@@ -29,6 +30,11 @@ blume-view-switcher select {
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 1rem;
+}
+@media (min-width: 64rem) {
+  blume-view-switcher {
+    display: none;
+  }
 }`;
 ---
 
