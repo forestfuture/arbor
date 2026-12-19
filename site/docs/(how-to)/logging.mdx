@@ -1,9 +1,11 @@
 ---
 title: Logging
-description: "Log the SQL your Worker sends with an onQuery listener."
+description: "Log the SQL your app sends with an onQuery listener."
 seo:
-  description: "Log the SQL your Cloudflare Worker sends with an Arbor onQuery listener: every query app-wide, one request’s queries, Workers Logs, and Server-Timing."
+  description: "Log the SQL your app sends with an Arbor onQuery listener: every query app-wide, one request’s queries, Workers Logs, and Server-Timing."
 ---
+
+<DatabasePicker />
 
 ## At a glance
 
@@ -17,7 +19,7 @@ seo:
 
 ## The Models
 
-The examples use this Model, whose attributes come from its table through the schema `arbor schema` generates, and the app’s Worker:
+The examples use this Model, whose attributes come from its table through the schema `arbor schema` generates, and the app that uses it:
 
 <CodeGroup>
 
@@ -31,11 +33,39 @@ The examples use this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/logging/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/logging/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/logging/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/logging/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/logging/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/logging/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/logging/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Receiving each query
 
@@ -50,7 +80,7 @@ An `onQuery` listener is called once for every statement, writes and batches inc
 | `error`         | The database’s error, when it failed                                |
 | `cached`        | `true` when the read was answered from memory                       |
 
-Send these wherever you like. A listener never changes a query’s outcome: one that throws is logged with `console.error`, and the query’s result stands.
+Send these wherever you like. A listener never changes a query’s outcome. One that throws is logged with `console.error`, and the query’s result stands.
 
 Set a listener in one of two places:
 

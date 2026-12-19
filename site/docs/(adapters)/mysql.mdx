@@ -1,6 +1,6 @@
 ---
 title: MySQL
-description: "Run your Models on MySQL 8.4 or later, or MariaDB 10.11 or later, through Hyperdrive in a Worker, or through mysql2 on Node and Bun."
+description: "Run your Models on MySQL 8.4 or later, or MariaDB 10.11 or later, in a Worker or on Node and Bun."
 seo:
   description: "Use Arbor on MySQL or MariaDB: install mysql2, connect through Hyperdrive, a connection string or a Pool, and what works differently from D1, from returned rows to text."
 ---
@@ -103,7 +103,7 @@ Give each row its key to have its rows returned. An upsert whose rows don’t gi
 
 MySQL’s `ON DUPLICATE KEY UPDATE` updates the row that any unique index finds, and can’t name the index to match on. An upsert matches on all of them, so `uniqueBy` other than the primary key throws a `TypeError`. Skipping a duplicate leaves the row as it was, and never hides another error, as `INSERT IGNORE` would.
 
-An upsert’s `rowsAffected` is MySQL’s: a row it inserted counts once, a row it updated twice, and a clashing row it left as it was once. Rows it left as they were are also returned.
+An upsert’s `rowsAffected` is MySQL’s count. A row it inserted counts once, a row it updated twice, and a clashing row it left as it was once. Rows it left as they were are also returned.
 
 ## Text compares in the column’s collation
 

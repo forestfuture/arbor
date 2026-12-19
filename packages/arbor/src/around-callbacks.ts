@@ -2,7 +2,7 @@
 import { runAfterCallbacks, runCallbacks } from "./callbacks.ts";
 import { declared, type AroundCallback, type AroundCallbackKind } from "./declarations.ts";
 import { abort, AbortAfterPersistence, CallbackAbort } from "./errors.ts";
-import type { Claimed } from "./lifecycle.ts";
+import type { Claimed } from "./write-plans.ts";
 import { modelOf, type Model } from "./model.ts";
 
 type Lifecycle = "save" | "destroy";

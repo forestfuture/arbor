@@ -4,14 +4,8 @@ import { throughHasOne } from "./through-writes.ts";
 import { cachedRead } from "./associations.ts";
 import { RecordNotSaved } from "./errors.ts";
 import type { Executor } from "./executor.ts";
-import {
-  forgetReplacing,
-  markReplacing,
-  removeReplaced,
-  replacedBy,
-  replacementOf,
-  takeReplaced,
-} from "./has-one-replacement.ts";
+import { planners } from "./lifecycle.ts";
+import { adoptReplacing, clearReplacing } from "./has-one-replacement.ts";
 import { pointBackAtOwner } from "./point-back-at-owner.ts";
 import { runBuiltCallbacks } from "./load-callbacks.ts";
 import type { Model } from "./model.ts";
@@ -170,8 +164,12 @@ async function setOne(
   const { name } = association;
   requireSettable(association, record);
   if (record !== null) {
-    const undo = undoAdopting(owner, association, record);
-    adopt(owner, association, record);
+    const restore = undoAdopting(owner, association, record);
+    const unreplace = adopt(owner, association, record);
+    const undo = () => {
+      unreplace();
+      restore();
+    };
     if (owner[state].isNew) return;
     // A save that fails or throws leaves the association as it was.
     let saved = false;
@@ -184,33 +182,25 @@ async function setOne(
     return;
   }
   // Removed before anything changes here, so a removal that throws leaves the association as it was.
-  if (!owner[state].isNew) {
-    await removeReplaced({ owner, association, replaced: replacedBy(owner, association) });
-  }
-  takeReplaced(owner, association);
+  await clearReplacing(owner, association, planners);
   owner[state].associations.set(name, association.keyAttributes, null);
   owner[state].autosaves.clear(name);
 }
 
 /**
- * Undoes `adopt(owner, association, record)` when `set` fails: the association loaded and built as
- * it was, its built record and `record` replacing what they did, and `record`'s foreign key as
- * it was.
+ * Undoes `adopt(owner, association, record)` when `set` fails, but for what the records replace
+ * (`adopt` returns that undo): the association loaded and built as it was, and `record`'s
+ * foreign key as it was.
  */
 function undoAdopting(owner: Model, association: ResolvedAssociation, record: Model): () => void {
   const { name, definition } = association;
   const loaded = owner[state].associations.get(name);
   const [built] = owner[state].autosaves.built(name);
-  const replacement = built === undefined ? undefined : replacementOf(built);
   const key = record[state].read(definition.foreignKey);
-  const own = replacementOf(record);
   return () => {
-    forgetReplacing(record);
-    if (own !== undefined) markReplacing(record, own);
     record[state].writeKey(definition.foreignKey, key, name);
     owner[state].autosaves.clear(name);
     if (built !== undefined) owner[state].autosaves.setBuilt(name, built);
-    if (built !== undefined && replacement !== undefined) markReplacing(built, replacement);
     if (loaded === undefined) owner[state].associations.clear(name);
     else owner[state].associations.set(name, association.keyAttributes, loaded.value);
   };
@@ -267,15 +257,16 @@ function buildOne(
 /**
  * Makes `record` the owner's hasOne record: pointing at the owner, loaded as the association,
  * and saved with it. On a saved owner, it replaces the record the association held (#40).
+ * Returns what undoes that replacing, for a `set` that fails.
  */
-function adopt(owner: Model, association: ResolvedAssociation, record: Model): void {
+function adopt(owner: Model, association: ResolvedAssociation, record: Model): () => void {
   const { name } = association;
-  const replaced = takeReplaced(owner, association);
-  if (!owner[state].isNew) markReplacing(record, { owner, association, replaced });
+  const unreplace = adoptReplacing(owner, association, record);
   pointAtOwner(owner, association, record);
   owner[state].associations.set(name, association.keyAttributes, record);
   owner[state].autosaves.setBuilt(name, record);
   pointBackAtOwner(owner, association, record);
+  return unreplace;
 }
 
 /** Points a hasOne's `record` at `owner`: its foreign key, and its owner's type if polymorphic. */

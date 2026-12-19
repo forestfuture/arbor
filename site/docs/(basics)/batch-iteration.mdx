@@ -5,8 +5,10 @@ seo:
   description: "Work through large tables with Arbor’s findEach, findInBatches, and inBatches, a batch of records at a time, within D1’s per-invocation query limit."
 ---
 
+<DatabasePicker />
+
 :::note
-Nothing is atomic across batches: each batch is its own query, and its own write. To write several statements all at once or not at all, use a [batch](./batches).
+Nothing is atomic across batches. Each batch is its own query, and its own write. To write several statements all at once or not at all, use a [batch](./batches).
 :::
 
 ## At a glance
@@ -52,11 +54,39 @@ The examples use this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/batch-iteration/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/batch-iteration/migrations/0001_create_posts.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/batch-iteration/postgres/0001_create_posts.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_posts.sql">
+  /_excerpts/pages/batch-iteration/migrations/0001_create_posts.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_posts.sql">
+  /_excerpts/pages/batch-iteration/postgres/0001_create_posts.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_posts.sql">
+  /_excerpts/pages/batch-iteration/mysql/0001_create_posts.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_posts.sql">
+  /_excerpts/pages/batch-iteration/migrations/0001_create_posts.sql
+</include>
+
+</View>
 
 ## Visiting each record
 

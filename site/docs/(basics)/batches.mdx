@@ -2,8 +2,10 @@
 title: Bulk writes and batches
 description: "Write many rows in one statement, and send several writes that all succeed or all fail."
 seo:
-  description: "Write many rows in one SQL statement with insertAll, upsert, updateAll, and deleteAll, and send writes in an atomic batch on D1 or one Postgres transaction."
+  description: "Write many rows in one SQL statement with insertAll, upsert, updateAll, and deleteAll, and send writes in one atomic batch on any database."
 ---
+
+<DatabasePicker />
 
 ## At a glance
 
@@ -32,11 +34,39 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/batches/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/batches/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/batches/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/batches/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/batches/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/batches/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/batches/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Writing many rows
 
@@ -99,7 +129,7 @@ The callback gets `b`, with a method for each bulk write: `insert`, `insertAll`,
 - **Relations in `db.batch`:** `Article.where(…)` uses the current database. Build it with `db.model(Article).where(…)` to write on `db`.
 
 :::note
-The callback returns its writes without awaiting anything, since the batch is sent as one: an atomic batch on D1, and one transaction on Postgres. Load what the writes need before you call `batch`. D1 can’t keep a transaction open across `await`s, so a batch is how you make writes atomic.
+The callback returns its writes without awaiting anything, since the batch is sent as one: an atomic batch on D1, and one transaction on Postgres, MySQL, and SQLite. Load what the writes need before you call `batch`. D1 can’t keep a transaction open across `await`s, so a batch is how you make writes atomic.
 :::
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">

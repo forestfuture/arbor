@@ -1,0 +1,5 @@
+CREATE TABLE `invoices` (
+  `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+  `total` BIGINT NOT NULL,
+  `paid_at` BIGINT
+) DEFAULT CHARSET=utf8mb4;

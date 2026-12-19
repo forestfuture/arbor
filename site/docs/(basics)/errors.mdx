@@ -5,6 +5,8 @@ seo:
   description: "Every error Arbor throws, from RecordNotFound and RecordInvalid to constraint errors, how to catch them with ArborError, and when each is thrown."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                  | Check                                                       |
@@ -24,11 +26,39 @@ The examples use this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/errors/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/errors/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/errors/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/errors/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/errors/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/errors/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/errors/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Checking for Arbor’s errors
 
@@ -84,7 +114,7 @@ A name from a request, such as `?include=` or a JSON key, only ever matches the 
 - **`batch`, `db.batch`, `save()`, or `destroy()`** with writes or records on two databases, such as a `belongsTo` target built on another `connect()`. A write runs on one database. The message names where each database came from. A batch also refuses a record whose autosave or `dependent` strategies reach an association to [another database](./several-databases#associating-models-on-different-databases).
 - **`includes`** with `select(...).distinct()`. Preloading needs the keys, and adding them would undo the `distinct`.
 - **Preloading an association scope** that uses `limit`, `offset`, or `distinct`. One preload query serves every owner, so the limit would apply to all of their records together.
-- **`updateAll` or `deleteAll`** after `distinct()`: they reject with it, and so does a batch preparing them.
+- **`updateAll` or `deleteAll`** after `distinct()`. A batch preparing them rejects with it too.
 
 ## Constraint errors
 

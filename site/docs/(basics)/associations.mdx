@@ -5,6 +5,8 @@ seo:
   description: "Connect Arbor Models with belongsTo, hasMany, and hasOne: reading and setting records, polymorphic associations, foreign keys, scopes, and dependents."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                           | Write                                                                       |
@@ -51,11 +53,39 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/associations/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/associations/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/associations/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/associations/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/associations/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/associations/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/associations/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Defining associations
 
@@ -163,7 +193,7 @@ A polymorphic `belongsTo` points at a record of any of several Models, listed in
 | `foreignType` | The attribute that holds the type. Defaults to the association’s name + `Type`, or on a `hasMany` or `hasOne`, the `as` name + `Type` |
 | `as`          | On a `hasMany` or `hasOne`: the name of the target’s polymorphic `belongsTo`. Its foreign key defaults to that name + `Id`            |
 
-The polymorphic `belongsTo` also takes `foreignKey`, `primaryKey`, `optional`, and `autosave`, as any `belongsTo` does. It has no `build` or `create`, since it can’t tell which Model to make, and no `scope`. Neither D1 nor Postgres can enforce a foreign key that points at a different table in each row.
+The polymorphic `belongsTo` also takes `foreignKey`, `primaryKey`, `optional`, and `autosave`, as any `belongsTo` does. It has no `build` or `create`, since it can’t tell which Model to make, and no `scope`. No database can enforce a foreign key that points at a different table in each row.
 
 ## Storing the type
 
@@ -194,7 +224,7 @@ A loaded association is cached on the record, so reading it again sends no query
 - Changing a foreign key makes the next read query again.
 - `reload()` clears the cache, and `await record.reloadAssociation("articles")` reloads one association.
 - A write through a `hasMany` clears its loaded collection: `insert`, `upsert`, `updateAll`, and `deleteAll`, alone or in `db.batch`, even after `where` or `order`, or with the association joined by `or()`, `merge()`, or a scope. `create`, `push`, `delete`, `destroy`, and `clear` on the association itself update it instead, so the next read still doesn’t query.
-- A write made another way, such as `Article.where({ authorId: author.id }).deleteAll()`, doesn’t touch a loaded collection: reload the association to see it.
+- A write made another way, such as `Article.where({ authorId: author.id }).deleteAll()`, doesn’t touch a loaded collection. Reload the association to see it.
 - A `belongsTo` whose foreign key is `null`, or an association on an unsaved owner, reads without a query.
 
 ## Using inverse associations
@@ -254,7 +284,7 @@ Set what destroying the owner does to its records with `dependent`:
 
 - In a batch, pass the association to the write: `b.deleteAll(article.comments())`.
 - `upsert` and `upsertAll` through a `hasMany` only update the owner’s records. When a row clashes with another owner’s record, that record stays as it is. The row isn’t written, counted, or returned. To find out whether a row was skipped, compare `rowsAffected` with the number of rows you gave.
-- `deleteAll()` on the association follows its `dependent` strategy: it deletes the records for `"destroy"` or `"deleteAll"`, and otherwise sets their foreign keys to `NULL`. See [Bulk writes and batches](./batches).
+- `deleteAll()` on the association follows its `dependent` strategy. It deletes the records for `"destroy"` or `"deleteAll"`, and otherwise sets their foreign keys to `NULL`. See [Bulk writes and batches](./batches).
 
 ## Not built yet
 
@@ -274,7 +304,7 @@ Rails declares `belongs_to :likeable, polymorphic: true` without a list, and fin
 
 <Callout type="info" title="Beyond Rails" icon="/ruby.svg">
 
-After `author.articles().where({ title: "Untitled" }).deleteAll()`, `author.articles()` no longer holds the untitled articles. In Rails it still does, until you reload: only a write on the association itself resets what it has loaded. In Arbor any write built from `author.articles()` clears it, at the cost of one query on the next read.
+After `author.articles().where({ title: "Untitled" }).deleteAll()`, `author.articles()` no longer holds the untitled articles. In Rails it still does until you reload, since only a write on the association itself resets what it has loaded. In Arbor any write built from `author.articles()` clears it, at the cost of one query on the next read.
 
 Rails finds an inverse by its name, and finds none when you pass `foreign_key:` or name the `belongs_to` otherwise. Arbor finds the inverse by its foreign key, so it finds `writer = belongsTo(Author, { foreignKey: "authorId" })` too, and a polymorphic `belongsTo`’s `hasOne` without `inverseOf`.
 

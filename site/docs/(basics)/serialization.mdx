@@ -5,6 +5,8 @@ seo:
   description: "Serialize Arbor records with toJSON and Response.json, include associations, pick attributes, hide secrets from responses and logs, and print records."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                        | Write                                                                    |
@@ -63,11 +65,39 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/serialization/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/serialization/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/serialization/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/serialization/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/serialization/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/serialization/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/serialization/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Serializing records
 
@@ -121,7 +151,7 @@ Name an attribute in `static hiddenAttributes` on your app’s base class to kee
 - A [secure password](./passwords-and-tokens), with its confirmation, challenge, and digest, and a secure token are left out without being listed.
 
 :::note
-A name a Model doesn’t have throws `InvalidModel` when the Model is first used, so a typo can’t leave an attribute in your responses. The base class’s names are the exception: a Model without that attribute ignores them.
+A name a Model doesn’t have throws `InvalidModel` when the Model is first used, so a typo can’t leave an attribute in your responses. The base class’s names are the exception. A Model without that attribute ignores them.
 :::
 
 ## Filtering attributes
@@ -153,7 +183,7 @@ Account {
 - **Filtered attributes** print as `[FILTERED]`, without quotes so it can’t be mistaken for a string, and in a distinct color when the terminal shows colors. An attribute with no value still prints `null`.
 - **Unsaved changes** print the new value and the old one: `'Johnny' (was 'Alice')`. Once the record is saved, the flag goes. A changed filtered attribute prints `[FILTERED] (changed)`, and so does a column a partial record never loaded. A new record flags nothing, since all of it is unsaved.
 - **A partial record** prints only the columns it loaded, and bytes print as how many there are: `<3 bytes of binary data>`.
-- **Hidden attributes** still print: they keep values out of `toJSON()`, not out of your console. Printing never loads an association.
+- **Hidden attributes** still print. They keep values out of `toJSON()`, not out of your console. Printing never loads an association.
 
 A Relation prints the SELECT it would send, without sending it, with a filtered attribute’s value in `params` as `[FILTERED]`:
 

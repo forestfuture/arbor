@@ -8,13 +8,13 @@ seo:
 ## What Arbor protects against
 
 - **SQL injection.** Every value is bound as a parameter, never written into SQL text. Identifiers come only from a Model’s declared attributes, and are quoted. Raw SQL is only possible through the `sql` tagged template, which binds every value it’s given.
-- **Values that aren’t what TypeScript says.** A value from JSON, a form, or a query string is cast to its attribute’s type when it’s assigned or used in a condition, and anything ambiguous is refused: `"false"` can’t save `true`. See [Attribute types](./attribute-types#casting-assigned-values).
+- **Values that aren’t what TypeScript says.** A value from JSON, a form, or a query string is cast to its attribute’s type when it’s assigned or used in a condition, and anything ambiguous is refused, so `"false"` can’t save `true`. See [Attribute types](./attribute-types#casting-assigned-values).
 - **Prototype pollution and inherited names.** Attributes and associations are looked up only by the Model’s own names, so `__proto__`, `constructor`, and other names every object has are unknown names, and `Object.prototype` is never written to.
 - **Secrets in logs and errors.** Values of attributes named like passwords, tokens, keys, and emails are hidden from `onQuery` listeners and from error messages. See [Logging](./logging#keeping-secrets-out-of-the-logs).
 - **One request’s data reaching another.** Nothing about a request (a D1 Session, a listener) is ever stored on a Model class. See [Database resolution](./query-databases).
 - **Passwords kept in clear.** A [secure password](./passwords-and-tokens) is saved only as a salted digest. `toJSON()` leaves out the password, its digest, and a secure token, and `authenticateBy` takes as long whether or not a record matches, so its timing doesn’t tell anyone which accounts exist.
 - **Forged or reused links.** A [signed id, a token for a purpose, or a reset token](./passwords-and-tokens#signing-ids) is signed with HMAC-SHA256, so a changed or made-up one finds nothing. It finds its record only for its purpose, until it expires, and through a Relation’s conditions and default scopes. A token holds a fingerprint of the value it depends on, never the value, and a reset token stops working once the password changes.
-- **Denial of service through parsing.** The patterns that read numbers and dates are linear, so a long value can’t use up a Worker’s CPU time.
+- **Denial of service through parsing.** The patterns that read numbers and dates are linear, so a long value can’t use up your app’s CPU time.
 
 ## What’s left to your app
 
@@ -23,13 +23,13 @@ seo:
 - **How strong your password hash is.** The default, PBKDF2-SHA256, runs 100,000 iterations, the most Workers allow and about a sixth of OWASP’s 600,000. Each hash also takes about 10–40 ms of CPU time, more than the Workers Free plan’s 10 ms. For a stronger hash, give `securePassword` an algorithm of your own, as [Choosing the hash](./passwords-and-tokens#choosing-the-hash) shows, on a plan with the CPU time it needs.
 - **Keeping the signing secret secret.** Anyone with `SECRET_KEY_BASE` can sign tokens for any record. Set it with `wrangler secret put`, never in `wrangler.jsonc` or the repository, and [rotate it](./passwords-and-tokens#setting-the-signing-secret) if it leaks. A signed id or a token can be used again until it expires, so give one that grants access a short `expiresIn`. A token isn’t tied to a database, so with a database per tenant, [put the tenant in its purpose or `dependsOn`](./passwords-and-tokens#setting-the-signing-secret).
 - **Authorization.** Whether this user may read or change this record is your app’s decision.
-- **Formats and ranges.** Casting checks types, not meaning: use [validations](./validations).
+- **Formats and ranges.** Casting checks types, not meaning. Check formats and ranges with [validations](./validations).
 - **Bare values inside `sql` fragments.** A value with no attribute isn’t hidden from listeners. Write it as `column("token").value(token)`, and it’s filtered like the attribute’s other values.
 - **Which associations a request may include.** A name from `?include=` only matches a Model’s own associations, but each level of a chain adds a subquery. Allow only the include paths you mean.
 
 ## Guarantees, and the tests that check them
 
-The library’s guarantees are tested against a real D1 database (through Miniflare), and CI’s by a test that reads its workflows. CI runs every test on every change.
+The library’s guarantees are tested against real databases: D1 (through Miniflare), Postgres, MySQL, MariaDB, and SQLite, and CI’s by a test that reads its workflows. CI runs every test on every change.
 
 | Guarantee                                                                                                                               | Tests                                                                                                                                                                                                    |
 | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -48,7 +48,7 @@ The library’s guarantees are tested against a real D1 database (through Minifl
 
 ## Supply chain
 
-- **No runtime dependencies in your Worker.** The library is one package, `@forestfuture/arbor`, with its adapters inside it. On D1 it imports no other package, so no other package’s compromise can reach your Worker through it. On Postgres it imports `pg`, the driver your app installs itself. The command line, a development tool, depends on `jiti` to load your Models; installing the library installs it, and your Worker doesn’t bundle it.
+- **No runtime dependencies in your app.** The library is one package, `@forestfuture/arbor`, with its adapters inside it. On D1 it imports no other package, so no other package’s compromise can reach your app through it. On Postgres it imports `pg`, and on MySQL `mysql2`, the driver your app installs itself. On SQLite it uses `node:sqlite`, built into Node.js and Bun, or the better-sqlite3 your app installs. The command line, a development tool, depends on `jiti` to load your Models; installing the library installs it, and your app doesn’t import it.
 - **The command line runs your Model files.** `arbor schema`, the generators, and the console load them to find your Models, so code at a Model file’s top level runs each time, `arbor schema --check` in CI included.
 - **Releases are built by CI.** The npm package is built and published by the repository’s release workflow, never from a laptop, so what’s on npm is what’s in the repository. Publishing uses npm’s trusted publishing, so no npm token is stored anywhere, and each version carries a provenance attestation linking it to its commit. Version 0.1.0 was published before that was set up, with a one-time token, and has no attestation ([#109](https://github.com/forestfuture/arbor/issues/109)); 0.1.1 and later do.
 - **CI is pinned.** Every third-party GitHub Action is pinned to a commit, not a tag that could be moved, because a moved tag would run someone else’s code in the job that publishes. A test fails if one isn’t.

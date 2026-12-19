@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/@forestfuture/arbor/config-schema.json",
+  "databases": {
+    "HYPERDRIVE": {
+      "adapter": "postgresql",
+      "url": "postgres://user:password@localhost:5432/my_app",
+    },
+  },
+}

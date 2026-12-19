@@ -275,6 +275,18 @@ questions:
       - 'declare the Polish messages with this.errorMessages({...}, { locale: "pl" }) in the base class'
       - "read the messages inside withLocale(locale, () => record.errors.fullMessages()), with the user's locale for each request"
     routes: /validations
+  - id: messages-from-locale-files
+    question: "I want our translators to edit validation messages in a file per language, apart from the Models. How do I do that?"
+    expected:
+      - "put each language's messages in a JSON file such as locales/pl.json, under an arbor key: messages for every Model, and models.<model> for each Model's attribute names and messages"
+      - "import each file and register them on the base class with static override locales = { en, pl }"
+    routes: /validations
+  - id: locale-from-accept-language
+    question: "How do I show validation messages in the language a user's browser asks for?"
+    expected:
+      - "choose the locale with ApplicationRecord.localeFor(request), which reads the Accept-Language header among the locales the app has"
+      - "read the messages inside withLocale(locale, () => record.errors.fullMessages()), with a user's saved language winning over the header"
+    routes: /validations
   - id: welcome-email-after-commit
     question: "How do I send a welcome email only after a new user has been saved to the database?"
     expected:
@@ -343,8 +355,8 @@ questions:
   - id: test-a-model
     question: "How do I test a Model in Vitest when there's no Worker binding?"
     expected:
-      - "create a D1 database with Miniflare and apply the migrations to it"
-      - "run the test's code inside withDatabase(connect(binding), async () => { … })"
+      - "create a test database with the migrations applied, such as D1 through Miniflare, with a testDatabase() helper"
+      - "run the test's code inside withDatabase(database.db, async () => { … })"
     routes: /testing
   - id: optional-belongs-to
     question: "A comment's belongsTo article is required. How do I let a comment be saved without one?"
@@ -445,7 +457,7 @@ questions:
   - id: test-worker
     question: "In a Vitest test, how do I call my Worker's fetch handler so its queries use the test's D1 database?"
     expected:
-      - "call worker.fetch(request) inside withDatabase(connect(binding), …)"
+      - "call worker.fetch(request) inside withDatabase(database.db, …)"
       - "a Worker that uses withSession gets the test's database as env.DB instead"
     routes: /testing
   - id: touch-on-comment

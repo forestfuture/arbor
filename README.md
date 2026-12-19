@@ -5,9 +5,9 @@
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15356/badge)](https://www.bestpractices.dev/projects/15356)
 [![OpenSSF Baseline](https://www.bestpractices.dev/projects/15356/baseline)](https://www.bestpractices.dev/projects/15356)
 
-Arbor is an Active Record ORM for TypeScript on [Cloudflare D1](https://developers.cloudflare.com/d1/), PostgreSQL, SQLite, MySQL, and MariaDB, built for [Cloudflare Workers](https://developers.cloudflare.com/workers/), with an adapter for each database.
+Arbor is an Active Record ORM for TypeScript on [Cloudflare D1](https://developers.cloudflare.com/d1/), PostgreSQL, SQLite, MySQL, and MariaDB, for [Cloudflare Workers](https://developers.cloudflare.com/workers/), Node.js, and Bun, with an adapter for each database.
 
-Models with validations, callbacks, associations, and change tracking; lazy, composable queries; and a predictable save lifecycle, built for the Worker runtime and honest about what each database can and can’t do.
+Models with validations, callbacks, associations, and change tracking; lazy, composable queries; and a predictable save lifecycle, honest about what each database can and can’t do.
 
 > **Status: pre-release (0.x).** The API is tested against real D1, Postgres, SQLite, MySQL, and MariaDB, but it may still change before 1.0.
 
@@ -32,7 +32,7 @@ Coming from an earlier release? See [Upgrading](https://arbor.forestfuture.dev/u
 
 ## A quick look
 
-A [Worker](https://developers.cloudflare.com/workers/) is a function that runs at Cloudflare’s edge, and [D1](https://developers.cloudflare.com/d1/) is its SQLite database. Arbor sits between the two: you describe each table once as a **Model**, and your Worker reads and writes **records** instead of rows.
+A [Worker](https://developers.cloudflare.com/workers/) is a function that runs at Cloudflare’s edge, and [D1](https://developers.cloudflare.com/d1/) is its SQLite database. This quick look uses the two. You describe each table once as a **Model**, and your code reads and writes **records** instead of rows. Models work the same way on Postgres, MySQL, and SQLite, and on Node.js and Bun. [Getting started](https://arbor.forestfuture.dev/getting-started) shows each.
 
 ### 1. Bind a D1 database
 
@@ -86,10 +86,8 @@ export class User extends ApplicationRecord {
   static active = this.scope((q) => q.where({ isActive: true }));
 
   static {
+    this.normalizes("email", { with: (email) => email.toLowerCase() });
     this.validates("email", { presence: true, uniqueness: true });
-    this.beforeSave((user) => {
-      user.email = user.email.toLowerCase();
-    });
   }
 }
 ```
@@ -107,7 +105,7 @@ export class Post extends ApplicationRecord {
 
 ### 4. Use them in your Worker
 
-Queries start from the Model, and use its binding during the request: there’s nothing to connect. (For a D1 Session or per-request logging, see [Connections](https://arbor.forestfuture.dev/connecting).)
+Queries start from the Model, and use its binding during the request, so there’s nothing to connect. (For a D1 Session or per-request logging, see [Connections](https://arbor.forestfuture.dev/connecting).)
 
 ```ts
 // src/index.ts
@@ -152,7 +150,7 @@ await batch((b) => [
 
 ## What’s in it
 
-- **Models** whose attributes come from your migrations (`class Post extends ApplicationRecord {}`), typed, with Rails-style generators; or declared with `Model.define({...})`: camelCase attributes over snake_case columns, defaults (including app-generated keys), timestamps, JSON, bytes, exact decimals, dates and times converted both ways, enums with a predicate, a setter, and scopes for each name, and types of your own, such as money, stored as a built-in type. Virtual attributes, such as a form's checkbox, are typed and cast but never saved, and an alias gives an attribute a second name that queries take too. Normalizations put an attribute’s values in one form, both when they’re assigned and when they’re queried. Secure passwords are saved only as salted digests, with `authenticate` and `authenticateBy` to check them and reset tokens to reset them, and secure tokens give each new record a random token. Signed ids and tokens for a purpose, such as confirming an email, are signed with the Worker’s secret and expire. A Postgres enum type or a `CHECK (… IN …)` gives an enum its names and type, and the Model turns its methods on.
+- **Models** whose attributes come from your migrations (`class Post extends ApplicationRecord {}`), typed, with Rails-style generators; or declared with `Model.define({...})`: camelCase attributes over snake_case columns, defaults (including app-generated keys), timestamps, JSON, bytes, exact decimals, dates and times converted both ways, enums with a predicate, a setter, and scopes for each name, and types of your own, such as money, stored as a built-in type. Virtual attributes, such as a form's checkbox, are typed and cast but never saved, and an alias gives an attribute a second name that queries take too. Normalizations put an attribute’s values in one form, both when they’re assigned and when they’re queried. Secure passwords are saved only as salted digests, with `authenticate` and `authenticateBy` to check them and reset tokens to reset them, and secure tokens give each new record a random token. Signed ids and tokens for a purpose, such as confirming an email, are signed with the app’s secret and expire. A Postgres enum type or a `CHECK (… IN …)` gives an enum its names and type, and the Model turns its methods on.
 - **Queries**: `where`/`whereNot`/`or`/`merge`, `rewhere`, `unscope`, and `only`, `excluding`, `joins`, `leftJoins`, `whereMissing`, and `whereAssociated` on associations, comparisons (`gte`, `between`, …), text matches (`contains`, `startsWith`, `endsWith`, and `eq` ignoring case), ordering (`nulls: "last"`, `reorder`, `inOrderOf`), pagination (`paginate()`: a page and its total, in one round trip on D1), batch iteration (`findEach`, `findInBatches`, `inBatches`), `select`, `distinct`, `pluck`, `pick`, `ids`, `sole`, `count` and the other calculations (`sum`, `average`, `minimum`, `maximum`), per group with `group` and `having`, `size`, `exists`, `hasMoreThanOne`, named and default scopes, and hand-written conditions only through the `sql` tagged template, so values are always bound.
 - **Persistence**: `save`/`create`/`update`/`destroy` with `…OrThrow` variants, `findOrCreateBy` and the race-safe `createOrFindBy`, `destroyAll`, `destroyBy`, and `Post.destroy(ids)` for many records at once, one attribute at a time (`increment`, `toggle`, `updateColumns`, `touch`, and the atomic `incrementColumn` and `updateCounters`), validations (`presence`, `absence`, `length`, `format`, `inclusion`, `exclusion`, `numericality`, `comparison`, `acceptance`, `confirmation`, `uniqueness`, and `validatesAssociated`), on create, on update, or in contexts a Model lists, with error messages you can change, the full Rails callback lifecycle with `abort()`, dirty tracking (`changes`, `attributeWas`, `savedChangeTo`, …), optimistic locking with a `lock_version` column (`StaleRecord` for a stale copy), and read-only records (`readonly()`, `markReadonly()`) and attributes set only on create (`readonly: true`).
 - **Associations**: `belongsTo` (its record required unless `optional`), `hasMany`, `hasOne` with scopes, associations through another (`hasMany(Project, { through: "assignments" })`, read, preloaded, and written through its join records), `dependent:` strategies, counter caches (`belongsTo(Article, { counterCache: true })`, kept in the write's own batch), touching the record a record belongs to or has (`belongsTo(Article, { touch: true })`, `hasOne(Profile, { touch: true })`, in the same batch, or turned off for a bulk import with `Article.noTouching`), preloading with `includes` (one query per association, never N+1, and on D1 the whole tree on one database in one round trip), caching until reload, inverse associations (a record loaded through its owner has the owner loaded, without a query), polymorphic associations (`belongsTo([Post, Photo])`, with `as:` on each side), autosave (`autosave: true` saves changed records too and destroys marked ones), `build`/`create`/`set` through the association, and a `hasMany`’s `push`, `delete`, `destroy`, and `clear`, between Models on one database or on two.
@@ -175,11 +173,11 @@ The D1 adapter follows Rails wherever D1 allows, and says so where it can’t:
 
 ## Coming from Rails
 
-Most of it will feel familiar. The main difference is naming: attributes are camelCase and map to snake_case columns (`createdAt` ↔ `created_at`), and everything names **attributes**, association keys included. Foreign keys are inferred as in Rails (`has_many :posts` on `User` uses `userId`); when you do give one, it’s `foreignKey: "userId"` where Rails writes `foreign_key: :user_id`. Column names only appear in `sql` fragments. Methods that raise end in `OrThrow` instead of `!` (`saveOrThrow` for `save!`), and predicates start with `is`/`has` instead of ending in `?` (`isNewRecord()` for `new_record?`).
+Most of it will feel familiar. The main difference is naming. Attributes are camelCase and map to snake_case columns (`createdAt` ↔ `created_at`), and everything names **attributes**, association keys included. Foreign keys are inferred as in Rails (`has_many :posts` on `User` uses `userId`); when you do give one, it’s `foreignKey: "userId"` where Rails writes `foreign_key: :user_id`. Column names only appear in `sql` fragments. Methods that raise end in `OrThrow` instead of `!` (`saveOrThrow` for `save!`), and predicates start with `is`/`has` instead of ending in `?` (`isNewRecord()` for `new_record?`).
 
 ## How it compares
 
-Query builders such as [Drizzle](https://orm.drizzle.team) and [Kysely](https://kysely.dev) are SQL-first: you write queries against a typed schema, and rows come back as plain objects. Arbor is an Active Record ORM: rows come back as records that know how to validate, save, destroy, and load their associations, with the conventions of Ruby on Rails. Its value is a coherent, rigorously tested lifecycle rather than advanced type inference. If you know Rails, you already know most of it.
+Query builders such as [Drizzle](https://orm.drizzle.team) and [Kysely](https://kysely.dev) are SQL-first. You write queries against a typed schema, and rows come back as plain objects. Arbor is an Active Record ORM. Rows come back as records that know how to validate, save, destroy, and load their associations, with the conventions of Ruby on Rails. Its value is a coherent, rigorously tested lifecycle rather than advanced type inference. If you know Rails, you already know most of it.
 
 ## Versioning
 

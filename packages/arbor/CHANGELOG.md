@@ -1,5 +1,25 @@
 # @forestfuture/arbor
 
+## 0.19.1
+
+### Patch Changes
+
+- [#882](https://github.com/forestfuture/arbor/pull/882) [`74c5ca6`](https://github.com/forestfuture/arbor/commit/74c5ca65cdaf3bd735a060590892084a6cb7721f) Thanks [@christopherstyles](https://github.com/christopherstyles)! - The package description, README, and agent skill say Arbor runs on Cloudflare Workers, Node.js, and Bun, not only on Workers.
+
+- [#886](https://github.com/forestfuture/arbor/pull/886) [`39d294b`](https://github.com/forestfuture/arbor/commit/39d294bc3b7f2c39f6dcc770e26a7d4b0537695d) Thanks [@christopherstyles](https://github.com/christopherstyles)! - The error for a missing signing secret says how to set `SECRET_KEY_BASE` where your app runs: with `wrangler secret put` in a Worker, or as an environment variable on Node.js and Bun.
+
+## 0.19.0
+
+### Minor Changes
+
+- [#855](https://github.com/forestfuture/arbor/pull/855) [`b53d34a`](https://github.com/forestfuture/arbor/commit/b53d34afeebbabef5a37dfbeb98b3d99df185883) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Error messages can be read in each user's language ([#211](https://github.com/forestfuture/arbor/issues/211)). Declare a language's messages with `this.errorMessages({ blank: "jest wymagane" }, { locale: "pl" })` and its attribute names with `this.humanAttributeNames({ name: "Imię" }, { locale: "pl" })`, then read them inside `withLocale("pl", () => record.errors.fullMessages())`. A message is looked up in the locale current when it's read. One the locale lacks falls back to its language without the region (`pt-BR` to `pt`), then the default locale, then the built-in English. A locale the runtime has no plural rules for throws. The Model static that sets the app's language, `locale` in 0.18.1, is now `defaultLocale`: rename `static override locale = "pl"` to `static override defaultLocale = "pl"`.
+
+### Patch Changes
+
+- [#864](https://github.com/forestfuture/arbor/pull/864) [`67d4177`](https://github.com/forestfuture/arbor/commit/67d4177d641ee5f8351be831892409ffb58ee129) Thanks [@christopherstyles](https://github.com/christopherstyles)! - `ApplicationRecord.localeFor(request)` chooses a request's locale from its `Accept-Language` header ([#857](https://github.com/forestfuture/arbor/issues/857)), among the locales your app has: its `defaultLocale`, its `locales` files', and those its `errorMessages` and `humanAttributeNames` calls name. It tries the header's languages by weight, each exactly, then by its language (`pl-PL` matches `pl`), then by another region of it (`pt` matches `pt-BR`), and returns the default locale without a match. It takes a Request, the header's text or `null`, never throws, and returns a locale ready for `withLocale`: `withLocale(user.locale ?? ApplicationRecord.localeFor(request), () => record.errors.fullMessages())`.
+
+- [#861](https://github.com/forestfuture/arbor/pull/861) [`d2bd1ed`](https://github.com/forestfuture/arbor/commit/d2bd1ed36f0abf2b5dd70e439350678d303a917a) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Error messages and attribute names can come from a JSON file per locale ([#856](https://github.com/forestfuture/arbor/issues/856)). Import each file and register them on your base class with `static override locales = { en, pl }`. Arbor reads each file's `arbor` key: `messages` and `attributes` (names) for every Model, and under `models` each Model's part by its `modelName` in camelCase, with `attributes` for its names and `messages` for its own messages, as `errorMessages` takes them. Other keys are your app's. A file ranks below the `errorMessages` and `humanAttributeNames` calls of the class it belongs to, so code wins. A Model's files are checked the first time it's used: a locale without plural rules, a message that isn't text or plural forms, a Model your schema doesn't have, or an attribute the Model doesn't have is `InvalidModel`, naming the locale and the key.
+
 ## 0.18.1
 
 ### Patch Changes

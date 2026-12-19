@@ -1043,7 +1043,8 @@ _Code:_ `arbor/src/secure-passwords.ts`, `arbor/src/password-algorithm.ts`, `arb
   The fingerprint is an HMAC of the purpose, the id and the value, so equal values in different records or purposes don't match.
   The signature is HMAC-SHA256 through WebCrypto over the quoted purpose and the payload, with a key HKDF-SHA256 derives from the secret, one for signed ids and one for tokens for a purpose, so neither verifies as the other.
   Tokens aren't Rails' format.
-- **The signing secret (#517)** is what the Model's static `signingSecret(env)` returns: `env.SECRET_KEY_BASE` unless overridden, where `env` is the Worker's, from `cloudflare:workers`, or else `process.env` (tests, the console, scripts).
+- **The signing secret (#517)** is what the Model's static `signingSecret(env)` returns: `env.SECRET_KEY_BASE` unless overridden, where `env` is the Worker's, from `cloudflare:workers`, or else `process.env` (Node.js, Bun, tests, the console, scripts).
+  With none, making or checking a token throws `InvalidModel`, saying how to set `SECRET_KEY_BASE` where it was looked for: as a secret with `wrangler secret put` in a Worker, or as an environment variable elsewhere (#885).
   A token isn't signed for its database: with a database per tenant, a token made in one tenant finds the record with the same id in another unless its purpose or `dependsOn` names the tenant.
   It's read when a token is made or checked.
   A list rotates secrets, newest first: the first signs, and each verifies; `undefined` entries are skipped.
@@ -1079,7 +1080,7 @@ _Code:_ `arbor/src/record-state.ts`, `arbor/src/attribute.ts`.
 _Portable._
 
 _Guide:_ [associations](<../site/docs/(basics)/associations.mdx>).
-_Code:_ `arbor/src/association-fields.ts`, `arbor/src/associations.ts`, `arbor/src/association-writers.ts`, `arbor/src/foreign-keys.ts`, `arbor/src/resolved-association.ts`, `arbor/src/linked-keys.ts`, `arbor/src/owned-collection.ts`, `arbor/src/point-back-at-owner.ts`, `arbor/src/inverse-associations.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-scopes.ts`, `arbor/src/collection-methods.ts`, `arbor/src/autosave.ts`, `arbor/src/autosave-plan.ts`, `arbor/src/dependents.ts`, `arbor/src/destroyed-through.ts`, `arbor/src/preload.ts`, `arbor/src/through-associations.ts`, `arbor/src/model-class.ts`, `arbor/src/through-preload.ts`, `arbor/src/polymorphic-checks.ts`, `arbor/src/polymorphic-preload.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/owners-counter.ts`, `arbor/src/sql/`, `arbor/src/association-touch.ts`, `arbor/src/no-touching.ts`, `arbor/src/loaded-associations.ts`, `arbor/src/pending-autosaves.ts`, `arbor/src/through-writes.ts`, `arbor/src/required-associations.ts`.
+_Code:_ `arbor/src/association-fields.ts`, `arbor/src/associations.ts`, `arbor/src/association-writers.ts`, `arbor/src/foreign-keys.ts`, `arbor/src/resolved-association.ts`, `arbor/src/linked-keys.ts`, `arbor/src/owned-collection.ts`, `arbor/src/point-back-at-owner.ts`, `arbor/src/inverse-associations.ts`, `arbor/src/relation-state.ts`, `arbor/src/relation-scopes.ts`, `arbor/src/collection-methods.ts`, `arbor/src/autosave.ts`, `arbor/src/autosave-plan.ts`, `arbor/src/association-effects.ts`, `arbor/src/dependents.ts`, `arbor/src/destroyed-through.ts`, `arbor/src/preload.ts`, `arbor/src/through-associations.ts`, `arbor/src/model-class.ts`, `arbor/src/through-preload.ts`, `arbor/src/polymorphic-checks.ts`, `arbor/src/polymorphic-preload.ts`, `arbor/src/counter-caches.ts`, `arbor/src/counter-sql.ts`, `arbor/src/record-counters.ts`, `arbor/src/owners-counter.ts`, `arbor/src/sql/`, `arbor/src/association-touch.ts`, `arbor/src/no-touching.ts`, `arbor/src/loaded-associations.ts`, `arbor/src/pending-autosaves.ts`, `arbor/src/through-writes.ts`, `arbor/src/required-associations.ts`.
 
 ```ts
 class User extends Model.define({ id: { type: "integer", null: false } }) {
@@ -1200,7 +1201,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
   - Records created with `create` aren't autosaved (they're saved at once), and a built record saved on its own isn't saved again.
     In `db.batch`, each record is written once: listing a record twice, or listing a record its owner's autosave already saves, doesn't write it again.
     List the owner rather than its built records: a built record listed before its owner is saved on its own, without the owner's key.
-    `autosave: true` (below) also saves changed records, and `validate: false` is #39.
+    `autosave: true` (below) also saves changed records, and built records are always validated with the owner: there is no `validate: false` (#39).
 - **`autosave: true` (#37)**, as Rails' option, on a `hasMany`, `hasOne` or `belongsTo`: saving the owner also saves the association's records that changed, and destroys those marked with `record.markForDestruction()`.
   Any other value is an `InvalidModel`; `autosave: false` is #378.
   - Only the records the association holds count: those loaded (read, preloaded or set) for the key the owner holds now, and those built through it.
@@ -1466,7 +1467,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
 _Portable._
 
 _Guide:_ [persistence](<../site/docs/(basics)/persistence.mdx>).
-_Code:_ `arbor/src/lifecycle.ts`, `arbor/src/insert-trees.ts`, `arbor/src/model.ts`, `arbor/src/model-statics.ts`.
+_Code:_ `arbor/src/lifecycle.ts`, `arbor/src/write-plans.ts`, `arbor/src/insert-trees.ts`, `arbor/src/model.ts`, `arbor/src/model-statics.ts`.
 
 | Method                                           | Resolves to                                  | Domain errors                                                         |
 | ------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------- |
@@ -1603,7 +1604,7 @@ It catches `abort()` and returns `false`; every other error propagates, a `stric
 _Portable._
 
 _Guide:_ [validations](<../site/docs/(basics)/validations.mdx>).
-_Code:_ `arbor/src/errors-collection.ts`, `arbor/src/error-messages.ts`, `arbor/src/current-locale.ts`, `arbor/src/locales.ts`.
+_Code:_ `arbor/src/errors-collection.ts`, `arbor/src/error-messages.ts`, `arbor/src/current-locale.ts`, `arbor/src/locales.ts`, `arbor/src/locale-files.ts`, `arbor/src/locale-file-checks.ts`, `arbor/src/locale-statics.ts`, `arbor/src/accept-language.ts`.
 
 ```ts
 record.errors.add("email", "is invalid", { type: "invalid" }); // type defaults to "invalid"
@@ -1652,6 +1653,28 @@ Locales are compared in canonical case (`Intl.getCanonicalLocales`), so `"pt-br"
 The lookup locales, in turn and without repeats: the current locale (else the Model's `defaultLocale`), its language alone (`"pt-BR"` → `"pt"`), the Model's `defaultLocale`, and its language alone.
 A message is looked up in the locale current when it's read, not when it was added.
 Only English messages are built in; a `translate()` hook (#852) and importing rails-i18n files (#853) are deferred.
+
+**Choosing a request's locale (#857).**
+`Model.localeFor(request)`, a static, returns the locale a request's `Accept-Language` header chooses among those the class it's called on has: its `defaultLocale`, the keys of its `locales`, and the locales its `errorMessages` and `humanAttributeNames` calls name, with those of each class it extends; a subclass's own calls aren't the base class's.
+It takes a `Request` (reading its `Accept-Language` header), the header's text, or `null` or `undefined`, and returns one of those locales in canonical case, ready for `withLocale`.
+The header's entries are split on `,` and `;`, without a regex; an entry whose tag `Intl.getCanonicalLocales` rejects, with a parameter other than one `q`, or whose `q` isn't a weight as the header's grammar writes it (`0` to `1`, with up to three decimals) is skipped, and the rest are used.
+The entries are tried by weight (`q`, 1 when not given), highest first, entries of the same weight in the header's order; for each, the app's locale that's the same tag, else the tag's language alone (`pt-BR` → `pt`), else the first of the app's locales with that language (`pt` or `pt-PT` → `pt-BR`), in the order above: the default locale, the `locales` keys, then the calls' locales class by class, the base class first.
+So a weaker match on the first choice wins over an exact match on a later one.
+`*` matches the default locale at its weight.
+An entry with a weight of 0 is never chosen, and neither its locale nor a region of it (`pt;q=0` refuses `pt-BR`) is chosen for another entry; the default locale is still returned when nothing else matches.
+With no header, an empty one, or no match, it returns the default locale; it never throws.
+`withLocale` takes only a locale, so an app chooses it explicitly: `withLocale(user.locale ?? ApplicationRecord.localeFor(request), fn)`.
+
+**Locale files (#856).**
+`static locales = { en, pl }` registers a locale file for each locale, by its key, a BCP 47 tag compared in canonical case; usually JSON the app imports (`import pl from "../locales/pl.json"`), typed as `LocaleFile`, which a JSON import with well-formed messages satisfies.
+It's a static, so the nearest class that sets it gives the files a Model reads, and no scope can use the name.
+Arbor reads only a file's `arbor` key: `messages` and `attributes`, for every Model, as `errorMessages` and `humanAttributeNames` take them, and `models`, each Model's part by its `modelName` in camelCase (`LineItem` → `lineItem`), with `attributes` (names, as `humanAttributeNames` takes them) and `messages` (as `errorMessages` takes them).
+Other keys are the app's.
+A file is read as declarations in its locale: a Model's part on that Model, ranked below its own calls, and the file's `messages` and `attributes` on the class that sets `locales`, below that class's calls.
+Names in the file's `attributes` and `messages.attributes` apply where a Model has the attribute, as a base class's do, so they aren't checked against one Model.
+So in one locale the lookup is a Model's calls, its part of the file, then each class it extends in turn the same way, then the file's `messages` at the class that sets `locales`.
+A class's part is read at the class whose `modelName` it is, so a class that inherits its `modelName` (`static modelName` set on a class it extends) reads that class's part below that class's calls, and a class without a part of its own reads the part of the Model it extends.
+A file is checked when a Model is first used, and a problem is `InvalidModel` naming the Model, the locale and the key: `locales` that isn't an object, a locale without plural rules, a locale given twice in different case, a file, `arbor`, `models` or part that isn't an object, a message that isn't text or plural forms with `other`, a plural form outside `zero`, `one`, `two`, `few`, `many` and `other`, an attribute name that isn't text (in a part or in `attributes`), a Model part the base class's `schema.models` has no Model for (unchecked without a schema), and a name in the parts the Model reads that isn't its attribute, association or `"base"`.
 
 ## Validators
 

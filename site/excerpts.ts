@@ -77,8 +77,9 @@ function shownSource(source: string): string {
 }
 
 /**
- * An example as shown: the snippet file's imports that the region uses, then the region. So
- * every example says where its names come from, and both come from the type-checked file.
+ * An example as shown: the snippet file's imports that the region uses and doesn't declare
+ * itself, then the region. So every example says where its names come from, and both come from
+ * the type-checked file.
  * A page project's `./src/models/user` is shown as the app's `./models/user`. Elsewhere, the
  * snippets' own model files (any relative import) are shown as `./models`, and the generated
  * schema (`../db/schema`) and the app's base class (`./application-record`) where an app imports
@@ -89,7 +90,11 @@ export function exampleBlock(file: string, region: string): string | undefined {
   const body = regionOf(code, region);
   if (body === undefined) return undefined;
   const uses = codeOnly(body);
-  const isUsed = (name: string) => new RegExp(`\\b${bindingOf(name)}\\b`).test(uses);
+  // A name the region declares itself, such as its own ApplicationRecord, isn't imported.
+  const isDeclared = (name: string) =>
+    new RegExp(`\\b(?:class|const|let|function)\\s+${bindingOf(name)}\\b`).test(uses);
+  const isUsed = (name: string) =>
+    new RegExp(`\\b${bindingOf(name)}\\b`).test(uses) && !isDeclared(name);
   const bySource = new Map<string, string[]>();
   const add = (source: string, names: string[]) =>
     bySource.set(source, [...(bySource.get(source) ?? []), ...names]);
@@ -101,15 +106,16 @@ export function exampleBlock(file: string, region: string): string | undefined {
 }
 
 /**
- * The source a page project's examples compile with, hidden: each of its `src/` files under a
- * Twoslash `@filename` line. Undefined for a file outside a page's project.
+ * The source a page project's examples compile with, hidden: each of its `src/` files, TypeScript
+ * and the JSON they import, under a Twoslash `@filename` line. Undefined for a file outside a
+ * page's project.
  */
 function hiddenSources(file: string): string | undefined {
   const root = /^(.*\/pages\/[^/]+)\/[^/]+\.ts$/.exec(file)?.[1];
   if (root === undefined) return undefined;
   const src = join(root, "src");
   return readdirSync(src, { recursive: true, encoding: "utf8" })
-    .filter((name) => name.endsWith(".ts"))
+    .filter((name) => name.endsWith(".ts") || name.endsWith(".json"))
     .sort()
     .map((name) => `// @filename: ${name}\n${readFileSync(join(src, name), "utf8").trimEnd()}`)
     .join("\n\n");
@@ -131,7 +137,11 @@ export function twoslashBlock(file: string, region: string): string | undefined 
   // An expected error was proven by the type check: Twoslash shows it rather than failing on it.
   const expectsError = example.includes("// @ts-expect-error");
   const shown = example.replace(expectedError, "");
-  const flags = expectsError ? "// @noErrorValidation\n" : "";
+  const flags = [
+    ...(expectsError ? ["// @noErrorValidation\n"] : []),
+    // A project's JSON files are imported as modules, as a Worker's bundler imports them.
+    ...(files.includes(".json\n") ? ["// @resolveJsonModule\n"] : []),
+  ].join("");
   return `${flags}${files}\n\n// @filename: example.ts\n// ---cut---\n${shown}`;
 }
 

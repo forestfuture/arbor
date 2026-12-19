@@ -1,10 +1,11 @@
 // Checks a Model's declaration the first time it's used, then seals its declarations.
-// It checks the table, the primary key, the attribute names, the spec keys, hidden attributes, message names, the default locale, validated associations, normalized attributes, validation contexts, and page sizes.
+// It checks the table, the primary key, the attribute names, the spec keys, hidden attributes, message names, the default locale, the locale files, validated associations, normalized attributes, validation contexts, and page sizes.
 import { methodsOffFixes } from "./enum-switch.ts";
 import { readonlyProblem } from "./readonly-records.ts";
 import { ancestors, staticBelow } from "./ancestors.ts";
 import { associationsOf, declarationIn, probeOf } from "./association-fields.ts";
 import { attributesNamedInMessages, rejectUnknownLocale } from "./error-messages.ts";
+import { hasNoAttributes, rejectBadLocaleFiles } from "./locale-file-checks.ts";
 import { declared, seal } from "./declarations.ts";
 import { InvalidModel } from "./errors.ts";
 import { Model, type ModelClass } from "./model.ts";
@@ -41,6 +42,7 @@ export function verifyModel(model: ModelClass): void {
   rejectUnknownHiddenAttributes(model);
   rejectUnknownMessageNames(model);
   rejectUnknownLocale(model);
+  rejectBadLocaleFiles(model, namesInMessages(model));
   rejectShadowingFields(model);
   rejectBadPageSizes(model);
   // The classes it inherits declarations from too (an app's Base), so none can change later.
@@ -157,9 +159,7 @@ function namesListedByAttributelessAncestors(model: ModelClass): Set<string> {
  * class) are the exception: they apply to the Models that have them (#88).
  */
 function rejectUnknownMessageNames(model: ModelClass): void {
-  const associations = associationsOf(model).keys();
-  const attributes = [...model.attributeDefinitions.keys(), ...model.attributeAliases.keys()];
-  const known = new Set(["base", ...attributes, ...associations]);
+  const known = namesInMessages(model);
   for (const { from, declaration, names } of attributesNamedInMessages(model)) {
     const unknown = names.find((name) => !known.has(name));
     if (unknown === undefined || hasNoAttributes(from)) continue;
@@ -174,9 +174,11 @@ function rejectUnknownMessageNames(model: ModelClass): void {
   }
 }
 
-/** Whether a class has no attributes, as the app's base class: names it lists apply where a Model has them. */
-function hasNoAttributes(model: Partial<ModelClass>): boolean {
-  return model.attributeDefinitions?.size === 0;
+/** The names a Model's messages and attribute names can give: its attributes, its associations and `"base"`. */
+function namesInMessages(model: ModelClass): Set<string> {
+  const associations = associationsOf(model).keys();
+  const attributes = [...model.attributeDefinitions.keys(), ...model.attributeAliases.keys()];
+  return new Set(["base", ...attributes, ...associations]);
 }
 
 function rejectShadowingFields(model: ModelClass): void {

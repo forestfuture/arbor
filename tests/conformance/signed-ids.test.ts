@@ -311,7 +311,9 @@ describe("a signed id", () => {
       const unset = await db().model(Unset).find(jane.id);
 
       await expect(unset.signedId()).rejects.toThrow(InvalidModel);
-      await expect(unset.signedId()).rejects.toThrow(/SECRET_KEY_BASE/);
+      await expect(unset.signedId()).rejects.toThrow(
+        "set the SECRET_KEY_BASE environment variable, or override signingSecret",
+      );
       await expect(db().model(Unset).findSigned("made.up")).rejects.toThrow(InvalidModel);
     });
 

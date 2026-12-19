@@ -2,24 +2,26 @@
 title: Attribute types
 description: "Each attribute holds one type of value, and every value you assign is cast to it."
 seo:
-  description: "Arbor attribute types, from string, decimal, and datetime to json and binary, how each is stored on D1 and Postgres, and how values are cast."
+  description: "Arbor attribute types, from string, decimal, and datetime to json and binary, how each is stored on D1, SQLite, Postgres, and MySQL, and how values are cast."
 ---
+
+<DatabasePicker />
 
 ## At a glance
 
-| Type       | JavaScript     | D1 column                                    | Postgres column     |
-| ---------- | -------------- | -------------------------------------------- | ------------------- |
-| `string`   | `string`       | `TEXT`                                       | `TEXT`              |
-| `uuid`     | `string`       | `TEXT`                                       | `UUID`              |
-| `integer`  | `number`       | `INTEGER`                                    | `INTEGER`, `BIGINT` |
-| `real`     | `number`       | `REAL`                                       | `DOUBLE PRECISION`  |
-| `decimal`  | `string`       | `NUMERIC`, `DECIMAL`                         | `NUMERIC`           |
-| `boolean`  | `boolean`      | `BOOLEAN`, stored as `0` or `1`              | `BOOLEAN`           |
-| `datetime` | `Date`         | `DATETIME`, as ISO-8601 text, or a Unix time | `TIMESTAMPTZ`       |
-| `date`     | `string`       | `DATE`, as text                              | `DATE`              |
-| `time`     | `string`       | `TIME`, as text                              | `TIME`              |
-| `json`     | any JSON value | `JSON`, as JSON text                         | `JSONB`             |
-| `binary`   | `Uint8Array`   | `BLOB`                                       | `BYTEA`             |
+| Type       | JavaScript     | D1 and SQLite column                         | Postgres column     | MySQL column                      |
+| ---------- | -------------- | -------------------------------------------- | ------------------- | --------------------------------- |
+| `string`   | `string`       | `TEXT`                                       | `TEXT`              | `VARCHAR`, `TEXT`                 |
+| `uuid`     | `string`       | `TEXT`                                       | `UUID`              | `CHAR(36)`                        |
+| `integer`  | `number`       | `INTEGER`                                    | `INTEGER`, `BIGINT` | `INT`, `BIGINT`                   |
+| `real`     | `number`       | `REAL`                                       | `DOUBLE PRECISION`  | `DOUBLE`                          |
+| `decimal`  | `string`       | `NUMERIC`, `DECIMAL`                         | `NUMERIC`           | `DECIMAL`                         |
+| `boolean`  | `boolean`      | `BOOLEAN`, stored as `0` or `1`              | `BOOLEAN`           | `BOOLEAN`, stored as `TINYINT(1)` |
+| `datetime` | `Date`         | `DATETIME`, as ISO-8601 text, or a Unix time | `TIMESTAMPTZ`       | `DATETIME`, in UTC                |
+| `date`     | `string`       | `DATE`, as text                              | `DATE`              | `DATE`                            |
+| `time`     | `string`       | `TIME`, as text                              | `TIME`              | `TIME`                            |
+| `json`     | any JSON value | `JSON`, as JSON text                         | `JSONB`             | `JSON`                            |
+| `binary`   | `Uint8Array`   | `BLOB`                                       | `BYTEA`             | `BLOB`, `VARBINARY`               |
 
 An attribute can be `null` unless its column is `NOT NULL`, and its TypeScript type includes `| null` to match.
 
@@ -33,13 +35,39 @@ The examples use this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/attribute-types/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/attribute-types/migrations/0001_create_products.sql</include>
+</CodeGroup>
 
-<include meta="Postgres">
+<View title="D1">
+
+<include meta="migrations/0001_create_products.sql">
+  /_excerpts/pages/attribute-types/migrations/0001_create_products.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_products.sql">
   /_excerpts/pages/attribute-types/postgres/0001_create_products.sql
 </include>
 
-</CodeGroup>
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_products.sql">
+  /_excerpts/pages/attribute-types/mysql/0001_create_products.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_products.sql">
+  /_excerpts/pages/attribute-types/migrations/0001_create_products.sql
+</include>
+
+</View>
 
 ## Assigning values
 
@@ -78,8 +106,8 @@ A `decimal` holds an exact number, such as a price, as text, and a `date` and a 
 - A `date` holds a day, such as `"2026-01-02"`, and a `time` a time of day, such as `"09:30:00"`. Neither has a time zone. A time always has its seconds, and a fraction only when it has one: `"09:30:15.25"`. The end of the day is `"24:00:00"`.
 - Days and times compare and sort in order. A `Date` can’t be assigned to either, since its day and time depend on the time zone. For today’s date in UTC, assign `new Date().toISOString().slice(0, 10)`.
 
-:::warning[D1 rounds long decimals]
-D1 keeps about 15 significant digits of a decimal, and rounds the rest. Postgres keeps every digit.
+:::warning[D1 and SQLite round long decimals]
+D1 and SQLite keep about 15 significant digits of a decimal, and round the rest. Postgres and MySQL keep every digit.
 :::
 
 :::tip
@@ -144,7 +172,7 @@ The error shows at most 60 characters of the value, and none of a [filtered attr
 - For a `binary`: text, an array of numbers, or another typed array.
 
 :::note
-A `json` attribute stores what `JSON.stringify` writes: a `Map` becomes `{}` and `NaN` becomes `null`. Convert them before assigning. After a save, the record holds what was stored.
+A `json` attribute stores what `JSON.stringify` writes, so a `Map` becomes `{}` and `NaN` becomes `null`. Convert them before assigning. After a save, the record holds what was stored.
 :::
 
 ## Reading stored cells
@@ -170,8 +198,8 @@ See [Fixing cells of the wrong type](./adopt-a-database#fixing-cells-of-the-wron
 
 Conditions are cast the same way, so `where({ stock: "42" })` finds 42. A condition value that can’t be cast matches nothing, so `find("abc")` on an integer or `uuid` key throws `RecordNotFound`.
 
-- A condition reads a number as its digits for a `string` attribute, and a record built from that Relation starts with what it matched: `where({ name: 7 }).build()` has the name `"7"`.
-- A key copied from another record through an association is cast too, so an integer key written into a text foreign key becomes its digits. Text copied into an integer or UUID key must spell it exactly: `"9"` becomes 9, and `"09"` throws `TypeError`.
+- A condition reads a number as its digits for a `string` attribute, and a record built from that Relation starts with what it matched. `where({ name: 7 }).build()` has the name `"7"`.
+- A key copied from another record through an association is cast too, so an integer key written into a text foreign key becomes its digits. Text copied into an integer or UUID key must spell it exactly. `"9"` becomes 9, and `"09"` throws `TypeError`.
 - A key linked to a `datetime` kept as a Unix time is the integer it stores. An integer foreign key finds the record whose Unix time it holds, in a join, a preload, or a lazy read. A record built through the association gets that integer.
 - A `json` value JSON can’t write matches nothing, never the rows whose cell is `NULL`. In a list, it’s left out and the rest still match.
 
@@ -183,6 +211,6 @@ Rails holds a `decimal` as a `BigDecimal`, a `date` as a `Date`, and a `time` as
 
 <Callout type="info" title="Beyond Rails" icon="/ruby.svg">
 
-Rails casts leniently: `"12abc"` becomes `12`, `1.7` becomes `1`, any other text is `true`, `""` is `nil`, and so is text that isn’t a UUID for a `uuid`. Arbor refuses each, so `inStock=no` from a form can’t save `true`, and an empty field can’t silently become `null`.
+Rails casts leniently. `"12abc"` becomes `12`, `1.7` becomes `1`, any other text is `true`, `""` is `nil`, and so is text that isn’t a UUID for a `uuid`. Arbor refuses each, so `inStock=no` from a form can’t save `true`, and an empty field can’t silently become `null`.
 
 </Callout>

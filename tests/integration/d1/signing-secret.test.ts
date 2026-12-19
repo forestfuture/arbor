@@ -35,6 +35,7 @@ describe("a signing secret in a Worker", () => {
   afterAll(() => dispose());
   afterEach(() => {
     vi.unstubAllEnvs();
+    delete workers.env.SECRET_KEY_BASE; // the env object stays: Arbor holds it once loaded
   });
 
   test("is SECRET_KEY_BASE from the Worker's env, not the process's", async () => {
@@ -45,5 +46,13 @@ describe("a signing secret in a Worker", () => {
     const signedId = await note.signedId();
 
     expect((await db().model(SignedNote).findSigned(signedId))?.id).toBe(note.id);
+  });
+
+  test("must be set, as one of the Worker's secrets", async () => {
+    const note = await db().model(Note).create({ body: "Hello" });
+
+    await expect(note.signedId()).rejects.toThrow(
+      "set SECRET_KEY_BASE as a secret (wrangler secret put SECRET_KEY_BASE), or override signingSecret",
+    );
   });
 });

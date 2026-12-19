@@ -3,7 +3,7 @@
   "url": "https://context7.com/forestfuture/arbor",
   "public_key": "pk_bJAmxfR5pjyhpbAlvUg8v",
   "projectTitle": "Arbor ORM",
-  "description": "Arbor ORM: an Active Record ORM for TypeScript on Cloudflare D1 and PostgreSQL, built for Cloudflare Workers: models with validations, callbacks, associations, and change tracking; lazy, composable queries; and a predictable save lifecycle.",
+  "description": "Arbor ORM: an Active Record ORM for TypeScript on Cloudflare D1, PostgreSQL, MySQL, and SQLite, for Cloudflare Workers, Node.js, and Bun: models with validations, callbacks, associations, and change tracking; lazy, composable queries; and a predictable save lifecycle.",
   "folders": ["site/docs", "docs"],
   "excludeFolders": ["docs/agents", "docs/adr"],
   "excludeFiles": [

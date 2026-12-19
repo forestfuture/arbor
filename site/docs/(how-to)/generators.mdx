@@ -6,7 +6,7 @@ seo:
 ---
 
 :::note
-Each migration is written in your database’s own SQL. [Command line](./command-line#column-syntax) lists the types on D1 and on Postgres, and every option.
+Each migration is written in your database’s own SQL. [Command line](./command-line#column-syntax) lists the types on each database, and every option.
 :::
 
 ## Adding a table
@@ -31,7 +31,7 @@ npx arbor migrate
 
 The table is `products`, with an `id` generated in code, `created_at`, and `updated_at`.
 
-- **`--id integer`** gives it a key D1 generates instead.
+- **`--id integer`** gives it a key the database generates instead.
 - **`--no-timestamps`** leaves out the timestamps.
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
@@ -51,7 +51,7 @@ Each column is `name:type`, with optional marks:
 | `title`                | A `string`, the default type                                                     |
 | `email:string!:unique` | Required (`NOT NULL`), with a unique index                                       |
 | `count:integer!=0`     | Required, with a default of `0`                                                  |
-| `settings:json`        | JSON, checked by D1 (`CHECK (json_valid(settings))`)                             |
+| `settings:json`        | JSON, which the database checks is valid                                         |
 | `user:references`      | `user_id`, pointing at `users`, indexed; the Model gets `user = belongsTo(User)` |
 
 The [column syntax](./command-line#column-syntax) lists every type.
@@ -81,7 +81,7 @@ The name can be written `AddSlugToPosts` or `add_slug_to_posts`. Apply each migr
 SQLite can’t add a required column without a default, so the generator refuses one. Give it a default, `slug:string!=draft`, or leave out the `!`.
 
 :::warning[A default and a unique index don’t mix on a table with rows]
-`g migration AddSlugToPosts 'slug:string!=draft:unique'` is accepted, but applying it to a table with more than one row fails: every row gets `draft`, which the unique index refuses. Add the column without the index, fill it in, then add the index in a later migration.
+`g migration AddSlugToPosts 'slug:string!=draft:unique'` is accepted, but applying it to a table with more than one row fails. Every row gets `draft`, and the unique index refuses it. Add the column without the index, fill it in, then add the index in a later migration.
 :::
 
 ## Referencing the same table
