@@ -26,22 +26,23 @@ const MINIMUM_BYTES = 32;
  */
 let workerEnv: Promise<WorkersEnv | undefined> | undefined;
 
-/** Where secrets are read from: the Worker's env, or else the process's (Node.js, Bun, tests). */
+/** An env secrets are read from, and whose it is: the Worker's, or the process's. */
 interface SecretsSource {
   readonly env: SigningEnv;
-  readonly inWorker: boolean;
+  readonly readFrom: "worker" | "process";
 }
 
+/** The Worker's env, or else the process's (Node.js, Bun, tests, scripts). */
 async function sourceOfSecrets(): Promise<SecretsSource> {
   workerEnv ??= workersEnv(() => import("cloudflare:workers"));
   const fromWorker = await workerEnv;
-  if (fromWorker) return { env: fromWorker as SigningEnv, inWorker: true };
-  return { env: (processEnv() ?? {}) as SigningEnv, inWorker: false };
+  if (fromWorker) return { env: fromWorker as SigningEnv, readFrom: "worker" };
+  return { env: (processEnv() ?? {}) as SigningEnv, readFrom: "process" };
 }
 
-/** How to set the default secret, where the secrets are read from. */
-function howToSetSecret(inWorker: boolean): string {
-  return inWorker
+/** How to set the default secret where `source` reads it from. */
+function howToSetSecret(source: SecretsSource): string {
+  return source.readFrom === "worker"
     ? "set SECRET_KEY_BASE as a secret (wrangler secret put SECRET_KEY_BASE)"
     : "set the SECRET_KEY_BASE environment variable";
 }
@@ -51,13 +52,13 @@ export async function signerOf(model: SigningModel, feature: SigningFeature): Pr
   return signerFor(secretsOf(model, await sourceOfSecrets()), feature);
 }
 
-function secretsOf(model: SigningModel, { env, inWorker }: SecretsSource): string[] {
-  const given = model.signingSecret(env);
+function secretsOf(model: SigningModel, source: SecretsSource): string[] {
+  const given = model.signingSecret(source.env);
   const listed: readonly unknown[] = Array.isArray(given) ? given : [given];
   const secrets = listed.filter((secret) => secret !== undefined && secret !== null);
   if (secrets.length === 0) {
     throw new InvalidModel(
-      `${model.name} has no signing secret: ${howToSetSecret(inWorker)}, or override signingSecret`,
+      `${model.name} has no signing secret: ${howToSetSecret(source)}, or override signingSecret`,
     );
   }
   for (const secret of secrets) {

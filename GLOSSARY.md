@@ -121,7 +121,7 @@ A string **Attribute** declared with `secureToken`, which a new record gets as a
 _Avoid_: API key, random id, nonce
 
 **Signing secret**:
-What a Model's tokens are signed with: what its `signingSecret(env)` returns, `SECRET_KEY_BASE` from the Worker's env unless overridden, at least 32 bytes. A list rotates secrets: the first signs, and every one verifies.
+What a Model's tokens are signed with: what its `signingSecret(env)` returns, `SECRET_KEY_BASE` from the Worker's env, or else `process.env` on Node.js and Bun, unless overridden, at least 32 bytes. A list rotates secrets: the first signs, and every one verifies.
 _Avoid_: Secret key, master key, API secret
 
 **Signed id**:
