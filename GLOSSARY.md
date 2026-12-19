@@ -1,6 +1,6 @@
 # Arbor ORM
 
-Arbor is an Active Record ORM for TypeScript on Cloudflare D1, PostgreSQL, SQLite and MySQL, built for Cloudflare Workers: one package, `@forestfuture/arbor`: a core, and an **Adapter** for each database inside it, D1's (`/d1`), PostgreSQL's (`/postgresql`), SQLite's (`/sqlite`) and MySQL's (`/mysql`). It maps a database's rows to domain objects with a lazy, composable query vocabulary and a predictable persistence lifecycle.
+Arbor is an Active Record ORM for TypeScript on Cloudflare D1, PostgreSQL, SQLite and MySQL, for Cloudflare Workers, Node.js, and Bun: one package, `@forestfuture/arbor`: a core, and an **Adapter** for each database inside it, D1's (`/d1`), PostgreSQL's (`/postgresql`), SQLite's (`/sqlite`) and MySQL's (`/mysql`). It maps a database's rows to domain objects with a lazy, composable query vocabulary and a predictable persistence lifecycle.
 
 ## Language
 
@@ -121,7 +121,7 @@ A string **Attribute** declared with `secureToken`, which a new record gets as a
 _Avoid_: API key, random id, nonce
 
 **Signing secret**:
-What a Model's tokens are signed with: what its `signingSecret(env)` returns, `SECRET_KEY_BASE` from the Worker's env unless overridden, at least 32 bytes. A list rotates secrets: the first signs, and every one verifies.
+What a Model's tokens are signed with: what its `signingSecret(env)` returns, `SECRET_KEY_BASE` from the Worker's env, or else `process.env` on Node.js and Bun, unless overridden, at least 32 bytes. A list rotates secrets: the first signs, and every one verifies.
 _Avoid_: Secret key, master key, API secret
 
 **Signed id**:

@@ -2,8 +2,10 @@
 title: Ordering and pagination
 description: "Sort a query’s records, and split them into pages."
 seo:
-  description: "Sort Arbor queries with order, reorder, and inOrderOf, place NULLs the same on D1 and Postgres, and paginate with a page total or without a count."
+  description: "Sort Arbor queries with order, reorder, and inOrderOf, place NULLs the same on every database, and paginate with a page total or without a count."
 ---
+
+<DatabasePicker />
 
 ## At a glance
 
@@ -47,15 +49,39 @@ The examples use this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/ordering-and-pagination/src/db/schema.ts</include>
 
-<include meta="D1">
+</CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_posts.sql">
   /_excerpts/pages/ordering-and-pagination/migrations/0001_create_posts.sql
 </include>
 
-<include meta="Postgres">
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_posts.sql">
   /_excerpts/pages/ordering-and-pagination/postgres/0001_create_posts.sql
 </include>
 
-</CodeGroup>
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_posts.sql">
+  /_excerpts/pages/ordering-and-pagination/mysql/0001_create_posts.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_posts.sql">
+  /_excerpts/pages/ordering-and-pagination/migrations/0001_create_posts.sql
+</include>
+
+</View>
 
 ## Ordering records
 
@@ -66,7 +92,7 @@ Sort by each key in turn with `order`, and page with `limit` and `offset`:
 Calling `order` again adds more keys. `reorder` replaces the order so far, and `reorder()` removes it.
 
 :::note
-On D1, NULLs sort first in ascending order and last in descending order. Postgres does the opposite. Place them with `nulls: "first"` or `nulls: "last"` to sort them the same on both.
+On D1, SQLite, and MySQL, NULLs sort first in ascending order and last in descending order. Postgres does the opposite. Place them with `nulls: "first"` or `nulls: "last"` to sort them the same on every database.
 :::
 
 ## Ordering by a list of values
@@ -91,7 +117,7 @@ Sort records by where their value comes in a list with `inOrderOf`:
 - Pages sort by the Relation’s order, then by the primary key, so records that tie keep their pages between requests.
 - A page past the last has no records, but still has the real `total`.
 - `includes()` preloads the page’s associations, with one more query per association.
-- On D1, the count, the records, and their preloads take [one round trip](./d1#sending-queries-in-one-round-trip). On Postgres they run [one after another](./postgresql#reads-run-one-after-another).
+- On D1, the count, the records, and their preloads take [one round trip](./d1#sending-queries-in-one-round-trip). On Postgres and MySQL they run [one after another](./postgresql#reads-run-one-after-another), and on SQLite [in one transaction](./sqlite#batches-are-transactions).
 - A Relation with its own `limit` or `offset` throws `IncompatibleRelation`.
 
 ## Skipping the count

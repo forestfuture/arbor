@@ -5,6 +5,8 @@ seo:
   description: "Arbor enums: declare an attribute’s names as a list or with stored values, use their predicates, setters, and scopes, and read enums from CHECKs."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                  | Write                                                         |
@@ -35,11 +37,39 @@ The examples use these Models. Their attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/enums/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/enums/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/enums/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/enums/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/enums/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/enums/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/enums/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Declaring enums
 
@@ -102,7 +132,7 @@ A survey with no answer is invalid too, unless you declare `validate: { allowNul
 
 ## Reading enums from the database
 
-`arbor schema` writes the names a database restricts a column to into the generated schema, with the enum’s methods off. A Postgres enum type does it, and so does a `CHECK` such as the `tasks` table’s. Turn the methods on with `enum: true`, as `Task` does:
+`arbor schema` writes the names a database restricts a column to into the generated schema, with the enum’s methods off. A Postgres enum type or a MySQL `ENUM` column does it, and so does a `CHECK` such as the `tasks` table’s. Turn the methods on with `enum: true`, as `Task` does:
 
 <include>/_excerpts/pages/enums/examples/generated-on.mdx</include>
 
@@ -123,6 +153,6 @@ Rails declares `enum :status, [:open, :closed]` and stores a list by position. H
 
 <Callout type="info" title="Beyond Rails" icon="/ruby.svg">
 
-Rails reads no enums from the database: each one is declared in its Model. Here the database gives an enum its names and its type, and the Model still declares its methods, with `enum: true`.
+Rails reads no enums from the database. Each one is declared in its Model. Here the database gives an enum its names and its type, and the Model still declares its methods, with `enum: true`.
 
 </Callout>

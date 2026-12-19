@@ -5,6 +5,8 @@ seo:
   description: "Open an Arbor console on your local or remote database with your Models loaded, to try queries, fix records by hand, or try changes in a sandbox."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                   | Run                                         |
@@ -28,7 +30,31 @@ Run the console from your project’s folder. It opens your local database, or y
 npx arbor console
 ```
 
-On Postgres, it opens the `url` your [`arbor.jsonc`](./command-line#declaring-your-databases) declares, or with `--remote` its `remoteUrl`. The rest of this page shows D1.
+<View title="D1">
+
+It opens the local database in `.wrangler/state`, or with `--remote` the one your binding points at.
+
+</View>
+
+<View title="Postgres">
+
+It opens the `url` your [`arbor.jsonc`](./command-line#declaring-your-databases) declares, or with `--remote` its `remoteUrl`.
+
+</View>
+
+<View title="MySQL">
+
+It opens the `url` your [`arbor.jsonc`](./command-line#declaring-your-databases) declares, or with `--remote` its `remoteUrl`.
+
+</View>
+
+<View title="SQLite">
+
+It opens the file its `path` names in [`arbor.jsonc`](./command-line#declaring-your-databases).
+
+</View>
+
+The examples on this page show D1.
 
 It prints which database and Models it opened, then waits for a line:
 
@@ -120,11 +146,35 @@ Every change stays in the copy. Your database never sees it, and neither does yo
 npx arbor console --sandbox -e 'await Post.destroyAll(); await Post.count()'
 ```
 
-On D1, the console copies `.wrangler/state`. On SQLite, it copies the database’s file. Postgres and MySQL don’t have a sandbox yet.
+<View title="D1">
+
+The console copies `.wrangler/state`.
+
+</View>
+
+<View title="Postgres">
+
+Postgres doesn’t have a sandbox yet.
+
+</View>
+
+<View title="MySQL">
+
+MySQL doesn’t have a sandbox yet.
+
+</View>
+
+<View title="SQLite">
+
+The console copies the database’s file.
+
+</View>
 
 :::note
 The copy lives in your system’s temp folder until the console exits. A console that’s killed outright leaves it there. On D1, a write your dev server makes while the copy is taken may be copied only in part.
 :::
+
+<View title="D1">
 
 Add `--remote` to try changes on a copy of your remote D1 database:
 
@@ -163,9 +213,11 @@ It copies the same database `--remote` opens: your `preview_database_id` when th
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
   Rails’ `console --sandbox` opens a transaction and rolls it back when you leave. A D1 database
   can’t keep a transaction open between lines, so Arbor copies the database instead. A copy also
-  keeps out what a rolled-back transaction can’t: on MySQL, a schema change commits the transaction
+  keeps out what a rolled-back transaction can’t. On MySQL, a schema change commits the transaction
   it’s in.
 </Callout>
+
+</View>
 
 ## Choosing what to open
 
@@ -184,6 +236,8 @@ It copies the same database `--remote` opens: your `preview_database_id` when th
 
 ## Finding your local data
 
+<View title="D1">
+
 The console opens the local database in `.wrangler/state`, beside your Wrangler config. It’s the same one `wrangler dev` and `wrangler d1 migrations apply --local` use, so apply your migrations first, and what you change in the console is what your dev server sees. With [`wranglerConfig`](./command-line#declaring-your-databases), it’s beside the config that setting names.
 
 It opens your remote database only when you ask with `--remote`, and never for a binding your config marks `remote: true` by itself.
@@ -191,6 +245,26 @@ It opens your remote database only when you ask with `--remote`, and never for a
 It starts only that D1 binding. The rest of your Wrangler config (Durable Objects, services, `vars`, and the secrets in `.dev.vars`) isn’t started, so it can’t warn or fail on them, and your Models can’t reach them either.
 
 On a terminal, what you type is kept in `.wrangler/arbor-history`, which Wrangler projects already ignore. A line can hold a token or an email, so add `--no-history` when you’d rather it wasn’t kept.
+
+</View>
+
+<View title="Postgres">
+
+The console opens the local database your `url` names, the one `arbor migrate` migrates, so apply your migrations first. It opens your remote database only when you ask with `--remote`.
+
+</View>
+
+<View title="MySQL">
+
+The console opens the local database your `url` names, the one `arbor migrate` migrates, so apply your migrations first. It opens your remote database only when you ask with `--remote`.
+
+</View>
+
+<View title="SQLite">
+
+The console opens the file your `path` names, the one `arbor migrate` migrates, so apply your migrations first.
+
+</View>
 
 ## Opening your remote database
 
@@ -222,13 +296,37 @@ remote> await User.count()
 A change is made to the real database, for good. `await user.destroy()` deletes that row from your remote database.
 :::
 
+<View title="D1">
+
 The console signs in with your Wrangler login, or with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment, and takes the account from `account_id` in your Wrangler config when it names one. When Cloudflare refuses, the console prints its reason and how to sign in.
+
+</View>
+
+<View title="Postgres">
+
+The console connects to the `remoteUrl` your [`arbor.jsonc`](./command-line#declaring-your-databases) declares, so the machine that runs it needs that URL’s variable, password included, and a route to the server.
+
+</View>
+
+<View title="MySQL">
+
+The console connects to the `remoteUrl` your [`arbor.jsonc`](./command-line#declaring-your-databases) declares, so the machine that runs it needs that URL’s variable, password included, and a route to the server.
+
+</View>
+
+<View title="SQLite">
+
+A SQLite file has no remote database, so the console refuses `--remote`.
+
+</View>
 
 There’s no one to type the name unless both your input and output are a terminal, so a piped session refuses unless you add `--yes`, which is how a script opens it:
 
 ```sh
 echo 'await User.count()' | npx arbor console --remote --yes
 ```
+
+<View title="D1">
 
 What you type isn’t kept unless you add `--history`, and then it goes in `.wrangler/arbor-history-remote`, a file of its own, so the up arrow never offers a local session a line you typed against the real database.
 
@@ -239,6 +337,8 @@ The binding needs a `database_id`. If it also has a `preview_database_id`, Wrang
 :::note
 A token needs **D1: Edit** and **Workers Scripts: Edit**, and the account needs a `workers.dev` subdomain, as `wrangler dev` needs for a remote binding.
 :::
+
+</View>
 
 ## Running one piece of code
 
@@ -256,14 +356,14 @@ npx arbor console -e 'await User.count()'
 - **Everything else is on stderr:** which database and Models it opened, the SQL with `--verbose`, and a refusal to start.
 - **A failure exits 1.** Its stack goes to stderr, no result goes to stdout, and no statement after it runs. Success exits 0.
 - **Join statements with `;`.** The last value is the result: `-e 'await User.create({ name: "Dan" }); await User.count()'`.
-- **It keeps no history,** ignores what is piped to it, and has no time limit: stop it with Ctrl-C, or run it under `timeout`.
+- **It keeps no history,** ignores what is piped to it, and has no time limit. Stop it with Ctrl-C, or run it under `timeout`.
 
 :::note
 Await every call. `User.find(1)` without `await` prints `Promise { <pending> }`, and a promise you don’t await may not finish before the console exits, and its failure isn’t reported.
 :::
 
 :::note
-Put the code in single quotes, so your shell leaves `$`, `!`, and backticks alone. With `--remote`, `$(…)` makes stdout a pipe, so there is no terminal to ask: add `--yes`, as in `npx arbor console --remote --yes -e 'await User.count()'`.
+Put the code in single quotes, so your shell leaves `$`, `!`, and backticks alone. With `--remote`, `$(…)` makes stdout a pipe, so there is no terminal to ask. Add `--yes`, as in `npx arbor console --remote --yes -e 'await User.count()'`.
 :::
 
 ## Running a few lines at once

@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/@forestfuture/arbor/config-schema.json",
+  "databases": {
+    "HYPERDRIVE": {
+      "adapter": "mysql",
+      "url": "mysql://user:password@localhost:3306/my_app",
+    },
+  },
+}

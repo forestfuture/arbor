@@ -1,0 +1,165 @@
+// Getting started on each database but D1 (site/snippets/getting-started/databases/<database>/): its files are what the tutorial's commands write, and its app answers on Node through src/server.ts.
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { PassThrough } from "node:stream";
+import { expect, onTestFinished, vi } from "vite-plus/test";
+import { runGenerate } from "../../packages/arbor/cli/generate/command.ts";
+import { runInit } from "../../packages/arbor/cli/init/command.ts";
+import { runMigrate } from "../../packages/arbor/cli/migrate/command.ts";
+import { parseJsonc } from "../../packages/arbor/cli/project/config-file.ts";
+import { libraryPaths } from "./library-paths.ts";
+
+/** A database the tutorial covers besides D1, as its folder under databases/ names it. */
+type TutorialDatabase = "postgres" | "mysql" | "sqlite";
+
+const gettingStarted = new URL("../../site/snippets/getting-started/", import.meta.url).pathname;
+const filesOf = (database: TutorialDatabase) => join(gettingStarted, "databases", database);
+
+/** Each database's adapter, as `arbor init --adapter` names it, and the driver it needs. */
+const adapters: Record<TutorialDatabase, { adapter: string; drivers: string[] }> = {
+  postgres: { adapter: "postgresql", drivers: ["pg"] },
+  mysql: { adapter: "mysql", drivers: ["mysql2"] },
+  sqlite: { adapter: "sqlite", drivers: [] },
+};
+
+/** The tutorial's migration files, named for the clock the tests set. */
+const migrationFiles = ["20261108090503_create_users.sql", "20261108090504_create_posts.sql"];
+
+/** An app's package.json, listing the library and the database's driver. */
+function packageJson(database: TutorialDatabase): string {
+  const names = ["@forestfuture/arbor", ...adapters[database].drivers];
+  return JSON.stringify({ dependencies: Object.fromEntries(names.map((name) => [name, "*"])) });
+}
+
+/** A config file's settings. */
+const configOf = (path: string) => parseJsonc(readFileSync(path, "utf8"));
+
+/**
+ * Runs the tutorial's `init` and two `g model` commands in `folder/my-app`, as a reader would in
+ * the Worker project their prerequisites made (`runtime: "worker"`) or on Node.
+ */
+async function runTheCommands(
+  folder: string,
+  database: TutorialDatabase,
+  runtime: "worker" | "node",
+): Promise<string> {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-08T09:05:03Z"));
+  onTestFinished(() => void vi.useRealTimers());
+  const cwd = join(folder, "my-app");
+  mkdirSync(cwd);
+  writeFileSync(join(cwd, "package.json"), packageJson(database));
+  if (runtime === "worker")
+    cpSync(join(filesOf(database), "wrangler.jsonc"), join(cwd, "wrangler.jsonc"));
+  const quiet = () => {};
+  await runInit(
+    { cwd, adapter: runtime === "node" ? adapters[database].adapter : undefined },
+    quiet,
+  );
+  const user = ["email:string!:unique", "isActive:boolean!=true"];
+  await runGenerate({ cwd, kind: "model", name: "User", columns: user }, quiet);
+  const post = ["user:references", "title:string!", "publishedAt:datetime"];
+  await runGenerate({ cwd, kind: "model", name: "Post", columns: post }, quiet);
+  return cwd;
+}
+
+/**
+ * Expects the committed arbor.jsonc for `runtime` (`node/arbor.jsonc` on Node for Postgres and
+ * MySQL), and the database's migrations, to be what the commands write. SQLite's migrations are
+ * D1's, which the page shows for both.
+ */
+export async function expectTheCommandsOutput(
+  folder: string,
+  database: TutorialDatabase,
+  runtime: "worker" | "node",
+): Promise<void> {
+  const cwd = await runTheCommands(folder, database, runtime);
+  const config = runtime === "node" && database !== "sqlite" ? "node/arbor.jsonc" : "arbor.jsonc";
+  expect(configOf(join(cwd, "arbor.jsonc"))).toEqual(configOf(join(filesOf(database), config)));
+  const migrations = database === "sqlite" ? gettingStarted : filesOf(database);
+  for (const file of migrationFiles) {
+    const path = join("migrations", file);
+    expect([path, readFileSync(join(cwd, path), "utf8")]).toEqual([
+      path,
+      readFileSync(join(migrations, path), "utf8"),
+    ]);
+  }
+}
+
+/**
+ * A copy of the tutorial's app on `database`, at the local database `entry` declares, migrated with
+ * `arbor migrate`, which writes its schema. Its tsconfig finds the library at its source here.
+ */
+export async function migratedApp(
+  folder: string,
+  database: TutorialDatabase,
+  entry: Record<string, string>,
+): Promise<string> {
+  const cwd = join(folder, "my-app");
+  cpSync(gettingStarted, cwd, { recursive: true });
+  rmSync(join(cwd, "databases"), { recursive: true });
+  if (database !== "sqlite") {
+    rmSync(join(cwd, "migrations"), { recursive: true });
+    cpSync(join(filesOf(database), "migrations"), join(cwd, "migrations"), { recursive: true });
+  }
+  const { adapter } = adapters[database];
+  const config = { databases: { DATABASE_URL: { adapter, ...entry } } };
+  writeFileSync(join(cwd, "arbor.jsonc"), JSON.stringify(config));
+  writeFileSync(join(cwd, "package.json"), packageJson(database));
+  const paths = { ...libraryPaths, [`@forestfuture/arbor/${adapter}`]: adapterSource(adapter) };
+  writeFileSync(join(cwd, "tsconfig.json"), JSON.stringify({ compilerOptions: { paths } }));
+  const said: string[] = [];
+  const io = { input: new PassThrough(), output: new PassThrough(), terminal: false };
+  const code = await runMigrate({ cwd }, (line) => said.push(line), io);
+  if (code !== 0) throw new Error(said.join("\n"));
+  return cwd;
+}
+
+const adapterSource = (adapter: string) => [
+  new URL(`../../packages/arbor/src/adapters/${adapter}/index.ts`, import.meta.url).pathname,
+];
+
+/**
+ * The app's src/server.ts, run with this repo's TypeScript runner as the tutorial runs it with tsx,
+ * with DATABASE_URL set (a file's path, on SQLite); stopped after the test.
+ */
+export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL> {
+  const port = String(20_000 + Math.floor(Math.random() * 20_000));
+  // In a process group of its own, so stopping it stops the Node process vpx starts too, and its
+  // connections close before the test's database is dropped.
+  const server = spawn("vpx", ["src/server.ts"], {
+    cwd,
+    env: { ...process.env, DATABASE_URL: databaseUrl, PORT: port },
+    stdio: ["ignore", "ignore", "inherit"],
+    detached: true,
+  });
+  const exited = once(server, "exit");
+  onTestFinished(async () => {
+    process.kill(-server.pid!, "SIGTERM");
+    await exited;
+  });
+  const url = new URL(`http://localhost:${port}/`);
+  await vi.waitFor(() => fetch(url), { timeout: 20_000, interval: 200 });
+  return url;
+}
+
+/** Signs Jane up twice, then lists the users, as the tutorial's Trying it does with curl. */
+export async function expectTheTutorialsRequests(url: URL): Promise<void> {
+  const signUp = () => fetch(url, { method: "POST", body: '{"email":"Jane@Example.com"}' });
+  const created = await signUp();
+  expect(created.status).toBe(201);
+  const again = await signUp();
+  expect([again.status, await again.json()]).toEqual([
+    422,
+    { errors: ["Email has already been taken"] },
+  ]);
+  const users = (await (await fetch(url)).json()) as {
+    email: string;
+    posts: { title: string }[];
+  }[];
+  expect(users.map(({ email, posts }) => [email, posts.map((post) => post.title)])).toEqual([
+    ["jane@example.com", ["Hello, world"]],
+  ]);
+}

@@ -46,8 +46,15 @@
     },
     "site": {
       // Examples reach pages through the excerpts the site's build writes, not through imports;
-      // Blume loads its config, components.ts and each group's meta.ts itself.
-      "entry": ["snippets/**/*.ts", "blume.config.ts", "components.ts", "docs/**/meta.ts"],
+      // Blume loads its config, components.ts and each group's meta.ts itself. Knip doesn't read
+      // .astro files, so a module only the site's components import is an entry too.
+      "entry": [
+        "snippets/**/*.ts",
+        "blume.config.ts",
+        "components.ts",
+        "components/*.ts",
+        "docs/**/meta.ts",
+      ],
     },
   },
 }

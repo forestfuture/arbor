@@ -5,6 +5,8 @@ seo:
   description: "Count, sum, average, minimum, and maximum in Arbor without loading records, per group with group and having, and exact money sums on D1."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                             | Write                                                     | Returns                         |
@@ -27,11 +29,39 @@ The examples use this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/calculations/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/calculations/migrations/0001_create_products.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/calculations/postgres/0001_create_products.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_products.sql">
+  /_excerpts/pages/calculations/migrations/0001_create_products.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_products.sql">
+  /_excerpts/pages/calculations/postgres/0001_create_products.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_products.sql">
+  /_excerpts/pages/calculations/mysql/0001_create_products.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_products.sql">
+  /_excerpts/pages/calculations/migrations/0001_create_products.sql
+</include>
+
+</View>
 
 ## Calculating values
 

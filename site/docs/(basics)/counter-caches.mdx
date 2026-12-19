@@ -5,6 +5,8 @@ seo:
   description: "Arbor counter caches: keep a hasMany’s count on its owner with counterCache, read it with size(), reset it with resetCounters, and backfill one."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                      | Write                                                              |
@@ -35,11 +37,39 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/counter-caches/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/counter-caches/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/counter-caches/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/counter-caches/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/counter-caches/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/counter-caches/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/counter-caches/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Declaring a counter cache
 
@@ -71,7 +101,7 @@ Each change is written in the same atomic batch as the comment, so the count can
 
 <include>/_excerpts/pages/counter-caches/examples/size.mdx</include>
 
-- An association reads the counter named for it: `comments` reads `commentsCount`. If its counter has another name, name it on the `hasMany` too, as `Forum` does.
+- An association reads the counter named for it. `comments` reads `commentsCount`. If its counter has another name, name it on the `hasMany` too, as `Forum` does.
 - An association with any other name counts its rows, so one narrowed by a scope counts only its own records.
 - `count()` always counts the rows.
 

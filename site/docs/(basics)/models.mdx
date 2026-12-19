@@ -5,6 +5,8 @@ seo:
   description: "Define Arbor Models on ApplicationRecord, with attributes from your migrations, overrides, table names, building records, permit, ids, and timestamps."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                   | Write                                                           |
@@ -70,11 +72,39 @@ The examples use these Models, whose attributes come from their tables through t
 
 <include meta="schema.ts">/_excerpts/pages/models/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/models/migrations/0001_create_tables.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/models/postgres/0001_create_tables.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/models/migrations/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/models/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/models/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/models/migrations/0001_create_tables.sql
+</include>
+
+</View>
 
 ## Defining Models
 
@@ -188,7 +218,7 @@ A Model’s name is its class name, read with `modelName`:
 
 - The [generated schema](./schema) lists the Model by its name, and its table name, its foreign keys, and its error messages are made from it.
 - If your bundler renames classes, set `static override modelName = "BlogPost"`, so the Model keeps its name once bundled. Without it, a bundler that renames `User` to `e` makes the first query throw `InvalidModel`, because no Model named `e` is in the generated schema. Wrangler keeps class names by default, even when minifying.
-- A subclass inherits a `modelName` its parent sets. Otherwise, each class has its own: `FeaturedProduct.modelName` is `"FeaturedProduct"`, though it shares `Product`’s table.
+- A subclass inherits a `modelName` its parent sets. Otherwise, each class has its own. `FeaturedProduct.modelName` is `"FeaturedProduct"`, though it shares `Product`’s table.
 
 ## Naming tables
 
@@ -205,7 +235,7 @@ A Model takes its table name from its name, snake_case and pluralized, unless it
 A class with no name to take one from must set `static table`.
 
 :::note
-Pluralization follows English rules, quirks included: `Human` becomes `humen` and `Leaf` becomes `leafs`. There’s no way to add your own rules, so set `table` instead.
+Pluralization follows English rules, quirks included, so `Human` becomes `humen` and `Leaf` becomes `leafs`. You can’t add your own rules, but you can set `table`.
 :::
 
 ## Mapping columns
@@ -257,7 +287,7 @@ It casts each value as assigning would, and reads three kinds of input:
 - **A name that isn’t an attribute** is a compile error, and throws `UnknownAttribute`.
 - **`TypeError`** is thrown for a value that can’t be cast, a file from a form (read a file’s bytes for a [`binary` attribute](./attribute-types#storing-bytes)), and any other input: an array, a `Map`, `Headers`, a class instance, `null`, or a string.
 
-To refuse input that leaves out a field you need, use `require` instead. It takes the same input and throws `ParameterMissing` for a missing, `null`, or blank field. [Untrusted input](./untrusted-input#requiring-fields) shows both in a Worker.
+To refuse input that leaves out a field you need, use `require` instead. It takes the same input and throws `ParameterMissing` for a missing, `null`, or blank field. [Untrusted input](./untrusted-input#requiring-fields) shows both in a request handler.
 
 ## Generating ids
 

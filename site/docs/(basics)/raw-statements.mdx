@@ -2,8 +2,10 @@
 title: Raw statements
 description: "Bind and read values in SQL you send yourself, as each attribute stores them."
 seo:
-  description: "Send your own SQL beside Arbor: typeForAttribute’s serialize, deserialize, and cast convert values the way an attribute stores them, on D1 or Postgres."
+  description: "Send your own SQL beside Arbor: typeForAttribute’s serialize, deserialize, and cast convert values the way an attribute stores them, on any database."
 ---
+
+<DatabasePicker />
 
 :::warning[Postgres reads BIGINT cells as text]
 `pg` reads a `BIGINT` cell as text, unless you set its type parsers. Arbor’s own clients convert it, but a query you send through your own `pg` client doesn’t. Pass `Number(cell)` to `deserialize`.
@@ -28,11 +30,39 @@ The example uses this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/raw-statements/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/raw-statements/migrations/0001_create_invoices.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/raw-statements/postgres/0001_create_invoices.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_invoices.sql">
+  /_excerpts/pages/raw-statements/migrations/0001_create_invoices.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_invoices.sql">
+  /_excerpts/pages/raw-statements/postgres/0001_create_invoices.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_invoices.sql">
+  /_excerpts/pages/raw-statements/mysql/0001_create_invoices.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_invoices.sql">
+  /_excerpts/pages/raw-statements/migrations/0001_create_invoices.sql
+</include>
+
+</View>
 
 ## Binding values
 
@@ -56,7 +86,7 @@ Turn a cell from a raw query into the attribute’s value with `deserialize`:
 
 ## Converting values
 
-`cast` gives the JavaScript value for an input, without converting it to the stored form: `cast("2026-01-02")` is a `Date`. It keeps a `Date`’s milliseconds, where `serialize` floors them for `unixSeconds`.
+`cast` gives the JavaScript value for an input, without converting it to the stored form. `cast("2026-01-02")` is a `Date`. It keeps a `Date`’s milliseconds, where `serialize` floors them for `unixSeconds`.
 
 - `serialize` and `cast` take what assigning would: a `Date` or an ISO string for a `datetime`, `"42"` for an `integer`. Anything else throws `TypeError` naming the Model and attribute, and so does `undefined`. Use `null` for NULL.
 - `deserialize` reads a cell as loading a record does, and NULL and `undefined` are `null`. It throws the same `TypeError` for a cell that isn’t the attribute’s type. See [Fixing cells of the wrong type](./adopt-a-database#fixing-cells-of-the-wrong-type).
@@ -68,6 +98,6 @@ Turn a cell from a raw query into the attribute’s value with `deserialize`:
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
-`typeForAttribute` is `type_for_attribute`, with the same `cast`, `serialize`, and `deserialize`. Arbor’s are strict: a value the attribute can’t hold throws, where Rails casts it leniently.
+`typeForAttribute` is `type_for_attribute`, with the same `cast`, `serialize`, and `deserialize`. Arbor’s are strict. A value the attribute can’t hold throws, where Rails casts it leniently.
 
 </Callout>

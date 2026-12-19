@@ -5,6 +5,8 @@ seo:
   description: "The arbor command: initialize a project, generate the schema from your migrations, write migrations and Models, open a console, and apply migrations."
 ---
 
+<DatabasePicker />
+
 ## Running the command
 
 The `arbor` command comes with `@forestfuture/arbor`, so install the package first. Then run it from your project’s folder:
@@ -57,7 +59,13 @@ Note: DATABASE_URL's path is the default, storage/development.sqlite3; change it
 
 ## Declaring your databases
 
-`arbor.jsonc` sits beside your `package.json`. It names each of your databases by its binding, and the adapter it uses:
+`arbor.jsonc` sits beside your `package.json`. It names each of your databases by its binding, and the adapter it uses.
+
+Your generated schema names each database by its binding. The `$schema` line lets your editor complete and check the file. Each database names its own adapter, so one project can use D1 and Postgres together, as [Multiple databases](./several-databases#using-databases-on-different-adapters) shows. `"migrate": false` on an entry leaves that database to another app’s migrations, so `migrate` skips it. [Multiple databases](./several-databases#skipping-a-database-another-app-migrates) shows how.
+
+<View title="D1">
+
+On D1, an entry needs only its adapter:
 
 ```jsonc
 {
@@ -68,9 +76,7 @@ Note: DATABASE_URL's path is the default, storage/development.sqlite3; change it
 }
 ```
 
-Your generated schema names each database by its binding. The `$schema` line lets your editor complete and check the file. Each database names its own adapter, so one project can use D1 and Postgres together, as [Multiple databases](./several-databases#using-databases-on-different-adapters) shows. `"migrate": false` on an entry leaves that database to another app’s migrations, so `migrate` skips it. [Multiple databases](./several-databases#skipping-a-database-another-app-migrates) shows how.
-
-On D1, the rest of a database’s settings stay in your Wrangler config’s `d1_databases`, which must have its binding. A D1 database there that the file doesn’t name is left out, and every command notes it.
+The rest of a D1 database’s settings stay in your Wrangler config’s `d1_databases`, which must have its binding. A D1 database there that the file doesn’t name is left out, and every command notes it.
 
 By default, that’s the Wrangler config beside the file. If your Worker’s config is in another folder, name it with `wranglerConfig`. The path is relative to `arbor.jsonc`:
 
@@ -84,7 +90,11 @@ By default, that’s the Wrangler config beside the file. If your Worker’s con
 
 The database’s migrations folder and its local data in `.wrangler/state` are then beside that config, where `wrangler dev` finds them. `migrate` and the console run the `wrangler` installed there, or else your project’s.
 
-On Postgres and MySQL, the file holds a database’s settings:
+</View>
+
+<View title="Postgres">
+
+On Postgres, the file holds a database’s settings:
 
 ```jsonc
 {
@@ -101,18 +111,50 @@ On Postgres and MySQL, the file holds a database’s settings:
 
 | Setting         |                                                                          |
 | --------------- | ------------------------------------------------------------------------ |
-| `adapter`       | `postgresql` or `mysql`.                                                 |
+| `adapter`       | `postgresql`.                                                            |
 | `migrationsDir` | Its migrations folder, relative to the file (`migrations` by default).   |
 | `url`           | The local database: what `migrate`, `arbor schema`, and the console use. |
 | `remoteUrl`     | The real database, for `--remote`.                                       |
 
 `${NAME}` reads a variable from the environment, so a password stays out of the file. The command never prints a connection string, only its database and host. `--config` names another file.
 
-A MySQL connection string names its database: `mysql://root@localhost:3306/shop_development`.
+The command needs `pg` installed. It says to install it when it’s missing.
 
-On Postgres, the command needs `pg` installed, and on MySQL it needs `mysql2`. It says to install it when it’s missing.
+</View>
 
-On SQLite, the file holds a database’s settings too:
+<View title="MySQL">
+
+On MySQL, the file holds a database’s settings:
+
+```jsonc
+{
+  "databases": {
+    "HYPERDRIVE": {
+      "adapter": "mysql",
+      "migrationsDir": "migrations",
+      "url": "mysql://root@localhost:3306/shop_development",
+      "remoteUrl": "${PRODUCTION_DATABASE_URL}",
+    },
+  },
+}
+```
+
+| Setting         |                                                                          |
+| --------------- | ------------------------------------------------------------------------ |
+| `adapter`       | `mysql`.                                                                 |
+| `migrationsDir` | Its migrations folder, relative to the file (`migrations` by default).   |
+| `url`           | The local database: what `migrate`, `arbor schema`, and the console use. |
+| `remoteUrl`     | The real database, for `--remote`.                                       |
+
+`${NAME}` reads a variable from the environment, so a password stays out of the file. The command never prints a connection string, only its database and host. `--config` names another file.
+
+A MySQL connection string names its database. The command needs `mysql2` installed, and says to install it when it’s missing.
+
+</View>
+
+<View title="SQLite">
+
+On SQLite, the file holds a database’s settings:
 
 ```jsonc
 {
@@ -133,6 +175,8 @@ On SQLite, the file holds a database’s settings too:
 | `migrationsDir` | Its migrations folder, relative to the file (`migrations` by default).                                 |
 
 `${NAME}` in `path` reads a variable from the environment, so `"path": "${DATABASE_URL}"` finds the file your app uses. Your app reads a relative `DATABASE_URL` from the folder it runs in, so run it from the folder `arbor.jsonc` is in.
+
+</View>
 
 ## `arbor schema`
 
@@ -174,7 +218,7 @@ The schema file plays the part of Rails’ `schema.rb`, and each base class is n
 - A file beside a folder of the same name (`src/db/schema.ts` next to `src/db/schema/`), which would take over that folder’s imports.
 - Two bindings whose names would give the same base class (`DB` and `db`).
 - A local database that isn’t there, or a server it can’t reach. On a fresh clone, the D1 database has no tables until you run `arbor migrate`.
-- Migrations the local database hasn’t applied yet. It names them: run `arbor migrate` first.
+- Migrations the local database hasn’t applied yet. It names them. Run `arbor migrate` first.
 - A Model whose table the database doesn’t have, a Model file that fails to load, or a Model exported as `default`. The error names the file, and the last good schema is kept.
 
 :::warning[Coming from Drizzle or Prisma?]
@@ -216,7 +260,15 @@ Then it writes `src/db/schema.ts` from the migrated database, as [`arbor schema`
 
 In CI, run `npx arbor migrate --check` on a fresh local database. It migrates it, then checks the committed schema against it instead of writing it, and exits 1 when it’s out of date. On Postgres and MySQL, CI needs a database service for your `url`.
 
-On D1, the step needs nothing else, since Wrangler keeps the local database in `.wrangler/state`. On SQLite, it needs nothing else either, since `migrate` creates the file. On Postgres, a GitHub Actions job adds a service for it, here for a `url` of `postgres://postgres:postgres@localhost:5432/app`:
+<View title="D1">
+
+The step needs nothing else, since Wrangler keeps the local database in `.wrangler/state`.
+
+</View>
+
+<View title="Postgres">
+
+A GitHub Actions job adds a Postgres service, here for a `url` of `postgres://postgres:postgres@localhost:5432/app`:
 
 ```yaml
 services:
@@ -233,7 +285,19 @@ steps:
   - run: npx arbor migrate --check
 ```
 
-On MySQL, the service is the `mysql:8.4` image, with `MYSQL_ROOT_PASSWORD` and `MYSQL_DATABASE` in its `env`, on port 3306.
+</View>
+
+<View title="MySQL">
+
+A GitHub Actions job adds a MySQL service: the `mysql:8.4` image, with `MYSQL_ROOT_PASSWORD` and `MYSQL_DATABASE` in its `env`, on port 3306.
+
+</View>
+
+<View title="SQLite">
+
+The step needs nothing else, since `migrate` creates the file.
+
+</View>
 
 With several databases, it migrates each one in turn. It goes in the order `arbor.jsonc` names them and stops at the first that fails. It skips a database set to `"migrate": false`. With `--remote`, it asks you to type each database’s name before it migrates any.
 
@@ -292,7 +356,7 @@ On D1 and SQLite, each column becomes an attribute by the first of these that ap
    | `BLOB`                                              | `binary`                                         |
    | anything else                                       | `string`                                         |
 
-3. **The column’s name**, only for a column declared exactly `TEXT` or `INTEGER`: `…_at` `TEXT` is a `datetime`, and `is_…` or `has_…` `INTEGER` is a `boolean` (with a note, since it’s a guess).
+3. **The column’s name**, only for a column declared exactly `TEXT` or `INTEGER`. A `…_at` `TEXT` column is a `datetime`, and an `is_…` or `has_…` `INTEGER` column is a `boolean` (with a note, since it’s a guess).
 
 Also:
 
@@ -407,7 +471,7 @@ Timestamps are `created_at` and `updated_at`, `NOT NULL`, as `DATETIME` on D1 an
 
 - **`!`** makes the column `NOT NULL`. A `references` column is `NOT NULL` in a new table, and can be `NULL` when added to an existing one.
 - **`=value`** is a literal default, for `string`, `text`, `integer`, `real`, `decimal`, `boolean`, `date`, and `time` columns (`=draft`, `=0`, `=1.5`, `=true`, `=2026-01-02`, `=09:00`).
-- **`{precision,scale}`** after `decimal` gives a decimal’s size: `'price:decimal{10,2}'` writes `DECIMAL(10, 2)` on D1, SQLite, and MySQL and `NUMERIC(10, 2)` on Postgres, and `decimal{6}` a precision alone. Quote it, so the shell doesn’t expand the braces.
+- **`{precision,scale}`** after `decimal` gives a decimal’s size. `'price:decimal{10,2}'` writes `DECIMAL(10, 2)` on D1, SQLite, and MySQL and `NUMERIC(10, 2)` on Postgres, and `decimal{6}` a precision alone. Quote it, so the shell doesn’t expand the braces.
 - **`:unique`** adds a unique index, and **`:index`** an index, named like `index_products_on_sku`. A `text` column can’t have one, since MySQL can’t index it, so use `string` for a column you index.
 - **Names** can be written `priceCents` or `price_cents`; columns are always snake_case. Names the database reserves (`order`, `group`, and on Postgres `user`) are quoted. On MySQL, every name is quoted, in backticks.
 

@@ -71,7 +71,7 @@ D1 also differs in these ways.
 
 D1 can’t hold a transaction open while your Worker awaits, so there’s no `transaction(async (tx) => …)`. You can’t read, decide, then write atomically.
 
-What you can make atomic is a set of writes prepared in advance: [`batch`](./batches#batching-writes) sends bulk writes and records together, and D1 writes all of them or none. Arbor uses the same batches itself:
+What you can make atomic is a set of writes prepared in advance. [`batch`](./batches#batching-writes) sends bulk writes and records together, and D1 writes all of them or none. Arbor uses the same batches itself:
 
 - A destroy’s [`dependent` strategies](./associations#destroying-dependent-records) on the owner’s database are written in one batch with its DELETE.
 - A record [autosaved](./autosaving#saving-a-graph) with its owner joins the owner’s batch when it’s on the owner’s database and the owner’s key is known in advance.
@@ -165,4 +165,4 @@ A `TEXT` column sorts as text, so `"10"` comes before `"9"`. Positive ids of the
 
 ## Decimals keep about 15 digits
 
-SQLite stores a [`decimal`](./attribute-types#storing-exact-numbers-days-and-times) as a number, so D1 keeps about 15 significant digits of it and rounds the rest: `"1.2345678901234567891"` reads back as `"1.234567890123457"`. Postgres keeps every digit.
+SQLite stores a [`decimal`](./attribute-types#storing-exact-numbers-days-and-times) as a number, so D1 keeps about 15 significant digits of it and rounds the rest. `"1.2345678901234567891"` reads back as `"1.234567890123457"`. Postgres keeps every digit.

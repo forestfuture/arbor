@@ -1,17 +1,21 @@
 ---
 title: Getting started
-description: "Build a small blog’s users and posts on D1, from an empty Worker, in about ten minutes."
+description: "Build a small blog’s users and posts on D1, Postgres, MySQL, or SQLite, in about ten minutes."
 seo:
-  description: "Get started with Arbor on Cloudflare D1: install it, generate two related Models and their tables, add validations, and use them in a Worker."
+  description: "Get started with Arbor on Cloudflare D1, Postgres, MySQL, or SQLite: install it, generate two related Models and their tables, add validations, and use them on Workers, Node.js, or Bun."
 ---
 
 :::warning[Version 0.x]
-Arbor is before 1.0. Its behavior is tested against real D1, but the API may still change. A breaking change ships in a new minor version, so `^0.7.0` never takes one.
+Arbor is before 1.0. Its behavior is tested against each real database, but the API may still change. A breaking change ships in a new minor version, so `^0.7.0` never takes one.
 :::
+
+<DatabasePicker />
 
 ## Prerequisites
 
 You’ll need:
+
+<View title="D1">
 
 - **A Worker project** with [Wrangler](https://developers.cloudflare.com/workers/wrangler/). `npm create cloudflare@latest` makes one.
 - **A D1 database bound as `DB`.** Create one with `npx wrangler d1 create my-app-db`, then add the snippet it prints to your Wrangler config:
@@ -26,17 +30,120 @@ You’ll need:
 
 - **Node.js 22.12 or later**, for the command line and Wrangler.
 
+</View>
+
+<View title="Postgres">
+
+- **A Postgres server**, with a database for your app.
+- **Node.js 22.12 or later**, for the command line.
+
+Your app reaches Postgres from a Worker or from Node:
+
+<Tabs inline syncKey="runtime" hash={false}>
+<Tab title="Worker" icon="cloud">
+
+A Worker project with `nodejs_compat`, and a [Hyperdrive](https://developers.cloudflare.com/hyperdrive/) configuration bound as `HYPERDRIVE`. Create one with `npx wrangler hyperdrive create my-app-db --connection-string="<your database’s URL>"`, then add the snippet it prints, with your local database as its `localConnectionString`:
+
+<include meta="wrangler.jsonc">
+  /_excerpts/getting-started/databases/postgres/wrangler.jsonc
+</include>
+
+:::note
+Hyperdrive needs a password in a local connection string, even for a server that asks for none.
+:::
+
+</Tab>
+<Tab title="Node" icon="hexagon">
+
+Your database’s connection string in the `DATABASE_URL` environment variable, such as `postgres://localhost:5432/my_app_development`.
+
+</Tab>
+</Tabs>
+
+</View>
+
+<View title="MySQL">
+
+- **MySQL 8.4 or later, or MariaDB 10.11 or later**, running in UTC.
+- **Node.js 22.12 or later**, for the command line.
+
+Your app reaches MySQL from a Worker or from Node:
+
+<Tabs inline syncKey="runtime" hash={false}>
+<Tab title="Worker" icon="cloud">
+
+A Worker project with `nodejs_compat`, and a [Hyperdrive](https://developers.cloudflare.com/hyperdrive/) configuration bound as `HYPERDRIVE`. Create one with `npx wrangler hyperdrive create my-app-db --connection-string="<your database’s URL>"`, then add the snippet it prints, with your local database as its `localConnectionString`:
+
+<include meta="wrangler.jsonc">/_excerpts/getting-started/databases/mysql/wrangler.jsonc</include>
+
+:::note
+Hyperdrive needs a password in a local connection string, even for a server that asks for none.
+:::
+
+</Tab>
+<Tab title="Node" icon="hexagon">
+
+Your database’s connection string in the `DATABASE_URL` environment variable, such as `mysql://root@localhost:3306/my_app_development`.
+
+</Tab>
+</Tabs>
+
+</View>
+
+<View title="SQLite">
+
+- **Node.js 24.16 or later, or Bun.** SQLite is built into both, so there’s no server to run.
+
+</View>
+
 ## Installing Arbor
 
-Install Arbor. Its D1 adapter comes with it:
+Install Arbor, with your database’s driver:
+
+<Tabs inline syncKey="db" hash={false}>
+<Tab title="D1" icon="cloud">
+
+Its D1 adapter comes with it:
 
 ```sh
 npm install @forestfuture/arbor
 ```
 
+</Tab>
+<Tab title="Postgres" icon="server">
+
+Its PostgreSQL adapter comes with it. Add `pg`:
+
+```sh
+npm install @forestfuture/arbor pg
+```
+
+</Tab>
+<Tab title="MySQL" icon="server-cog">
+
+Its MySQL adapter comes with it. Add `mysql2`, version 3.13 or later:
+
+```sh
+npm install @forestfuture/arbor mysql2
+```
+
+</Tab>
+<Tab title="SQLite" icon="hard-drive">
+
+Its SQLite adapter comes with it, and runs on the `node:sqlite` built into Node.js and Bun:
+
+```sh
+npm install @forestfuture/arbor
+```
+
+</Tab>
+</Tabs>
+
 ## Naming your database
 
 Tell Arbor about your database:
+
+<View title="D1">
 
 ```sh
 npx arbor init
@@ -46,9 +153,81 @@ It writes `arbor.jsonc`, which names `DB` as a D1 database. Every `arbor` comman
 
 <include meta="arbor.jsonc">/_excerpts/getting-started/arbor.jsonc</include>
 
+</View>
+
+<View title="Postgres">
+
+<Tabs inline syncKey="runtime" hash={false}>
+<Tab title="Worker" icon="cloud">
+
+```sh
+npx arbor init
+```
+
+It finds the Hyperdrive binding in your Wrangler config, and writes `arbor.jsonc`, which names `HYPERDRIVE` as a Postgres database. Its `url` is your local database, from the binding’s `localConnectionString`. Every `arbor` command reads it:
+
+<include meta="arbor.jsonc">/_excerpts/getting-started/databases/postgres/arbor.jsonc</include>
+
+</Tab>
+<Tab title="Node" icon="hexagon">
+
+```sh
+npx arbor init --adapter postgresql
+```
+
+It writes `arbor.jsonc`, which names `DATABASE_URL` as a Postgres database. Every `arbor` command reads it. Set its `url` to your local database, the one `DATABASE_URL` names:
+
+<include meta="arbor.jsonc">/_excerpts/getting-started/databases/postgres/node/arbor.jsonc</include>
+
+</Tab>
+</Tabs>
+
+</View>
+
+<View title="MySQL">
+
+<Tabs inline syncKey="runtime" hash={false}>
+<Tab title="Worker" icon="cloud">
+
+```sh
+npx arbor init
+```
+
+It finds the Hyperdrive binding in your Wrangler config, and writes `arbor.jsonc`, which names `HYPERDRIVE` as a MySQL database. Its `url` is your local database, from the binding’s `localConnectionString`. Every `arbor` command reads it:
+
+<include meta="arbor.jsonc">/_excerpts/getting-started/databases/mysql/arbor.jsonc</include>
+
+</Tab>
+<Tab title="Node" icon="hexagon">
+
+```sh
+npx arbor init --adapter mysql
+```
+
+It writes `arbor.jsonc`, which names `DATABASE_URL` as a MySQL database. Every `arbor` command reads it. Set its `url` to your local database, the one `DATABASE_URL` names:
+
+<include meta="arbor.jsonc">/_excerpts/getting-started/databases/mysql/node/arbor.jsonc</include>
+
+</Tab>
+</Tabs>
+
+</View>
+
+<View title="SQLite">
+
+```sh
+npx arbor init --adapter sqlite
+```
+
+It writes `arbor.jsonc`, which names `DATABASE_URL` as a SQLite database, on the file `storage/development.sqlite3`. It adds the file to `.gitignore`, too. Every `arbor` command reads it:
+
+<include meta="arbor.jsonc">/_excerpts/getting-started/databases/sqlite/arbor.jsonc</include>
+
+</View>
+
 ## Generating the Models
 
-The generator writes a table’s migration and its Model in one step, like `rails generate model`. Generate users first, since each post belongs to a user:
+The generator writes a table’s migration and its Model in one step. Generate users first, since each post belongs to a user:
 
 ```sh
 npx arbor g model User 'email:string!:unique' 'isActive:boolean!=true'
@@ -67,9 +246,37 @@ The generator writes these files:
 
 Here’s the migration for posts:
 
+<View title="D1">
+
 <include meta="migrations/20261108090504_create_posts.sql">
   /_excerpts/getting-started/migrations/20261108090504_create_posts.sql
 </include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/20261108090504_create_posts.sql">
+  /_excerpts/getting-started/databases/postgres/migrations/20261108090504_create_posts.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/20261108090504_create_posts.sql">
+  /_excerpts/getting-started/databases/mysql/migrations/20261108090504_create_posts.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/20261108090504_create_posts.sql">
+  /_excerpts/getting-started/migrations/20261108090504_create_posts.sql
+</include>
+
+</View>
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
@@ -87,7 +294,29 @@ npx arbor migrate
 
 Then it reads the tables from your local database and writes `src/db/schema.ts`: every table’s columns, for your Models’ types. Don’t edit it. Each `arbor migrate` keeps it up to date, and you commit it with your migrations.
 
+<View title="D1">
+
 Use `npx arbor migrate --remote` when you deploy.
+
+</View>
+
+<View title="Postgres">
+
+Use `npx arbor migrate --remote` when you deploy. It migrates the database a `remoteUrl` in `arbor.jsonc` names.
+
+</View>
+
+<View title="MySQL">
+
+Use `npx arbor migrate --remote` when you deploy. It migrates the database a `remoteUrl` in `arbor.jsonc` names.
+
+</View>
+
+<View title="SQLite">
+
+A SQLite file has no remote database. Run `npx arbor migrate` on the machine that has the file.
+
+</View>
 
 ## Adding behavior
 
@@ -109,25 +338,126 @@ Give it posts, a scope for active users, and rules for saving:
 
 - `user.posts()` finds the user’s posts, and `dependent: "destroy"` destroys them with the user.
 - `User.active()` finds active users.
-- `validates` and `beforeSave` run on every save. An invalid user isn’t saved, and `user.errors` says why.
+- `normalizes` lowercases every email assigned, so `uniqueness` compares it as it’s stored.
+- `validates` runs on every save. An invalid user isn’t saved, and `user.errors` says why.
 
 ## Using the Models
 
+<View title="D1">
+
 Queries start from the Model. Each Model uses the `DB` binding, so there’s nothing to connect:
+
+</View>
+
+<View title="Postgres">
+
+Queries start from the Model. Each Model uses your database’s binding, so there’s nothing to connect. In a Worker, that’s `HYPERDRIVE`. On Node, it’s the `DATABASE_URL` environment variable:
+
+</View>
+
+<View title="MySQL">
+
+Queries start from the Model. Each Model uses your database’s binding, so there’s nothing to connect. In a Worker, that’s `HYPERDRIVE`. On Node, it’s the `DATABASE_URL` environment variable:
+
+</View>
+
+<View title="SQLite">
+
+Queries start from the Model. Each Model uses the `DATABASE_URL` environment variable, which names your file, so there’s nothing to connect:
+
+</View>
 
 <include meta="src/index.ts">/_excerpts/getting-started/src/index.ts</include>
 
 - `includes("posts")` loads every user’s posts in one more query, and `toJSON({ include: "posts" })` sends them with each user.
-- A post built with `user.posts().build(…)` is saved with its user, in one atomic batch.
+- A post built with `user.posts().build(…)` is saved with its user, atomically.
 - `save()` resolves to `false` when validation fails.
 
 ## Trying it
+
+<View title="D1">
 
 Start the Worker:
 
 ```sh
 npx wrangler dev
 ```
+
+</View>
+
+<View title="Postgres">
+
+<Tabs inline syncKey="runtime" hash={false}>
+<Tab title="Worker" icon="cloud">
+
+Start the Worker:
+
+```sh
+npx wrangler dev
+```
+
+</Tab>
+<Tab title="Node" icon="hexagon">
+
+`src/index.ts` is a Worker’s `fetch` handler. Serve it on Node with `node:http`:
+
+<include meta="src/server.ts">/_excerpts/getting-started/src/server.ts</include>
+
+[tsx](https://tsx.is) runs TypeScript. Start the server with it while `DATABASE_URL` is set:
+
+```sh
+npx tsx src/server.ts
+```
+
+</Tab>
+</Tabs>
+
+</View>
+
+<View title="MySQL">
+
+<Tabs inline syncKey="runtime" hash={false}>
+<Tab title="Worker" icon="cloud">
+
+Start the Worker:
+
+```sh
+npx wrangler dev
+```
+
+</Tab>
+<Tab title="Node" icon="hexagon">
+
+`src/index.ts` is a Worker’s `fetch` handler. Serve it on Node with `node:http`:
+
+<include meta="src/server.ts">/_excerpts/getting-started/src/server.ts</include>
+
+[tsx](https://tsx.is) runs TypeScript. Start the server with it while `DATABASE_URL` is set:
+
+```sh
+npx tsx src/server.ts
+```
+
+</Tab>
+</Tabs>
+
+</View>
+
+<View title="SQLite">
+
+`src/index.ts` is a Worker’s `fetch` handler. Serve it on Node with `node:http`:
+
+<include meta="src/server.ts">/_excerpts/getting-started/src/server.ts</include>
+
+[tsx](https://tsx.is) runs TypeScript. Start the server with it, and set `DATABASE_URL` to your file:
+
+```sh
+DATABASE_URL=storage/development.sqlite3 npx tsx src/server.ts
+```
+
+On Bun, run `DATABASE_URL=storage/development.sqlite3 bun src/server.ts`.
+
+</View>
 
 In another terminal, sign up a user, then list the users:
 
@@ -136,7 +466,7 @@ curl -X POST http://localhost:8787 -d '{"email":"Jane@Example.com"}'
 curl http://localhost:8787
 ```
 
-The list includes Jane and her first post, with her email lowercased by `beforeSave`. Sign her up again, and you’ll get a `422` with `["Email has already been taken"]`.
+The list includes Jane and her first post, with her email lowercased by `normalizes`. Sign her up again, and you’ll get a `422` with `["Email has already been taken"]`.
 
 ## Next steps
 
@@ -147,5 +477,6 @@ The list includes Jane and her first post, with her email lowercased by `beforeS
 - **[Generators](./generators):** every way to write columns.
 - **[Bulk writes and batches](./batches):** writing several changes at once.
 - **[D1](./d1):** what’s different on D1, and Sessions for read replicas.
+- **[PostgreSQL](./postgresql), [MySQL](./mysql), and [SQLite](./sqlite):** the other databases, and what’s different on each.
 - **[Moving to Postgres](./move-to-postgres):** this app on Postgres, with its data.
 - **[AI agents](./ai-agents):** the guide and its rules, for your coding agent.

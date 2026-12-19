@@ -1,8 +1,8 @@
 ---
 title: Multiple databases
-description: "Use two or more databases from one Worker, on D1, Postgres, or both."
+description: "Use two or more databases from one app, on one adapter or several."
 seo:
-  description: "Use several databases from one Cloudflare Worker with Arbor, on D1, Postgres, or both: a schema and base class for each, Sessions, and tests."
+  description: "Use several databases from one app with Arbor, on one adapter or several: a schema and base class for each, Sessions, and tests."
 ---
 
 ## Binding the databases
@@ -141,7 +141,7 @@ Then mock the module with your test databases as its `env`, using the `testDatab
 ```ts test/worker.test.ts
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import worker from "../src/index";
-import { testDatabase } from "./d1";
+import { testDatabase } from "./database";
 
 const env = vi.hoisted(() => ({}) as Env);
 vi.mock("cloudflare:workers", () => ({ env }));
@@ -176,7 +176,7 @@ npx arbor console --database LOGS
 
 ## Using databases on different adapters
 
-One project can keep some of its tables on D1 and others on Postgres. First install `pg`, as [PostgreSQL](./postgresql) describes.
+One project can keep some of its tables on one database and others on another, on any of the adapters. This example keeps some on D1 and others on Postgres. First install `pg`, as [PostgreSQL](./postgresql) describes.
 
 Name each database’s adapter in `arbor.jsonc`, and give the Postgres one its own migrations folder:
 

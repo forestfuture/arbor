@@ -5,6 +5,8 @@ seo:
   description: "Track Arbor changes: changed, attributeWas, and isAttributeChanged before a save, savedChangeTo after it, and restoreAttributes to undo unsaved changes."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                          | Write                                                                     |
@@ -25,11 +27,39 @@ The examples use this Model, whose attributes come from its table through the sc
 
 <include meta="schema.ts">/_excerpts/pages/change-tracking/src/db/schema.ts</include>
 
-<include meta="D1">/_excerpts/pages/change-tracking/migrations/0001_create_users.sql</include>
-
-<include meta="Postgres">/_excerpts/pages/change-tracking/postgres/0001_create_users.sql</include>
-
 </CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/change-tracking/migrations/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/change-tracking/postgres/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/change-tracking/mysql/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/change-tracking/migrations/0001_create_users.sql
+</include>
+
+</View>
 
 ## Reading changes
 

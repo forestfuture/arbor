@@ -7,12 +7,20 @@ How a guide page is built. Readers land on one page from a search or an agent, a
 ## The layout
 
 1. **The deck** is the front matter's `description`: one declarative sentence saying what the page lets you do. "Filter a query’s records by their attributes." Not a list of keywords, and no code formatting, since it renders as plain text. Its `seo.description`, 110 to 160 characters, is the fuller summary search engines and `llms.txt` show: name what the page covers, methods included. `blume audit` checks the length.
-2. **Nothing between the deck and the first heading.** A paragraph there reads as a second deck. A note, tip, or warning box may sit there. Otherwise, start with a heading.
+2. **Nothing between the deck and the first heading.** A paragraph there reads as a second deck. A note, tip, or warning box may sit there, and so may `<DatabasePicker />`. Otherwise, start with a heading.
 3. **`## At a glance`**: a table of each task and the code it takes (and the SQL it writes, for a query). Options go beneath it in a `<TypeTable>`, written by hand: agents read it as a Markdown table, while an `<AutoTypeTable>` reaches them as raw JSX.
-4. **`## The Model` (or `## The Models`)**: one sentence, then a `<CodeGroup>` with a tab for each Model file (`user.ts`), the generated `schema.ts`, and the `D1` and `Postgres` migrations. The Models are written as an app writes them: `class User extends ApplicationRecord {}`, with only their behavior, and their attributes come from the generated schema. Never `Model.define`, which an agent would copy into apps.
+4. **`## The Model` (or `## The Models`)**: one sentence, then a `<CodeGroup>` with a tab for each Model file (`user.ts`) and the generated `schema.ts`. After it, the migration once per database, each in a `<View>` (see below), titled with the file's path in the app (`migrations/0001_create_users.sql`). The `SQLite` view shows D1's file. The Models are written as an app writes them: `class User extends ApplicationRecord {}`, with only their behavior, and their attributes come from the generated schema. Never `Model.define`, which an agent would copy into apps.
 5. **A section for each task**, headed with a gerund ("Matching values"). One sentence ending in a colon, the example, then at most a few bullets. Side facts go in a note, and Rails comparisons in a Compared with Rails box at the end. `tests/unit/docs-headings.test.ts` checks each `##` heading of an MDX page. It allows the fixed headings: "At a glance", "The Model", "The Models" and "Not built yet". It skips the pages that have no task sections, such as the adapter pages. A heading that must differ, like a reference table’s, goes in the test’s opt-out list with a reason.
 
-Say where D1 and Postgres differ, and only there: a `:::warning` at the top for a feature one of them lacks, or `<CodeGroup>` tabs around an example whose code differs. Working the same on both is implied.
+Say where the databases differ, and only there: a `:::warning` at the top for a feature one of them lacks, or per-database content where the code or the steps differ. Working the same on all of them is implied.
+
+A page with per-database content puts `<DatabasePicker />` after its front matter (`site/components/DatabasePicker.astro`). It shows a picker labelled Database above the page, which remembers the reader's choice across pages and writes it to the URL (`?view=Postgres`). On wide screens the header's Database picker takes its place (`site/components/HeaderDatabasePicker.astro`). The header picker shows on every page but the home page, and a page without per-database content needs nothing for it. A link that names a database with `?view=`, as the home page's cards do, makes it the reader's choice. Then:
+
+- **`<View title="…">`** holds content only one database's readers see, with the titles `D1`, `Postgres`, `MySQL` and `SQLite`, exactly. Its blocks hide when another database is picked, and so do the headings inside it in the table of contents. Use it for a whole step or a migration. Keep `##` headings outside views.
+- **`<Tabs inline syncKey="db" hash={false}>`**, with a `<Tab>` titled for each database, shows a short difference in place, such as an install command, with the others a click away. Picking a tab switches the picker, and the other way round.
+- **`<Tabs inline syncKey="runtime" hash={false}>`**, with `Worker` and `Node` tabs, splits a Postgres or MySQL step by where the app runs. Every such group on the page switches together.
+
+Agents read every view and every tab, each under its title. Reference text that compares the databases, such as a table of how each maps its columns, stays as it is: its readers want the comparison.
 
 Keep a page to one subject. When a section grows into a subject of its own, give it its own page, and leave a one-paragraph pointer where it was.
 
@@ -25,6 +33,7 @@ pages/<page>/
 ├── arbor.jsonc, wrangler.jsonc   # one D1 database, DB
 ├── migrations/0001_create_<tables>.sql   # the D1 tables
 ├── postgres/0001_create_<tables>.sql     # the same tables in Postgres's types, kept in step by hand
+├── mysql/0001_create_<tables>.sql        # and in MySQL's, as `g model` writes them for MySQL
 ├── src/db/schema.ts                      # generated by arbor schema; don't edit
 ├── src/models/application-record.ts      # the app's base class
 ├── src/models/<model>.ts                 # each Model, behavior only
@@ -40,6 +49,6 @@ pages/<page>/
 - Embed it with `<include>/_excerpts/pages/<page>/examples/<region>.mdx</include>`, a partial `site/excerpts.ts` writes. On the site it's a Twoslash fence: the project's `src/` files are compiled with it, hidden, so hovering a name shows its type, and the build fails if an example doesn't type-check. Agents (each page's `.md`, and `llms-full.txt`) get the plain example instead, since Blume gives them a fence as written, hidden files included. Never include a Twoslash fence with hidden files directly.
 - Don't pin a type with `// ^?`: its popup never closes.
 - To show a compile error, put `// @ts-expect-error` above the line. `vp check` proves the error is there, and the page shows it.
-- Add the page to `standalonePages` in `tests/support/page-projects.ts`. `tests/integration/d1/site-page-schemas.test.ts` then fails if the project's schema isn't what its migrations generate.
+- Add the page to `standalonePages` in `tests/support/page-projects.ts`. `tests/integration/d1/site-page-schemas.test.ts` then fails if the project's schema isn't what its migrations generate. The `site-page-migrations` tests apply its migrations on each database: `migrations/` on SQLite, `postgres/` on Postgres, and `mysql/` on MySQL and MariaDB.
 - No test runs the examples, so the type-check is all that proves them. Write each value a comment shows from the library's behavior in `docs/contract.md`, and update it in the pull request that changes that behavior.
 - Add two or three questions a reader would ask about the page to `site/evals.yaml`, each with the facts a right answer states and the page as its route. `vp run eval` in `site/` has Claude Code answer them from the guide alone, and grade the answers. A full run costs a few dollars, so run it after changing pages, not on every commit.

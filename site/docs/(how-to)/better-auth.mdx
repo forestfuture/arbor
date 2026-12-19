@@ -5,6 +5,8 @@ seo:
   description: "Use Better Auth with Arbor on D1, Postgres, SQLite, and MySQL: arborAdapter from @forestfuture/arbor/better-auth, your own Models, npx auth generate for its tables, and its keys."
 ---
 
+<DatabasePicker />
+
 ## At a glance
 
 | To                                         | Write                                                        |
@@ -109,13 +111,37 @@ The renames in Better Auth’s options are names, not columns. Arbor writes them
 
 Run `npx auth generate` to write Better Auth’s tables to a migration, then apply it with `arbor migrate`. For email and password sign-in, it writes this:
 
-<CodeGroup>
+<View title="D1">
 
-<include meta="D1">/_excerpts/pages/better-auth/migrations/0001_create_better_auth.sql</include>
+<include meta="migrations/0001_create_better_auth.sql">
+  /_excerpts/pages/better-auth/migrations/0001_create_better_auth.sql
+</include>
 
-<include meta="Postgres">/_excerpts/pages/better-auth/postgres/0001_create_better_auth.sql</include>
+</View>
 
-</CodeGroup>
+<View title="Postgres">
+
+<include meta="migrations/0001_create_better_auth.sql">
+  /_excerpts/pages/better-auth/postgres/0001_create_better_auth.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_better_auth.sql">
+  /_excerpts/pages/better-auth/mysql/0001_create_better_auth.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_better_auth.sql">
+  /_excerpts/pages/better-auth/migrations/0001_create_better_auth.sql
+</include>
+
+</View>
 
 - **It writes only what your database lacks.** Missing tables, columns, and indexes go in a new `<timestamp>_better_auth.sql` in your migrations folder. Nothing there is dropped or changed, and with nothing missing, nothing is written.
 - **It compares with your local database.** That’s the database your base class’s schema names, or else the first in `arbor.jsonc`. Apply your own migrations to it with `arbor migrate` first.
