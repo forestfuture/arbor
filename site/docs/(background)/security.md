@@ -14,7 +14,7 @@ seo:
 - **One request’s data reaching another.** Nothing about a request (a D1 Session, a listener) is ever stored on a Model class. See [Database resolution](./query-databases).
 - **Passwords kept in clear.** A [secure password](./passwords-and-tokens) is saved only as a salted digest. `toJSON()` leaves out the password, its digest, and a secure token, and `authenticateBy` takes as long whether or not a record matches, so its timing doesn’t tell anyone which accounts exist.
 - **Forged or reused links.** A [signed id, a token for a purpose, or a reset token](./passwords-and-tokens#signing-ids) is signed with HMAC-SHA256, so a changed or made-up one finds nothing. It finds its record only for its purpose, until it expires, and through a Relation’s conditions and default scopes. A token holds a fingerprint of the value it depends on, never the value, and a reset token stops working once the password changes.
-- **Denial of service through parsing.** The patterns that read numbers and dates are linear, so a long value can’t use up a Worker’s CPU time.
+- **Denial of service through parsing.** The patterns that read numbers and dates are linear, so a long value can’t use up your app’s CPU time.
 
 ## What’s left to your app
 
@@ -48,7 +48,7 @@ The library’s guarantees are tested against real databases: D1 (through Minifl
 
 ## Supply chain
 
-- **No runtime dependencies in your Worker.** The library is one package, `@forestfuture/arbor`, with its adapters inside it. On D1 it imports no other package, so no other package’s compromise can reach your Worker through it. On Postgres it imports `pg`, and on MySQL `mysql2`, the driver your app installs itself. On SQLite it uses `node:sqlite`, built into Node.js and Bun, or the better-sqlite3 your app installs. The command line, a development tool, depends on `jiti` to load your Models; installing the library installs it, and your Worker doesn’t bundle it.
+- **No runtime dependencies in your app.** The library is one package, `@forestfuture/arbor`, with its adapters inside it. On D1 it imports no other package, so no other package’s compromise can reach your app through it. On Postgres it imports `pg`, and on MySQL `mysql2`, the driver your app installs itself. On SQLite it uses `node:sqlite`, built into Node.js and Bun, or the better-sqlite3 your app installs. The command line, a development tool, depends on `jiti` to load your Models; installing the library installs it, and your app doesn’t import it.
 - **The command line runs your Model files.** `arbor schema`, the generators, and the console load them to find your Models, so code at a Model file’s top level runs each time, `arbor schema --check` in CI included.
 - **Releases are built by CI.** The npm package is built and published by the repository’s release workflow, never from a laptop, so what’s on npm is what’s in the repository. Publishing uses npm’s trusted publishing, so no npm token is stored anywhere, and each version carries a provenance attestation linking it to its commit. Version 0.1.0 was published before that was set up, with a one-time token, and has no attestation ([#109](https://github.com/forestfuture/arbor/issues/109)); 0.1.1 and later do.
 - **CI is pinned.** Every third-party GitHub Action is pinned to a commit, not a tag that could be moved, because a moved tag would run someone else’s code in the job that publishes. A test fails if one isn’t.

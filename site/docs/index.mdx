@@ -1,8 +1,8 @@
 ---
 title: Active Record ORM for TypeScript on D1, Postgres, MySQL, and SQLite
-description: Typed Models and queries, built for Cloudflare Workers.
+description: Typed Models and queries, for Cloudflare Workers, Node.js, and Bun.
 seo:
-  description: "Arbor, an Active Record ORM for TypeScript on Cloudflare Workers: typed Models, validations, associations, and queries, on D1, Postgres, MySQL, or SQLite."
+  description: "Arbor, an Active Record ORM for TypeScript on Cloudflare Workers, Node.js, and Bun: typed Models, validations, associations, and queries, on D1, Postgres, MySQL, or SQLite."
 mode: center
 sidebar:
   label: Overview
@@ -14,7 +14,7 @@ npm install @forestfuture/arbor
 
 <CardGroup cols={2}>
   <Card title="Get started" href="/getting-started" icon="rocket" cta="Read the tutorial">
-    From an empty Worker to two related Models in about ten minutes.
+    From an empty project to two related Models in about ten minutes.
   </Card>
   <Card title="Coming from Rails" href="/coming-from-rails" icon="gem" cta="See what’s different">
     What carries over from Rails, and what’s different.
@@ -23,11 +23,11 @@ npm install @forestfuture/arbor
 
 ## A Model and its queries
 
-Use a Model in your Worker with no connection setup. It finds its database from its binding:
+Use a Model with no connection setup. It finds its database from its binding:
 
 <CodeGroup>
 
-<include meta="Worker">/_excerpts/getting-started/src/index.ts</include>
+<include meta="App">/_excerpts/getting-started/src/index.ts</include>
 
 <include meta="Model">/_excerpts/getting-started/src/models/user.ts</include>
 

@@ -1,13 +1,13 @@
 ---
 title: Database resolution
-description: "A query finds its database through the Model’s binding, the request, or a database you pass, since one Worker isolate serves many requests."
+description: "A query finds its database through the Model’s binding, the request, or a database you pass, since one app serves many requests at once."
 seo:
-  description: "How an Arbor query finds its database in a Cloudflare Worker: the Model’s binding, the request’s database, or one you pass explicitly."
+  description: "How an Arbor query finds its database: the Model’s binding, the request’s database, or one you pass explicitly."
 ---
 
-## One isolate, many requests
+## One app, many requests
 
-A Worker runs in an **isolate** that serves many requests at the same time, and a Model class is shared by all of them. So anything stored on a class is shared by every request in flight. That rules out storing a connection on a class: some of what a connection carries belongs to one request only.
+An app serves many requests at the same time. A Worker serves them from one **isolate**, and a Node.js or Bun server from one process. A Model class is shared by all of them. So anything stored on a class is shared by every request in flight. That rules out storing a connection on a class: some of what a connection carries belongs to one request only.
 
 - **A D1 Session** keeps one user’s reads at least as new as their own writes. Shared, one user’s Session would serve another’s queries.
 - **An `onQuery` listener** might tag each query with its request’s ID. Shared, it would mix requests.

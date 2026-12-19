@@ -1,8 +1,8 @@
 ---
 title: Testing
-description: "Test Models and your Worker against a real database with Vitest."
+description: "Test Models and your app against a real database with Vitest."
 seo:
-  description: "Test Arbor Models and your Worker with Vitest against a real D1, Postgres, MySQL, or SQLite database, a fresh one per test file with your migrations applied."
+  description: "Test Arbor Models and your app with Vitest against a real D1, Postgres, MySQL, or SQLite database, a fresh one per test file with your migrations applied."
 ---
 
 <DatabasePicker />
@@ -13,12 +13,12 @@ seo:
 | --------------------------------------- | ---------------------------------------------------------------------- |
 | get a fresh database for each test file | `testDatabase()` from `test/database.ts`, with your migrations applied |
 | run a Model’s code in a test            | `withDatabase(database.db, async () => { … })`                         |
-| call your Worker in a test              | `withDatabase(database.db, () => worker.fetch(request))`               |
+| call your app in a test                 | `withDatabase(database.db, () => app.fetch(request))`                  |
 | query a database you hold               | `database.db.model(User)`                                              |
 
 ## The Model
 
-The tests below check this Model and Worker, with the users table its migration creates:
+The tests below check this Model and app, with the users table its migration creates:
 
 <CodeGroup>
 
@@ -234,7 +234,7 @@ A database you pass to `connect` stays yours to close, so `dispose` closes it.
 
 ## Testing Models
 
-Outside a Worker there’s no binding, so run the test’s code inside `withDatabase`. This checks that `User` saves emails in lowercase:
+In a test, run the code inside `withDatabase`, so its queries use the test’s database. This checks that `User` saves emails in lowercase:
 
 ```ts test/users.test.ts
 import { withDatabase } from "@forestfuture/arbor";
@@ -256,19 +256,19 @@ test("emails are saved in lowercase", async () => {
 
 <View title="D1">
 
-Outside a Worker, the database given to `withDatabase` serves every D1 Model, whatever binding its base class names. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
+In a test, the database given to `withDatabase` serves every D1 Model, whatever binding its base class names. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
 
 </View>
 
 <View title="Postgres">
 
-Outside a Worker, the database given to `withDatabase` serves every Postgres Model while the variable your binding names is unset. Once it’s set, only a database on the one it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
+In a test, the database given to `withDatabase` serves every Postgres Model while the variable your binding names is unset. Once it’s set, only a database on the one it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
 
 </View>
 
 <View title="MySQL">
 
-Outside a Worker, the database given to `withDatabase` serves every MySQL Model while the variable your binding names is unset. Once it’s set, only a database on the one it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
+In a test, the database given to `withDatabase` serves every MySQL Model while the variable your binding names is unset. Once it’s set, only a database on the one it names serves, so leave it unset when you run your tests. For code that takes a database explicitly, pass it one: `database.db.model(User)`.
 
 </View>
 
@@ -282,14 +282,14 @@ The database given to `withDatabase` serves every SQLite Model while the variabl
 Inside `withDatabase`, a read you’ve already sent is [answered from memory](./connecting#caching-identical-reads) until Arbor writes. A test that changes rows with raw SQL, or a long script that checks a row again and again, would read the first answer. Give each test its own `withDatabase` call, call `db.clearRequestCache()` after a raw write, or pass `{ cache: { request: false } }` to `connect` in your helper.
 :::
 
-## Testing your Worker
+## Testing your app
 
-Call your Worker’s `fetch` handler inside `withDatabase` too, and its queries use the test’s database. This calls the Worker in `src/index.ts`:
+Call your app’s `fetch` handler inside `withDatabase` too, and its queries use the test’s database. This calls the handler in `src/index.ts`:
 
-```ts test/worker.test.ts
+```ts test/app.test.ts
 import { withDatabase } from "@forestfuture/arbor";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import worker from "../src/index";
+import app from "../src/index";
 import { testDatabase } from "./database";
 
 let database: Awaited<ReturnType<typeof testDatabase>>;
@@ -298,7 +298,7 @@ afterAll(() => database.dispose());
 
 test("GET lists users", async () => {
   const response = await withDatabase(database.db, () =>
-    worker.fetch(new Request("https://example.com/")),
+    app.fetch(new Request("https://example.com/")),
   );
   expect(response.status).toBe(200);
 });

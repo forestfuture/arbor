@@ -1,6 +1,6 @@
 ---
 title: Schema and ApplicationRecord
-description: "Arbor reads a table’s columns from your migrated local database when you generate the schema, not when your Worker runs."
+description: "Arbor reads a table’s columns from your migrated local database when you generate the schema, not when your app runs."
 seo:
   description: "Why Arbor generates a Model’s attributes from your migrated database when you run arbor migrate or arbor schema, and how the generated schema compares to Rails’."
 ---
@@ -17,7 +17,7 @@ TypeScript needs to know a Model’s attributes before your code runs, to type `
 
 That file is to Arbor what `db/schema.rb` is to Rails: a document of every table, regenerated after each migration, never edited by hand, and committed, so each schema change shows up as a readable diff next to its migration. Its header names the latest migration applied. In CI, `arbor migrate --check` migrates a fresh local database and catches a schema someone forgot to regenerate.
 
-After the tables, the file holds `schema`: the database’s binding, every table, and the list of your Models. Last come type declarations that add each table’s attributes to its Model’s class. They’re types only, so the file still imports nothing when your Worker runs.
+After the tables, the file holds `schema`: the database’s binding, every table, and the list of your Models. Last come type declarations that add each table’s attributes to its Model’s class. They’re types only, so the file still imports nothing when your app runs.
 
 Columns become attributes by convention, as Rails’ do: the column’s declared type first (`INTEGER` is an `integer`, `DATETIME` a `datetime`), then, for plain `TEXT` and `INTEGER` columns, its name (`created_at` is a `datetime`). The [Command line](./command-line#mapping-columns-to-attributes) reference lists every rule. When a column’s type isn’t what your app means (JSON in a plain `TEXT` column, say), an override in the Model says so, without touching the table.
 
@@ -33,7 +33,7 @@ export class Product extends ApplicationRecord {}
 
 TypeScript can’t give a class types from its name. So `arbor schema` loads your Model files, finds `Product`, and writes a declaration giving the `Product` class the `products` table’s attributes. That’s why the schema is generated from your Models as well as your tables, and why it changes when you add or rename a Model.
 
-When your Worker runs, `Product` finds its attributes the first time it’s used. Its table comes from its [name](./models#naming-models), and the table’s attributes from the schema that `ApplicationRecord` holds. The schema lists each Model by that name, and a Model missing from the list throws `InvalidModel`, telling you to run `arbor schema`. Without that check, a development server, which doesn’t type-check, would run a Model whose types were never generated.
+When your app runs, `Product` finds its attributes the first time it’s used. Its table comes from its [name](./models#naming-models), and the table’s attributes from the schema that `ApplicationRecord` holds. The schema lists each Model by that name, and a Model missing from the list throws `InvalidModel`, telling you to run `arbor schema`. Without that check, a development server, which doesn’t type-check, would run a Model whose types were never generated.
 
 `ApplicationRecord` itself is a file in your app, `src/models/application-record.ts`, which `arbor schema` writes once. It’s an abstract class that holds the generated schema, and it’s where behavior shared by every Model goes. See [Shared behavior](./shared-behavior).
 

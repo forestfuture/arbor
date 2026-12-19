@@ -1,6 +1,6 @@
 # Arbor ORM
 
-Arbor is an Active Record ORM for TypeScript on Cloudflare D1, PostgreSQL, SQLite and MySQL, built for Cloudflare Workers: one package, `@forestfuture/arbor`: a core, and an **Adapter** for each database inside it, D1's (`/d1`), PostgreSQL's (`/postgresql`), SQLite's (`/sqlite`) and MySQL's (`/mysql`). It maps a database's rows to domain objects with a lazy, composable query vocabulary and a predictable persistence lifecycle.
+Arbor is an Active Record ORM for TypeScript on Cloudflare D1, PostgreSQL, SQLite and MySQL, for Cloudflare Workers, Node.js, and Bun: one package, `@forestfuture/arbor`: a core, and an **Adapter** for each database inside it, D1's (`/d1`), PostgreSQL's (`/postgresql`), SQLite's (`/sqlite`) and MySQL's (`/mysql`). It maps a database's rows to domain objects with a lazy, composable query vocabulary and a predictable persistence lifecycle.
 
 ## Language
 
