@@ -14,7 +14,7 @@ How a guide page is built. Readers land on one page from a search or an agent, a
 
 Say where the databases differ, and only there: a `:::warning` at the top for a feature one of them lacks, or per-database content where the code or the steps differ. Working the same on all of them is implied.
 
-A page with per-database content puts `<DatabasePicker />` after its front matter (`site/components/DatabasePicker.astro`). It shows a picker labelled Database above the page, which remembers the reader's choice across pages and writes it to the URL (`?view=Postgres`). Then:
+A page with per-database content puts `<DatabasePicker />` after its front matter (`site/components/DatabasePicker.astro`). It shows a picker labelled Database above the page, which remembers the reader's choice across pages and writes it to the URL (`?view=Postgres`). On wide screens the header's Database picker takes its place (`site/components/HeaderDatabasePicker.astro`). The header picker shows on every page but the home page, and a page without per-database content needs nothing for it. A link that names a database with `?view=`, as the home page's cards do, makes it the reader's choice. Then:
 
 - **`<View title="…">`** holds content only one database's readers see, with the titles `D1`, `Postgres`, `MySQL` and `SQLite`, exactly. Its blocks hide when another database is picked, and so do the headings inside it in the table of contents. Use it for a whole step or a migration. Keep `##` headings outside views.
 - **`<Tabs inline syncKey="db" hash={false}>`**, with a `<Tab>` titled for each database, shows a short difference in place, such as an install command, with the others a click away. Picking a tab switches the picker, and the other way round.

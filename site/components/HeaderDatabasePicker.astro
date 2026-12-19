@@ -1,0 +1,94 @@
+---
+// The header's Database picker: shows the reader's database on every page and changes it. On a page
+// with database views it picks through the page's own view picker, which it hides on wide screens;
+// below them the header has no room, so it hides itself and the page's picker shows (DatabasePicker).
+// Elsewhere it saves the choice, so the next page's views open on it. A link's `?view=` naming a
+// database is saved the same way, from the home page's cards or a shared link.
+import { databases, storageKey, viewParameter } from "./database-choice";
+
+const label = "Database";
+const chevron =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E";
+// Runs as the parser reaches it, so the picker shows the reader's database before the page paints.
+// It chooses as Blume's view picker does: the link's `?view=`, then the saved choice, then D1.
+const choose = `(() => {
+  const titles = ${JSON.stringify(databases)};
+  let stored = null;
+  try { stored = localStorage.getItem(${JSON.stringify(storageKey)}); } catch {}
+  const linked = new URLSearchParams(location.search).get(${JSON.stringify(viewParameter)});
+  const select = document.currentScript.previousElementSibling.querySelector("select");
+  select.value = [linked, stored].find((title) => titles.includes(title)) || titles[0];
+})();`;
+---
+
+<label class="mr-1 hidden shrink-0 items-center gap-2 lg:inline-flex">
+  <span class="font-medium text-muted-foreground text-sm">{label}</span>
+  <select
+    class="cursor-pointer appearance-none rounded-blume border border-border bg-background py-1 pr-8 pl-3 font-medium text-foreground text-sm"
+    data-arbor-database-choice
+    style={`background-image: url("${chevron}"); background-repeat: no-repeat; background-position: right 0.625rem center; background-size: 1rem;`}
+  >
+    {databases.map((database) => <option value={database}>{database}</option>)}
+  </select>
+</label>
+<script is:inline set:html={choose}></script>
+
+<script>
+  import {
+    databases,
+    isDatabase,
+    linkedDatabase,
+    rememberDatabase,
+    storedDatabase,
+  } from "./database-choice";
+
+  const headerSelect = () =>
+    document.querySelector<HTMLSelectElement>("select[data-arbor-database-choice]");
+
+  /** The page's own view picker, when the page has database views. */
+  const pageSelect = () => {
+    const select = document.querySelector<HTMLSelectElement>("blume-view-switcher select");
+    return select && [...select.options].some((option) => isDatabase(option.value))
+      ? select
+      : undefined;
+  };
+
+  /** Shows the page's view, or the saved choice on a page without views. */
+  const showChoice = () => {
+    const select = headerSelect();
+    if (!select) {
+      return;
+    }
+    const view = document.body.dataset.blumeView;
+    select.value = (pageSelect() && isDatabase(view) ? view : storedDatabase()) ?? databases[0];
+  };
+
+  // Picked in the header: through the page's picker, which saves it and writes `?view=`, or saved here.
+  document.addEventListener("change", (event) => {
+    const select = headerSelect();
+    if (event.target !== select || !select || !isDatabase(select.value)) {
+      return;
+    }
+    const page = pageSelect();
+    if (page) {
+      page.value = select.value;
+      page.dispatchEvent(new Event("change"));
+    } else {
+      rememberDatabase(select.value);
+    }
+  });
+
+  // The client router brings a new <body> with each page, so watch the one each page brings: a view
+  // picked on the page, or in a synced tab, shows in the header too.
+  let watcher: MutationObserver | undefined;
+  document.addEventListener("astro:page-load", () => {
+    watcher?.disconnect();
+    const linked = linkedDatabase();
+    if (linked) {
+      rememberDatabase(linked);
+    }
+    showChoice();
+    watcher = new MutationObserver(showChoice);
+    watcher.observe(document.body, { attributes: true, attributeFilter: ["data-blume-view"] });
+  });
+</script>
