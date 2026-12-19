@@ -71,7 +71,7 @@ The examples use D1’s `connect`, from `@forestfuture/arbor/d1`. Each adapter h
 
 ## Using the binding
 
-Each Model names the binding it queries, so a Model queries by itself during any request, as the app’s Worker does:
+Each Model names the binding it queries, so a Model queries by itself during any request, as the app does:
 
 <include>/_excerpts/pages/connecting/src/app.ts</include>
 
@@ -103,7 +103,7 @@ These pages use a request’s database:
 
 - **[Read replicas](./read-your-own-writes):** a D1 Session per request.
 - **[Logging](./logging):** one request’s queries, tagged with its ID.
-- **[Testing](./testing):** a database for Models outside a Worker.
+- **[Testing](./testing):** a database for Models in tests.
 - **[Multiple databases](./several-databases):** `withDatabase([...])`, matched to each Model’s binding.
 
 ## Caching identical reads

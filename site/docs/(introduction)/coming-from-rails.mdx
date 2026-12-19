@@ -18,7 +18,7 @@ const users = await User.where({ isActive: true }).toArray();
 
 A Model queries by itself. The binding in the generated schema its base class holds plays the part of `connects_to`.
 
-A Worker serves many requests at once from one isolate, so nothing about a request is stored on the class. For a D1 Session or per-request logging, run the request in [`withDatabase`](./connecting#using-the-requests-database). A record keeps the database it came from.
+An app serves many requests at once, so nothing about a request is stored on the class. For a D1 Session or per-request logging, run the request in [`withDatabase`](./connecting#using-the-requests-database). A record keeps the database it came from.
 
 ## Naming things
 
