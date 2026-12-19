@@ -1,0 +1,11 @@
+---
+// The header's search button, in place of Blume's, with the Database picker before it. The home page
+// leaves the picker out: its cards choose a database.
+import Search from "blume/components/layout/Search.astro";
+import HeaderDatabasePicker from "./HeaderDatabasePicker.astro";
+
+const home = Astro.url.pathname === "/";
+---
+
+{!home && <HeaderDatabasePicker />}
+<Search {...Astro.props} />

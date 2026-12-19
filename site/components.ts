@@ -6,6 +6,7 @@ export default defineComponents({
   },
   layout: {
     Logo: "./components/HeaderLogo.astro",
+    Search: "./components/HeaderSearch.astro",
     PageHeader: "./components/HomeHeader.astro",
   },
 });
