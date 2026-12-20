@@ -1,6 +1,7 @@
-// Compares the migrations a local database has applied with its folder's: the pending ones, which the schema refuses, and the ones only the database has, which it notes.
+// Compares the migrations a local database has applied with its folder's: the pending ones, which the schema refuses (saying to mark them as applied when another tool's migrations may have run, #904), and the ones only the database has, which it notes.
 import { shown } from "../project/paths.ts";
 import type { DatabaseSnapshot } from "../project/snapshot.ts";
+import { migrationTool } from "../project/tools.ts";
 
 /** Why the schema isn't written while the folder has migrations the database hasn't applied. */
 export function pendingRefusal(
@@ -11,7 +12,17 @@ export function pendingRefusal(
   const pending = (db.migrations ?? []).map(({ name }) => name).filter((name) => !done.has(name));
   if (pending.length === 0) return undefined;
   const { binding } = db.target.database;
-  return `${binding} has pending migrations: ${pending.join(", ")}. Run \`arbor migrate\` first`;
+  return `${binding} has pending migrations: ${pending.join(", ")}. ${nextStep(db)}`;
+}
+
+/**
+ * What to do about pending migrations: run them, or, when Drizzle's or Prisma's migrations are
+ * the project's, mark them as applied if that tool ran them already (#904).
+ */
+function nextStep(db: DatabaseSnapshot): string {
+  const tool = migrationTool(db.toolsFound, db.migrations ?? []);
+  if (tool === undefined) return "Run `arbor migrate` first";
+  return `If ${tool} already ran them, mark them as applied with \`arbor migrate --mark-applied\`; otherwise run \`arbor migrate\``;
 }
 
 /**
