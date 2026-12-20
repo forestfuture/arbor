@@ -1,5 +1,6 @@
 // Better Auth's tables as Arbor Models (#747, #748): the app's Model mapped to a table, or one built at runtime on the mapped Models' base, named by Arbor's conventions, and the binding that base names (#749); the attribute that holds each of Better Auth's fields, and the attribute types that fit it; and refusing a `models` key Better Auth doesn't have.
 import { Model, type AttributeType, type EpochStorage } from "@forestfuture/arbor";
+import { schemaHolder } from "@forestfuture/arbor/adapter";
 import type { BetterAuthOptions } from "better-auth";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
 
@@ -188,14 +189,6 @@ function rejectUnknownKeys(
     `arborAdapter's models: Better Auth has no model key ${unknown.join(", ")}. ` +
       `Its keys are ${Object.keys(schema).join(", ")}.`,
   );
-}
-
-/** The class holding the generated schema a Model is built on, if it's built on one. */
-function schemaHolder(model: ModelClass): ModelClass | undefined {
-  for (let each = model; each !== Model; each = Object.getPrototypeOf(each) as ModelClass) {
-    if (Object.hasOwn(each, "schema")) return each;
-  }
-  return undefined;
 }
 
 /**
