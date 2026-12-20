@@ -491,7 +491,7 @@ export function isGenerated(model: object): boolean {
 
 /** The adapter the generated schema a Model's base holds names, if any. */
 export function schemaAdapter(model: object): SchemaAdapter | undefined {
-  return schemaHolder(model)?.schema.adapter;
+  return schemaHolder(model)?.schema?.adapter;
 }
 
 /**
