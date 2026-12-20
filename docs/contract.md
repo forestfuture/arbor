@@ -2462,7 +2462,7 @@ _Portable._
 _Guide:_ [better-auth](<../site/docs/(how-to)/better-auth.mdx>).
 _Code:_ `arbor/src/integrations/better-auth/`.
 
-`@forestfuture/arbor/better-auth` exports `arborAdapter({ models, database })`, a Better Auth database adapter built with Better Auth's `createAdapterFactory` (#747).
+`@forestfuture/arbor/better-auth` exports `arborAdapter({ models, database, datetimeStorage })`, a Better Auth database adapter built with Better Auth's `createAdapterFactory` (#747).
 `models` maps Better Auth's model keys to the app's own Models, which serve those tables in place of runtime Models (#748).
 `better-auth` is an optional peer dependency, `>=1.7.28 <1.8.0`.
 Better Auth's own adapter test suites run against it on every database (`tests/better-auth/`), and `tests/better-auth/disabled-tests.ts` lists any of their tests that can't pass yet, each with its reason and issue.
@@ -2481,6 +2481,7 @@ It runs on Workers, Node and Bun (#751): `tests/better-auth/` runs it on Node, `
   A field named like a record's method or property (`save`) is held in another attribute (`saveField`) over the column its own name would have (`save`).
   A field's type gives its attribute's: `string` and a fixed list of strings → `string`, `number` → `integer`, `boolean` → `boolean`, `date` → `datetime`, `json` and arrays → `json`.
   Every attribute but the key allows `null`, and Better Auth checks what it requires.
+  (#915) A `datetime` attribute takes `arborAdapter`'s `datetimeStorage` (`"unixSeconds"` or `"unixMilliseconds"`) as its `storage`; without it, the `datetimeStorage` of the generated schema its base class holds; ISO text without either.
 - **Keys:** a runtime Model's key is `{ type: "string", null: false, generateId: true }`, and Better Auth's `customIdGenerator` calls the `static generateId` of the table's Model, mapped or runtime, a UUID by default.
   Better Auth's own `advanced.database.generateId` wins when it's `"uuid"` or a function; with `false`, Better Auth gives no key, and the Model's `generateId` makes one.
   Under `generateId: "serial"`, the key is an integer the database counts, and a field referencing a key is an integer too.
@@ -2515,6 +2516,7 @@ It runs on Workers, Node and Bun (#751): `tests/better-auth/` runs it on Node, `
 - **Generating the migration (#749):** the adapter's `createSchema`, which `npx auth generate` calls, writes one migration for `arbor migrate` and no Model files.
   It loads `/cli` with `import()` only then, from a name a bundler doesn't follow, and reads the project's local database through `/cli`'s `localDatabase`: `arbor.jsonc` found from the working directory, and the database whose binding the mapped Models' base class names in its generated schema, or else the first.
   It refuses, as `arbor schema` and `arbor g migration` do, with no `arbor.jsonc`, a plugin that can't load, no migrations folder, a migrations pattern its file wouldn't match, a database not migrated or not reached, and pending migrations, named, saying to run `arbor migrate` first (`DB has pending migrations: 0002_add_plan.sql`); and refuses `--output`, naming the migrations folder the migration goes in (`npx auth generate writes the migration to migrations/, so it takes no --output`).
+  (#915) It reads the database with its entry's `datetimeStorage`, as `arbor schema` does, and writes a datetime's column as `UNIX_S` or `UNIX_MS` with it. It refuses an adapter that keeps a datetime in another form than the entry says, saying what to set (`arbor.jsonc keeps DB's datetimes as unixMilliseconds, but arborAdapter keeps them as ISO text; pass it datetimeStorage: "unixMilliseconds"`, or with no entry key `…; set "datetimeStorage": "unixMilliseconds" in DB's entry`).
   It writes, through `betterAuthMigration`'s seam, each of Better Auth's tables the database doesn't have, each column a table it has lacks, and each index Better Auth wants (a field's, or one on several columns) where the table has no index on the same columns, whatever its name; it never drops, renames or alters, and its `code` is empty when nothing is missing.
   An added column for a required field is `NOT NULL DEFAULT` its `defaultValue` when that's a string, number or boolean; otherwise it can be null, and a note says so (`users.nickname can be null, since rows already in users have no value for it, though Better Auth requires one`).
   A column a table has whose type doesn't hold its field, the key's included, is left as it is, with a note (`users.age is string, where Better Auth needs integer, real or decimal; change it in a migration of your own`).
