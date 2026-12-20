@@ -307,6 +307,7 @@ With several databases, it migrates each one in turn. It goes in the order `arbo
 | `--remote`          | Migrate your remote databases instead, after you type each one’s name.           |
 | `--yes`             | With `--remote`, don’t ask first (also how to migrate it without a terminal).    |
 | `--check`           | Then check the schema instead of writing it: exit 1 if it’s out of date. For CI. |
+| `--mark-applied`    | Record pending migrations as applied without running them.                       |
 | `--out <file>`      | Write the schema here, as `arbor schema --out` does.                             |
 | `--models <dir>`    | Write `ApplicationRecord` here, as `arbor schema --models` does.                 |
 | `--config <file>`   | Use this config file.                                                            |
@@ -328,6 +329,25 @@ Applied 20261108090504_add_sku_to_products.sql
 - **A second run at the same time is refused on Postgres and MySQL**, through a lock, so each migration runs once. Run it again once the first is done. On SQLite, each migration’s transaction starts with `BEGIN IMMEDIATE`, so a second run waits up to 5 seconds for the first one’s migration to finish. It then skips what the first one applied.
 - **On SQLite, foreign keys are checked when a migration ends**, so a migration can rebuild a table other tables reference. A migration that leaves a key pointing at nothing fails.
 - **A file whose name doesn’t start with a number** is refused before any migration runs, as are two files with the same number.
+
+### Marking migrations as applied
+
+Record migrations another tool already ran, such as Drizzle or Prisma, so `migrate` never runs them again:
+
+```sh
+npx arbor migrate --mark-applied
+```
+
+It records each pending migration without running it, then writes the schema. `--remote` marks them on your remote database, after you type its name:
+
+```text
+Local database DB (.wrangler/state)
+Marked 0000_create_users.sql as applied
+Marked 0001_create_posts.sql as applied
+```
+
+On D1, it adds each migration’s name to Wrangler’s record, `d1_migrations`, as `wrangler d1 migrations apply` does. On Postgres, MySQL, and SQLite, it adds each version to `schema_migrations`. A local database that isn’t there yet is refused, since nothing has run its migrations. [Existing databases](./adopt-a-database#marking-migrations-as-applied) shows when to use it.
+
 - **A migration with its own `BEGIN`, `START TRANSACTION`, `COMMIT`, or `ROLLBACK`** is refused too, since it would end the transaction the migration runs in. A function’s or a trigger’s `BEGIN … END` is fine.
 
 :::note[Migrating the real database on Postgres and MySQL]
