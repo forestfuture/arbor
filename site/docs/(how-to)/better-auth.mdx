@@ -17,6 +17,7 @@ seo:
 | send every query through one database      | `arborAdapter({ database: connect(env.DB) })`                |
 | rename a table or a column without a Model | Better Auth’s `modelName` and `fields`, under Arbor’s names  |
 | make Better Auth’s tables                  | `npx auth generate`, then `arbor migrate`                    |
+| keep its datetimes as Unix times           | `arborAdapter({ datetimeStorage: "unixMilliseconds" })`      |
 | tell a person why sign-up failed           | a validation on your Model, answered with a 422              |
 | batch a list’s one-to-one joins            | `advanced: { database: { joins: true } }`                    |
 | answer Better Auth’s routes on Bun         | `withDatabase(connect(path), () => auth.handler(request))`   |
@@ -105,6 +106,7 @@ The renames in Better Auth’s options are names, not columns. Arbor writes them
 
 - **It’s built on your base class** when you map at least one Model and every one extends the class holding your generated schema, such as `ApplicationRecord`. Then it uses your database, your shared callbacks, and your `generateId`. Otherwise it extends `Model`, and needs `database` or `withDatabase`.
 - **It has no validations or callbacks of its own.** Each value is stored as Arbor stores an attribute’s.
+- **It keeps a datetime as ISO text,** unless your database keeps them as Unix times. Then pass the same [`datetimeStorage`](./adopt-a-database#reading-unix-timestamps) your `arbor.jsonc` sets, as `arborAdapter({ datetimeStorage: "unixMilliseconds" })`. A Model built on your base class takes it from your generated schema without it.
 - **Changing Better Auth’s options** changes the names it uses, once Better Auth starts again.
 
 ## Generating the migration
@@ -146,6 +148,7 @@ Run `npx auth generate` to write Better Auth’s tables to a migration, then app
 - **It writes only what your database lacks.** Missing tables, columns, and indexes go in a new `<timestamp>_better_auth.sql` in your migrations folder. Nothing there is dropped or changed, and with nothing missing, nothing is written.
 - **It compares with your local database.** That’s the database your base class’s schema names, or else the first in `arbor.jsonc`. Apply your own migrations to it with `arbor migrate` first.
 - **`arbor migrate` adds the tables to your generated schema** after it applies the migration.
+- **With `datetimeStorage` in `arbor.jsonc`,** each datetime column is `UNIX_MS`, or `UNIX_S` for seconds. It stops when `arborAdapter` keeps datetimes another way, and says which to set.
 - **On MySQL and MariaDB,** a key is `VARCHAR(64) COLLATE utf8mb4_bin`, and so is each column that references one. Better Auth’s other strings are `COLLATE utf8mb4_bin` too, so a token matches only itself. A string with no index is `LONGTEXT`, so a long OAuth token fits, and an indexed one is `VARCHAR(255)`.
 
 ## Adding a plugin later
