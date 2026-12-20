@@ -20,9 +20,9 @@ Run `npm install @forestfuture/arbor` in your project before any `npx arbor` com
 | [Check what’s applied](#checking-whats-applied)                      | `npx arbor schema`                                     |
 | [Mark migrations as applied](#marking-migrations-as-applied)         | `npx arbor migrate --mark-applied`, if Prisma ran them |
 | [Generate the schema](#generating-the-schema)                        | `npx arbor schema`                                     |
+| [Update your package scripts](#updating-your-package-scripts)        | `prisma` becomes `arbor`, in your scripts and CI       |
 | [Keep Prisma’s names](#keeping-prismas-names)                        | `static override table = "User"`                       |
 | [Check the generated attributes](#checking-the-generated-attributes) | An override in the Model                               |
-| [Replace Prisma’s commands](#replacing-prismas-commands)             | Arbor’s, in your `package.json` scripts and CI         |
 | [Remove Prisma](#removing-prisma)                                    | Uninstall it, and drop its record of migrations        |
 
 From the switch on, Arbor writes your migrations, and Prisma’s queries keep working until you replace them. Prisma’s schema is in `prisma/schema.prisma`, so it never stands where Arbor writes its own.
@@ -267,6 +267,35 @@ npx arbor migrate --mark-applied
 
 From then on, change tables with new migrations. See [Schema changes](./change-a-table).
 
+## Updating your package scripts
+
+Replace each `package.json` script, CI step, and deploy step that runs Prisma with Arbor’s command, and delete a `postinstall` that runs `prisma generate`. Your scripts then look like this:
+
+```json package.json
+{
+  "scripts": {
+    "db:generate": "arbor g migration",
+    "db:migrate": "arbor migrate",
+    "db:deploy": "arbor migrate --remote --yes"
+  }
+}
+```
+
+Each command’s counterpart:
+
+| Prisma’s                           | Arbor’s                                                |
+| ---------------------------------- | ------------------------------------------------------ |
+| `prisma migrate dev --create-only` | `npx arbor g migration <name>`                         |
+| `prisma migrate dev`               | `npx arbor migrate`                                    |
+| `prisma migrate deploy`            | `npx arbor migrate --remote --yes`                     |
+| `prisma db push`                   | A migration, then `npx arbor migrate`                  |
+| `prisma generate`                  | `npx arbor schema`, which `arbor migrate` runs for you |
+
+- **A deploy step left on `prisma migrate deploy` applies nothing**, since Prisma’s migrations have moved, so your new migrations never reach production. On D1, a step that runs `wrangler d1 migrations apply --remote` can stay.
+- **`prisma db push` undoes your migrations**, since it changes the database to match Prisma’s schema.
+- **`"postinstall": "prisma generate"` fails `npm install`** once Prisma is uninstalled. Delete it.
+- **`--yes` lets CI migrate without a terminal**, where `--remote` would otherwise ask you to type the database’s name. See [`arbor migrate`](./command-line#arbor-migrate).
+
 ## Keeping Prisma’s names
 
 Prisma names tables after its models, such as `User`, and columns in camelCase, such as `createdAt`. Arbor keeps both names. Each Model sets its table, as in `static override table = "User"`, and its attributes keep the column names, such as `createdAt`.
@@ -357,23 +386,6 @@ A Prisma `BigInt`, or an id made elsewhere such as a snowflake id, can pass `Num
 - [SQLite](./sqlite#large-integers)
 - [PostgreSQL](./postgresql#large-integers)
 - [MySQL](./mysql#large-integers)
-
-## Replacing Prisma’s commands
-
-Replace each `package.json` script, CI step, and deploy step that runs Prisma with Arbor’s command:
-
-| Prisma’s                           | Arbor’s                                                |
-| ---------------------------------- | ------------------------------------------------------ |
-| `prisma migrate dev --create-only` | `npx arbor g migration <name>`                         |
-| `prisma migrate dev`               | `npx arbor migrate`                                    |
-| `prisma migrate deploy`            | `npx arbor migrate --remote --yes`                     |
-| `prisma db push`                   | A migration, then `npx arbor migrate`                  |
-| `prisma generate`                  | `npx arbor schema`, which `arbor migrate` runs for you |
-
-- **A deploy step left on `prisma migrate deploy` applies nothing**, since Prisma’s migrations have moved, so your new migrations never reach production. On D1, a step that runs `wrangler d1 migrations apply --remote` can stay.
-- **`prisma db push` undoes your migrations**, since it changes the database to match Prisma’s schema.
-- **`"postinstall": "prisma generate"` fails `npm install`** once Prisma is uninstalled. Delete it.
-- **`--yes` lets CI migrate without a terminal**, where `--remote` would otherwise ask you to type the database’s name. See [`arbor migrate`](./command-line#arbor-migrate).
 
 ## Removing Prisma
 
