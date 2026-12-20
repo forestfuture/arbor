@@ -73,6 +73,53 @@ Hyperdrive caches the results of reads, and a write doesn’t clear them. A read
 Hyperdrive lists MySQL up to 8.x, so Arbor is tested through Hyperdrive on MySQL 8.4. It tests MySQL 9.7 on Node only.
 :::
 
+## Logging in without TLS
+
+A MySQL user with a password logs in with `caching_sha2_password` by default. When the server hasn’t cached the user’s password, as for a new user or after a restart, that login needs the server’s RSA public key. Without TLS, `mysql2` 3.26 and later fetch the key only when you allow it. Otherwise the login fails with `mysql2`’s own error:
+
+```text
+Error: Server requested authentication using caching_sha2_password, which needs the server's RSA public key. Retrieving that key over a connection without TLS lets anyone on the network path substitute their own key and recover the password, so it is disabled by default. Connect over TLS (`ssl` option), provide the trusted key with the `serverPublicKey` option, or set `allowPublicKeyRetrieval` to `true` to accept this risk.
+```
+
+Arbor leaves that choice to your app, and passes the error on as `mysql2` threw it.
+
+In a Worker, allow it on a Pool of your own, built from the binding’s connection string, and open the request’s database from it:
+
+```ts
+import { createPool } from "mysql2/promise";
+import { withDatabase } from "@forestfuture/arbor";
+import { connect } from "@forestfuture/arbor/mysql";
+
+export default {
+  async fetch(request, env, ctx) {
+    const pool = createPool({
+      uri: env.HYPERDRIVE.connectionString,
+      disableEval: true,
+      allowPublicKeyRetrieval: true,
+    });
+    try {
+      return await withDatabase(connect(pool), () => app.fetch(request, env));
+    } finally {
+      ctx.waitUntil(pool.end());
+    }
+  },
+};
+```
+
+Your Models use the Pool inside `withDatabase`, since it reaches their binding’s database. A query outside `withDatabase` opens a connection of the binding’s own, which doesn’t fetch the key.
+
+Allow it only where nothing can come between your app and the server, such as Hyperdrive or a server on the same machine. Across a network without TLS, anyone on the path can swap in their own key and read the password.
+
+On Node and Bun, connect to a remote server over TLS, with `mysql2`’s `ssl` option on a Pool of your own. For a server on your machine, add `allowPublicKeyRetrieval=true` to the connection string:
+
+```sh
+DATABASE_URL="mysql://app:secret@localhost:3306/app_development?allowPublicKeyRetrieval=true"
+```
+
+:::note
+Hyperdrive can’t log in as a MySQL user whose authentication plugin isn’t the server’s default, such as a `mysql_native_password` user on a server whose default is `caching_sha2_password`. Creating the Hyperdrive configuration fails.
+:::
+
 ## Running on Bun
 
 The same entry runs on Bun through `mysql2`, as on Node. Your binding is the environment variable, and the pool never keeps your process running. Arbor is tested on Bun with MySQL 8.4.
