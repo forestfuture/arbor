@@ -41,7 +41,7 @@ function suggestionFor(cwd: string, db: DatabaseSnapshot): string {
   }
   const aside = join(dirname(db.target.out), "drizzle");
   const place = db.schemaFolder ? `${shown(cwd, aside)}/` : `${shown(cwd, aside)}.ts`;
-  const guide = `${switchingGuide}#moving-drizzles-schema-aside`;
+  const guide = `${switchingGuide("Drizzle")}#moving-drizzles-schema-aside`;
   return `if it's Drizzle's schema, move it to ${place} (${guide}), or choose another file with --out`;
 }
 

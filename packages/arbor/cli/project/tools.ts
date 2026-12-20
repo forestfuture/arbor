@@ -5,10 +5,11 @@ import type { Migration } from "./migrations.ts";
 
 const tools = ["Drizzle", "Prisma"] as const;
 
-/** The guide's page on switching from another tool's migrations, which the command's advice links (#904). */
-export const switchingGuide = "https://arbor.forestfuture.dev/adopt-a-database";
-
 export type Tool = (typeof tools)[number];
+
+/** The guide's page on switching from `tool`, which the command's advice links (#904, #909). */
+export const switchingGuide = (tool: Tool) =>
+  `https://arbor.forestfuture.dev/migrate-from-${tool.toLowerCase()}`;
 
 /** Each tool's files in a project, and the marker it writes into its SQL. */
 const signs: Record<Tool, { files: readonly string[]; marker: RegExp }> = {

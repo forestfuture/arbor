@@ -26,12 +26,18 @@ describe("notes for another tool's migrations", () => {
 
   test("the tool, then each column to check: numeric timestamps, and JSON in plain TEXT, named either way", () => {
     expect(originNotes("Drizzle", tables, [])).toEqual([
-      "these migrations look like Drizzle's. Some columns may convert to the wrong type and fail when read, especially numeric timestamps: check the generated types (https://arbor.forestfuture.dev/adopt-a-database#checking-the-generated-attributes)",
+      "these migrations look like Drizzle's. Some columns may convert to the wrong type and fail when read, especially numeric timestamps: check the generated types (https://arbor.forestfuture.dev/migrate-from-drizzle#checking-the-generated-attributes)",
       'posts.metadata: read as a string; if it holds JSON, override it as "json" in its Model',
       'posts.published_at: read as an integer; if it holds a Unix timestamp, override it in its Model as { type: "datetime", storage: "unixSeconds" ("timestamp") or "unixMilliseconds" ("timestamp_ms") }',
       'posts.updatedAt: read as an integer; if it holds a Unix timestamp, override it in its Model as { type: "datetime", storage: "unixSeconds" ("timestamp") or "unixMilliseconds" ("timestamp_ms") }',
       'posts.payloadJson: read as a string; if it holds JSON, override it as "json" in its Model',
     ]);
+  });
+
+  test("for Prisma, the first note links the Migrate from Prisma page", () => {
+    expect(originNotes("Prisma", tables, [])[0]).toBe(
+      "these migrations look like Prisma's. Some columns may convert to the wrong type and fail when read, especially numeric timestamps: check the generated types (https://arbor.forestfuture.dev/migrate-from-prisma#checking-the-generated-attributes)",
+    );
   });
 
   test("for Prisma, an integer timestamp's note doesn't name Drizzle's modes", () => {
