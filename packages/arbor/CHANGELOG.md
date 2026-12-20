@@ -1,5 +1,15 @@
 # @forestfuture/arbor
 
+## 0.19.2
+
+### Patch Changes
+
+- [#896](https://github.com/forestfuture/arbor/pull/896) [`0aac964`](https://github.com/forestfuture/arbor/commit/0aac964d67a92f217f891c599e17cdcfe672af5f) Thanks [@christopherstyles](https://github.com/christopherstyles)! - The README and the Getting started guide say the `arbor` command on D1 needs Node.js 22.19 or later, the oldest Node.js that Wrangler 4.173 and later support. As before, it needs a Node.js version your project's Wrangler supports.
+
+- [#906](https://github.com/forestfuture/arbor/pull/906) [`e6b3efd`](https://github.com/forestfuture/arbor/commit/e6b3efd7a9468f431bee77863a33d1df210b8680) Thanks [@christopherstyles](https://github.com/christopherstyles)! - `arbor migrate --mark-applied` records pending migrations as applied without running them, for an app switching from Drizzle or Prisma whose database already ran them. It works locally and with `--remote`, on every database: on D1 it writes Wrangler's own record, so `wrangler d1 migrations apply` skips them too. `arbor schema`'s refusals now point the way in a Drizzle or Prisma project: pending migrations name `--mark-applied`, and a schema file in the way says to move Drizzle's schema aside.
+
+- [#900](https://github.com/forestfuture/arbor/pull/900) [`5a94be3`](https://github.com/forestfuture/arbor/commit/5a94be3db88c5dd21b2a22b9d707deb6384449d6) Thanks [@christopherstyles](https://github.com/christopherstyles)! - The MySQL guide says what to do when `mysql2` 3.26 or later refuses to fetch the server's RSA public key over a connection without TLS, as a `caching_sha2_password` login can need. Arbor leaves that choice to your app and passes `mysql2`'s error on unchanged. In a Worker, pass `connect` a Pool of your own with `allowPublicKeyRetrieval: true`. On Node and Bun, use TLS for a remote server, or add `?allowPublicKeyRetrieval=true` to a local server's connection string.
+
 ## 0.19.1
 
 ### Patch Changes
