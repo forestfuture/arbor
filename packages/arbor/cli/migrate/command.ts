@@ -1,4 +1,4 @@
-// `arbor migrate`: applies each database's pending migrations through its adapter, or the one `--database` names, locally or remotely (#278, #313), then locally writes the schema of each that applied one.
+// `arbor migrate`: applies each database's pending migrations through its adapter, or the one `--database` names, locally or remotely (#278, #313), or with `--mark-applied` records them without running them (#903), then locally writes the schema of each that applied or marked one.
 import type { Readable, Writable } from "node:stream";
 import { WriteStream } from "node:tty";
 import type { RemoteTarget } from "../adapter.ts";

@@ -102,8 +102,8 @@ function migrationTarget(connection: Connection, table: string): MigrationTarget
 }
 
 /**
- * Applies (or with `mode` "mark", records) the folder's pending migrations to the database `url` names, recording them in `table`
- * and holding its lock while it does. What it does goes to `say`; it resolves to the exit code.
+ * Applies the folder's pending migrations to the database `url` names, recording them in `table`
+ * and holding its lock while it does; with `mode` "mark", only records them. What it does goes to `say`; it resolves to the exit code.
  */
 export async function migrateOn(
   { url, host, table, mode }: { url: string; host: string; table: string; mode: RunMode },

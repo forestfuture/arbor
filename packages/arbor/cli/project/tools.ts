@@ -1,11 +1,11 @@
-// Another tool's (Drizzle, Prisma) files and SQL markers: which tool wrote a project's migrations.
+// Another tool's (Drizzle, Prisma) files and SQL markers: which tool wrote a project's migrations, and the guide to switching from it.
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Migration } from "./migrations.ts";
 
 const tools = ["Drizzle", "Prisma"] as const;
 
-/** The guide's page on switching from another tool's migrations (#902). */
+/** The guide's page on switching from another tool's migrations, which the command's advice links (#904). */
 export const switchingGuide = "https://arbor.forestfuture.dev/adopt-a-database";
 
 export type Tool = (typeof tools)[number];
