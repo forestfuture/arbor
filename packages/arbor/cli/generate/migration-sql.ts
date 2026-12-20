@@ -286,7 +286,7 @@ function referenceNotes(change: MigrationChange, dialect: MigrationDialect): str
 }
 
 /** The dialect with its datetimes and timestamps of the Unix time's type, when the database keeps them so. */
-function withDatetimeStorage(
+function withEpochTypes(
   dialect: MigrationDialect,
   storage: EpochStorage | undefined,
 ): MigrationDialect {
@@ -301,7 +301,7 @@ function withDatetimeStorage(
  * type it guessed.
  */
 export function migrationSql(change: MigrationChange, given: MigrationDialect): MigrationResult {
-  const dialect = withDatetimeStorage(given, change.datetimeStorage);
+  const dialect = withEpochTypes(given, change.datetimeStorage);
   const result = migrationFor(change, { dialect, keys: change.keys });
   if (!result.ok) return result;
   const notes = referenceNotes(change, dialect);
