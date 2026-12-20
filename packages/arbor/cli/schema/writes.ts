@@ -1,9 +1,9 @@
 // What writing a database's generated schema takes, shared by `schema` and `g`.
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { written, type Plan, type Step } from "../plan.ts";
 import { importPath, shown } from "../project/paths.ts";
 import type { DatabaseSnapshot } from "../project/snapshot.ts";
-import { migrationTool } from "../project/tools.ts";
+import { migrationTool, switchingGuide } from "../project/tools.ts";
 import { onlyAppliedNote } from "./applied.ts";
 import { layoutNote, originNotes } from "./origin.ts";
 import { fingerprintIn, renderBase, renderSchema, type SchemaSource } from "./render.ts";
@@ -31,6 +31,21 @@ export function baseWrites(cwd: string, db: DatabaseSnapshot): Step[] {
 }
 
 /**
+ * What to do about a schema file or folder in the way: in a Drizzle project, likely Drizzle's,
+ * move it aside as the guide does, so every command keeps its default paths (#904); or else
+ * write Arbor's elsewhere.
+ */
+function suggestionFor(cwd: string, db: DatabaseSnapshot): string {
+  if (!db.toolsFound.includes("Drizzle")) {
+    return "choose another file with --out, such as --out src/db/arbor.ts";
+  }
+  const aside = join(dirname(db.target.out), "drizzle");
+  const place = db.schemaFolder ? `${shown(cwd, aside)}/` : `${shown(cwd, aside)}.ts`;
+  const guide = `${switchingGuide}#moving-drizzles-schema-aside`;
+  return `if it's Drizzle's schema, move it to ${place} (${guide}), or choose another file with --out`;
+}
+
+/**
  * Why the schema can't be written where it's going, if it can't: a file the command didn't write
  * (a Drizzle schema, say) is never replaced, and a file next to a folder of the same name would
  * take over that folder's imports (`@/db/schema` finds `schema.ts` before `schema/index.ts`).
@@ -38,7 +53,7 @@ export function baseWrites(cwd: string, db: DatabaseSnapshot): Step[] {
 export function schemaRefusal(cwd: string, db: DatabaseSnapshot): string | undefined {
   const out = shown(cwd, db.target.out);
   const folder = db.target.out.replace(/\.ts$/, "");
-  const suggestion = "choose another file with --out, such as --out src/db/arbor.ts";
+  const suggestion = suggestionFor(cwd, db);
   if (db.schemaFolder) {
     return (
       `${out} would take over imports of the folder ${shown(cwd, folder)}/ (an import of ` +
