@@ -81,6 +81,11 @@ declare module "../guide/coming-from-rails" {
   interface Product extends TableAttributes<typeof products, (typeof Product)["attributes"]> {}
 }
 
+declare module "../guide/existing" {
+  interface Article extends TableAttributes<typeof articles, (typeof Article)["attributes"]> {}
+  interface Post extends TableAttributes<typeof posts, (typeof Post)["attributes"]> {}
+}
+
 declare module "../guide/generators" {
   interface Category extends TableAttributes<typeof categories, (typeof Category)["attributes"]> {}
 }

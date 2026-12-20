@@ -16,7 +16,7 @@ Run `npm install @forestfuture/arbor` in your project before any `npx arbor` com
 | Step                                                                 | What it takes                                          |
 | -------------------------------------------------------------------- | ------------------------------------------------------ |
 | [Declare the database](#declaring-the-database)                      | `npx arbor init`                                       |
-| [Move the migrations](#moving-the-migrations)                        | Prisma’s `migration.sql` files, into `migrations/`     |
+| [Move the migrations](#moving-the-migrations)                        | Each `migration.sql` into `migrations/`, except on D1  |
 | [Check what’s applied](#checking-whats-applied)                      | `npx arbor schema`                                     |
 | [Mark migrations as applied](#marking-migrations-as-applied)         | `npx arbor migrate --mark-applied`, if Prisma ran them |
 | [Generate the schema](#generating-the-schema)                        | `npx arbor schema`                                     |
@@ -67,7 +67,7 @@ It names each MySQL Hyperdrive binding in your Wrangler config. With none, it wr
 npx arbor init --adapter sqlite
 ```
 
-It writes a `DATABASE_URL` entry. Set its `path` to Prisma’s database file. Prisma’s `file:./dev.db` is relative to `prisma/schema.prisma`, so its path is `prisma/dev.db`.
+It writes a `DATABASE_URL` entry. Set its `path` to Prisma’s database file. With `file:./dev.db` in `prisma/schema.prisma`, that’s `prisma/dev.db`.
 
 </View>
 
@@ -138,7 +138,7 @@ Check that Arbor sees your migrations as applied:
 npx arbor schema
 ```
 
-If it writes the schema, skip to [Generating the schema](#generating-the-schema). If it says your database has pending migrations that it has already run, Prisma ran them. Mark them as applied, as the next section shows.
+If it writes the schema, skip to [Generating the schema](#generating-the-schema). If it says some migrations are pending, though your database already has their tables, Prisma ran them. Mark them as applied, as the next section shows.
 
 :::warning[Mark them before you migrate]
 `arbor migrate` runs every migration Arbor has no record of. Without the record, it runs them again, and the first fails on a table that exists.
@@ -160,7 +160,7 @@ Marked 20261012063830_init.sql as applied
 Marked 20261020091502_add_posts.sql as applied
 ```
 
-Mark them in production too, once you’ve typed its name:
+Then mark them in production. It asks you to type the database’s name first:
 
 ```sh
 npx arbor migrate --mark-applied --remote
@@ -269,10 +269,10 @@ From then on, change tables with new migrations. See [Schema changes](./change-a
 
 ## Keeping Prisma’s names
 
-Prisma names tables after its models, such as `User`, and columns in camelCase, such as `createdAt`. Arbor keeps both names, so the Model sets its table, `static override table = "User"`, and has attributes such as `createdAt`.
+Prisma names tables after its models, such as `User`, and columns in camelCase, such as `createdAt`. Arbor keeps both names. Each Model sets its table, as in `static override table = "User"`, and its attributes keep the column names, such as `createdAt`.
 
 :::warning[Two date formats in one column]
-On D1 and SQLite, Prisma writes a `DateTime` as `2026-10-12T06:38:30.325+00:00`, and a `DEFAULT CURRENT_TIMESTAMP` fills `2026-10-12 06:38:30`. Arbor reads both as UTC, but SQLite compares dates as text, so a column with both needs the steps in [Comparing dates in two forms](#comparing-dates-in-two-forms).
+On D1, Prisma writes a `DateTime` as `2026-10-12T06:38:30.325+00:00`, and a `DEFAULT CURRENT_TIMESTAMP` fills `2026-10-12 06:38:30`. Arbor reads both as UTC, but SQLite compares dates as text, so a column with both needs the steps in [Comparing dates in two forms](#comparing-dates-in-two-forms).
 :::
 
 ## Checking the generated attributes
@@ -290,7 +290,19 @@ Fix a column’s type with an override in its Model. It changes how the column i
 
 A Postgres enum type, which Prisma writes for an `enum`, or a MySQL `ENUM` column makes its column an enum of the names it lists. Its type and its checks come from the database. Its methods stay off until you turn them on with `enum: true`. See [Reading enums from the database](./enums#reading-enums-from-the-database).
 
-Prisma’s dates need no override. On D1 and SQLite, Prisma writes a `DateTime` as ISO text, which Arbor reads as it is. An `Int` column that holds Unix times needs a `storage`, as [Reading Unix timestamps](./adopt-a-database#reading-unix-timestamps) shows.
+On D1, Prisma writes a `DateTime` as ISO text, which Arbor reads as it is. On SQLite, check how yours are stored with `SELECT typeof(createdAt) FROM User`. An `integer` there holds Unix milliseconds, which need a `storage`, as the next section shows.
+
+## Reading Unix timestamps
+
+Read a column that holds Unix times as a `Date` by overriding it as a `datetime` with the `storage` that matches it. `unixSeconds` reads seconds, and `unixMilliseconds` reads milliseconds:
+
+<include>/_excerpts/guide/existing/timestamps.ts</include>
+
+The column stays an integer. `where` and `between` take `Date`s, and under `unixSeconds` a `Date` is stored to the second.
+
+:::warning[A Date in an sql fragment]
+A `Date` beside that column in a `sql` fragment throws `TypeError`. A fragment has no attribute, so it would bind as ISO text. Use `column("publishedAt").value(date)`, which writes it as the attribute stores it. See [Writing SQL fragments](./conditions#writing-sql-fragments).
+:::
 
 ## Fixing cells of the wrong type
 
@@ -300,7 +312,7 @@ A cell that isn’t the attribute’s type fails when the record loads or `pluck
 TypeError: Article: 1767323045 isn't a datetime for "publishedAt"
 ```
 
-Find the cells by their SQLite type:
+On D1 and SQLite, which store any value in any column, find the cells by their type:
 
 ```sql
 SELECT typeof(publishedAt), count(*) FROM Article GROUP BY 1;
@@ -308,7 +320,7 @@ SELECT typeof(publishedAt), count(*) FROM Article GROUP BY 1;
 
 Then fix the cause:
 
-- If the column holds Unix times, declare a [`storage`](./adopt-a-database#reading-unix-timestamps) so they’re read as one.
+- If the column holds Unix times, declare the [`storage`](#reading-unix-timestamps) so they’re read as one.
 - If the attribute’s type is wrong, override it with the type the column holds.
 - If a few rows hold the wrong thing, `UPDATE` them.
 - If the column isn’t used, ignore it with `false` in the override.
@@ -319,7 +331,7 @@ SQLite converts a value to the column’s declared type only when it can. `'42'`
 
 ## Comparing dates in two forms
 
-A column can hold SQLite’s own date text (`2026-10-12 06:38:30`, from a `DEFAULT CURRENT_TIMESTAMP`) beside ISO text (`2026-10-12T06:38:30.325+00:00`, as Prisma writes a `DateTime`). Arbor reads both as UTC, but SQLite compares them as text. On a column with both, `order` and `between` can misplace values within a day, and a condition on one instant misses the row written in the other form.
+On D1 and SQLite, a column can hold SQLite’s own date text (`2026-10-12 06:38:30`, from a `DEFAULT CURRENT_TIMESTAMP`) beside ISO text (`2026-10-12T06:38:30.325+00:00`, as Prisma writes a `DateTime`). Arbor reads both as UTC, but SQLite compares them as text. On a column with both, `order` and `between` can misplace values within a day, and a condition on one instant misses the row written in the other form.
 
 To make the rows match, rewrite them once in a migration, with your own table and column:
 

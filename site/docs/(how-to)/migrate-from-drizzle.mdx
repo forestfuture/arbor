@@ -82,7 +82,7 @@ It names each MySQL Hyperdrive binding in your Wrangler config. With none, it wr
 npx arbor init --adapter sqlite
 ```
 
-It writes a `DATABASE_URL` entry. Set its `path` to the file Drizzle’s `dbCredentials.url` names.
+It writes a `DATABASE_URL` entry. Set its `path` to the file Drizzle’s `dbCredentials.url` names, without a `file:` prefix.
 
 </View>
 
@@ -174,7 +174,7 @@ Check that Arbor sees your migrations as applied:
 npx arbor schema
 ```
 
-If it writes the schema, skip to [Generating the schema](#generating-the-schema). If it says your database has pending migrations that it has already run, Drizzle ran them. Mark them as applied, as the next section shows.
+If it writes the schema, skip to [Generating the schema](#generating-the-schema). If it says some migrations are pending, though your database already has their tables, Drizzle ran them. Mark them as applied, as the next section shows.
 
 :::warning[Mark them before you migrate]
 `arbor migrate` runs every migration Arbor has no record of. Without the record, it runs them again, and the first fails on a table that exists.
@@ -196,7 +196,7 @@ Marked 0000_create_users.sql as applied
 Marked 0001_create_posts.sql as applied
 ```
 
-Mark them in production too, once you’ve typed its name:
+Then mark them in production. It asks you to type the database’s name first:
 
 ```sh
 npx arbor migrate --mark-applied --remote
@@ -290,7 +290,7 @@ npx arbor migrate --mark-applied --remote
 <View title="SQLite">
 
 ```sh
-sqlite3 storage/development.sqlite3 ".schema --nosys" > migrations/0001_baseline.sql
+sqlite3 local.db ".schema --nosys" > migrations/0001_baseline.sql
 ```
 
 `--nosys` leaves out SQLite’s own tables, which a migration can’t create. Then mark the snapshot as applied on each file that already has its tables:
@@ -355,7 +355,7 @@ A cell that isn’t the attribute’s type fails when the record loads or `pluck
 TypeError: Article: 1767323045 isn't a datetime for "publishedAt"
 ```
 
-Find the cells by their SQLite type:
+On D1 and SQLite, which store any value in any column, find the cells by their type:
 
 ```sql
 SELECT typeof(published_at), count(*) FROM articles GROUP BY 1;
@@ -374,7 +374,7 @@ SQLite converts a value to the column’s declared type only when it can. `'42'`
 
 ## Comparing dates in two forms
 
-A column can hold SQLite’s own date text (`2026-10-12 06:38:30`, from a `DEFAULT CURRENT_TIMESTAMP`) beside ISO text (`2026-10-12T06:38:30.000Z`). Arbor reads both as UTC, but SQLite compares them as text. On a column with both, `order` and `between` can misplace values within a day, and a condition on one instant misses the row written in the other form.
+On D1 and SQLite, a column can hold SQLite’s own date text (`2026-10-12 06:38:30`, from a `DEFAULT CURRENT_TIMESTAMP`) beside ISO text (`2026-10-12T06:38:30.000Z`). Arbor reads both as UTC, but SQLite compares them as text. On a column with both, `order` and `between` can misplace values within a day, and a condition on one instant misses the row written in the other form.
 
 To make the rows match, rewrite them once in a migration, with your own table and column:
 
@@ -424,7 +424,7 @@ Once no code uses it, uninstall Drizzle:
 npm uninstall drizzle-orm drizzle-kit
 ```
 
-Delete `drizzle.config.ts` and `src/db/drizzle.ts`.
+Delete `drizzle.config.ts` and `src/db/drizzle.ts`, or the `src/db/drizzle/` folder.
 
 Drop Drizzle’s record of migrations too, which nothing reads any more. Create a migration for it:
 

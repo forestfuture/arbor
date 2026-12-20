@@ -223,7 +223,7 @@ The schema file plays the part of Rails’ `schema.rb`, and each base class is n
 - A Model whose table the database doesn’t have, a Model file that fails to load, or a Model exported as `default`. The error names the file, and the last good schema is kept.
 
 :::warning[Coming from Drizzle or Prisma?]
-Drizzle’s schema often lives at `src/db/schema.ts` or `src/db/schema/`, where Arbor writes its own. Move Drizzle’s aside first, and record the migrations it applied with `arbor migrate --mark-applied`, as [Migrate from Drizzle](./migrate-from-drizzle) and [Migrate from Prisma](./migrate-from-prisma) show.
+Drizzle’s schema often lives at `src/db/schema.ts` or `src/db/schema/`, where Arbor writes its own. Move Drizzle’s aside first, and record the migrations it applied with `arbor migrate --mark-applied`, as [Migrate from Drizzle](./migrate-from-drizzle) shows. [Migrate from Prisma](./migrate-from-prisma) covers Prisma.
 :::
 
 ## `arbor console`

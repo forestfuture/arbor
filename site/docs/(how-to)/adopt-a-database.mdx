@@ -1,9 +1,13 @@
 ---
 title: Existing databases
-description: "Use Arbor with a database you already have, whose migrations no ORM wrote."
+description: "Use Arbor with a database you already have, without Drizzle or Prisma."
 seo:
   description: "Use Arbor with an existing D1, Postgres, MySQL, or SQLite database built by hand-written SQL: keep its migrations, mark them applied, and fix column types."
 ---
+
+:::warning[Install Arbor first]
+Run `npm install @forestfuture/arbor` in your project before any `npx arbor` command below. Without it, `npx arbor` runs a different npm package named `arbor`.
+:::
 
 :::tip[Coming from an ORM?]
 Switching from Drizzle or Prisma? Follow [Migrate from Drizzle](./migrate-from-drizzle) or [Migrate from Prisma](./migrate-from-prisma), which cover that tool’s files and commands.
@@ -70,33 +74,33 @@ See [Declaring your databases](./command-line#declaring-your-databases) for each
 
 ## Pointing Arbor at your migrations
 
-Arbor runs each `.sql` file in a database’s migrations folder, in the order of the number its name starts with, such as `0001_create_users.sql`:
+Arbor runs each `.sql` file in a database’s migrations folder, in order, such as `0001_create_users.sql` before `0002_create_posts.sql`:
 
 <View title="D1">
 
-Arbor reads the folder Wrangler does, from `migrations_dir` in your Wrangler config, `migrations` by default. Migrations that `wrangler d1 migrations apply` ran are already recorded.
+Arbor reads the folder Wrangler does, from `migrations_dir` in your Wrangler config, `migrations` by default. Migrations that `wrangler d1 migrations apply` ran are already recorded. Keep each file’s name, since Wrangler records a migration by its name, and a renamed one would run again.
 
 </View>
 
 <View title="Postgres">
 
-Set the database’s `migrationsDir` in `arbor.jsonc` to your folder, or keep your migrations in `migrations/`, the default.
+Set the database’s `migrationsDir` in `arbor.jsonc` to your folder, or keep your migrations in `migrations/`, the default. Rename a file whose name doesn’t start with a number, since Arbor refuses it.
 
 </View>
 
 <View title="MySQL">
 
-Set the database’s `migrationsDir` in `arbor.jsonc` to your folder, or keep your migrations in `migrations/`, the default.
+Set the database’s `migrationsDir` in `arbor.jsonc` to your folder, or keep your migrations in `migrations/`, the default. Rename a file whose name doesn’t start with a number, since Arbor refuses it.
 
 </View>
 
 <View title="SQLite">
 
-Set the database’s `migrationsDir` in `arbor.jsonc` to your folder, or keep your migrations in `migrations/`, the default.
+Set the database’s `migrationsDir` in `arbor.jsonc` to your folder, or keep your migrations in `migrations/`, the default. Rename a file whose name doesn’t start with a number, since Arbor refuses it.
 
 </View>
 
-Rename a file whose name doesn’t start with a number, since Arbor refuses it. From here on, write new migrations with [`arbor g migration`](./generators).
+From here on, write new migrations with [`arbor g migration`](./generators).
 
 ## Checking what’s applied
 
@@ -106,7 +110,7 @@ Check that Arbor sees your migrations as applied:
 npx arbor schema
 ```
 
-If it writes the schema, skip to [Generating the schema](#generating-the-schema). If it says your database has pending migrations that it has already run, you ran them some other way, such as with `psql`. Mark them as applied, as the next section shows.
+If it writes the schema, skip to [Generating the schema](#generating-the-schema). If it says some migrations are pending, though your database already has their tables, you ran them some other way, such as with `psql`. Mark them as applied, as the next section shows.
 
 :::warning[Mark them before you migrate]
 `arbor migrate` runs every migration Arbor has no record of. Without the record, it runs them again, and the first fails on a table that exists.
@@ -128,7 +132,7 @@ Marked 0001_create_users.sql as applied
 Marked 0002_create_posts.sql as applied
 ```
 
-Mark them in production too, once you’ve typed its name:
+Then mark them in production. It asks you to type the database’s name first:
 
 ```sh
 npx arbor migrate --mark-applied --remote
@@ -246,7 +250,7 @@ A Postgres enum type, a MySQL `ENUM` column, or a `CHECK (column IN (…))` make
 
 Read a Unix timestamp column as a `Date` by overriding it as a `datetime` with the `storage` that matches it. `unixSeconds` reads seconds, and `unixMilliseconds` reads milliseconds:
 
-<include>/_excerpts/guide/adopt/timestamps.ts</include>
+<include>/_excerpts/guide/existing/timestamps.ts</include>
 
 The column stays an `INTEGER`. `createdAt` and `updatedAt` declared this way are written as integers too, and `where` and `between` take `Date`s.
 
@@ -274,7 +278,7 @@ A cell that isn’t the attribute’s type fails when the record loads or `pluck
 TypeError: Article: 1767323045 isn't a datetime for "publishedAt"
 ```
 
-Find the cells by their SQLite type:
+On D1 and SQLite, which store any value in any column, find the cells by their type:
 
 ```sql
 SELECT typeof(published_at), count(*) FROM articles GROUP BY 1;
@@ -293,7 +297,7 @@ SQLite converts a value to the column’s declared type only when it can. `'42'`
 
 ## Comparing dates in two forms
 
-A column can hold SQLite’s own date text (`2026-10-12 06:38:30`, from a `DEFAULT CURRENT_TIMESTAMP`) beside ISO text (`2026-10-12T06:38:30.000Z`). Arbor reads both as UTC, but SQLite compares them as text. On a column with both, `order` and `between` can misplace values within a day, and a condition on one instant misses the row written in the other form.
+On D1 and SQLite, a column can hold SQLite’s own date text (`2026-10-12 06:38:30`, from a `DEFAULT CURRENT_TIMESTAMP`) beside ISO text (`2026-10-12T06:38:30.000Z`). Arbor reads both as UTC, but SQLite compares them as text. On a column with both, `order` and `between` can misplace values within a day, and a condition on one instant misses the row written in the other form.
 
 To make the rows match, rewrite them once in a migration, with your own table and column:
 
