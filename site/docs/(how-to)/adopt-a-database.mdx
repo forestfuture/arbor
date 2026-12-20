@@ -446,18 +446,18 @@ Delete `prisma/`, with its schema, and any driver adapter you installed for it, 
 </Tab>
 </Tabs>
 
-Drop the old tool’s record of migrations too, which `arbor schema` would otherwise keep as a table. Create a migration for it:
+Drop the old tool’s record of migrations too, which nothing reads any more. Create a migration for it:
 
 ```sh
 npx arbor g migration drop_old_migrations_record
 ```
 
-Write the tool’s `DROP` into the file it creates:
+Write the tool’s statements into the file it creates:
 
-| Tool                | Statement                                            |
-| ------------------- | ---------------------------------------------------- |
-| Drizzle             | `DROP TABLE IF EXISTS __drizzle_migrations;`         |
-| Drizzle on Postgres | `DROP TABLE IF EXISTS drizzle.__drizzle_migrations;` |
-| Prisma              | `DROP TABLE IF EXISTS _prisma_migrations;`           |
+| Tool                | Statement                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| Drizzle             | `DROP TABLE IF EXISTS __drizzle_migrations;`                                        |
+| Drizzle on Postgres | `DROP TABLE IF EXISTS drizzle.__drizzle_migrations; DROP SCHEMA IF EXISTS drizzle;` |
+| Prisma              | `DROP TABLE IF EXISTS _prisma_migrations;`                                          |
 
 `IF EXISTS` lets the migration run on a database migrated from scratch, which never had the table. Then run `npx arbor migrate`, which applies it and writes the schema.
