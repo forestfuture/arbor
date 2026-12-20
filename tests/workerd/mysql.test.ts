@@ -21,7 +21,7 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
     let database: MysqlDatabase;
     // Hyperdrive requires a password: CI's server, like a developer's, may have a root with none.
     let user: MysqlUser;
-    let newUser: MysqlUser;
+    let uncachedUser: MysqlUser;
     let mf: Miniflare;
     let body: Record<string, unknown>;
     let withoutOptIn: Record<string, unknown>;
@@ -32,7 +32,7 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
         "MYSQL_URL",
       );
       user = await userWithPassword(database);
-      newUser = await userWithPassword(database);
+      uncachedUser = await userWithPassword(database);
       mf = startMiniflare({
         main: bundleWorker(
           installPacked(scratch, "built-package-mysql-", ["mysql2"]),
@@ -41,8 +41,8 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
         ),
         compatibilityDate: workerCompatibility.date,
         compatibilityFlags: workerCompatibility.flags,
-        // NEW_USER_HYPERDRIVE's user hasn't logged in, so the server hasn't cached its password.
-        hyperdrives: { HYPERDRIVE: user.url, NEW_USER_HYPERDRIVE: newUser.url },
+        // UNCACHED_USER_HYPERDRIVE's user hasn't logged in, so the server hasn't cached its password.
+        hyperdrives: { HYPERDRIVE: user.url, UNCACHED_USER_HYPERDRIVE: uncachedUser.url },
       });
       const response = await mf.dispatchFetch("http://localhost/");
       body = (await response.json()) as Record<string, unknown>;
@@ -52,7 +52,7 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
     afterAll(async () => {
       await mf?.dispose();
       await user?.drop();
-      await newUser?.drop();
+      await uncachedUser?.drop();
       await database?.dispose();
     });
 
