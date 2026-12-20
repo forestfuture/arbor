@@ -223,6 +223,23 @@ Note: migrations/ has its migrations in folders, as Drizzle writes them; set mig
     ]);
   });
 
+  // Drizzle's migrator or Prisma may have run them already, where `arbor migrate` would run them again (#904).
+  test("says to mark them as applied if Drizzle already ran them, when the project uses Drizzle", async () => {
+    const cwd = project({
+      "wrangler.jsonc": wranglerJsonc,
+      "drizzle.config.ts": "export default {};\n",
+      "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
+    });
+    await runMigrated(cwd);
+    writeMigration(cwd, "ALTER TABLE users ADD COLUMN name TEXT;");
+    const output: string[] = [];
+
+    expect(await runSchema({ cwd }, (line) => output.push(line))).toBe(1);
+    expect(output[0]).toBe(
+      "DB has pending migrations: 0002.sql. If Drizzle already ran them, mark them as applied with `arbor migrate --mark-applied`; otherwise run `arbor migrate`",
+    );
+  });
+
   // As after switching to a branch without them.
   test("writes migrations the local database applied that the folder doesn't have, with a note", async () => {
     const cwd = project({
