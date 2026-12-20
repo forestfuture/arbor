@@ -73,6 +73,16 @@ describe("a bare Date in a fragment, in a schema whose datetimeStorage is a Unix
     expect(Number(rows[0]!.mapped_at)).toBe(later.getTime());
   });
 
+  test("binds as that Unix time in an upsert's onDuplicate fragment", async () => {
+    await stamps().upsert(
+      { id: 1, milliseconds: day },
+      { onDuplicate: { mappedAt: sql`${later}` } },
+    );
+
+    const rows = await harness.exec("SELECT mapped_at FROM guarded_stamps WHERE id = 1");
+    expect(Number(rows[0]!.mapped_at)).toBe(later.getTime());
+  });
+
   test("is refused beside a column kept another way, saying how each is held", () => {
     const refusal = (attribute: string, storage: string) =>
       new TypeError(
