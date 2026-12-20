@@ -361,6 +361,28 @@ describe("migrate, on Postgres", () => {
       ]);
     });
 
+    test("--mark-applied asks first, saying it records them without running them (#903)", async () => {
+      const cwd = remoteProject();
+      for (const text of Object.values(createUsers)) await schema.pool.query({ text });
+
+      const refused = await migrated(cwd, { remote: true, markApplied: true }, "nope");
+      const { code, printed } = await migrated(
+        cwd,
+        { remote: true, markApplied: true },
+        "active_record_test",
+      );
+
+      expect(refused.printed).toContain(
+        "Its pending migrations are recorded as applied, without running them.",
+      );
+      expect([refused.code, refused.lines]).toEqual([1, ["Not marked."]]);
+      expect([code, printed]).toEqual([
+        0,
+        expect.stringContaining("Marked 20261108090504_add_name_to_users.sql as applied\n"),
+      ]);
+      expect(await versions()).toEqual(["20261108090503", "20261108090504"]);
+    });
+
     test("--yes migrates without asking, writes no schema, and never prints the password", async () => {
       const cwd = remoteProject();
 
