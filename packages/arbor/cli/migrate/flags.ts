@@ -8,6 +8,7 @@ export const migrateSubcommand = defineSubcommand({
     database: { type: "string" },
     remote: { type: "boolean" },
     check: { type: "boolean" },
+    "mark-applied": { type: "boolean" },
     yes: { type: "boolean" },
     out: { type: "string" },
     models: { type: "string" },
@@ -18,12 +19,16 @@ export const migrateSubcommand = defineSubcommand({
   --remote            Migrate your remote databases instead, after asking you to type each one's name
   --yes               Don't ask first (with --remote); also how to migrate it without a terminal
   --check             Then check the schema instead of writing it: fail if it's out of date (for CI)
+  --mark-applied      Record pending migrations as applied without running them, for ones another tool ran
   --out <file>        Write the schema here, as arbor schema does
   --models <dir>      Write ApplicationRecord here (src/models by default)`,
   action({ values, positionals }, print, fail) {
     if (positionals.length > 0) return fail(`Unexpected ${positionals[0]}`);
-    const { help: _, ...options } = values;
+    const { help: _, "mark-applied": markApplied, ...options } = values;
     if (options.yes && !options.remote) return fail("--yes only goes with --remote");
-    return runMigrate(options, print);
+    if (markApplied && options.check) {
+      return fail("--check doesn't go with --mark-applied, which runs no migration");
+    }
+    return runMigrate({ ...options, markApplied }, print);
   },
 });

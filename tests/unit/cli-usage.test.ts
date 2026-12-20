@@ -50,6 +50,7 @@ Options for migrate:
   --remote            Migrate your remote databases instead, after asking you to type each one's name
   --yes               Don't ask first (with --remote); also how to migrate it without a terminal
   --check             Then check the schema instead of writing it: fail if it's out of date (for CI)
+  --mark-applied      Record pending migrations as applied without running them, for ones another tool ran
   --out <file>        Write the schema here, as arbor schema does
   --models <dir>      Write ApplicationRecord here (src/models by default)
 
@@ -63,6 +64,13 @@ describe("arbor's help", () => {
 
     expect(main(["--help"], (line) => output.push(line))).toBe(0);
     expect(output).toEqual([help]);
+  });
+
+  test("migrate --mark-applied with --check is refused, since it applies nothing to check (#903)", () => {
+    const output: string[] = [];
+
+    expect(main(["migrate", "--mark-applied", "--check"], (line) => output.push(line))).toBe(1);
+    expect(output[0]).toMatch(/^--check doesn't go with --mark-applied, which runs no migration/);
   });
 
   test("an unknown flag prints what went wrong, then the whole usage", () => {
