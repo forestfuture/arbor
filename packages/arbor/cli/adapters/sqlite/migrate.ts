@@ -4,16 +4,20 @@ import {
   ownTransactions,
   type ChosenDatabase,
   type MigrateOutput,
+  type RunMode,
 } from "@forestfuture/arbor/cli";
-import { databaseFile } from "./file.ts";
+import { databaseFile, existingFile } from "./file.ts";
 import { migrateFile } from "./runner.ts";
 import { transactionControl } from "./transaction-control.ts";
 
-/** Applies the chosen database's pending migrations to its file; the exit code. */
+/**
+ * Applies the chosen database's pending migrations to its file, or marks them as applied on the
+ * file that's there (#903); the exit code.
+ */
 export async function migrate(
   _cwd: string,
   chosen: ChosenDatabase,
-  _options: { remote: boolean },
+  { mode }: { remote: boolean; mode: RunMode },
   io: MigrateOutput,
 ): Promise<number> {
   const say = (line: string) => io.output(`${line}\n`);
@@ -21,12 +25,13 @@ export async function migrate(
     say(problem);
     return 1;
   };
-  const file = databaseFile(chosen);
+  const file = mode === "mark" ? existingFile(chosen) : databaseFile(chosen);
   if (typeof file === "string") return refused(file);
   const files = migrationFiles(chosen.migrationsDir);
   if (typeof files === "string") return refused(files);
-  const own = ownTransactions(files, transactionControl);
+  // Marking runs none of their SQL.
+  const own = mode === "mark" ? undefined : ownTransactions(files, transactionControl);
   if (own !== undefined) return refused(own);
   say(`Local database ${chosen.binding} (${file.shown})`);
-  return migrateFile({ path: file.path, table: chosen.migrationsTable }, files, say);
+  return migrateFile({ path: file.path, table: chosen.migrationsTable, mode }, files, say);
 }

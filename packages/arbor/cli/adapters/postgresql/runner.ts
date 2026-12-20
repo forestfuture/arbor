@@ -1,5 +1,10 @@
 // Postgres's part in the core's migration runner: a `pg` client on the database, its advisory lock, its transaction, and a `TEXT` version column.
-import { runMigrations, type MigrationFile, type MigrationTarget } from "@forestfuture/arbor/cli";
+import {
+  runMigrations,
+  type MigrationFile,
+  type MigrationTarget,
+  type RunMode,
+} from "@forestfuture/arbor/cli";
 import { columnNames } from "./catalog.ts";
 import { connected, type Client } from "./client.ts";
 import { hostOf } from "./urls.ts";
@@ -44,12 +49,12 @@ function migrationTarget(client: Client, table: string): MigrationTarget {
 }
 
 /**
- * Applies the folder's pending migrations to the database `url` names, recording them in `table`
+ * Applies (or with `mode` "mark", records) the folder's pending migrations to the database `url` names, recording them in `table`
  * and holding an advisory lock while it does. What it does goes to `say`; it resolves to the exit
  * code.
  */
 export async function migrateOn(
-  { url, table }: { url: string; table: string },
+  { url, table, mode }: { url: string; table: string; mode: RunMode },
   files: readonly MigrationFile[],
   say: (line: string) => void,
 ): Promise<number> {
@@ -59,7 +64,7 @@ export async function migrateOn(
     return 1;
   }
   try {
-    return await runMigrations(migrationTarget(client, table), files, say);
+    return await runMigrations(migrationTarget(client, table), files, say, mode);
   } finally {
     await client.end();
   }

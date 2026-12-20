@@ -327,7 +327,7 @@ describe("the wrangler a database's wranglerConfig uses", () => {
     const code = await migrate(
       app,
       chosen,
-      { remote: false },
+      { remote: false, mode: "apply" },
       { output: (text) => (printed += text) },
     );
 

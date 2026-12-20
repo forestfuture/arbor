@@ -5,6 +5,7 @@ import {
   StatementFailure,
   type MigrationFile,
   type MigrationTarget,
+  type RunMode,
 } from "@forestfuture/arbor/cli";
 import { columnNames } from "./catalog.ts";
 import { connected, queryOn, type Connection, type Query } from "./client.ts";
@@ -101,11 +102,11 @@ function migrationTarget(connection: Connection, table: string): MigrationTarget
 }
 
 /**
- * Applies the folder's pending migrations to the database `url` names, recording them in `table`
+ * Applies (or with `mode` "mark", records) the folder's pending migrations to the database `url` names, recording them in `table`
  * and holding its lock while it does. What it does goes to `say`; it resolves to the exit code.
  */
 export async function migrateOn(
-  { url, host, table }: { url: string; host: string; table: string },
+  { url, host, table, mode }: { url: string; host: string; table: string; mode: RunMode },
   files: readonly MigrationFile[],
   say: (line: string) => void,
 ): Promise<number> {
@@ -115,7 +116,7 @@ export async function migrateOn(
     return 1;
   }
   try {
-    return await runMigrations(migrationTarget(connection, table), files, say);
+    return await runMigrations(migrationTarget(connection, table), files, say, mode);
   } finally {
     // Ending the connection releases its lock.
     await connection.end().catch(() => {});

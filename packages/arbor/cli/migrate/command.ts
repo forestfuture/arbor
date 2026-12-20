@@ -10,6 +10,7 @@ import {
   type Chosen,
   type LoadedProject,
 } from "../project/databases.ts";
+import type { RunMode } from "../project/migration-runner.ts";
 import type { ProjectOptions } from "../project/targets.ts";
 import { appliedBefore, writeMigratedSchemas } from "./schema.ts";
 
@@ -24,6 +25,8 @@ export interface MigrateOptions extends Omit<ProjectOptions, "migrations"> {
   check?: boolean;
   /** Don't ask first (with `remote`). */
   yes?: boolean;
+  /** Record the pending migrations as applied without running them (#903). */
+  markApplied?: boolean;
 }
 
 /** Where `migrate` asks, and what it prints. */
@@ -108,13 +111,13 @@ async function remoteRefusal(
 async function migrateEach(
   cwd: string,
   databases: readonly Chosen[],
-  remote: boolean,
+  run: { remote: boolean; mode: RunMode },
   io: MigrateTerminal,
 ): Promise<{ code: number; migrated: string[] }> {
   const output = { output: (text: string) => io.output.write(text) };
   const migrated: string[] = [];
   for (const { adapter, chosen } of databases) {
-    const code = await adapter.migrate(cwd, chosen, { remote }, output);
+    const code = await adapter.migrate(cwd, chosen, run, output);
     if (code !== 0) return { code, migrated };
     migrated.push(chosen.binding);
   }
@@ -134,11 +137,16 @@ async function migrateLocally(
   const bindings = databases.map(({ chosen }) => chosen.binding);
   const before = await appliedBefore(project, options, bindings);
   if (typeof before === "string") return refused(before, print);
-  const { code, migrated } = await migrateEach(options.cwd, databases, false, io);
+  const run = { remote: false, mode: modeOf(options) };
+  const { code, migrated } = await migrateEach(options.cwd, databases, run, io);
   const ran = new Map([...before].filter(([binding]) => migrated.includes(binding)));
   const written = await writeMigratedSchemas(project, options, ran, print);
   return code === 0 ? written : code;
 }
+
+/** Whether the run applies the pending migrations, or only marks them as applied. */
+const modeOf = (options: MigrateOptions): RunMode =>
+  options.markApplied === true ? "mark" : "apply";
 
 /** Prints why `migrate` won't go on: exit code 1. */
 function refused(why: string, print: (line: string) => void): number {
@@ -173,5 +181,5 @@ export async function runMigrate(
   }
   const refusal = await remoteRefusal(databases, options, io);
   if (refusal !== undefined) return refused(refusal, print);
-  return (await migrateEach(cwd, databases, true, io)).code;
+  return (await migrateEach(cwd, databases, { remote: true, mode: modeOf(options) }, io)).code;
 }
