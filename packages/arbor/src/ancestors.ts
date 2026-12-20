@@ -38,15 +38,16 @@ export function staticBelow(
   return undefined;
 }
 
-/** Whether `each` holds a generated schema itself, rather than inheriting one. */
+/** Whether `each` sets its own `schema`, rather than inheriting one. */
 export function isSchemaHolder(each: object): each is SchemaHolder {
   return Object.hasOwn(each, "schema");
 }
 
 /**
  * The class holding the generated schema `model` is built on: `model` itself, or the nearest
- * class it extends that holds one. Undefined for a Model built on none. Typed as `model`'s own
- * type, since the holder of a Model class is a class it extends.
+ * class it extends that holds one. Undefined for a Model built on none. The type is loose: it says
+ * the holder is `model`'s own type, though a class `model` extends isn't strictly one, so a
+ * Model class's caller gets a Model class back without a cast.
  */
 export function schemaHolder<M extends object>(model: M): (M & SchemaHolder) | undefined {
   return ancestors(model).find(isSchemaHolder) as (M & SchemaHolder) | undefined;
