@@ -1,9 +1,13 @@
 // The built package's /mysql entry in workerd (#699): its packed tarball, imported by name in a Worker that Wrangler bundles as an app's is, run by Miniflare with a Hyperdrive binding that reaches the MySQL server MYSQL_URL names through Miniflare's local Hyperdrive, as `wrangler dev` runs a binding's `localConnectionString`. Needs `vp run build` first; left out without MYSQL_URL.
-import { randomUUID } from "node:crypto";
 import type { Miniflare } from "miniflare";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { startMiniflare } from "../support/miniflare.ts";
-import { openMysqlDatabase, type MysqlDatabase } from "../support/mysql.ts";
+import {
+  openMysqlDatabase,
+  userWithPassword,
+  type MysqlDatabase,
+  type MysqlUser,
+} from "../support/mysql.ts";
 import { installPacked } from "../support/packed.ts";
 import { scratchDirs } from "../support/scratch.ts";
 import { bundleWorker, workerCompatibility } from "../support/wrangler.ts";
@@ -11,28 +15,13 @@ import { bundleWorker, workerCompatibility } from "../support/wrangler.ts";
 const fixture = new URL("../fixtures/workerd/mysql/", import.meta.url).pathname;
 const scratch = scratchDirs();
 
-/**
- * A connection string to `database` as a user of its own with a password, which Hyperdrive
- * requires: CI's server, like a developer's, may have a root with none. Dropped by `drop`.
- */
-async function userWithPassword(database: MysqlDatabase) {
-  const name = `arbor_${randomUUID().slice(0, 8)}`;
-  const password = randomUUID();
-  const schema = new URL(database.url).pathname.slice(1);
-  await database.pool.query("CREATE USER ?@'%' IDENTIFIED BY ?", [name, password]);
-  await database.pool.query(`GRANT ALL ON \`${schema}\`.* TO ?@'%'`, [name]);
-  const url = new URL(database.url);
-  url.username = name;
-  url.password = password;
-  return { url: url.href, drop: () => database.pool.query("DROP USER ?@'%'", [name]) };
-}
-
 describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
   "the built /mysql entry in workerd",
   () => {
     let database: MysqlDatabase;
-    let user: Awaited<ReturnType<typeof userWithPassword>>;
-    let newUser: Awaited<ReturnType<typeof userWithPassword>>;
+    // Hyperdrive requires a password: CI's server, like a developer's, may have a root with none.
+    let user: MysqlUser;
+    let newUser: MysqlUser;
     let mf: Miniflare;
     let body: Record<string, unknown>;
     let withoutOptIn: Record<string, unknown>;
