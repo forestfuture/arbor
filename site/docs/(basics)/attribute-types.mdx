@@ -76,7 +76,7 @@ Assign each attribute its type’s JavaScript value:
 <include>/_excerpts/pages/attribute-types/examples/types.mdx</include>
 
 - A `datetime` read from text with no time zone, such as SQLite’s `DEFAULT CURRENT_TIMESTAMP` writes, is UTC in any time zone.
-- A `datetime` can be kept as a Unix time in an `INTEGER` column, as Drizzle writes it. Declare it with `storage: "unixSeconds"` or `"unixMilliseconds"`; [Reading Unix timestamps](./adopt-a-database#reading-unix-timestamps) shows how.
+- A `datetime` can be kept as a Unix time in an `INTEGER` column, as Drizzle writes it. Set `datetimeStorage` on a D1 or SQLite database in `arbor.jsonc` to read every such timestamp that way, or declare one with `storage: "unixSeconds"` or `"unixMilliseconds"`. [Reading Unix timestamps](./adopt-a-database#reading-unix-timestamps) shows how.
 - For a value none of these hold, such as money, define a [custom type](./custom-types).
 
 :::note

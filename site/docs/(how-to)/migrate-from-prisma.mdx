@@ -323,14 +323,27 @@ On D1, Prisma writes a `DateTime` as ISO text, which Arbor reads as it is. On SQ
 
 ## Reading Unix timestamps
 
-Read a column that holds Unix times as a `Date` by overriding it as a `datetime` with the `storage` that matches it. `unixSeconds` reads seconds, and `unixMilliseconds` reads milliseconds:
+Set `datetimeStorage` on the database in `arbor.jsonc` when its timestamps hold Unix milliseconds:
+
+```jsonc
+{
+  "$schema": "./node_modules/@forestfuture/arbor/config-schema.json",
+  "databases": {
+    "DB": { "adapter": "d1", "datetimeStorage": "unixMilliseconds" },
+  },
+}
+```
+
+Run `npx arbor schema` again. Each `INTEGER` column named `…_at` or `…At` is then a `Date`, so its Model needs no override. `arbor g` writes a new `:datetime` column, and `created_at` and `updated_at`, as `UNIX_MS` (or `UNIX_S`), which `arbor schema` reads as a `Date` whatever its name. The setting is for D1 and SQLite.
+
+A column with another name, or one in seconds, takes a `storage` in its Model. `unixSeconds` reads seconds, and `unixMilliseconds` reads milliseconds:
 
 <include>/_excerpts/guide/existing/timestamps.ts</include>
 
 The column stays an integer. `where` and `between` take `Date`s, and under `unixSeconds` a `Date` is stored to the second.
 
 :::warning[A Date in an sql fragment]
-A `Date` beside that column in a `sql` fragment throws `TypeError`. A fragment has no attribute, so it would bind as ISO text. Use `column("publishedAt").value(date)`, which writes it as the attribute stores it. See [Writing SQL fragments](./conditions#writing-sql-fragments).
+With `datetimeStorage` set, a bare `Date` in a `sql` fragment binds as that Unix time, and it throws `TypeError` beside a column kept another way. Without the setting, it binds as ISO text, and it throws beside a column with a `storage`. Use `column("publishedAt").value(date)` there, which writes it as the attribute stores it. See [Writing SQL fragments](./conditions#writing-sql-fragments).
 :::
 
 ## Fixing cells of the wrong type

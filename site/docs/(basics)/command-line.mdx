@@ -61,7 +61,7 @@ Note: DATABASE_URL's path is the default, storage/development.sqlite3; change it
 
 `arbor.jsonc` sits beside your `package.json`. It names each of your databases by its binding, and the adapter it uses.
 
-Your generated schema names each database by its binding. The `$schema` line lets your editor complete and check the file. Each database names its own adapter, so one project can use D1 and Postgres together, as [Multiple databases](./several-databases#using-databases-on-different-adapters) shows. `"migrate": false` on an entry leaves that database to another app’s migrations, so `migrate` skips it. [Multiple databases](./several-databases#skipping-a-database-another-app-migrates) shows how.
+Your generated schema names each database by its binding. The `$schema` line lets your editor complete and check the file. Each database names its own adapter, so one project can use D1 and Postgres together, as [Multiple databases](./several-databases#using-databases-on-different-adapters) shows. `"migrate": false` on an entry leaves that database to another app’s migrations, so `migrate` skips it. [Multiple databases](./several-databases#skipping-a-database-another-app-migrates) shows how. On D1 and SQLite, `"datetimeStorage": "unixSeconds"` or `"unixMilliseconds"` keeps the database’s datetimes as Unix times, as [Reading Unix timestamps](./adopt-a-database#reading-unix-timestamps) shows.
 
 <View title="D1">
 

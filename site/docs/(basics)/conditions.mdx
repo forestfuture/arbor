@@ -144,7 +144,7 @@ Values are always bound, as they are, so a `Date` is ISO text. To write a value 
 `value` works for any attribute, and writes a boolean as 0 or 1 and a JSON value as text. It casts as assigning would, so a value the attribute can’t hold throws `TypeError` naming the attribute, when `where` is given the fragment. A filtered attribute’s value is hidden from `onQuery`, as it is anywhere else.
 
 :::warning[Datetimes stored as Unix time]
-For a datetime [stored as a Unix time](./adopt-a-database#reading-unix-timestamps), a bare `Date`, or an ISO datetime string, beside its column throws `TypeError`. Inside an expression, such as `abs(${column("publishedAt")} - ${date})`, or an `IN` list, nothing can tell, and the integer is compared with text, so `>` matches nothing and `<` matches every row. Use `value` there.
+A bare `Date` binds as ISO text, or as a Unix time when the database’s [`datetimeStorage`](./adopt-a-database#reading-unix-timestamps) is set. Beside a column kept the other way, it throws `TypeError`, and so does an ISO datetime string beside a datetime [stored as a Unix time](./adopt-a-database#reading-unix-timestamps). Inside an expression, such as `abs(${column("publishedAt")} - ${date})`, or an `IN` list, nothing can tell, so a value in the other form compares an integer with text, and `>` matches nothing while `<` matches every row. Use `value` there.
 :::
 
 ## Replacing conditions

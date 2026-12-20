@@ -621,6 +621,14 @@ questions:
       - 'a "timestamp_ms" column takes storage "unixMilliseconds"'
       - "the column stays an INTEGER, and where and between take Dates"
     routes: /migrate-from-drizzle
+  - id: adopt-unix-timestamps-everywhere
+    question: "Every timestamp in my D1 database is an integer of Unix milliseconds, as Drizzle's timestamp_ms wrote them. Do I need an override on every Model, and what will arbor g model write for a new datetime?"
+    expected:
+      - 'no: set "datetimeStorage": "unixMilliseconds" on the database in arbor.jsonc, then run npx arbor schema, and each INTEGER column named …_at (or …At) reads as a Date'
+      - "arbor g writes a new :datetime column, and created_at and updated_at, as UNIX_MS, which arbor schema reads as a Date whatever its name"
+      - "a column with another name, or one in seconds, still takes a storage override in its Model"
+      - "with the setting, a bare Date in an sql fragment binds as Unix milliseconds"
+    routes: /migrate-from-drizzle
   - id: existing-own-migrations
     question: "My Postgres app has no ORM: its migrations are SQL files in db/migrations/ that I ran with psql. How do I start using Arbor with it?"
     expected:
