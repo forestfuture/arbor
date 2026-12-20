@@ -86,6 +86,22 @@ describe("migrate", () => {
       ]);
     }, 120_000);
 
+    // Wrangler makes an empty one for a binding with no state of its own, as when another has state.
+    test("refuses a database with no tables, which nothing has migrated, and records nothing", async () => {
+      const cwd = project();
+      await wrangler(cwd, ["d1", "execute", "shop", "--local", "--command", "SELECT 1"]);
+
+      const marked = await migrated(cwd, { markApplied: true });
+      const applied = await migrated(cwd);
+
+      expect([marked.code, marked.printed]).toEqual([
+        1,
+        "Local database DB (.wrangler/state)\nDB's database has no tables, so nothing has run its migrations: run `arbor migrate`\n",
+      ]);
+      expect(applied.printed).not.toContain("No migrations to apply");
+      expect(applied.printed).toContain("0001_create_users.sql");
+    }, 120_000);
+
     test("refuses a project with no local database yet, which nothing has migrated", async () => {
       const { code, printed } = await migrated(project(), { markApplied: true });
 
