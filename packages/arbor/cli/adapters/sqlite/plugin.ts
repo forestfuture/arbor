@@ -42,6 +42,7 @@ function unsupported(): string | undefined {
 /** /sqlite, as the command line sees it: `arbor.jsonc`'s databases, their files, and node:sqlite. */
 export const cli: CliAdapter = {
   name: "sqlite",
+  readsDatetimeStorage: true,
   unsupported,
   init,
   databases: readDatabases,

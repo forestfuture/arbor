@@ -13,6 +13,7 @@ import { readLocalSchema } from "./local-schema.ts";
 export const cli: CliAdapter = {
   name: "d1",
   patternSetting: "migrations_pattern",
+  readsDatetimeStorage: true,
   init,
   databases: readDatabases,
   readSchema: readLocalSchema,
