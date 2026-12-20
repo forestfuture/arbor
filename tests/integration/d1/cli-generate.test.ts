@@ -446,6 +446,56 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
     expect(matched).toBe(1);
   });
 
+  // The setting belongs to one database's entry, so another database keeps ISO text (#915).
+  test("with several databases, each keeps its datetimes as its own entry says", async () => {
+    const cwd = project({
+      "wrangler.jsonc":
+        '{ "d1_databases": [{ "binding": "DB" }, { "binding": "LOGS", "migrations_dir": "logs" }] }',
+      "arbor.jsonc": JSON.stringify({
+        databases: {
+          DB: { adapter: "d1", datetimeStorage: "unixMilliseconds" },
+          LOGS: { adapter: "d1" },
+        },
+      }),
+    });
+    await generate(cwd, ["model", "Event", "happenedAt:datetime"]);
+    await generate(cwd, ["model", "Entry", "loggedAt:datetime"], { database: "LOGS" });
+
+    const [eventsMigration] = readdirSync(join(cwd, "migrations"));
+    const [entriesMigration] = readdirSync(join(cwd, "logs"));
+    expect(read(cwd, `migrations/${eventsMigration}`)).toContain("  happened_at INTEGER,\n");
+    expect(read(cwd, `logs/${entriesMigration}`)).toContain("  logged_at DATETIME,\n");
+    await migrated(cwd);
+    expect(read(cwd, "src/db/DB.ts")).toContain('  datetimeStorage: "unixMilliseconds",\n');
+    expect(read(cwd, "src/db/LOGS.ts")).not.toContain("datetimeStorage");
+    mf = startMiniflare({ d1: { DB: "DB", LOGS: "LOGS" } });
+    const events = await mf.getD1Database("DB");
+    const logs = await mf.getD1Database("LOGS");
+    await events.exec(read(cwd, `migrations/${eventsMigration}`).replaceAll("\n", " "));
+    await logs.exec(read(cwd, `logs/${entriesMigration}`).replaceAll("\n", " "));
+    const { Event } = await modelsIn(cwd, "src/models/event.ts");
+    const { Entry } = await modelsIn(cwd, "src/models/entry.ts");
+    const at = new Date("2026-09-11T08:27:49.113Z");
+
+    await connect(events).model(Event).createOrThrow({ happenedAt: at });
+    // oxlint-disable-next-line arbor/one-model-per-test -- one behavior: the two databases, side by side, keep a Date apart
+    await connect(logs).model(Entry).createOrThrow({ loggedAt: at });
+    const eventsWhere = connect(events)
+      .model(Event)
+      .where(sql`${attributeColumn("happenedAt")} = ${at}`);
+    const entriesWhere = connect(logs)
+      .model(Entry)
+      .where(sql`${attributeColumn("loggedAt")} = ${at}`);
+
+    expect(await events.prepare("SELECT happened_at AS stored FROM events").first()).toEqual({
+      stored: at.getTime(),
+    });
+    expect(await logs.prepare("SELECT logged_at AS stored FROM entries").first()).toEqual({
+      stored: at.toISOString(),
+    });
+    expect([await eventsWhere.count(), await entriesWhere.count()]).toEqual([1, 1]);
+  });
+
   test("with datetimeStorage, a datetime not named …_at is noted, since it would read as an integer", async () => {
     const cwd = project({
       "arbor.jsonc": JSON.stringify({
