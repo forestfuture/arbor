@@ -18,8 +18,9 @@ Run `npm install @forestfuture/arbor` in your project before any `npx arbor` com
 | [Move Drizzle’s schema aside](#moving-drizzles-schema-aside) | `src/db/schema.ts` becomes `src/db/drizzle.ts`            |
 | [Declare the database](#declaring-the-database)              | `npx arbor init`                                          |
 | [Move the migrations](#moving-the-migrations)                | Drizzle’s or Prisma’s SQL files, into `migrations/`       |
-| [Generate the schema](#generating-the-schema)                | `npx arbor schema`                                        |
+| [Check what’s applied](#checking-whats-applied)              | `npx arbor schema`                                        |
 | [Mark migrations as applied](#marking-migrations-as-applied) | If another tool ran them, an `INSERT` into Arbor’s record |
+| [Generate the schema](#generating-the-schema)                | `npx arbor schema`                                        |
 | [Fix attribute types](#checking-the-generated-attributes)    | An override in the Model                                  |
 | [Remove the old tool](#removing-drizzle-or-prisma)           | Uninstall it, and drop its record of migrations           |
 
@@ -168,26 +169,15 @@ done
 
 From here on, write new migrations with [`arbor g migration`](./generators). `drizzle-kit generate` and `prisma migrate` stop working once their files have moved.
 
-## Generating the schema
+## Checking what’s applied
 
-Generate the schema from your local database:
+Check that Arbor sees your migrations as applied:
 
 ```sh
 npx arbor schema
 ```
 
-It writes `src/db/schema.ts`, and `src/models/application-record.ts`, the base class your Models extend, which imports it:
-
-```ts src/models/application-record.ts
-import { Model } from "@forestfuture/arbor";
-import { schema } from "../db/schema";
-
-export abstract class ApplicationRecord extends Model {
-  static override schema = schema;
-}
-```
-
-If it says your database has pending migrations that it has already run, Drizzle or Prisma ran them. Mark them as applied, as the next section shows, then run `arbor schema` again.
+If it writes the schema, skip to [Generating the schema](#generating-the-schema). If it says your database has pending migrations that it has already run, Drizzle or Prisma ran them. Mark them as applied, as the next section shows.
 
 :::warning[Mark them before you migrate]
 `arbor migrate` runs every migration Arbor has no record of. Without the record, it runs them again, and the first fails on a table that exists.
@@ -256,7 +246,26 @@ Run it with `sqlite3` on your local file, then on production’s.
 
 </View>
 
-A version drops its leading zeros, so Drizzle’s `0000_create_users.sql` is `'0'`, and Prisma’s `20261012063830_init.sql` is `'20261012063830'`. `npx arbor schema` then writes the schema, and `npx arbor migrate` has nothing to apply.
+A version drops its leading zeros, so Drizzle’s `0000_create_users.sql` is `'0'`, and Prisma’s `20261012063830_init.sql` is `'20261012063830'`. `npx arbor migrate` then has nothing to apply.
+
+## Generating the schema
+
+Generate the schema from your local database:
+
+```sh
+npx arbor schema
+```
+
+It writes `src/db/schema.ts`, and `src/models/application-record.ts`, the base class your Models extend, which imports it:
+
+```ts src/models/application-record.ts
+import { Model } from "@forestfuture/arbor";
+import { schema } from "../db/schema";
+
+export abstract class ApplicationRecord extends Model {
+  static override schema = schema;
+}
+```
 
 ## Starting with no migrations
 
