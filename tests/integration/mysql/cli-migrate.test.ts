@@ -98,6 +98,27 @@ describe("migrate, on /mysql", () => {
     );
   });
 
+  // For migrations another tool ran (#903).
+  test("--mark-applied records each pending migration as applied without running it", async () => {
+    const [create, addName] = Object.values(createUsers);
+    const cwd = project({
+      "migrations/0000_create_users.sql": create!,
+      "migrations/0001_add_name_to_users.sql": addName!,
+    });
+    for (const sql of [create!, addName!]) await database.pool.query(sql);
+
+    const marked = await migrated(cwd, { markApplied: true });
+    const again = await migrated(cwd, { markApplied: true });
+
+    expect([marked.code, marked.printed]).toEqual([
+      0,
+      `${described()}\nMarked 0000_create_users.sql as applied\nMarked 0001_add_name_to_users.sql as applied\n`,
+    ]);
+    expect(await versions()).toEqual(["0", "1"]);
+    expect(marked.lines).toContain("Wrote src/db/schema.ts (1 table) from migrations/");
+    expect(again.printed).toBe(`${described()}\nNo migrations to mark\n`);
+  });
+
   // The SQL the Existing databases page gives for migrations another tool applied (#902).
   test("applies none of the migrations another tool applied, once their versions are recorded", async () => {
     const [create, addName] = Object.values(createUsers);
