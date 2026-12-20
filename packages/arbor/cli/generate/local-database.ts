@@ -1,6 +1,7 @@
 // A project's migrated local database as an integration reads it to write a migration of its own, such as Better Auth's `npx auth generate` (#749): its tables' columns and indexes, its adapter's migration code, and where the migration goes, having handed on what the adapters note; or why it can't be read, as `arbor schema` says it.
 import { join } from "node:path";
 import type { AttributeType } from "../../src/metadata.ts";
+import type { EpochStorage } from "../../src/epoch-storage.ts";
 import { underscore } from "../../src/naming.ts";
 import type {
   GeneratedTable,
@@ -13,6 +14,7 @@ import { chooseDatabase, loadDatabases } from "../project/databases.ts";
 import { shown } from "../project/paths.ts";
 import { chosenOf, readProject, type DatabaseSnapshot } from "../project/snapshot.ts";
 import { pendingRefusal } from "../schema/applied.ts";
+import { withDatetimeStorage } from "../schema/epoch-columns.ts";
 import { keyTypesOf } from "../schema/tables.ts";
 import { migrationFileName, patternRefusal } from "./migration-file.ts";
 
@@ -32,6 +34,8 @@ export interface LocalDatabase {
   migration(change: Omit<MigrationChange, "keys">): MigrationResult;
   /** The migration's path from the project's folder: the next in its migrations folder. */
   migrationPath: string;
+  /** How it keeps a datetime, as its entry's `datetimeStorage` says; ISO text without it (#915). */
+  datetimeStorage?: EpochStorage;
 }
 
 /** A table's columns, by name, as its attributes name them. */
@@ -48,8 +52,9 @@ function localOf(
   read: { tables: GeneratedTable[]; indexes: TableIndexes },
   migrationPath: string,
 ): LocalDatabase {
-  const { adapter, database } = db.target;
+  const { adapter, database, datetimeStorage } = db.target;
   const keys = keyTypesOf(read.tables);
+  const storage = datetimeStorage !== undefined && { datetimeStorage };
   const tables = read.tables.map((table): [string, LocalTable] => [
     table.name,
     { columns: columnsOf(table), indexes: read.indexes[table.name] ?? [] },
@@ -57,8 +62,9 @@ function localOf(
   return {
     binding: database.binding,
     tables: new Map(tables),
-    migration: (change) => adapter.migration({ ...change, keys }),
+    migration: (change) => adapter.migration({ ...change, keys, ...storage }),
     migrationPath,
+    ...storage,
   };
 }
 
@@ -118,7 +124,8 @@ export async function localDatabase(
   const path = migrationPathOf(db, options.migration);
   const refusal = patternRefusal(cwd, db.target, path);
   if (refusal !== undefined) return refusal;
-  const result = await db.target.adapter.readSchema(cwd, chosenOf(db));
+  const read = await db.target.adapter.readSchema(cwd, chosenOf(db));
+  const result = withDatetimeStorage(read, db.target.datetimeStorage);
   if (!result.ok) return result.errors.join("\n");
   return pendingRefusal(db, result.applied) ?? localOf(db, result, shown(cwd, path));
 }
