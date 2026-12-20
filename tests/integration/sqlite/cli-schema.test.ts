@@ -163,6 +163,40 @@ describe("arbor schema, on /sqlite", () => {
   });
 
   // The app's driver, named in its entry, is the one its Models open the file with.
+  // An entry's datetimeStorage reads its INTEGER timestamps as Unix times (#915).
+  test("with datetimeStorage, an INTEGER …_at column is a datetime kept that way; other columns are as they were", async () => {
+    const createEvents = `CREATE TABLE events (
+      id INTEGER PRIMARY KEY, happened_at INTEGER NOT NULL DEFAULT 0, "seenAt" INTEGER,
+      archived_at DATETIME, attempts INTEGER, published_at TEXT
+    );`;
+    const cwd = writeSqliteProject(
+      scratch("sqlite-schema-", true),
+      { DATABASE_URL: { datetimeStorage: "unixMilliseconds" } },
+      { "migrations/20261108090503_create_events.sql": createEvents },
+    );
+    migratedFile(cwd, "storage/development.sqlite3", createEvents, ["20261108090503"]);
+
+    const { code, output } = await run(cwd);
+
+    expect([code, output]).toEqual([
+      0,
+      [
+        "Wrote src/db/schema.ts (1 table) from migrations/",
+        "Wrote src/models/application-record.ts",
+      ].join("\n"),
+    ]);
+    const schema = schemaOf(cwd);
+    expect(schema).toContain(
+      'happenedAt: { type: "datetime", null: false, storage: "unixMilliseconds" },',
+    );
+    expect(schema).toContain(
+      'seenAt: { type: "datetime", column: "seenAt", storage: "unixMilliseconds" },',
+    );
+    expect(schema).toContain('archivedAt: "datetime",');
+    expect(schema).toContain('attempts: "integer",');
+    expect(schema).toContain('publishedAt: "datetime",');
+  });
+
   test("writes the entry's driver into the factory", async () => {
     const cwd = project({ DATABASE_URL: { driver: "better-sqlite3" } });
     migratedFile(cwd, "storage/development.sqlite3", createUsers, ["20261108090503"]);
