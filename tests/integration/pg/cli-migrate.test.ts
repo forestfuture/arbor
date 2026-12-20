@@ -129,6 +129,28 @@ describe("migrate, on Postgres", () => {
     ]);
   });
 
+  // For migrations another tool ran (#903).
+  test("--mark-applied records each pending migration as applied without running it", async () => {
+    const [create, addName] = Object.values(createUsers);
+    const cwd = project({
+      "migrations/0000_create_users.sql": create!,
+      "migrations/0001_add_name_to_users.sql": addName!,
+    });
+    for (const text of [create!, addName!]) await schema.pool.query({ text });
+
+    const marked = await migrated(cwd, { markApplied: true });
+    const again = await migrated(cwd, { markApplied: true });
+
+    const local = "Local database DB (active_record_test on localhost)";
+    expect([marked.code, marked.printed]).toEqual([
+      0,
+      `${local}\nMarked 0000_create_users.sql as applied\nMarked 0001_add_name_to_users.sql as applied\n`,
+    ]);
+    expect(await versions()).toEqual(["0", "1"]);
+    expect(marked.lines).toContain("Wrote src/db/schema.ts (1 table) from migrations/");
+    expect(again.printed).toBe(`${local}\nNo migrations to mark\n`);
+  });
+
   // For CI: a fresh database is migrated, and the committed schema checked against it.
   test("--check applies the migrations, then checks the schema instead of writing it", async () => {
     const cwd = project(createUsers);
