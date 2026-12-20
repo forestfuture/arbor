@@ -162,7 +162,6 @@ describe("arbor schema, on /sqlite", () => {
     expect(output).toContain("arbor migrate");
   });
 
-  // The app's driver, named in its entry, is the one its Models open the file with.
   // An entry's datetimeStorage reads its INTEGER timestamps as Unix times (#915).
   test("with datetimeStorage, an INTEGER …_at column is a datetime kept that way; other columns are as they were", async () => {
     const createEvents = `CREATE TABLE events (
@@ -198,6 +197,7 @@ describe("arbor schema, on /sqlite", () => {
     expect(schema).toContain('  datetimeStorage: "unixMilliseconds",\n');
   });
 
+  // The app's driver, named in its entry, is the one its Models open the file with.
   test("writes the entry's driver into the factory", async () => {
     const cwd = project({ DATABASE_URL: { driver: "better-sqlite3" } });
     migratedFile(cwd, "storage/development.sqlite3", createUsers, ["20261108090503"]);
