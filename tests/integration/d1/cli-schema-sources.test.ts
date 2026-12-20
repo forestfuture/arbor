@@ -128,6 +128,25 @@ migrations_dir = "db\\u002Fmigrate"
     ]);
   });
 
+  test("with datetimeStorage, a Drizzle INTEGER …_at column is read as a datetime and gets no note (#915)", async () => {
+    const cwd = project({
+      "wrangler.jsonc": `{ "d1_databases": [{ "binding": "DB", "migrations_dir": "drizzle" }] }`,
+      "arbor.jsonc": JSON.stringify({
+        databases: { DB: { adapter: "d1", datetimeStorage: "unixMilliseconds" } },
+      }),
+      "drizzle.config.ts": "export default {};",
+      "drizzle/0000_init.sql": "CREATE TABLE posts (id INTEGER PRIMARY KEY, published_at INTEGER);",
+    });
+
+    const { code, output } = await runMigrated(cwd);
+
+    expect(code).toBe(0);
+    expect(output).not.toContain("posts.published_at");
+    expect(generatedSchema(cwd)).toContain(
+      '  publishedAt: { type: "datetime", storage: "unixMilliseconds" },',
+    );
+  });
+
   test("a Prisma migration's CURRENT_TIMESTAMP default is noted through the command (#143)", async () => {
     const cwd = project({
       "wrangler.jsonc": `{ "d1_databases": [{ "binding": "DB", "migrations_dir": "migrations" }] }`,
