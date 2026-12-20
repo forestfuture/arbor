@@ -262,6 +262,8 @@ export function writeValue(attribute: Convertible, value: unknown): unknown {
  */
 export function writeUntypedValue(value: unknown, storage?: EpochStorage): unknown {
   if (value instanceof Date && storage !== undefined) {
+    // An invalid Date has no Unix time, so it's refused as its ISO text would be, never bound as NaN.
+    if (isInvalidDate(value)) throw new RangeError("Invalid time value");
     return writeValue({ type: "datetime", storage }, value);
   }
   if (value instanceof Date)

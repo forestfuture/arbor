@@ -83,6 +83,18 @@ describe("a bare Date in a fragment, in a schema whose datetimeStorage is a Unix
     expect(Number(rows[0]!.mapped_at)).toBe(later.getTime());
   });
 
+  test("an invalid Date throws RangeError rather than binding", async () => {
+    const invalid = new Date("not a date");
+
+    await expect(
+      stamps()
+        .where({ id: 1 })
+        .updateAll(sql`mapped_at = ${invalid}`),
+    ).rejects.toThrow(RangeError);
+    const rows = await harness.exec("SELECT mapped_at FROM guarded_stamps WHERE id = 1");
+    expect(rows[0]!.mapped_at).toBeNull();
+  });
+
   test("is refused beside a column kept another way, saying how each is held", () => {
     const refusal = (attribute: string, storage: string) =>
       new TypeError(
