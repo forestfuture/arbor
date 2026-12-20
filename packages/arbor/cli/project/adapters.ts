@@ -1,7 +1,8 @@
-// The adapters a project's `arbor.jsonc` names, each database's own (#305), and their command line plugins (#278, #301); and each entry's `migrate`, checked and read (#313).
+// The adapters a project's `arbor.jsonc` names, each database's own (#305), and their command line plugins (#278, #301); and each entry's `migrate`, checked and read (#313), and its `datetimeStorage` checked (#915).
 import { basename } from "node:path";
 import type { CliAdapter, ProjectDatabases } from "../adapter.ts";
 import { projectDatabases } from "./config-file.ts";
+import { datetimeStorageError } from "./datetime-storage.ts";
 import { listed } from "./names.ts";
 
 /** An adapter the command knows: the entry its factory is imported from, and its plugin. */
@@ -48,13 +49,18 @@ function adapterError(binding: string, adapter: unknown): string | undefined {
   return `databases.${binding} has the adapter ${JSON.stringify(adapter)}, which isn't ${listed(adapterNames)}`;
 }
 
-/** What's wrong with a database's entry, if anything: its `adapter`, or a `migrate` not a boolean. */
+/**
+ * What's wrong with a database's entry, if anything: its `adapter`, a `migrate` not a boolean,
+ * or its `datetimeStorage` (#915).
+ */
 function entryError(binding: string, entry: Record<string, unknown>): string | undefined {
   const error = adapterError(binding, entry["adapter"]);
   if (error !== undefined) return error;
   const migrate = entry["migrate"];
-  if (migrate === undefined || typeof migrate === "boolean") return undefined;
-  return `databases.${binding}.migrate isn't true or false`;
+  if (migrate !== undefined && typeof migrate !== "boolean") {
+    return `databases.${binding}.migrate isn't true or false`;
+  }
+  return datetimeStorageError(binding, entry);
 }
 
 /** Whether `migrate` leaves a database alone unless named: its entry's `"migrate": false`. */
