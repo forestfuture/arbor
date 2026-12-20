@@ -2,7 +2,7 @@
 // the schema as its local database has it now standing in for each schema file (#232).
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
-import { ancestors, staticBelow } from "../../src/ancestors.ts";
+import { schemaHolder, staticBelow } from "../../src/ancestors.ts";
 import { enumNameProblem, enumScopeNames, type TakenNames } from "../../src/enum-methods.ts";
 import { methodsOffFixes } from "../../src/enum-switch.ts";
 import { isBase, type DatabaseSchema } from "../../src/generated-model.ts";
@@ -96,8 +96,8 @@ function databaseOf(
   value: object,
   schemas: ReadonlyMap<unknown, DatabaseSnapshot>,
 ): DatabaseSnapshot | undefined {
-  const holder = ancestors(value).find((each) => Object.hasOwn(each, "schema"));
-  return holder === undefined ? undefined : schemas.get((holder as { schema: unknown }).schema);
+  const holder = schemaHolder(value);
+  return holder === undefined ? undefined : schemas.get(holder.schema);
 }
 
 /** Whether `file` declares the class itself, rather than exporting it from another file. */
