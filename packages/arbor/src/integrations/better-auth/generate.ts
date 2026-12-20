@@ -1,8 +1,9 @@
 // `createSchema`, which `npx auth generate` calls (#749): a migration of the Better Auth tables, columns and indexes the project's migrated local database lacks, for `arbor migrate`, written through `@forestfuture/arbor/cli`, which is loaded only then.
+import type { EpochStorage } from "@forestfuture/arbor";
 import type { DBAdapterSchemaCreation } from "better-auth/adapters";
 import type { MigrationTable, Wanted } from "./migration.ts";
 import { betterAuthMigration, type LocalTable } from "./missing.ts";
-import { bindingOf } from "./tables.ts";
+import { bindingOf, datetimeStorageOf } from "./tables.ts";
 
 /**
  * The command's entry, named apart from its `import()`, so a bundler building a Worker doesn't
@@ -24,6 +25,8 @@ interface LocalDatabase {
   ): { ok: true; sql: string; notes?: string[] } | { ok: false; error: string };
   /** The migration's path from the project's folder: the next in its migrations folder. */
   migrationPath: string;
+  /** How it keeps a datetime, as its entry in `arbor.jsonc` says; ISO text without it. */
+  datetimeStorage?: EpochStorage;
 }
 
 /** What the command's entry gives `createSchema`. */
@@ -60,6 +63,21 @@ async function readLocal(binding: string | undefined): Promise<LocalDatabase> {
   return local;
 }
 
+/**
+ * Why the adapter can't write to the database, when it keeps a datetime another way than the
+ * database's entry in `arbor.jsonc` says (#915), saying which to set.
+ */
+function storageRefusal(local: LocalDatabase, kept: EpochStorage | undefined): string | undefined {
+  if (local.datetimeStorage === kept) return undefined;
+  const { binding, datetimeStorage } = local;
+  const forms = `${datetimeStorage ?? "ISO text"}, but arborAdapter keeps them as ${kept ?? "ISO text"}`;
+  const refusal = `arbor.jsonc keeps ${binding}'s datetimes as ${forms}`;
+  if (datetimeStorage === undefined) {
+    return `${refusal}; set "datetimeStorage": "${kept}" in ${binding}'s entry`;
+  }
+  return `${refusal}; pass it datetimeStorage: "${datetimeStorage}"`;
+}
+
 /** The folder a path from the project's folder is in, as `migrations/`. */
 function folderOf(path: string): string {
   const slash = path.lastIndexOf("/");
@@ -70,7 +88,8 @@ function folderOf(path: string): string {
  * The migration `npx auth generate` writes for Better Auth's tables: what the project's local
  * database lacks (the one the mapped Models are built on, or else `arbor.jsonc`'s first), in a
  * new file in its migrations folder, saying to run `arbor migrate`. Its `code` is empty when
- * nothing is missing. `file`, from `--output`, is refused, naming the folder.
+ * nothing is missing. `file`, from `--output`, is refused, naming the folder, and so is an
+ * adapter that keeps a datetime another way than the database does.
  */
 export async function createSchema(
   wanted: Wanted,
@@ -83,6 +102,11 @@ export async function createSchema(
       `npx auth generate writes the migration to ${folder}, so it takes no --output; run it without --output ${file}`,
     );
   }
+  const refusal = storageRefusal(
+    local,
+    datetimeStorageOf(wanted.models ?? {}, wanted.datetimeStorage),
+  );
+  if (refusal !== undefined) throw new Error(refusal);
   const write = (change: MigrationTable) => local.migration(change);
   const { sql, notes } = betterAuthMigration(wanted, write, local.tables);
   notes.forEach(printNote);

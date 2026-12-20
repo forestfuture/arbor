@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import { Model } from "@forestfuture/arbor";
+import { Model, type EpochStorage } from "@forestfuture/arbor";
 import { arborAdapter } from "@forestfuture/arbor/better-auth";
 import { d1 } from "@forestfuture/arbor/d1";
 import { openLocalBinding } from "../../../packages/arbor/cli/adapters/d1/binding.ts";
@@ -29,10 +29,16 @@ function project(files: Record<string, string>): string {
 async function generate(
   cwd: string,
   options: BetterAuthOptions = {},
-  { models = {}, file }: { models?: Record<string, typeof Model>; file?: string } = {},
+  {
+    models = {},
+    file,
+    datetimeStorage,
+  }: { models?: Record<string, typeof Model>; file?: string; datetimeStorage?: EpochStorage } = {},
 ) {
   vi.spyOn(process, "cwd").mockReturnValue(cwd);
-  return arborAdapter({ models })(options).createSchema!(options, file);
+  return arborAdapter({ models, ...(datetimeStorage !== undefined && { datetimeStorage }) })(
+    options,
+  ).createSchema!(options, file);
 }
 
 /** The migration the guide shows for Better Auth's tables on D1. */
@@ -115,6 +121,64 @@ describe("createSchema's migration", () => {
     expect(lines).toEqual(["Run `arbor migrate`"]);
     await apply(cwd, created);
     expect((await generate(cwd)).code).toBe("");
+  });
+});
+
+describe("createSchema in a database whose datetimes are Unix times (#915)", () => {
+  /** A project like `migratedProject`'s, its entry in arbor.jsonc keeping datetimes as milliseconds. */
+  async function unixTimeProject(migrations: Record<string, string> = {}): Promise<string> {
+    const cwd = await migratedProject(migrations);
+    const databases = { DB: { adapter: "d1", datetimeStorage: "unixMilliseconds" } };
+    writeFileSync(join(cwd, "arbor.jsonc"), JSON.stringify({ databases }));
+    return cwd;
+  }
+  const datetimeStorage = "unixMilliseconds";
+
+  test("creates Better Auth's datetimes as UNIX_MS columns, then has nothing more to write", async () => {
+    const cwd = await unixTimeProject();
+    printed();
+
+    const created = await generate(cwd, {}, { datetimeStorage });
+
+    expect(created.code).toBe(guideMigration.replaceAll(" DATETIME", " UNIX_MS"));
+    await apply(cwd, created);
+    expect((await generate(cwd, {}, { datetimeStorage })).code).toBe("");
+  });
+
+  test("takes an INTEGER …_at column for a datetime, so it adds nothing and notes nothing", async () => {
+    const integers = guideMigration.replaceAll(" DATETIME", " INTEGER");
+    const cwd = await unixTimeProject({ "0001_create_better_auth.sql": integers });
+    const lines = printed();
+
+    const created = await generate(cwd, {}, { datetimeStorage });
+
+    expect(created.code).toBe("");
+    expect(lines).toEqual([]);
+  });
+
+  test("refuses an adapter that keeps datetimes another way, saying what to set", async () => {
+    const cwd = await unixTimeProject();
+    printed();
+
+    await expect(generate(cwd)).rejects.toThrow(
+      new Error(
+        'arbor.jsonc keeps DB\'s datetimes as unixMilliseconds, but arborAdapter keeps them as ISO text; pass it datetimeStorage: "unixMilliseconds"',
+      ),
+    );
+    await expect(generate(cwd, {}, { datetimeStorage: "unixSeconds" })).rejects.toThrow(
+      "but arborAdapter keeps them as unixSeconds;",
+    );
+  });
+
+  test("refuses an adapter keeping Unix times in a database arbor.jsonc keeps as ISO text", async () => {
+    const cwd = await migratedProject();
+    printed();
+
+    await expect(generate(cwd, {}, { datetimeStorage })).rejects.toThrow(
+      new Error(
+        'arbor.jsonc keeps DB\'s datetimes as ISO text, but arborAdapter keeps them as unixMilliseconds; set "datetimeStorage": "unixMilliseconds" in DB\'s entry',
+      ),
+    );
   });
 });
 
