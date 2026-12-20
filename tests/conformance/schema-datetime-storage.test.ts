@@ -32,6 +32,32 @@ class Stamp extends StampRecord {
   static override table = "guarded_stamps";
 }
 interface Stamp extends TableAttributes<typeof schema.tables.guarded_stamps.attributes> {}
+// The same table read as attributes that aren't datetimes, in a database that binds a Date as
+// milliseconds: a Date beside any of them never compares with what it holds.
+const otherTypes = {
+  ...schema,
+  tables: {
+    guarded_stamps: {
+      attributes: {
+        id: { type: "integer", null: false },
+        iso: "date",
+        milliseconds: "time",
+        mappedAt: "string",
+        seconds: "integer",
+      },
+      primaryKey: "id",
+    },
+  },
+} as const;
+
+abstract class OtherTypesRecord extends Model {
+  static override schema = otherTypes;
+}
+
+class Reading extends OtherTypesRecord {
+  static override table = "guarded_stamps";
+}
+interface Reading extends TableAttributes<typeof otherTypes.tables.guarded_stamps.attributes> {}
 /* oxlint-enable typescript/no-unsafe-declaration-merging */
 
 describe("a bare Date in a fragment, in a schema whose datetimeStorage is a Unix time (#915)", () => {
@@ -106,6 +132,22 @@ describe("a bare Date in a fragment, in a schema whose datetimeStorage is a Unix
     );
     expect(() => stamps().where(sql`${column("seconds")} > ${day}`)).toThrow(
       refusal("seconds", "unixSeconds"),
+    );
+  });
+
+  test.each([
+    ["iso", "date"],
+    ["milliseconds", "time"],
+    ["mappedAt", "string"],
+    ["seconds", "integer"],
+  ])("is refused beside %s, held as %s, since it isn't a datetime", (attribute, type) => {
+    const article = type === "integer" ? "an" : "a";
+    const readings = harness.connect().model(Reading);
+
+    expect(() => readings.where(sql`${column(attribute)} >= ${day}`)).toThrow(
+      new TypeError(
+        `Reading: a Date beside "${attribute}", which is ${article} ${type} attribute, is bound as unixMilliseconds. Use column("${attribute}").value(…) for it.`,
+      ),
     );
   });
 

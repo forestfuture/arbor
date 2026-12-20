@@ -375,7 +375,7 @@ A column with another name, or one in the other unit, takes a `storage` in its M
 Under `unixSeconds`, a `Date` is stored to the second, so a condition such as `lt(date)` compares to the second too.
 
 :::warning[A Date in an sql fragment]
-With `datetimeStorage` set, a bare `Date` in a `sql` fragment binds as that Unix time. Beside a column kept another way, such as one in ISO text, it throws `TypeError`. Without the setting, a bare `Date` binds as ISO text, and it throws beside a column with a `storage`. Use `column("publishedAt").value(date)` there, which writes it as the attribute stores it. See [Writing SQL fragments](./conditions#writing-sql-fragments).
+With `datetimeStorage` set, a bare `Date` in a `sql` fragment binds as that Unix time. Beside any column not kept that way, such as ISO text or a `date`, it throws `TypeError`. Without the setting, a bare `Date` binds as ISO text, and it throws beside a column with a `storage`. Use `column("publishedAt").value(date)` there, which writes it as the attribute stores it. See [Writing SQL fragments](./conditions#writing-sql-fragments).
 :::
 
 :::note

@@ -64,6 +64,12 @@ function referenceAfter(fragment: SafeSql, index: number): RowValueReference | u
 /** A form a datetime is held in, as a message names it. */
 const formName = (storage: EpochStorage | undefined) => storage ?? "ISO text";
 
+/** What an attribute holds, as a message names it: a datetime's form, or another type. */
+function heldAs({ type, storage }: { type: string; storage?: EpochStorage | undefined }): string {
+  if (type === "datetime") return `which is stored as ${formName(storage)}`;
+  return `which is ${/^[aeiou]/.test(type) ? "an" : "a"} ${type} attribute`;
+}
+
 /**
  * Throws `TypeError` when a fragment puts a bare date directly beside the column of an attribute
  * stored in another form than the date is bound in, which never compares with it (#149): a
@@ -77,11 +83,12 @@ export function refuseBareDates(model: ModelClass, fragment: SafeSql): void {
     if (kind === undefined) return;
     const reference = referenceBefore(fragment, index) ?? referenceAfter(fragment, index);
     if (reference === undefined) return;
-    const { type, storage } = columnOf(model, reference.attribute);
+    const held = columnOf(model, reference.attribute);
     const bound = kind === "Date" ? dateStorage : undefined;
-    if (storage === bound || (storage === undefined && type !== "datetime")) return;
+    // ISO text beside a column that isn't a datetime compares as it did; a Unix time never does.
+    if (held.storage === bound && (bound === undefined || held.type === "datetime")) return;
     throw new TypeError(
-      `${model.name}: a ${kind} beside "${reference.attribute}", which is stored as ${formName(storage)}, ` +
+      `${model.name}: a ${kind} beside "${reference.attribute}", ${heldAs(held)}, ` +
         `is bound as ${formName(bound)}. Use column("${reference.attribute}").value(…) for it.`,
     );
   });
