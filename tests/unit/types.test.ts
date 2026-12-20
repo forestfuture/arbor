@@ -5,6 +5,7 @@ import {
   belongsTo,
   between,
   column,
+  defineSchema,
   defineType,
   gte,
   gt,
@@ -865,6 +866,20 @@ describe("types", () => {
       void withSession(request, binding, () => "ok");
     };
     expectTypeOf(typeOnly).toBeFunction();
+  });
+});
+
+// A generated schema says how its database keeps its datetimes (#915).
+describe("a schema's datetimeStorage", () => {
+  test("is one of the two Unix times, or left out", () => {
+    const tables = { events: { attributes: { id: "integer" }, primaryKey: "id" } } as const;
+    const adapter = d1({ binding: "DB" });
+
+    defineSchema({ adapter, tables, datetimeStorage: "unixMilliseconds" });
+    defineSchema({ adapter, tables, datetimeStorage: "unixSeconds" });
+    defineSchema({ adapter, tables });
+    // @ts-expect-error a storage that isn't a Unix time
+    defineSchema({ adapter, tables, datetimeStorage: "milliseconds" });
   });
 });
 
