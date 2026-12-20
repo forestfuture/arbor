@@ -21,8 +21,8 @@ Run `npm install @forestfuture/arbor` in your project before any `npx arbor` com
 | [Check what’s applied](#checking-whats-applied)                      | `npx arbor schema`                                      |
 | [Mark migrations as applied](#marking-migrations-as-applied)         | `npx arbor migrate --mark-applied`, if Drizzle ran them |
 | [Generate the schema](#generating-the-schema)                        | `npx arbor schema`                                      |
+| [Update your package scripts](#updating-your-package-scripts)        | `drizzle-kit` becomes `arbor`, in your scripts and CI   |
 | [Check the generated attributes](#checking-the-generated-attributes) | An override in the Model                                |
-| [Replace drizzle-kit’s commands](#replacing-drizzle-kits-commands)   | Arbor’s, in your `package.json` scripts and CI          |
 | [Remove Drizzle](#removing-drizzle)                                  | Uninstall it, and drop its record of migrations         |
 
 From the switch on, Arbor writes your migrations, and Drizzle’s queries keep working until you replace them.
@@ -303,6 +303,33 @@ npx arbor migrate --mark-applied
 
 From then on, change tables with new migrations. See [Schema changes](./change-a-table).
 
+## Updating your package scripts
+
+Replace each `package.json` script, CI step, and deploy step that runs `drizzle-kit` with Arbor’s command. Your scripts then look like this:
+
+```json package.json
+{
+  "scripts": {
+    "db:generate": "arbor g migration",
+    "db:migrate": "arbor migrate",
+    "db:deploy": "arbor migrate --remote --yes"
+  }
+}
+```
+
+Each command’s counterpart:
+
+| drizzle-kit’s                     | Arbor’s                               |
+| --------------------------------- | ------------------------------------- |
+| `drizzle-kit generate`            | `npx arbor g migration <name>`        |
+| `drizzle-kit migrate`             | `npx arbor migrate`                   |
+| `drizzle-kit migrate` in a deploy | `npx arbor migrate --remote --yes`    |
+| `drizzle-kit push`                | A migration, then `npx arbor migrate` |
+
+- **A deploy step left on `drizzle-kit migrate` applies nothing**, since Drizzle’s migrations have moved, so your new migrations never reach production. On D1, a step that runs `wrangler d1 migrations apply --remote` can stay.
+- **`drizzle-kit push` undoes your migrations**, since it changes the database to match Drizzle’s schema.
+- **`--yes` lets CI migrate without a terminal**, where `--remote` would otherwise ask you to type the database’s name. See [`arbor migrate`](./command-line#arbor-migrate).
+
 ## Checking the generated attributes
 
 Drizzle can store values differently from Arbor, so a column can become the wrong attribute type, and fail when it’s read. When `arbor schema` recognizes Drizzle’s migrations, it prints a note for each column worth checking:
@@ -400,21 +427,6 @@ Ids made elsewhere, such as snowflake ids, can pass `Number.MAX_SAFE_INTEGER`. R
 - [SQLite](./sqlite#large-integers)
 - [PostgreSQL](./postgresql#large-integers)
 - [MySQL](./mysql#large-integers)
-
-## Replacing drizzle-kit’s commands
-
-Replace each `package.json` script, CI step, and deploy step that runs `drizzle-kit` with Arbor’s command:
-
-| drizzle-kit’s                     | Arbor’s                               |
-| --------------------------------- | ------------------------------------- |
-| `drizzle-kit generate`            | `npx arbor g migration <name>`        |
-| `drizzle-kit migrate`             | `npx arbor migrate`                   |
-| `drizzle-kit migrate` in a deploy | `npx arbor migrate --remote --yes`    |
-| `drizzle-kit push`                | A migration, then `npx arbor migrate` |
-
-- **A deploy step left on `drizzle-kit migrate` applies nothing**, since Drizzle’s migrations have moved, so your new migrations never reach production. On D1, a step that runs `wrangler d1 migrations apply --remote` can stay.
-- **`drizzle-kit push` undoes your migrations**, since it changes the database to match Drizzle’s schema.
-- **`--yes` lets CI migrate without a terminal**, where `--remote` would otherwise ask you to type the database’s name. See [`arbor migrate`](./command-line#arbor-migrate).
 
 ## Removing Drizzle
 
