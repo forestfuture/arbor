@@ -586,11 +586,26 @@ questions:
       - "auth can be defined once at module scope, with no database passed to arborAdapter"
     routes: /better-auth
   - id: adopt-drizzle-schema
-    question: "My D1 database is managed by Drizzle, whose schema lives in src/db/schema.ts. How do I generate Arbor's schema without touching Drizzle's?"
+    question: "My D1 app uses Drizzle, whose schema lives in src/db/schema.ts. How do I switch it to Arbor without passing --out to every command?"
     expected:
-      - "pass --out to put Arbor's schema elsewhere: npx arbor migrate --out src/db/arbor.ts, then npx arbor schema --out src/db/arbor.ts"
-      - "pass the same --out to every later migrate, schema and g command, or keep it in a package.json script"
-      - "without --out, Arbor refuses to write over a file it didn't write, so Drizzle's schema is safe"
+      - "move Drizzle's schema aside first, to src/db/drizzle.ts, and point drizzle.config.ts and its imports at it, so Arbor writes src/db/schema.ts by default"
+      - "run npx arbor init to write arbor.jsonc, which every arbor command reads"
+      - "move Drizzle's SQL files from drizzle/ to migrations/, keeping their names, delete drizzle/meta/, and drop migrations_dir from the Wrangler config"
+      - "then npx arbor schema generates the schema"
+    routes: /adopt-a-database
+  - id: adopt-mark-applied
+    question: "I moved my Postgres app's Drizzle migrations into migrations/, and npx arbor schema says they're pending, though my database already has them. What do I do?"
+    expected:
+      - "Drizzle's migrator ran them, so Arbor has no record of them; don't run arbor migrate, which would run them again"
+      - "create schema_migrations (version TEXT PRIMARY KEY) and insert each migration's version, the number its file name starts with without leading zeros ('0' for 0000_x.sql)"
+      - "do it on the local database and on production, then run npx arbor schema again"
+    routes: /adopt-a-database
+  - id: adopt-prisma-folders
+    question: "My Prisma app on MySQL keeps its migrations in prisma/migrations/<timestamp>_name/migration.sql. How does Arbor read them?"
+    expected:
+      - "move each one to migrations/<timestamp>_name.sql, a file named after its folder"
+      - "the version stays the number the name starts with"
+      - "mark them as applied in schema_migrations, since prisma migrate deploy recorded them in _prisma_migrations"
     routes: /adopt-a-database
   - id: adopt-unix-timestamps
     question: 'A Drizzle column declared integer({ mode: "timestamp" }) fails when Arbor reads it. How do I read it as a Date?'

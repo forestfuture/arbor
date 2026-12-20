@@ -1,89 +1,306 @@
 ---
 title: Existing databases
-description: "Use Arbor with a D1 database whose tables you already have."
+description: "Switch an app from Drizzle or Prisma to Arbor, keeping its database and migrations."
 seo:
-  description: "Use Arbor with an existing D1 database managed by Drizzle or Prisma, or with no migrations at all, and fix columns of the wrong type with overrides."
+  description: "Switch an app from Drizzle or Prisma to Arbor on D1, Postgres, MySQL, or SQLite: keep its migrations, mark them applied, and fix column types."
 ---
 
 :::warning[Install Arbor first]
 Run `npm install @forestfuture/arbor` in your project before any `npx arbor` command below. Without it, `npx arbor` runs a different npm package named `arbor`.
 :::
 
-## Using Drizzle’s migrations
+<DatabasePicker />
 
-Drizzle writes its migrations to `drizzle/`, its `out` setting. Tell Wrangler where they are:
+## At a glance
 
-```jsonc wrangler.jsonc
-{
-  "d1_databases": [
-    // Migrations as drizzle/0000_name.sql:
-    { "binding": "DB", "database_name": "my-app-db", "migrations_dir": "drizzle" },
-    // Or, as drizzle/<timestamp>_name/migration.sql:
-    // { …, "migrations_pattern": "drizzle/*/migration.sql" },
-  ],
+| Step                                                         | What it takes                                             |
+| ------------------------------------------------------------ | --------------------------------------------------------- |
+| [Move Drizzle’s schema aside](#moving-drizzles-schema-aside) | `src/db/schema.ts` becomes `src/db/drizzle.ts`            |
+| [Declare the database](#declaring-the-database)              | `npx arbor init`                                          |
+| [Move the migrations](#moving-the-migrations)                | Drizzle’s or Prisma’s SQL files, into `migrations/`       |
+| [Generate the schema](#generating-the-schema)                | `npx arbor schema`                                        |
+| [Mark migrations as applied](#marking-migrations-as-applied) | If another tool ran them, an `INSERT` into Arbor’s record |
+| [Fix attribute types](#checking-the-generated-attributes)    | An override in the Model                                  |
+| [Remove the old tool](#removing-drizzle-or-prisma)           | Uninstall it, and drop its record of migrations           |
+
+Your database and its migrations stay as they are. From the switch on, Arbor writes your migrations, and Drizzle’s or Prisma’s queries keep working until you replace them.
+
+## Moving Drizzle’s schema aside
+
+Arbor writes its schema to `src/db/schema.ts`, where Drizzle’s often is. Move Drizzle’s to `src/db/drizzle.ts` (or the folder `src/db/schema/` to `src/db/drizzle/`), and point Drizzle’s config at it:
+
+```ts drizzle.config.ts
+import { defineConfig } from "drizzle-kit";
+
+export default defineConfig({
+  schema: "./src/db/drizzle.ts",
+  // …the rest as it was
+});
+```
+
+Then update the files that import it. Every `arbor` command now uses its default paths.
+
+Prisma’s schema is in `prisma/schema.prisma`, so a Prisma app has nothing to move.
+
+## Declaring the database
+
+Write `arbor.jsonc`, which every `arbor` command reads:
+
+<View title="D1">
+
+```sh
+npx arbor init
+```
+
+It names each database in your Wrangler config’s `d1_databases`.
+
+</View>
+
+<View title="Postgres">
+
+```sh
+npx arbor init --adapter postgresql
+```
+
+It names each Hyperdrive binding in your Wrangler config. With none, it writes a `DATABASE_URL` entry. Set its `url` to your local database, the one Drizzle’s `dbCredentials.url` or Prisma’s `DATABASE_URL` names, and its `remoteUrl` to production. Install `pg` too.
+
+</View>
+
+<View title="MySQL">
+
+```sh
+npx arbor init --adapter mysql
+```
+
+It names each Hyperdrive binding in your Wrangler config whose local connection string starts with `mysql://`. With none, it writes a `DATABASE_URL` entry. Set its `url` to your local database, the one Drizzle’s `dbCredentials.url` or Prisma’s `DATABASE_URL` names, and its `remoteUrl` to production. Install `mysql2` too.
+
+</View>
+
+<View title="SQLite">
+
+```sh
+npx arbor init --adapter sqlite
+```
+
+It writes a `DATABASE_URL` entry. Set its `path` to your database’s file, the one Drizzle’s `dbCredentials.url` names. Prisma’s `file:./dev.db` is relative to `prisma/schema.prisma`, so its path is `prisma/dev.db`.
+
+</View>
+
+See [Declaring your databases](./command-line#declaring-your-databases) for each setting.
+
+## Moving the migrations
+
+Arbor reads your migrations from `migrations/`. Move them there, so `arbor g` adds new ones beside them.
+
+<View title="D1">
+
+Move Drizzle’s SQL files from `drizzle/` to `migrations/`, keeping their names, since Wrangler records each migration by its name. Delete `drizzle/meta/`, and remove `"migrations_dir": "drizzle"` from your Wrangler config. Migrations in folders, as `drizzle/20261012063830_init/migration.sql`, move as they are, with `"migrations_pattern": "migrations/*/migration.sql"` in the config.
+
+Prisma’s migrations on D1 are already Wrangler’s, in `migrations/`, so they stay.
+
+</View>
+
+<View title="Postgres">
+
+Move Drizzle’s SQL files from `drizzle/` to `migrations/`, and delete `drizzle/meta/`.
+
+Prisma keeps each migration in a folder. Move each one to a file named after its folder:
+
+```sh
+mkdir -p migrations
+for dir in prisma/migrations/*/; do
+  mv "${dir}migration.sql" "migrations/$(basename "$dir").sql"
+done
+```
+
+`prisma/migrations/20261012063830_init/migration.sql` becomes `migrations/20261012063830_init.sql`. Drizzle’s migrations in folders move the same way.
+
+</View>
+
+<View title="MySQL">
+
+Move Drizzle’s SQL files from `drizzle/` to `migrations/`, and delete `drizzle/meta/`.
+
+Prisma keeps each migration in a folder. Move each one to a file named after its folder:
+
+```sh
+mkdir -p migrations
+for dir in prisma/migrations/*/; do
+  mv "${dir}migration.sql" "migrations/$(basename "$dir").sql"
+done
+```
+
+`prisma/migrations/20261012063830_init/migration.sql` becomes `migrations/20261012063830_init.sql`. Drizzle’s migrations in folders move the same way.
+
+</View>
+
+<View title="SQLite">
+
+Move Drizzle’s SQL files from `drizzle/` to `migrations/`, and delete `drizzle/meta/`.
+
+Prisma keeps each migration in a folder. Move each one to a file named after its folder:
+
+```sh
+mkdir -p migrations
+for dir in prisma/migrations/*/; do
+  mv "${dir}migration.sql" "migrations/$(basename "$dir").sql"
+done
+```
+
+`prisma/migrations/20261012063830_init/migration.sql` becomes `migrations/20261012063830_init.sql`. Drizzle’s migrations in folders move the same way.
+
+</View>
+
+From here on, write new migrations with [`arbor g migration`](./generators). `drizzle-kit generate` and `prisma migrate` stop working once their files have moved.
+
+## Generating the schema
+
+Generate the schema from your local database:
+
+```sh
+npx arbor schema
+```
+
+It writes `src/db/schema.ts`, and `src/models/application-record.ts`, the base class your Models extend, which imports it:
+
+```ts src/models/application-record.ts
+import { Model } from "@forestfuture/arbor";
+import { schema } from "../db/schema";
+
+export abstract class ApplicationRecord extends Model {
+  static override schema = schema;
 }
 ```
 
-Drizzle’s own schema often lives at `src/db/schema.ts` or in `src/db/schema/`, where Arbor writes its schema by default. Apply your migrations to your local database, then generate Arbor’s schema elsewhere:
+If it says your database has pending migrations that it has already run, Drizzle or Prisma ran them. Mark them as applied, as the next section shows, then run `arbor schema` again.
+
+:::warning[Mark them before you migrate]
+`arbor migrate` runs every migration Arbor has no record of. Without the record, it runs them again, and the first fails on a table that exists.
+:::
+
+## Marking migrations as applied
+
+Record the migrations your database has already run, so Arbor never runs them again.
+
+<View title="D1">
+
+Wrangler records each migration it applies. If Wrangler applied yours, as `wrangler d1 migrations apply` does, there’s nothing to mark.
+
+If Drizzle’s migrator applied them, list them, which also creates Wrangler’s record:
 
 ```sh
-npx arbor migrate --out src/db/arbor.ts
-npx arbor schema --out src/db/arbor.ts
+npx wrangler d1 migrations list my-app-db --local
 ```
 
-If `src/models/application-record.ts` already exists, point it at the new file with `import { tables } from "../db/arbor";`. A new one imports it already.
+Then record each name it lists:
 
-Pass `--out` to every later `migrate`, `schema`, and `g` command, or keep it in a `package.json` script.
+```sh
+npx wrangler d1 execute my-app-db --local --command "INSERT INTO d1_migrations (name) VALUES ('0000_create_users.sql'), ('0001_create_posts.sql')"
+```
 
-:::note
-Without `--out`, Arbor refuses to write over a file it didn’t write, or beside a folder of the same name, so Drizzle’s schema is safe.
-:::
+Run both again with `--remote` in place of `--local`, for production.
 
-## Using Prisma’s migrations
+</View>
 
-With D1, Prisma’s migrations are usually Wrangler’s own: files in `migrations/`, written by `prisma migrate diff`. `npx arbor migrate` applies them as they are.
+<View title="Postgres">
 
-Prisma names tables after its models, such as `User`, and columns in camelCase, such as `createdAt`. Arbor keeps both names, so the Model sets its table, `static override table = "User"`, and has attributes such as `createdAt`.
+Create Arbor’s record, and insert each migration’s version, the number its file name starts with:
 
-:::warning[Two date formats in one column]
-Prisma writes a `DateTime` as `2026-10-12T06:38:30.325+00:00`, and a `DEFAULT CURRENT_TIMESTAMP` fills `2026-10-12 06:38:30`. Arbor reads both as UTC, but SQLite compares dates as text, so a column with both needs the steps in [Comparing dates in two forms](#comparing-dates-in-two-forms).
-:::
+```sql
+CREATE TABLE schema_migrations (version TEXT PRIMARY KEY);
+INSERT INTO schema_migrations (version) VALUES ('0'), ('1');
+```
 
-## Comparing dates in two forms
+Run it with `psql` on your local database, then on production.
 
-A column can hold SQLite’s own date text (`2026-10-12 06:38:30`, from a `DEFAULT CURRENT_TIMESTAMP`) beside ISO text (`2026-10-12T06:38:30.000Z`). Arbor reads both as UTC, but SQLite compares them as text. On a column with both, `order` and `between` can misplace values within a day, and a condition on one instant misses the row written in the other form.
+</View>
 
-To make the rows match, rewrite them once in a migration, with your own table and column:
+<View title="MySQL">
 
-<include>/_excerpts/guide/mixed-dates-normalize.sql</include>
+Create Arbor’s record, and insert each migration’s version, the number its file name starts with:
 
-It writes Arbor’s form for every row SQLite can read as a date, and leaves NULLs and anything else as they were. Running it again changes nothing. The rewrite is permanent, so export the table first. Conditions on the column then use its index.
+```sql
+CREATE TABLE schema_migrations (version VARCHAR(255) PRIMARY KEY);
+INSERT INTO schema_migrations (version) VALUES ('0'), ('1');
+```
 
-If another tool still writes the other form, compare through `strftime` in a fragment instead:
+Run it with `mysql` on your local database, then on production.
 
-<include>/_excerpts/guide/mixed-dates/recipe.ts</include>
+</View>
 
-`strftime` reads every form SQLite knows and writes Arbor’s ISO text, so rows in either form compare and sort as the times they are.
+<View title="SQLite">
 
-:::note
-A wrapped column can’t use its index for that condition, so SQLite reads the whole table.
-:::
+Create Arbor’s record, and insert each migration’s version, the number its file name starts with:
+
+```sql
+CREATE TABLE schema_migrations (version TEXT PRIMARY KEY);
+INSERT INTO schema_migrations (version) VALUES ('0'), ('1');
+```
+
+Run it with `sqlite3` on your local file, then on production’s.
+
+</View>
+
+A version drops its leading zeros, so Drizzle’s `0000_create_users.sql` is `'0'`, and Prisma’s `20261012063830_init.sql` is `'20261012063830'`. `npx arbor schema` then writes the schema, and `npx arbor migrate` has nothing to apply.
 
 ## Starting with no migrations
 
-For a database built by hand, or by `drizzle-kit push`, export a snapshot of its schema as the first migration, and mark it as applied:
+For a database built by hand, or by `drizzle-kit push` or `prisma db push`, export its tables, without their data, as the first migration:
+
+<View title="D1">
 
 ```sh
-# The tables, without their data, as a first migration:
 npx wrangler d1 export my-app-db --remote --no-data --output migrations/0001_baseline.sql
+```
 
-# Create Wrangler's record of applied migrations, and mark the snapshot as applied,
-# so Wrangler never runs it against the database it came from:
+Then create Wrangler’s record, and mark the snapshot as applied, so Wrangler never runs it against the database it came from:
+
+```sh
 npx wrangler d1 migrations list my-app-db --remote
 npx wrangler d1 execute my-app-db --remote --command "INSERT INTO d1_migrations (name) VALUES ('0001_baseline.sql')"
 ```
 
+</View>
+
+<View title="Postgres">
+
+```sh
+pg_dump --schema-only --no-owner --no-privileges "$PRODUCTION_DATABASE_URL" > migrations/0001_baseline.sql
+```
+
+Delete the `\restrict` and `\unrestrict` lines a recent `pg_dump` writes, which only `psql` reads. Then mark `'1'` as applied on each database the snapshot came from, as [Marking migrations as applied](#marking-migrations-as-applied) shows.
+
+</View>
+
+<View title="MySQL">
+
+```sh
+mysqldump --no-data --skip-add-drop-table --skip-comments my_app > migrations/0001_baseline.sql
+```
+
+Then mark `'1'` as applied on each database the snapshot came from, as [Marking migrations as applied](#marking-migrations-as-applied) shows.
+
+</View>
+
+<View title="SQLite">
+
+```sh
+sqlite3 storage/development.sqlite3 ".schema --nosys" > migrations/0001_baseline.sql
+```
+
+`--nosys` leaves out SQLite’s own tables, which a migration can’t create. Then mark `'1'` as applied on each file the snapshot came from, as [Marking migrations as applied](#marking-migrations-as-applied) shows.
+
+</View>
+
 From then on, change tables with new migrations. See [Schema changes](./change-a-table).
+
+## Keeping Prisma’s names
+
+Prisma names tables after its models, such as `User`, and columns in camelCase, such as `createdAt`. Arbor keeps both names, so the Model sets its table, `static override table = "User"`, and has attributes such as `createdAt`.
+
+:::warning[Two date formats in one column]
+On D1 and SQLite, Prisma writes a `DateTime` as `2026-10-12T06:38:30.325+00:00`, and a `DEFAULT CURRENT_TIMESTAMP` fills `2026-10-12 06:38:30`. Arbor reads both as UTC, but SQLite compares dates as text, so a column with both needs the steps in [Comparing dates in two forms](#comparing-dates-in-two-forms).
+:::
 
 ## Checking the generated attributes
 
@@ -158,6 +375,26 @@ Then fix the cause:
 SQLite converts a value to the column’s declared type only when it can. `'42'` in an `INTEGER` column is stored as 42, and `'abc'` stays text.
 :::
 
+## Comparing dates in two forms
+
+A column can hold SQLite’s own date text (`2026-10-12 06:38:30`, from a `DEFAULT CURRENT_TIMESTAMP`) beside ISO text (`2026-10-12T06:38:30.000Z`). Arbor reads both as UTC, but SQLite compares them as text. On a column with both, `order` and `between` can misplace values within a day, and a condition on one instant misses the row written in the other form.
+
+To make the rows match, rewrite them once in a migration, with your own table and column:
+
+<include>/_excerpts/guide/mixed-dates-normalize.sql</include>
+
+It writes Arbor’s form for every row SQLite can read as a date, and leaves NULLs and anything else as they were. Running it again changes nothing. The rewrite is permanent, so export the table first. Conditions on the column then use its index.
+
+If another tool still writes the other form, compare through `strftime` in a fragment instead:
+
+<include>/_excerpts/guide/mixed-dates/recipe.ts</include>
+
+`strftime` reads every form SQLite knows and writes Arbor’s ISO text, so rows in either form compare and sort as the times they are.
+
+:::note
+A wrapped column can’t use its index for that condition, so SQLite reads the whole table.
+:::
+
 ## Finding integers too large to read
 
 Ids made elsewhere, such as snowflake ids, can pass `Number.MAX_SAFE_INTEGER`. Reading one throws a `TypeError` naming its attribute. Before you use Arbor with a database, check it for such ids. Keep any you find in a text column. Each database’s page shows the check and the change:
@@ -166,3 +403,44 @@ Ids made elsewhere, such as snowflake ids, can pass `Number.MAX_SAFE_INTEGER`. R
 - [SQLite](./sqlite#large-integers)
 - [PostgreSQL](./postgresql#large-integers)
 - [MySQL](./mysql#large-integers)
+
+## Removing Drizzle or Prisma
+
+Once no code uses it, uninstall the old tool:
+
+<Tabs inline syncKey="tool" hash={false}>
+<Tab title="Drizzle">
+
+```sh
+npm uninstall drizzle-orm drizzle-kit
+```
+
+Delete `drizzle.config.ts` and `src/db/drizzle.ts`.
+
+</Tab>
+<Tab title="Prisma">
+
+```sh
+npm uninstall prisma @prisma/client
+```
+
+Delete `prisma/`, with its schema, and any driver adapter you installed for it, such as `@prisma/adapter-d1`.
+
+</Tab>
+</Tabs>
+
+Drop the old tool’s record of migrations too, which `arbor schema` would otherwise keep as a table. Create a migration for it:
+
+```sh
+npx arbor g migration drop_old_migrations_record
+```
+
+Write the tool’s `DROP` into the file it creates:
+
+| Tool                | Statement                                            |
+| ------------------- | ---------------------------------------------------- |
+| Drizzle             | `DROP TABLE IF EXISTS __drizzle_migrations;`         |
+| Drizzle on Postgres | `DROP TABLE IF EXISTS drizzle.__drizzle_migrations;` |
+| Prisma              | `DROP TABLE IF EXISTS _prisma_migrations;`           |
+
+`IF EXISTS` lets the migration run on a database migrated from scratch, which never had the table. Then run `npx arbor migrate`, which applies it and writes the schema.

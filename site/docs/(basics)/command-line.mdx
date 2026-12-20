@@ -222,7 +222,7 @@ The schema file plays the part of Rails’ `schema.rb`, and each base class is n
 - A Model whose table the database doesn’t have, a Model file that fails to load, or a Model exported as `default`. The error names the file, and the last good schema is kept.
 
 :::warning[Coming from Drizzle or Prisma?]
-Their schemas often live at `src/db/schema.ts` or `src/db/schema/`. Write Arbor’s somewhere else, with `--out src/db/arbor.ts`, and, if `application-record.ts` already exists, point its `import { schema }` at it (a new one is written importing the right file).
+Drizzle’s schema often lives at `src/db/schema.ts` or `src/db/schema/`, where Arbor writes its own. Move Drizzle’s aside first, and record the migrations it applied, as [Existing databases](./adopt-a-database) shows.
 :::
 
 ## `arbor console`
@@ -437,7 +437,7 @@ npx arbor g migration <Name> [columns] [options]
 | `--no-timestamps`      | Leave out `created_at` and `updated_at`.                                                                               |
 | `--models <path>`      | Write Models in this folder (importing `application-record.ts` from it), or append them to one file (`src/models.ts`). |
 | `--database <binding>` | The database to use. The config’s first by default.                                                                    |
-| `--out <file>`         | The schema file to regenerate, as for `arbor schema` (for a Drizzle project’s `src/db/arbor.ts`, say).                 |
+| `--out <file>`         | The schema file to regenerate, as for `arbor schema`.                                                                  |
 | `--config <file>`      | Use this config file.                                                                                                  |
 
 ### Column syntax
