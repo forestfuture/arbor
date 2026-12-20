@@ -49,8 +49,8 @@ function migrationTarget(client: Client, table: string): MigrationTarget {
 }
 
 /**
- * Applies (or with `mode` "mark", records) the folder's pending migrations to the database `url` names, recording them in `table`
- * and holding an advisory lock while it does. What it does goes to `say`; it resolves to the exit
+ * Applies the folder's pending migrations to the database `url` names, recording them in `table`
+ * and holding an advisory lock while it does; with `mode` "mark", only records them. What it does goes to `say`; it resolves to the exit
  * code.
  */
 export async function migrateOn(

@@ -62,8 +62,8 @@ export function migrationTarget(database: DatabaseSync, table: string): Migratio
 }
 
 /**
- * Applies (or with `mode` "mark", records) the folder's pending migrations to the file at `path`, created with its folder when
- * it's missing, recording them in `table`. What it does goes to `say`; it resolves to the exit code.
+ * Applies the folder's pending migrations to the file at `path`, created with its folder when
+ * it's missing, recording them in `table`; with `mode` "mark", only records them. What it does goes to `say`; it resolves to the exit code.
  */
 export async function migrateFile(
   { path, table, mode }: { path: string; table: string; mode: RunMode },
