@@ -96,6 +96,28 @@ describe("the adapter the command uses", () => {
     );
   });
 
+  // A database's datetimes kept as Unix times (#915).
+  test('a "datetimeStorage" is one of the two storages, on d1 or sqlite', async () => {
+    const files = (entry: Record<string, unknown>) => ({
+      "arbor.jsonc": config({ DB: entry }),
+      "wrangler.jsonc": wrangler("DB"),
+    });
+
+    expect(
+      await found(project(files({ adapter: "d1", datetimeStorage: "unixMilliseconds" }))),
+    ).toBe("DB on d1");
+    expect(await found(project(files({ adapter: "d1", datetimeStorage: "milliseconds" })))).toBe(
+      'arbor.jsonc: databases.DB.datetimeStorage isn\'t "unixSeconds" or "unixMilliseconds"',
+    );
+    for (const adapter of ["postgresql", "mysql"]) {
+      expect(
+        await found(project(files({ adapter, datetimeStorage: "unixSeconds", url: "x://y" }))),
+      ).toBe(
+        `arbor.jsonc: databases.DB has a datetimeStorage, which only d1 and sqlite read: ${adapter} keeps a datetime in a timestamp type of its own`,
+      );
+    }
+  });
+
   // Each plugin reads only the entries for its adapter, so neither sees the other's (#305).
   test("databases on different adapters are each read by their own, in the file's order", async () => {
     const cwd = project({
