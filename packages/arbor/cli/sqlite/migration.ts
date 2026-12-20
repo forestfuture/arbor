@@ -2,7 +2,6 @@
 import type { MigrationChange, MigrationResult } from "../adapter.ts";
 import type { ColumnArg } from "../generate/columns.ts";
 import { indexName } from "../generate/migration-plan.ts";
-import { unixTimeTypes } from "./conventions.ts";
 import { migrationSql, quotedName, type MigrationDialect } from "../generate/migration-sql.ts";
 
 // SQLite's keywords (https://sqlite.org/lang_keywords.html): a column or table named one is quoted.
@@ -40,7 +39,8 @@ const sqlite: MigrationDialect = {
   key: (kind) => (kind === "integer" ? "id INTEGER PRIMARY KEY" : "id TEXT PRIMARY KEY NOT NULL"),
   referenceTypes: { text: "TEXT", integer: "INTEGER" },
   timestampType: "DATETIME",
-  epochTypes: unixTimeTypes,
+  // An integer, which arbor schema reads as a Unix time when it's named …_at (#915).
+  unixTimeType: "INTEGER",
   guessedKeyType: "TEXT",
   check: (column, name) => (column.type === "json" ? `CHECK (json_valid(${name}))` : undefined),
   addRefusal: (table, column) =>

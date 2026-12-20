@@ -5,7 +5,6 @@ import { castDefault } from "../schema/cast-default.ts";
 import { withDigits } from "../schema/decimal-digits.ts";
 import { withGeneratedEnum } from "../schema/generated-enum.ts";
 import { storageOverride } from "../schema/storage-override.ts";
-import type { EpochStorage } from "../../src/epoch-storage.ts";
 import type { Converted } from "../schema/tables.ts";
 import { underscore } from "../../src/naming.ts";
 
@@ -63,26 +62,9 @@ function epochDefaultNote(column: Column, type: AttributeType): string | undefin
   );
 }
 
-/**
- * The declared type of a datetime kept as each Unix time (#916): SQLite gives it NUMERIC affinity,
- * so an integer stays one. The generators write it, and the reader reads it whatever the
- * column's name.
- */
-export const unixTimeTypes: Readonly<Record<EpochStorage, string>> = {
-  unixSeconds: "UNIX_S",
-  unixMilliseconds: "UNIX_MS",
-};
-
-/** Each Unix time's declared type, read back as its storage. */
-const epochTypes: ReadonlyMap<string, EpochStorage> = new Map(
-  Object.entries(unixTimeTypes).map(([storage, type]) => [type, storage as EpochStorage]),
-);
-
 /** A column's attribute type: its declared type first, then its name for plain TEXT/INTEGER. */
-function typeOf(column: Column): { type: AttributeType; storage?: EpochStorage; note?: string } {
+function typeOf(column: Column): { type: AttributeType; note?: string } {
   const declared = baseType(column.declaredType || (column.referencedType ?? ""));
-  const storage = epochTypes.get(declared);
-  if (storage !== undefined) return { type: "datetime", storage };
   return typeOfDeclared(column, declared, `${column.table}.${column.name}`);
 }
 
@@ -214,14 +196,13 @@ function withSizeDigits(spec: Spec, declared: string): Spec {
 
 /** A column as an attribute, by the conventions (#66): name, type, nullability and default. */
 export function convert(column: Column): Converted {
-  const { type, storage, note: typeNote } = typeOf(column);
-  const note = typeNote ?? (storage === undefined ? epochDefaultNote(column, type) : undefined);
+  const { type, note: typeNote } = typeOf(column);
+  const note = typeNote ?? epochDefaultNote(column, type);
   const attribute = attributeName(column.name);
-  const spec = specOf(column, type, attribute);
   return {
     ok: true,
     attribute,
-    spec: storage === undefined ? spec : { ...spec, storage },
+    spec: specOf(column, type, attribute),
     ...(note !== undefined && { note }),
     ...(hasDateTextDefault(column, type) && { textDate: true as const }),
   };

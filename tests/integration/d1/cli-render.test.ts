@@ -157,11 +157,14 @@ export const schema = defineSchema({
     expect(schema).toContain(`  count: { type: "decimal", precision: 6 },`);
   });
 
-  test("writes a Unix time's storage (#916)", async () => {
-    const tables = await tablesOf(
-      "CREATE TABLE events (id INTEGER PRIMARY KEY, happened UNIX_MS NOT NULL, seen UNIX_S)",
-    );
-    const schema = renderSchema(schemaFor(tables), "migrations/");
+  test("writes a Unix time's storage (#915)", async () => {
+    const [events] = await tablesOf("CREATE TABLE events (id INTEGER PRIMARY KEY)");
+    const attributes = {
+      ...events!.attributes,
+      happened: { type: "datetime", null: false, storage: "unixMilliseconds" },
+      seen: { type: "datetime", storage: "unixSeconds" },
+    } as const;
+    const schema = renderSchema(schemaFor([{ ...events!, attributes }]), "migrations/");
 
     expect(schema).toContain(
       `  happened: { type: "datetime", null: false, storage: "unixMilliseconds" },`,

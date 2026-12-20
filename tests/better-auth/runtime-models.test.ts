@@ -77,7 +77,7 @@ describe("a runtime Model", () => {
   });
 });
 
-// A Unix time in a column SQLite made for ISO text stays an integer, as in a UNIX_MS one.
+// A Unix time in a column SQLite made for ISO text stays an integer, as in an INTEGER one.
 const keepsUnixTimes = ["d1", "sqlite", "better-sqlite3"].includes(database.adapter);
 
 describe.runIf(keepsUnixTimes)("a runtime Model's datetimes (#915)", () => {
