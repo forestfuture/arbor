@@ -80,4 +80,21 @@ describe("arbor.jsonc's JSON Schema", () => {
       expect(setting?.type).toBe("boolean");
     }
   });
+
+  // A database whose datetimes are Unix times (#915): only the adapters that read it take it.
+  test("takes datetimeStorage, one of the two storages, on d1 and sqlite only", () => {
+    const settings = Object.fromEntries(
+      Object.entries(described).map(([adapter, definition]) => [
+        adapter,
+        definition.properties["datetimeStorage"] as { enum?: string[] } | undefined,
+      ]),
+    );
+
+    expect(settings).toEqual({
+      d1: expect.objectContaining({ enum: ["unixSeconds", "unixMilliseconds"] }),
+      mysql: undefined,
+      postgresql: undefined,
+      sqlite: expect.objectContaining({ enum: ["unixSeconds", "unixMilliseconds"] }),
+    });
+  });
 });
