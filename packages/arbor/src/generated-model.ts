@@ -371,7 +371,7 @@ function tableOwnerOf(
     .slice(0, index)
     .some((each) => Object.hasOwn(each, "attributeDefinitions"));
   if (index <= 0 || declared) return undefined;
-  const schema = schemaHolder(chain[index]!)?.schema;
+  const schema = chain.slice(index).find(isSchemaHolder)?.schema;
   return schema === undefined ? undefined : { owner: chain[index - 1] as GeneratedClass, schema };
 }
 
