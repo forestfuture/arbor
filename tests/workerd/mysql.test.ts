@@ -68,14 +68,14 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
       expect(body["found"]).toBe("Lamp");
     });
 
-    test("withDatabase's database, from the binding, serves the Models' write and its read back", () => {
+    test("withDatabase's database, on the app's own Pool, serves the Models' write and its read back", () => {
       expect(body["readBack"]).toBe("Desk");
       expect(body["heard"]).toBeGreaterThan(0);
     });
 
     test("a batch that breaks a unique key writes none of its rows", () => {
       expect(body["batchRefused"]).toBe(true);
-      expect(body["titles"]).toEqual(["Lamp", "Desk"]);
+      expect(body["titles"]).toEqual(["Desk", "Lamp"]);
     });
   },
 );

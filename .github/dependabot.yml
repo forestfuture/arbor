@@ -46,10 +46,6 @@ updates:
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: "@better-auth/test-utils"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
-      # mysql2 3.26 refuses the RSA public key exchange without TLS, which the workerd test's local
-      # Hyperdrive needs. Held until the /mysql entry handles it (#887).
-      - dependency-name: "mysql2"
-        versions: [">=3.26.0"]
 
   # The Wrangler that CI's docs-deploy job runs (#243), with a lockfile of its own and outside the
   # workspace, so the job holding the docs token never installs the site's dependencies.

@@ -1,6 +1,7 @@
 // A Worker on the built package's /mysql entry, for tests/workerd/mysql.test.ts: Wrangler bundles it against the packed tarball, and the test runs it in workerd with a Hyperdrive binding that reaches a MySQL server through Miniflare's local Hyperdrive.
 import { batch, Model, RecordNotUnique, withDatabase } from "@forestfuture/arbor";
 import { connect, mysql } from "@forestfuture/arbor/mysql";
+import { createPool } from "mysql2/promise";
 
 interface Env {
   HYPERDRIVE: Parameters<typeof connect>[0];
@@ -30,20 +31,37 @@ async function isRefusedAsNotUnique(run: () => Promise<unknown>): Promise<boolea
   }
 }
 
-/** What the binding's own database, a request's database, and two batches did. */
-async function smoke(env: Env) {
-  // The Model's binding, read from cloudflare:workers: no database given.
-  const lamp = await Product.create({ title: "Lamp" });
-  const found = (await Product.find(lamp.id)).title;
+/**
+ * The app's own Pool on the binding's connection string, which opts in to fetching the server's
+ * RSA public key. Local Hyperdrive reaches MySQL without TLS, and from 3.26 mysql2 fetches the key
+ * a full `caching_sha2_password` login needs only when told to. Rows are read without code made
+ * from strings, which workerd refuses.
+ */
+function optedInPool(env: Env) {
+  return createPool({
+    uri: env.HYPERDRIVE.connectionString,
+    disableEval: true,
+    allowPublicKeyRetrieval: true,
+  });
+}
 
-  // The request's database, from the same binding: its listener hears the Models' queries only
-  // if they found it in withDatabase's scope.
+/** What a request's database, the binding's own database, and two batches did. */
+async function smoke(env: Env) {
+  // The request's database, on the app's opted-in Pool: its listener hears the Models' queries
+  // only if they found it in withDatabase's scope, by the binding it was built from.
   let heard = 0;
-  const db = connect(env.HYPERDRIVE, { onQuery: () => (heard += 1) });
+  const pool = optedInPool(env);
+  const db = connect(pool, { onQuery: () => (heard += 1) });
   const readBack = await withDatabase(db, async () => {
     const desk = await Product.create({ title: "Desk" });
     return (await Product.find(desk.id)).title;
-  });
+  }).finally(() => pool.end());
+
+  // The Model's binding, read from cloudflare:workers: no database given. The Pool's login has
+  // cached the user's password on the server, so the binding's own connections log in without
+  // the RSA key.
+  const lamp = await Product.create({ title: "Lamp" });
+  const found = (await Product.find(lamp.id)).title;
 
   // The second insert breaks the unique key, so the first isn't written either.
   const batchRefused = await isRefusedAsNotUnique(() =>
