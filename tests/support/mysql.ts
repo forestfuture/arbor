@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createPool, type Pool } from "mysql2/promise";
+import { expect } from "vite-plus/test";
 
 /** The servers the MySQL projects run against, by the variable that names each. */
 export type MysqlServer = "MYSQL_URL" | "MARIADB_URL";
@@ -92,3 +93,15 @@ export async function userWithPassword(database: MysqlDatabase): Promise<MysqlUs
   url.password = password;
   return { url: url.href, drop: () => database.pool.query("DROP USER ?@'%'", [name]) };
 }
+
+/**
+ * What mysql2 3.26 and later fail a login with when it needs the server's RSA public key without
+ * TLS and the connection doesn't opt in: its error's name, code and message, as mysql2 threw it.
+ */
+export const publicKeyRefusal = {
+  name: "Error",
+  code: "PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED",
+  message: expect.stringMatching(
+    /^Server requested authentication using caching_sha2_password, which needs the server's RSA public key\./,
+  ),
+};

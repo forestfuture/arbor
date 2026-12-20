@@ -5,6 +5,7 @@ import { connect } from "../../../packages/arbor/src/adapters/mysql/index.ts";
 import {
   integrationServer,
   openMysqlDatabase,
+  publicKeyRefusal,
   userWithPassword,
   type MysqlDatabase,
   type MysqlUser,
@@ -59,13 +60,7 @@ describe("a first login as a user with a password, on Node without TLS", () => {
     "fails with mysql2's own error when the connection string doesn't opt in",
     async () => {
       const db = connect(notOptedIn.url);
-      expect(await failureOf(() => db.model(Product).count())).toEqual({
-        name: "Error",
-        code: "PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED",
-        message: expect.stringMatching(
-          /^Server requested authentication using caching_sha2_password, which needs the server's RSA public key\./,
-        ),
-      });
+      expect(await failureOf(() => db.model(Product).count())).toEqual(publicKeyRefusal);
     },
   );
 });
