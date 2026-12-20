@@ -5,6 +5,14 @@ seo:
   description: "Upgrade an Arbor app one release at a time, from 0.10 to 0.19: the rename to Arbor, uuid attributes on Postgres, spaces and plus signs around numbers, the schema read from your local database, then a Model's defaultLocale."
 ---
 
+After every upgrade, sync the [agent skill](./ai-agents#installing-the-agent-skill) so it matches the version you’ve installed:
+
+```sh
+npx skills sync
+```
+
+In a monorepo, run it from the workspace root with `--recursive`.
+
 ## Upgrading from 0.18 to 0.19
 
 In 0.19, the Model static that sets your app’s language is `defaultLocale`. Upgrade in one step.
