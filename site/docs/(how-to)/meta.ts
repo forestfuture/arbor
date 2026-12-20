@@ -6,6 +6,8 @@ export default defineMeta({
     "generators",
     "console",
     "change-a-table",
+    "migrate-from-drizzle",
+    "migrate-from-prisma",
     "adopt-a-database",
     "shared-behavior",
     "better-auth",
