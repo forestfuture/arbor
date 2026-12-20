@@ -7,7 +7,10 @@ import { localState, openLocalBinding, openRemoteBinding } from "./binding.ts";
 /** The part of a D1 binding marking uses. */
 interface D1Marking {
   prepare(sql: string): {
-    bind(...values: unknown[]): { run(): Promise<unknown> };
+    bind(...values: unknown[]): {
+      run(): Promise<unknown>;
+      all(): Promise<{ results: Record<string, unknown>[] }>;
+    };
     run(): Promise<unknown>;
     all(): Promise<{ results: Record<string, unknown>[] }>;
   };
@@ -23,12 +26,27 @@ const createRecord = (table: string) => `CREATE TABLE IF NOT EXISTS ${quoted(tab
   applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
 )`;
 
-/** Records each of `names` the record doesn't have, saying each; the exit code. */
+/** The database's own tables: not SQLite's, Cloudflare's (`_cf_…`), or the record `table`. */
+const ownTables = `SELECT name FROM sqlite_master WHERE type = 'table'
+  AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name <> ?`;
+
+/**
+ * Records each of `names` the record doesn't have, saying each; the exit code. A database with no
+ * tables is refused, since nothing has run its migrations: Wrangler makes an empty one for a
+ * binding with no local state of its own, and marking it would leave its tables never made.
+ */
 async function markOn(
   db: D1Marking,
-  { table, names }: { table: string; names: readonly string[] },
+  { binding, table, names }: { binding: string; table: string; names: readonly string[] },
   say: (line: string) => void,
 ): Promise<number> {
+  const { results: tables } = await db.prepare(ownTables).bind(table).all();
+  if (tables.length === 0) {
+    say(
+      `${binding}'s database has no tables, so nothing has run its migrations: run \`arbor migrate\``,
+    );
+    return 1;
+  }
   await db.prepare(createRecord(table)).run();
   const { results } = await db.prepare(`SELECT name FROM ${quoted(table)}`).all();
   const applied = new Set(results.map((row) => String(row["name"])));
@@ -67,14 +85,18 @@ export async function markApplied(
 ): Promise<number> {
   const say = (line: string) => io.output(`${line}\n`);
   const names = migrationNames(chosen);
-  const binding = typeof names === "string" ? names : await opened(cwd, chosen, remote);
+  if (typeof names === "string") {
+    say(names);
+    return 1;
+  }
+  const binding = await opened(cwd, chosen, remote);
   if (typeof binding === "string") {
     say(binding);
     return 1;
   }
   say(binding.description);
   try {
-    const marking = { table: chosen.migrationsTable, names: names as string[] };
+    const marking = { binding: chosen.binding, table: chosen.migrationsTable, names };
     return await markOn(binding.binding as D1Marking, marking, say);
   } catch (error) {
     say(`Couldn't mark ${chosen.binding}'s migrations: ${(error as Error).message}`);
