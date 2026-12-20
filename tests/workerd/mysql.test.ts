@@ -32,8 +32,10 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
   () => {
     let database: MysqlDatabase;
     let user: Awaited<ReturnType<typeof userWithPassword>>;
+    let newUser: Awaited<ReturnType<typeof userWithPassword>>;
     let mf: Miniflare;
     let body: Record<string, unknown>;
+    let withoutOptIn: Record<string, unknown>;
 
     beforeAll(async () => {
       database = await openMysqlDatabase(
@@ -41,6 +43,7 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
         "MYSQL_URL",
       );
       user = await userWithPassword(database);
+      newUser = await userWithPassword(database);
       mf = startMiniflare({
         main: bundleWorker(
           installPacked(scratch, "built-package-mysql-", ["mysql2"]),
@@ -49,14 +52,18 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
         ),
         compatibilityDate: workerCompatibility.date,
         compatibilityFlags: workerCompatibility.flags,
-        hyperdrives: { HYPERDRIVE: user.url },
+        // NEW_USER_HYPERDRIVE's user hasn't logged in, so the server hasn't cached its password.
+        hyperdrives: { HYPERDRIVE: user.url, NEW_USER_HYPERDRIVE: newUser.url },
       });
       const response = await mf.dispatchFetch("http://localhost/");
       body = (await response.json()) as Record<string, unknown>;
+      const refused = await mf.dispatchFetch("http://localhost/without-opt-in");
+      withoutOptIn = (await refused.json()) as Record<string, unknown>;
     }, 120_000);
     afterAll(async () => {
       await mf?.dispose();
       await user?.drop();
+      await newUser?.drop();
       await database?.dispose();
     });
 
@@ -76,6 +83,16 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
     test("a batch that breaks a unique key writes none of its rows", () => {
       expect(body["batchRefused"]).toBe(true);
       expect(body["titles"]).toEqual(["Desk", "Lamp"]);
+    });
+
+    test("without the opt-in, a first login on the binding fails with mysql2's own error", () => {
+      expect(withoutOptIn).toEqual({
+        name: "Error",
+        code: "PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED",
+        message: expect.stringMatching(
+          /^Server requested authentication using caching_sha2_password, which needs the server's RSA public key\./,
+        ),
+      });
     });
   },
 );

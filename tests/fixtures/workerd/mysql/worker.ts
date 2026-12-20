@@ -3,8 +3,12 @@ import { batch, Model, RecordNotUnique, withDatabase } from "@forestfuture/arbor
 import { connect, mysql } from "@forestfuture/arbor/mysql";
 import { createPool } from "mysql2/promise";
 
+type HyperdriveBinding = Parameters<typeof connect>[0];
+
 interface Env {
-  HYPERDRIVE: Parameters<typeof connect>[0];
+  HYPERDRIVE: HyperdriveBinding;
+  /** The same database, as a user whose password the server hasn't cached. */
+  NEW_USER_HYPERDRIVE: HyperdriveBinding;
 }
 
 abstract class ApplicationRecord extends Model {
@@ -76,10 +80,25 @@ async function smoke(env: Env) {
   };
 }
 
+/**
+ * What a first login fails with on a binding's own connection, with no opt-in: its error's name,
+ * code and message, as they reach the app.
+ */
+async function withoutOptIn(env: Env) {
+  try {
+    await connect(env.NEW_USER_HYPERDRIVE).model(Product).count();
+    return { name: "none" };
+  } catch (error) {
+    const { name, code, message } = error as Error & { code?: unknown };
+    return { name, code, message };
+  }
+}
+
 export default {
-  async fetch(_request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env): Promise<Response> {
     try {
-      return Response.json(await smoke(env));
+      const { pathname } = new URL(request.url);
+      return Response.json(await (pathname === "/without-opt-in" ? withoutOptIn(env) : smoke(env)));
     } catch (error) {
       return Response.json({ error: String(error) }, { status: 500 });
     }
