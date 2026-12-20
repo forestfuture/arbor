@@ -98,6 +98,27 @@ describe("migrate, on /mysql", () => {
     );
   });
 
+  // The SQL the Existing databases page gives for migrations another tool applied (#902).
+  test("guard: applies none of the migrations another tool applied, once their versions are recorded", async () => {
+    const [create, addName] = Object.values(createUsers);
+    const cwd = project({
+      "migrations/0000_create_users.sql": create!,
+      "migrations/0001_add_name_to_users.sql": addName!,
+    });
+    for (const sql of [
+      create!,
+      addName!,
+      "CREATE TABLE schema_migrations (version VARCHAR(255) PRIMARY KEY)",
+      "INSERT INTO schema_migrations (version) VALUES ('0'), ('1')",
+    ]) {
+      await database.pool.query(sql);
+    }
+
+    const { code, printed } = await migrated(cwd);
+
+    expect([code, printed]).toEqual([0, `${described()}\nNo migrations to apply\n`]);
+  });
+
   test("records versions in a VARCHAR(255) key, and has nothing to do the second time", async () => {
     const cwd = project(createUsers);
     await migrated(cwd);
