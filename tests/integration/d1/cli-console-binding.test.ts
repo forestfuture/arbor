@@ -6,6 +6,7 @@ import {
   openRemoteBinding,
 } from "../../../packages/arbor/cli/adapters/d1/binding.ts";
 import type { ChosenDatabase } from "../../../packages/arbor/cli/adapter.ts";
+import { markApplied } from "../../../packages/arbor/cli/adapters/d1/mark-applied.ts";
 import type { TestDatabase } from "../../support/d1.ts";
 import { scratchDirs } from "../../support/scratch.ts";
 
@@ -305,6 +306,23 @@ describe("the console's remote database binding", () => {
 
     expect(opened.description).toBe("Remote database DB (shop, id 1a2b3c)");
     await opened.dispose();
+  });
+
+  // Marking writes the record `wrangler d1 migrations apply --remote` reads, which is database_id's (#903).
+  test("marks migrations on database_id, never the preview database", async () => {
+    const cwd = projectWithFakeWrangler();
+    mkdirSync(join(cwd, "migrations"));
+    writeFileSync(join(cwd, "migrations", "0001_users.sql"), "CREATE TABLE users (id TEXT);");
+    const withPreview = { ...entry, preview_database_id: "9z9z" };
+    const lines: string[] = [];
+
+    await markApplied(cwd, remote(cwd, { entry: withPreview }), true, {
+      output: (text: string) => lines.push(text),
+    });
+
+    const [call] = globalThis.__fakeWrangler!.calls;
+    expect(call!.config.d1_databases).toEqual([{ ...entry, remote: true }]);
+    expect(lines[0]).toBe("Remote database DB (shop, id 1a2b3c)\n");
   });
 
   test("says when it is the preview database that it opened", async () => {

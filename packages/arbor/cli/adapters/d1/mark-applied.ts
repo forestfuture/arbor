@@ -46,7 +46,7 @@ async function markOn(
 
 /** The chosen database's local or remote binding, or why it can't be opened; never an empty local one made. */
 function opened(cwd: string, chosen: ChosenDatabase, remote: boolean) {
-  if (remote) return openRemoteBinding(cwd, chosen);
+  if (remote) return openRemoteBinding(cwd, chosen, "migrate");
   if (!existsSync(join(localState(chosen), "d1"))) {
     return Promise.resolve(
       `${chosen.binding} has no local database in .wrangler/state: run \`arbor migrate\` first`,
