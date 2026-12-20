@@ -268,7 +268,9 @@ npx wrangler d1 execute my-app-db --remote --command "INSERT INTO d1_migrations 
 pg_dump --schema-only --no-owner --no-privileges "$PRODUCTION_DATABASE_URL" > migrations/0001_baseline.sql
 ```
 
-Delete the `\restrict` and `\unrestrict` lines a recent `pg_dump` writes, which only `psql` reads. Then mark `'1'` as applied on each database the snapshot came from, as [Marking migrations as applied](#marking-migrations-as-applied) shows.
+Then delete two kinds of line from the file. `pg_dump` writes `SELECT pg_catalog.set_config('search_path', '', false);`, which would leave `arbor migrate` unable to record the migration. A recent `pg_dump` also writes `\restrict` and `\unrestrict` lines, which only `psql` reads.
+
+Mark `'1'` as applied on each database the snapshot came from, as [Marking migrations as applied](#marking-migrations-as-applied) shows.
 
 </View>
 
