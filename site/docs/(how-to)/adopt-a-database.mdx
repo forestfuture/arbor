@@ -22,6 +22,7 @@ Run `npm install @forestfuture/arbor` in your project before any `npx arbor` com
 | [Mark migrations as applied](#marking-migrations-as-applied)         | `npx arbor migrate --mark-applied`, if another tool ran them |
 | [Generate the schema](#generating-the-schema)                        | `npx arbor schema`                                           |
 | [Check the generated attributes](#checking-the-generated-attributes) | An override in the Model                                     |
+| [Replace the old tool’s commands](#replacing-the-old-tools-commands) | Arbor’s, in your `package.json` scripts and CI               |
 | [Remove the old tool](#removing-drizzle-or-prisma)                   | Uninstall it, and drop its record of migrations              |
 
 From the switch on, Arbor writes your migrations, and Drizzle’s or Prisma’s queries keep working until you replace them.
@@ -415,6 +416,23 @@ Ids made elsewhere, such as snowflake ids, can pass `Number.MAX_SAFE_INTEGER`. R
 - [SQLite](./sqlite#large-integers)
 - [PostgreSQL](./postgresql#large-integers)
 - [MySQL](./mysql#large-integers)
+
+## Replacing the old tool’s commands
+
+Replace each `package.json` script, CI step, and deploy step that runs Drizzle or Prisma with Arbor’s command:
+
+| Old command                                                   | Arbor’s                                                |
+| ------------------------------------------------------------- | ------------------------------------------------------ |
+| `drizzle-kit generate`, `prisma migrate dev --create-only`    | `npx arbor g migration <name>`                         |
+| `drizzle-kit migrate`, `prisma migrate dev`                   | `npx arbor migrate`                                    |
+| `prisma migrate deploy`, or `drizzle-kit migrate` in a deploy | `npx arbor migrate --remote --yes`                     |
+| `drizzle-kit push`, `prisma db push`                          | A migration, then `npx arbor migrate`                  |
+| `prisma generate`                                             | `npx arbor schema`, which `arbor migrate` runs for you |
+
+- **A deploy step left on the old tool applies nothing**, since its migrations have moved, so your new migrations never reach production. On D1, a step that runs `wrangler d1 migrations apply --remote` can stay.
+- **`drizzle-kit push` and `prisma db push` undo your migrations**, since they change the database to match the old tool’s schema.
+- **`"postinstall": "prisma generate"` fails `npm install`** once Prisma is uninstalled. Delete it.
+- **`--yes` lets CI migrate without a terminal**, where `--remote` would otherwise ask you to type the database’s name. See [`arbor migrate`](./command-line#arbor-migrate).
 
 ## Removing Drizzle or Prisma
 

@@ -607,6 +607,13 @@ questions:
       - "the version stays the number the name starts with"
       - "mark them as applied with npx arbor migrate --mark-applied, locally and with --remote, since prisma migrate deploy recorded them in _prisma_migrations"
     routes: /adopt-a-database
+  - id: adopt-replace-scripts
+    question: "I've switched my app from Prisma to Arbor. My package.json still has a postinstall that runs prisma generate, and my deploy runs prisma migrate deploy. What should they be?"
+    expected:
+      - "delete the postinstall: prisma generate fails npm install once Prisma is uninstalled, and npx arbor schema (which arbor migrate runs) writes the schema"
+      - "replace prisma migrate deploy with npx arbor migrate --remote --yes, since the old command applies nothing once the migrations have moved"
+      - "--yes lets it run without a terminal, where --remote would ask for the database's name"
+    routes: /adopt-a-database
   - id: adopt-unix-timestamps
     question: 'A Drizzle column declared integer({ mode: "timestamp" }) fails when Arbor reads it. How do I read it as a Date?'
     expected:
