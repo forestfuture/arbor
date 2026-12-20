@@ -69,7 +69,7 @@ A change a **Generated Model** makes to an attribute of its table, in `static at
 _Avoid_: Patch, customization
 
 **Epoch storage**:
-How a `datetime` **Attribute** is held when its column is an `INTEGER` of Unix time, not ISO text: `storage: "unixSeconds"` or `"unixMilliseconds"`, as Drizzle's `timestamp` and `timestamp_ms` modes write it. The attribute is still a `Date`. A column declared `UNIX_S` or `UNIX_MS` has it whatever its name. A database's `datetimeStorage` in `arbor.jsonc` gives it to every `INTEGER` column named `…_at`, and makes the generators write datetimes as `UNIX_S` or `UNIX_MS`.
+How a `datetime` **Attribute** is held when its column is an `INTEGER` of Unix time, not ISO text: `storage: "unixSeconds"` or `"unixMilliseconds"`, as Drizzle's `timestamp` and `timestamp_ms` modes write it. The attribute is still a `Date`. A database's `datetimeStorage` in `arbor.jsonc` gives it to every `INTEGER` column named `…_at`, and makes the generators write datetimes as `INTEGER`.
 _Avoid_: Numeric datetime, timestamp mode
 
 **Record**:

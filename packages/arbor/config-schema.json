@@ -31,7 +31,7 @@
       "properties": {
         "adapter": { "description": "The database's adapter.", "const": "d1" },
         "datetimeStorage": {
-          "description": "Keeps its datetimes as Unix times: arbor schema reads an INTEGER column named …_at as one, arbor g writes datetimes and timestamps as UNIX_S or UNIX_MS, and a bare Date in a fragment binds as one.",
+          "description": "Keeps its datetimes as Unix times: arbor schema reads an INTEGER column named …_at as one, arbor g writes datetimes and timestamps as INTEGER, and a bare Date in a fragment binds as one.",
           "enum": ["unixSeconds", "unixMilliseconds"]
         },
         "migrate": {
@@ -101,7 +101,7 @@
       "properties": {
         "adapter": { "description": "The database's adapter.", "const": "sqlite" },
         "datetimeStorage": {
-          "description": "Keeps its datetimes as Unix times: arbor schema reads an INTEGER column named …_at as one, arbor g writes datetimes and timestamps as UNIX_S or UNIX_MS, and a bare Date in a fragment binds as one.",
+          "description": "Keeps its datetimes as Unix times: arbor schema reads an INTEGER column named …_at as one, arbor g writes datetimes and timestamps as INTEGER, and a bare Date in a fragment binds as one.",
           "enum": ["unixSeconds", "unixMilliseconds"]
         },
         "migrate": {
