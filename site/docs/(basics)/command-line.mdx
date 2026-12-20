@@ -223,7 +223,7 @@ The schema file plays the part of Rails’ `schema.rb`, and each base class is n
 - A Model whose table the database doesn’t have, a Model file that fails to load, or a Model exported as `default`. The error names the file, and the last good schema is kept.
 
 :::warning[Coming from Drizzle or Prisma?]
-Drizzle’s schema often lives at `src/db/schema.ts` or `src/db/schema/`, where Arbor writes its own. Move Drizzle’s aside first, and record the migrations it applied with `arbor migrate --mark-applied`, as [Existing databases](./adopt-a-database) shows.
+Drizzle’s schema often lives at `src/db/schema.ts` or `src/db/schema/`, where Arbor writes its own. Move Drizzle’s aside first, and record the migrations it applied with `arbor migrate --mark-applied`, as [Migrate from Drizzle](./migrate-from-drizzle) and [Migrate from Prisma](./migrate-from-prisma) show.
 :::
 
 ## `arbor console`
@@ -357,7 +357,7 @@ Marked 0001_create_posts.sql as applied
 - **On D1, it adds each migration’s name to Wrangler’s record**, `d1_migrations`, as `wrangler d1 migrations apply` does. On Postgres, MySQL, and SQLite, it adds each version to `schema_migrations`.
 - **A database with no tables is refused**, since nothing has run its migrations, as is a local database that isn’t there yet.
 
-[Existing databases](./adopt-a-database#marking-migrations-as-applied) shows when to use it.
+[Migrate from Drizzle](./migrate-from-drizzle#marking-migrations-as-applied), [Migrate from Prisma](./migrate-from-prisma#marking-migrations-as-applied), and [Existing databases](./adopt-a-database#marking-migrations-as-applied) show when to use it.
 
 ## Mapping columns to attributes
 

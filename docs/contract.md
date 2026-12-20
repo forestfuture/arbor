@@ -223,7 +223,7 @@ const models = db.models({ User, Post }); // convenience: models.User has the sa
 _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
-_Guide:_ [models](<../site/docs/(basics)/models.mdx>), [untrusted-input](<../site/docs/(how-to)/untrusted-input.mdx>), [querying](<../site/docs/(basics)/querying.mdx>), [adopt-a-database](<../site/docs/(how-to)/adopt-a-database.mdx>), [custom-types](<../site/docs/(how-to)/custom-types.mdx>).
+_Guide:_ [models](<../site/docs/(basics)/models.mdx>), [untrusted-input](<../site/docs/(how-to)/untrusted-input.mdx>), [querying](<../site/docs/(basics)/querying.mdx>), [adopt-a-database](<../site/docs/(how-to)/adopt-a-database.mdx>), [migrate-from-drizzle](<../site/docs/(how-to)/migrate-from-drizzle.mdx>), [custom-types](<../site/docs/(how-to)/custom-types.mdx>).
 _Code:_ `arbor/src/model.ts`, `arbor/src/model-statics.ts`, `arbor/src/new-records.ts`, `arbor/src/generated-model.ts`, `arbor/src/metadata.ts`, `arbor/src/spec-keys.ts`, `arbor/src/table-names.ts`, `arbor/src/verify-model.ts`, `arbor/src/permit.ts`, `arbor/src/attribute.ts`, `arbor/src/conversion.ts`, `arbor/src/decimal-values.ts`, `arbor/src/calendar-values.ts`, `arbor/src/uuid-values.ts`, `arbor/src/attribute-conversions.ts`, `arbor/src/enum-values.ts`, `arbor/src/enum-methods.ts`, `arbor/src/enum-switch.ts`, `arbor/src/define-schema.ts`, `arbor/src/binary-values.ts`, `arbor/src/custom-types.ts`, `arbor/src/defined-model.ts`, `arbor/src/epoch-storage.ts`, `arbor/src/json-values.ts`, `arbor/src/naming.ts`, `arbor/src/inflections.ts`, `arbor/src/identifiers.ts`, `arbor/src/normalization.ts`, `arbor/src/normalized-values.ts`, `arbor/src/timestamps.ts`.
 
 A Model extends the app's base class (`ApplicationRecord`).
@@ -613,7 +613,7 @@ _Code:_ `arbor/cli/main.ts`, `arbor/cli/adapter.ts`, `arbor/cli/project/adapters
 
 _Portable: the schema, its Models and `--check` are the core's, and each adapter reads its own database's columns._
 
-_Guide:_ [schema](<../site/docs/(background)/schema.md>), [adopt-a-database](<../site/docs/(how-to)/adopt-a-database.mdx>), [command-line](<../site/docs/(basics)/command-line.mdx>).
+_Guide:_ [schema](<../site/docs/(background)/schema.md>), [adopt-a-database](<../site/docs/(how-to)/adopt-a-database.mdx>), [migrate-from-drizzle](<../site/docs/(how-to)/migrate-from-drizzle.mdx>), [migrate-from-prisma](<../site/docs/(how-to)/migrate-from-prisma.mdx>), [command-line](<../site/docs/(basics)/command-line.mdx>).
 _Code:_ `arbor/cli/schema/`, `arbor/cli/project/`, `arbor/cli/adapters/d1/schema.ts`, `arbor/cli/adapters/d1/local-schema.ts`, `arbor/cli/sqlite/`, `arbor/cli/adapters/d1/wrangler.ts`, `arbor/cli/adapters/postgresql/schema.ts`, `arbor/cli/adapters/postgresql/catalog.ts`, `arbor/cli/adapters/postgresql/conventions.ts`, `arbor/cli/adapters/postgresql/checks.ts`, `arbor/cli/adapters/sqlite/schema.ts`, `arbor/src/generated-model.ts`, `arbor/src/spec-keys.ts`, `arbor/cli/source.ts`, `arbor/src/attribute-aliases.ts`, `arbor/cli/adapters/mysql/schema.ts`, `arbor/cli/adapters/mysql/catalog.ts`, `arbor/cli/adapters/mysql/conventions.ts`, `arbor/cli/adapters/mysql/checks.ts`, `arbor/cli/adapters/mysql/literals.ts`, `arbor/cli/adapters/mysql/client.ts`.
 
 `npx arbor schema` (Node 22.5+; on D1, a Node the project's Wrangler supports, #719; on /sqlite, 24.16+ and 26.1+) writes `src/db/schema.ts` from each database's migrated local copy and the project's Models (#690, ADR-0027; one file per binding when there are several); it never reads the remote database.
@@ -631,7 +631,7 @@ It counts a column-level or table-level `CHECK (column IN ('a', …))`, with any
 Composite or missing primary keys, and names that would collide are errors that say what to do, and the last good file is kept.
 A `DATETIME` or `TIMESTAMP` column whose default is a number or an epoch function (`DEFAULT 0`, `unixepoch()`, `strftime('%s', …)`) gets a note naming the `storage` override, whatever tool wrote the migration.
 Migrations written by Drizzle or Prisma (recognized by `drizzle.config.*`, `schema.prisma`, `prisma/schema.prisma` or `prisma.config.ts` in the database's config's folder (on D1, its Wrangler config's) or a folder above it up to the repository's root, or by the `--> statement-breakpoint` and `-- CreateTable` lines they write) add more notes, since those tools can store values differently.
-The first names the tool and links the guide's section on checking the generated attributes (#904; it linked #73 before).
+The first names the tool and links the section on checking the generated attributes on that tool's guide page, Migrate from Drizzle or Migrate from Prisma (#904, #909; it linked #73 before).
 Then each column worth checking gets one, whether it's named in snake_case or camelCase.
 An `INTEGER` named `…_at`/`…At` may hold a Unix timestamp, and its note shows the `storage` override that reads it as a `Date`, naming Drizzle's `timestamp` and `timestamp_ms` modes for Drizzle.
 A `TEXT` without a `json_valid` check named `…_json`/`…Json`, `metadata`, `settings`, `payload` or `properties` may hold JSON.
@@ -641,7 +641,7 @@ These per-column notes come only with a recognized tool's migrations: they're hi
 Notes come with a file that's written, so they don't repeat when it's up to date, while watching, or with `--check`.
 Migrations in folders (`migrations/0000_init/migration.sql`, as Drizzle writes them) with no `migrations_pattern` to find them get a note, every time, naming the pattern to set and the config file to set it in (the plugin's `patternSetting`; an adapter without one is told they aren't read).
 It never replaces a file it didn't write (one without its "Generated by" header, such as a Drizzle schema), and never writes a file next to a folder of the same name (`src/db/schema.ts` beside a Drizzle `src/db/schema/`), whose imports it would take over; either is an error suggesting `--out` (`choose another file with --out, such as --out src/db/arbor.ts`), and the generators check it before writing anything.
-In a project with Drizzle's files, it says instead to move Drizzle's schema to `src/db/drizzle.ts` (or the folder to `src/db/drizzle/`), linking the guide's section on it, or to choose another file with `--out` (#904).
+In a project with Drizzle's files, it says instead to move Drizzle's schema to `src/db/drizzle.ts` (or the folder to `src/db/drizzle/`), linking the section on it in Migrate from Drizzle (#909), or to choose another file with `--out` (#904).
 `--check` fails when the file is stale (it compares a fingerprint of the schema, its adapter and its Models, so formatting doesn't matter), and `--watch` regenerates as Model files change (`arbor migrate` writes it after a migration); when its adapter won't load (none installed, or a Node the plugin can't run on), it says why and exits 1 without watching.
 `--migrations <dir>` looks for pending migrations in another folder (one database only), and `--config <file>` names the project's config file in place of `arbor.jsonc`.
 

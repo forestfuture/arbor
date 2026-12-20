@@ -592,35 +592,35 @@ questions:
       - "run npx arbor init to write arbor.jsonc, which every arbor command reads"
       - "move Drizzle's SQL files from drizzle/ to migrations/, keeping their names, delete drizzle/meta/, and drop migrations_dir from the Wrangler config"
       - "then npx arbor schema generates the schema"
-    routes: /adopt-a-database
+    routes: /migrate-from-drizzle
   - id: adopt-mark-applied
     question: "I moved my Postgres app's Drizzle migrations into migrations/, and npx arbor schema says they're pending, though my database already has them. What do I do?"
     expected:
       - "Drizzle's migrator ran them, so Arbor has no record of them; don't run arbor migrate, which would run them again"
       - "run npx arbor migrate --mark-applied, which records each pending migration as applied without running it, then writes the schema"
       - "run npx arbor migrate --mark-applied --remote for production, which asks for the database's name first"
-    routes: /adopt-a-database
+    routes: /migrate-from-drizzle
   - id: adopt-prisma-folders
     question: "My Prisma app on MySQL keeps its migrations in prisma/migrations/<timestamp>_name/migration.sql. How does Arbor read them?"
     expected:
       - "move each one to migrations/<timestamp>_name.sql, a file named after its folder"
       - "the version stays the number the name starts with"
       - "mark them as applied with npx arbor migrate --mark-applied, locally and with --remote, since prisma migrate deploy recorded them in _prisma_migrations"
-    routes: /adopt-a-database
+    routes: /migrate-from-prisma
   - id: adopt-replace-scripts
     question: "I've switched my app from Prisma to Arbor. My package.json still has a postinstall that runs prisma generate, and my deploy runs prisma migrate deploy. What should they be?"
     expected:
       - "delete the postinstall: prisma generate fails npm install once Prisma is uninstalled, and npx arbor schema (which arbor migrate runs) writes the schema"
       - "replace prisma migrate deploy with npx arbor migrate --remote --yes, since the old command applies nothing once the migrations have moved"
       - "--yes lets it run without a terminal, where --remote would ask for the database's name"
-    routes: /adopt-a-database
+    routes: /migrate-from-prisma
   - id: adopt-unix-timestamps
     question: 'A Drizzle column declared integer({ mode: "timestamp" }) fails when Arbor reads it. How do I read it as a Date?'
     expected:
       - 'override it in the Model as a datetime with storage "unixSeconds", such as publishedAt: { type: "datetime", storage: "unixSeconds" }'
       - 'a "timestamp_ms" column takes storage "unixMilliseconds"'
       - "the column stays an INTEGER, and where and between take Dates"
-    routes: /adopt-a-database
+    routes: /migrate-from-drizzle
   - id: adopt-large-integers
     question: "Before I use Arbor with an existing database, how do I make sure its ids imported from another service will read correctly?"
     expected:
