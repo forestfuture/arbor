@@ -1,5 +1,5 @@
 // `defineSchema`: a generated schema, whose Models' enum scopes are statics from the start (#340).
-import { ancestors, staticBelow } from "./ancestors.ts";
+import { ancestors, schemaHolder, staticBelow } from "./ancestors.ts";
 import { readyModel } from "./associations.ts";
 import type { DatabaseSchema } from "./generated-model.ts";
 import { Model, type ModelClass } from "./model.ts";
@@ -49,10 +49,8 @@ function enumScopeOf(model: ModelClass, name: string): unknown {
  * class it extends: a subclass of a generated Model has its scopes, by the Model's `modelName`.
  */
 function isListedFor(model: ModelClass, name: string): boolean {
-  const holder = ancestors(model).find((each) => Object.hasOwn(each, "schema")) as
-    | { schema?: DatabaseSchema }
-    | undefined;
-  const scopes = holder?.schema?.enumScopes;
+  const holder = schemaHolder(model);
+  const scopes = holder?.schema.enumScopes;
   if (scopes === undefined) return false;
   return ancestors(model)
     .filter((each) => each !== holder)
