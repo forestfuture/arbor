@@ -107,9 +107,10 @@ export function readProject(
 
 /** A database as its adapter's plugin takes it: its binding, entry, config file and migrations. */
 export function chosenOf({ target }: DatabaseSnapshot): ChosenDatabase {
-  const { binding, entry, migrationsTable } = target.database;
+  const { binding, entry, migrationsTable, migrationsPattern } = target.database;
   const { configFile, migrationsDir } = target;
-  return { binding, entry, configFile, migrationsDir, migrationsTable };
+  const pattern = migrationsPattern === undefined ? {} : { migrationsPattern };
+  return { binding, entry, configFile, migrationsDir, ...pattern, migrationsTable };
 }
 
 /**
