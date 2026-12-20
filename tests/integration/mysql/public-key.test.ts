@@ -56,7 +56,7 @@ describe("a first login as a user with a password, on Node without TLS", () => {
 
   // MariaDB's users log in with mysql_native_password, which needs no public key.
   test.skipIf(integrationServer() === "MARIADB_URL")(
-    "fails with mysql2's own error when it doesn't",
+    "fails with mysql2's own error when the connection string doesn't opt in",
     async () => {
       const db = connect(notOptedIn.url);
       expect(await failureOf(() => db.model(Product).count())).toEqual({
