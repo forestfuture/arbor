@@ -149,7 +149,15 @@ function plannedMigration(request: Request): { migration: FileToWrite; notes: st
   const stem =
     request.className === undefined ? options.name : `create_${tableize(request.className)}`;
   const keys = keyTypes(request);
-  const result = target.adapter.migration({ name: stem, columns, keys, options });
+  const { datetimeStorage } = target;
+  const change = {
+    name: stem,
+    columns,
+    keys,
+    options,
+    ...(datetimeStorage && { datetimeStorage }),
+  };
+  const result = target.adapter.migration(change);
   if (!result.ok) return refused(result.error);
   const existing = (db.migrations ?? []).map((each) => each.name);
   const name = migrationFileName(existing, stem, new Date());

@@ -127,7 +127,7 @@ export async function withLocalSchemas(project: ProjectSnapshot): Promise<Projec
       continue;
     }
     const local = await db.target.adapter.readSchema(project.cwd, chosenOf(db));
-    databases.push({ ...db, local: withDatetimeStorage(local, db.target.database.entry) });
+    databases.push({ ...db, local: withDatetimeStorage(local, db.target.datetimeStorage) });
   }
   return { ...project, databases };
 }

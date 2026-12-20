@@ -1,5 +1,6 @@
 // A generated migration's SQL, from what its name says to do and its columns, in a dialect each adapter's plugin supplies.
 import type { MigrationChange, MigrationResult } from "../adapter.ts";
+import type { EpochStorage } from "../../src/epoch-storage.ts";
 import type { ColumnArg } from "./columns.ts";
 import { indexName, migrationPlan, type MigrationPlan } from "./migration-plan.ts";
 
@@ -38,6 +39,11 @@ export interface MigrationDialect {
   foreignKeyName?: (table: string, column: string) => string;
   /** The type of `created_at` and `updated_at`. */
   timestampType: string;
+  /**
+   * The type of a datetime kept as each Unix time, for a database whose `datetimeStorage` says so
+   * (#915, #916): its datetime columns and timestamps take it.
+   */
+  epochTypes?: Readonly<Record<EpochStorage, string>>;
   /** The key type a reference takes when its table isn't in the local database yet. */
   guessedKeyType: string;
   /** A check a column gets beside its type, such as one that its JSON is valid. */
@@ -279,12 +285,23 @@ function referenceNotes(change: MigrationChange, dialect: MigrationDialect): str
     );
 }
 
+/** The dialect with its datetimes and timestamps of the Unix time's type, when the database keeps them so. */
+function withDatetimeStorage(
+  dialect: MigrationDialect,
+  storage: EpochStorage | undefined,
+): MigrationDialect {
+  const type = storage === undefined ? undefined : dialect.epochTypes?.[storage];
+  if (type === undefined) return dialect;
+  return { ...dialect, types: { ...dialect.types, datetime: type }, timestampType: type };
+}
+
 /**
  * A migration's SQL in the dialect given: a table created, columns added or removed, or an empty
  * migration, as its name says (`CreateProducts`, `AddSkuToProducts`, …), with a note for each key
  * type it guessed.
  */
-export function migrationSql(change: MigrationChange, dialect: MigrationDialect): MigrationResult {
+export function migrationSql(change: MigrationChange, given: MigrationDialect): MigrationResult {
+  const dialect = withDatetimeStorage(given, change.datetimeStorage);
   const result = migrationFor(change, { dialect, keys: change.keys });
   if (!result.ok) return result;
   const notes = referenceNotes(change, dialect);
