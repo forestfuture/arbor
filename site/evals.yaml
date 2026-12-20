@@ -618,3 +618,10 @@ questions:
       - "npx arbor console --remote --sandbox exports the remote database with Wrangler and opens a local copy, so nothing reaches Cloudflare"
       - "the export blocks the remote database while it runs, and the copy is production data on your disk until the console exits"
     routes: /console
+  - id: mysql-public-key
+    question: "My app on MySQL fails to connect with “Server requested authentication using caching_sha2_password, which needs the server's RSA public key”. How do I fix it?"
+    expected:
+      - "mysql2 3.26 and later fetch the server's RSA public key without TLS only when allowed, and Arbor leaves that choice to the app"
+      - "in a Worker, build a mysql2 Pool from env.HYPERDRIVE.connectionString with disableEval: true and allowPublicKeyRetrieval: true, and pass connect(pool) to withDatabase"
+      - "on Node or Bun, connect to a remote server over TLS, or add allowPublicKeyRetrieval=true to a local server's connection string"
+    routes: /mysql
