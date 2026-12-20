@@ -155,7 +155,7 @@ function plannedMigration(request: Request): { migration: FileToWrite; notes: st
     columns,
     keys,
     options,
-    ...(datetimeStorage && { datetimeStorage }),
+    ...(datetimeStorage !== undefined && { datetimeStorage }),
   };
   const result = target.adapter.migration(change);
   if (!result.ok) return refused(result.error);
