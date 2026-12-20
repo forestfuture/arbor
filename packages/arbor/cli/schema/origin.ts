@@ -5,10 +5,11 @@ import { underscore } from "../../src/naming.ts";
 import { storageOverride } from "./storage-override.ts";
 import { shown } from "../project/paths.ts";
 import type { Target } from "../project/targets.ts";
-import type { Tool } from "../project/tools.ts";
+import { switchingGuide, type Tool } from "../project/tools.ts";
 import type { GeneratedTable } from "../adapter.ts";
 
-const issue = "https://github.com/forestfuture/arbor/issues/73";
+/** The guide's section on the columns worth checking (#904). */
+const checking = `${switchingGuide}#checking-the-generated-attributes`;
 
 /** Column names (as snake_case words) that suggest a `TEXT` column holds JSON. */
 const jsonish = /(^|_)(json|metadata|settings|payload|properties)$/;
@@ -71,7 +72,7 @@ export function originNotes(
   if (tool === undefined) return [];
   return [
     `these migrations look like ${tool}'s. Some columns may convert to the wrong type and fail ` +
-      `when read, especially numeric timestamps: check the generated types (${issue})`,
+      `when read, especially numeric timestamps: check the generated types (${checking})`,
     ...columnNotes(tool, tables),
     ...textDates.map(textDateNote),
   ];
