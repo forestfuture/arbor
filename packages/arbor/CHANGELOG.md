@@ -1,5 +1,13 @@
 # @forestfuture/arbor
 
+## 0.19.4
+
+### Patch Changes
+
+- [#918](https://github.com/forestfuture/arbor/pull/918) [`2f2407d`](https://github.com/forestfuture/arbor/commit/2f2407d8473ec0ef3cf9c744e2af02997d4d5bee) Thanks [@christopherstyles](https://github.com/christopherstyles)! - A D1 or SQLite database whose timestamps are Unix times can say so once, with `"datetimeStorage": "unixSeconds"` or `"unixMilliseconds"` on its entry in `arbor.jsonc`. `arbor schema` then reads each `INTEGER` column named `…_at` as a `Date` kept that way, so its Model needs no override. `arbor g` writes new datetimes and the timestamps as `INTEGER` columns, and it notes a datetime not named `…_at`, which would read as an integer. A bare `Date` in an `sql` fragment of that database's Models binds as the Unix time, and it's refused beside any column that isn't a datetime kept that way. An invalid `Date` there throws rather than binding.
+
+  Better Auth's tables follow it too. `arborAdapter({ datetimeStorage })` keeps the datetimes of the Models it builds as Unix times, or takes the setting from the generated schema your mapped Models are built on. `npx auth generate` writes `INTEGER` columns, and it refuses an adapter that keeps datetimes another way than `arbor.jsonc` says.
+
 ## 0.19.3
 
 ### Patch Changes
