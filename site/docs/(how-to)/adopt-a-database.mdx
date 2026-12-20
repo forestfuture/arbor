@@ -220,7 +220,7 @@ Run it with `psql` on your local database, then on production.
 Create Arbor’s record, and insert each migration’s version, the number its file name starts with:
 
 ```sql
-CREATE TABLE schema_migrations (version VARCHAR(255) PRIMARY KEY);
+CREATE TABLE schema_migrations (version VARCHAR(255) CHARACTER SET utf8mb4 PRIMARY KEY);
 INSERT INTO schema_migrations (version) VALUES ('0'), ('1');
 ```
 
