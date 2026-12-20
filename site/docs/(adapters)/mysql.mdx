@@ -75,7 +75,7 @@ Hyperdrive lists MySQL up to 8.x, so Arbor is tested through Hyperdrive on MySQL
 
 ## Logging in without TLS
 
-A MySQL user with a password logs in with `caching_sha2_password` by default. When the server hasn’t cached the user’s password, as for a new user or after a restart, that login needs the server’s RSA public key. Without TLS, `mysql2` 3.26 and later fetch the key only when you allow it. Otherwise the login fails with `mysql2`’s own error:
+On MySQL, a user with a password logs in with `caching_sha2_password` by default. That login needs the server’s RSA public key when the server hasn’t cached the user’s password yet. A new user’s password isn’t cached, and a restart clears the cache. Without TLS, `mysql2` 3.26 and later fetch the key only when you allow it. Otherwise the login fails with `mysql2`’s own error:
 
 ```text
 Error: Server requested authentication using caching_sha2_password, which needs the server's RSA public key. Retrieving that key over a connection without TLS lets anyone on the network path substitute their own key and recover the password, so it is disabled by default. Connect over TLS (`ssl` option), provide the trusted key with the `serverPublicKey` option, or set `allowPublicKeyRetrieval` to `true` to accept this risk.
@@ -83,7 +83,7 @@ Error: Server requested authentication using caching_sha2_password, which needs 
 
 Arbor leaves that choice to your app, and passes the error on as `mysql2` threw it.
 
-In a Worker, allow it on a Pool of your own, built from the binding’s connection string, and open the request’s database from it:
+In a Worker, build a Pool of your own from the binding’s connection string, allow it there, and open the request’s database from the Pool:
 
 ```ts
 import { createPool } from "mysql2/promise";
@@ -106,7 +106,7 @@ export default {
 };
 ```
 
-Your Models use the Pool inside `withDatabase`, since it reaches their binding’s database. A query outside `withDatabase` opens a connection of the binding’s own, which doesn’t fetch the key.
+Inside `withDatabase`, your Models use the Pool, since the Pool reaches their binding’s database. A query outside `withDatabase` opens a connection of the binding’s own, which doesn’t fetch the key.
 
 Allow it only where nothing can come between your app and the server, such as Hyperdrive or a server on the same machine. Across a network without TLS, anyone on the path can swap in their own key and read the password.
 
