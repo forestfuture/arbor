@@ -248,7 +248,20 @@ A Postgres enum type, a MySQL `ENUM` column, or a `CHECK (column IN (…))` make
 
 ## Reading Unix timestamps
 
-Read a Unix timestamp column as a `Date` by overriding it as a `datetime` with the `storage` that matches it. `unixSeconds` reads seconds, and `unixMilliseconds` reads milliseconds:
+Set `datetimeStorage` on the database in `arbor.jsonc` when it keeps its timestamps as Unix times, `"unixSeconds"` or `"unixMilliseconds"`:
+
+```jsonc
+{
+  "$schema": "./node_modules/@forestfuture/arbor/config-schema.json",
+  "databases": {
+    "DB": { "adapter": "d1", "datetimeStorage": "unixMilliseconds" },
+  },
+}
+```
+
+Run `npx arbor schema` again. Each `INTEGER` column named `…_at` or `…At` is then a `Date`, so its Model needs no override. `arbor g` writes a new `:datetime` column, and `created_at` and `updated_at`, as `UNIX_MS` (or `UNIX_S`), which `arbor schema` reads as a `Date` whatever its name. The setting is for D1 and SQLite.
+
+A column with another name, or one in the other unit, takes a `storage` in its Model. `unixSeconds` reads seconds, and `unixMilliseconds` reads milliseconds:
 
 <include>/_excerpts/guide/existing/timestamps.ts</include>
 
@@ -257,16 +270,16 @@ The column stays an `INTEGER`. `createdAt` and `updatedAt` declared this way are
 Under `unixSeconds`, a `Date` is stored to the second, so a condition such as `lt(date)` compares to the second too.
 
 :::warning[A Date in an sql fragment]
-A `Date` beside that column in a `sql` fragment throws `TypeError`. A fragment has no attribute, so it would bind as ISO text. Use `column("publishedAt").value(date)`, which writes it as the attribute stores it. See [Writing SQL fragments](./conditions#writing-sql-fragments).
+With `datetimeStorage` set, a bare `Date` in a `sql` fragment binds as that Unix time, and it throws `TypeError` beside a column kept another way. Without the setting, it binds as ISO text, and it throws beside a column with a `storage`. Use `column("publishedAt").value(date)` there, which writes it as the attribute stores it. See [Writing SQL fragments](./conditions#writing-sql-fragments).
 :::
 
 :::note
-In a raw `env.DB.prepare(...)` statement, bind `Article.typeForAttribute("publishedAt").serialize(date)`, and read a cell with `deserialize`. See [Raw statements](./raw-statements).
+A raw `env.DB.prepare(...)` statement doesn’t go through Arbor, so `datetimeStorage` doesn’t reach it. Bind `Article.typeForAttribute("publishedAt").serialize(date)`, and read a cell with `deserialize`. See [Raw statements](./raw-statements).
 :::
 
 <Callout type="info" title="Beyond Rails" icon="/ruby.svg">
 
-Rails has no option for a date kept as an integer; there it takes a custom attribute type. Here it’s a `storage` on the `datetime`.
+Rails has no option for a date kept as an integer; there it takes a custom attribute type. Here it’s one setting for the database, or a `storage` on the `datetime`.
 
 </Callout>
 

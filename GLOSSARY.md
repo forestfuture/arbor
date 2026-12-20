@@ -69,7 +69,7 @@ A change a **Generated Model** makes to an attribute of its table, in `static at
 _Avoid_: Patch, customization
 
 **Epoch storage**:
-How a `datetime` **Attribute** is held when its column is an `INTEGER` of Unix time, not ISO text: `storage: "unixSeconds"` or `"unixMilliseconds"`, as Drizzle's `timestamp` and `timestamp_ms` modes write it. The attribute is still a `Date`.
+How a `datetime` **Attribute** is held when its column is an `INTEGER` of Unix time, not ISO text: `storage: "unixSeconds"` or `"unixMilliseconds"`, as Drizzle's `timestamp` and `timestamp_ms` modes write it. The attribute is still a `Date`. A database's `datetimeStorage` in `arbor.jsonc` gives it to every `INTEGER` column named `…_at`, and to every column declared `UNIX_S` or `UNIX_MS`, which the generators then write.
 _Avoid_: Numeric datetime, timestamp mode
 
 **Record**:
@@ -169,7 +169,7 @@ A piece of SQL built with the `sql` tagged template, in which every interpolated
 _Avoid_: Raw SQL, string condition
 
 **Typed value**:
-A value in an **SQL fragment** written as `column(attribute).value(v)`: cast as an assigned value of that **Attribute**, and written as the attribute stores it (an integer for **Epoch storage**), still a bound parameter. A bare interpolated value has no attribute, so it's written by its JavaScript type.
+A value in an **SQL fragment** written as `column(attribute).value(v)`: cast as an assigned value of that **Attribute**, and written as the attribute stores it (an integer for **Epoch storage**), still a bound parameter. A bare interpolated value has no attribute, so it's written by its JavaScript type: a `Date` as ISO text, or as the generated schema's `datetimeStorage` when it has one.
 _Avoid_: Bound attribute, cast value
 
 **Incoming value**:

@@ -60,6 +60,10 @@ The [column syntax](./command-line#column-syntax) lists every type.
 Quote columns that contain `!`, so bash and zsh leave it alone.
 :::
 
+:::note
+On a D1 or SQLite database whose `datetimeStorage` is set in `arbor.jsonc`, a `:datetime` column, `created_at`, and `updated_at` are written as `UNIX_MS` (or `UNIX_S`), which hold a Unix time. See [Reading Unix timestamps](./adopt-a-database#reading-unix-timestamps).
+:::
+
 <Callout type="info" title="Beyond Rails" icon="/ruby.svg">
 
 Rails’ generators have no syntax for a column’s default. Arbor adds `=value` (`=0`, `=true`, `=draft`), because SQLite can’t add a required (`NOT NULL`) column to an existing table without one.
