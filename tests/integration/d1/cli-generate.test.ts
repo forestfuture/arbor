@@ -393,7 +393,7 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
     ]);
   });
 
-  // A database whose entry keeps datetimes as Unix times gets them in new tables too (#915, #916).
+  // A database whose entry keeps datetimes as Unix times gets them in new tables too (#915).
   test("with datetimeStorage, datetimes and timestamps are INTEGER columns, read and written as Dates", async () => {
     const cwd = project({
       "arbor.jsonc": JSON.stringify({

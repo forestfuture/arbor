@@ -61,7 +61,7 @@ export interface Spec {
   null?: false;
   column?: string;
   default?: Default;
-  /** How a datetime is kept as a Unix time, from its declared type (#916). */
+  /** How a datetime is kept as a Unix time, by its database's `datetimeStorage` (#915). */
   storage?: EpochStorage;
   /** A key made in code by the Model's `generateId` (#99). */
   generateId?: true;
