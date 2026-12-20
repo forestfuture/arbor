@@ -334,7 +334,13 @@ Set `datetimeStorage` on the database in `arbor.jsonc` when its timestamps hold 
 }
 ```
 
-Run `npx arbor schema` again. Each `INTEGER` column named `…_at` or `…At` is then a `Date`, so its Model needs no override. `arbor g` writes a new `:datetime` column, and `created_at` and `updated_at`, as `UNIX_MS` (or `UNIX_S`), which `arbor schema` reads as a `Date` whatever its name. The setting is for D1 and SQLite.
+Run `npx arbor schema` again. Each `INTEGER` column named `…_at` or `…At` is then a `Date`, so its Model needs no override.
+
+`arbor g` writes new datetimes as `UNIX_MS` columns, or `UNIX_S` for seconds. That includes `created_at` and `updated_at`. SQLite stores an integer in each, and `arbor schema` reads it as a `Date` whatever its name.
+
+:::note
+`datetimeStorage` is for D1 and SQLite. Postgres and MySQL keep a datetime in a timestamp type of their own.
+:::
 
 A column with another name, or one in seconds, takes a `storage` in its Model. `unixSeconds` reads seconds, and `unixMilliseconds` reads milliseconds:
 
