@@ -105,6 +105,30 @@ describe("migrate, on Postgres", () => {
     );
   });
 
+  // The SQL the Existing databases page gives for migrations another tool applied (#902).
+  test("applies none of the migrations another tool applied, once their versions are recorded", async () => {
+    const [create, addName] = Object.values(createUsers);
+    const cwd = project({
+      "migrations/0000_create_users.sql": create!,
+      "migrations/0001_add_name_to_users.sql": addName!,
+    });
+    for (const text of [
+      create!,
+      addName!,
+      "CREATE TABLE schema_migrations (version TEXT PRIMARY KEY)",
+      "INSERT INTO schema_migrations (version) VALUES ('0'), ('1')",
+    ]) {
+      await schema.pool.query({ text });
+    }
+
+    const { code, printed } = await migrated(cwd);
+
+    expect([code, printed]).toEqual([
+      0,
+      "Local database DB (active_record_test on localhost)\nNo migrations to apply\n",
+    ]);
+  });
+
   // For CI: a fresh database is migrated, and the committed schema checked against it.
   test("--check applies the migrations, then checks the schema instead of writing it", async () => {
     const cwd = project(createUsers);
