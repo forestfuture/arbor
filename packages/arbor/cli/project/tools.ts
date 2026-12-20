@@ -5,6 +5,9 @@ import type { Migration } from "./migrations.ts";
 
 const tools = ["Drizzle", "Prisma"] as const;
 
+/** The guide's page on switching from another tool's migrations (#902). */
+export const switchingGuide = "https://arbor.forestfuture.dev/adopt-a-database";
+
 export type Tool = (typeof tools)[number];
 
 /** Each tool's files in a project, and the marker it writes into its SQL. */
