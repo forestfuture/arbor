@@ -160,8 +160,17 @@ async function markOne(database: MigrationTarget, { version }: MigrationFile): P
   }
 }
 
+/** Whether a run applies the pending migrations, or only records them as applied (#903). */
+export type RunMode = "apply" | "mark";
+
 /** What a run does with each pending migration, and what it says for one and for none. */
-const modes = {
+interface Mode {
+  each: (database: MigrationTarget, file: MigrationFile) => Promise<Outcome>;
+  done: (file: string) => string;
+  none: string;
+}
+
+const modes: Record<RunMode, Mode> = {
   apply: {
     each: applyOne,
     done: (file: string) => `Applied ${file}`,
@@ -173,9 +182,6 @@ const modes = {
     none: "No migrations to mark",
   },
 };
-
-/** Whether a run applies the pending migrations, or only records them as applied (#903). */
-export type RunMode = keyof typeof modes;
 
 /**
  * Applies (or marks) the files not applied yet, saying each, and skipping one another run applied
