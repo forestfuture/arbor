@@ -44,8 +44,9 @@ export function isSchemaHolder(each: object): each is SchemaHolder {
 }
 
 /**
- * The class holding the generated schema `model` is built on: `model` itself, or the nearest
- * class it extends that holds one. Undefined for a Model built on none. The type is loose: it says
+ * The class that sets the `schema` `model` is built on: `model` itself, or the nearest class it
+ * extends that sets its own. Undefined when no class in the chain sets one, and a holder's
+ * `schema` is undefined when it sets it so. The type is loose: it says
  * the holder is `model`'s own type, though a class `model` extends isn't strictly one, so a
  * Model class's caller gets a Model class back without a cast.
  */
