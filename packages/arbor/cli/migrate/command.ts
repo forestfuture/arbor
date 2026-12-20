@@ -43,6 +43,22 @@ const standardIo = (): MigrateTerminal => ({
   terminal: process.stdin.isTTY === true && process.stdout instanceof WriteStream,
 });
 
+/** Whether the run applies the pending migrations, or only marks them as applied. */
+const modeOf = (options: MigrateOptions): RunMode =>
+  options.markApplied === true ? "mark" : "apply";
+
+/** What confirming a remote run says it does, and what's said when it isn't confirmed. */
+const asked = {
+  apply: {
+    consequence: "Its pending migrations are applied to it, and can't be undone from here.",
+    declined: "Not migrated.",
+  },
+  mark: {
+    consequence: "Its pending migrations are recorded as applied, without running them.",
+    declined: "Not marked.",
+  },
+};
+
 /** Whether the real database may be migrated: `--yes`, or its name typed on a terminal. */
 async function allowed(
   target: RemoteTarget,
@@ -52,7 +68,7 @@ async function allowed(
   if (options.yes === true) return undefined;
   if (!io.terminal)
     return "Migrating a remote database asks you to confirm it: run this on a terminal, or add --yes";
-  const consequence = "Its pending migrations are applied to it, and can't be undone from here.";
+  const { consequence, declined } = asked[modeOf(options)];
   const { confirmed, release } = await confirmRemote({
     input: io.input,
     output: io.output,
@@ -60,7 +76,7 @@ async function allowed(
     consequence,
   });
   await release();
-  return confirmed ? undefined : "Not migrated.";
+  return confirmed ? undefined : declined;
 }
 
 /**
@@ -143,10 +159,6 @@ async function migrateLocally(
   const written = await writeMigratedSchemas(project, options, ran, print);
   return code === 0 ? written : code;
 }
-
-/** Whether the run applies the pending migrations, or only marks them as applied. */
-const modeOf = (options: MigrateOptions): RunMode =>
-  options.markApplied === true ? "mark" : "apply";
 
 /** Prints why `migrate` won't go on: exit code 1. */
 function refused(why: string, print: (line: string) => void): number {
