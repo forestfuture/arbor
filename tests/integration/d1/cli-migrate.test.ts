@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { runWrangler } from "../../../packages/arbor/cli/adapters/d1/wrangler-cli.ts";
@@ -41,6 +41,60 @@ describe("migrate", () => {
 
     expect([code, printed]).toEqual([0, expect.stringContaining("No migrations to apply")]);
   }, 120_000);
+
+  // For migrations another tool ran (#903): Wrangler's record names them, so Wrangler skips them too.
+  describe("--mark-applied", () => {
+    test("records each pending migration in Wrangler's record without running it, then writes the schema", async () => {
+      const cwd = project();
+      const createUsers = "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL)";
+      await wrangler(cwd, ["d1", "execute", "shop", "--local", "--command", createUsers]);
+
+      const marked = await migrated(cwd, { markApplied: true });
+      const again = await migrated(cwd, { markApplied: true });
+      const applied = await migrated(cwd);
+
+      expect([marked.code, marked.printed]).toEqual([
+        0,
+        "Local database DB (.wrangler/state)\nMarked 0001_create_users.sql as applied\n",
+      ]);
+      expect(marked.lines).toContain("Wrote src/db/schema.ts (1 table) from migrations/");
+      expect(again.printed).toBe("Local database DB (.wrangler/state)\nNo migrations to mark\n");
+      expect([applied.code, applied.printed]).toEqual([
+        0,
+        expect.stringContaining("No migrations to apply"),
+      ]);
+    }, 120_000);
+
+    test("names a migration in a folder as Wrangler does, by its path in the migrations folder", async () => {
+      const cwd = project({
+        migrations_dir: "migrations",
+        migrations_pattern: "migrations/*/migration.sql",
+      });
+      rmSync(join(cwd, "migrations/0001_create_users.sql"));
+      mkdirSync(join(cwd, "migrations/20261012063830_init"));
+      const createLogs = "CREATE TABLE logs (id INTEGER PRIMARY KEY, line TEXT)";
+      writeFileSync(join(cwd, "migrations/20261012063830_init/migration.sql"), `${createLogs};\n`);
+      await wrangler(cwd, ["d1", "execute", "shop", "--local", "--command", createLogs]);
+
+      const marked = await migrated(cwd, { markApplied: true });
+      const applied = await migrated(cwd);
+
+      expect(marked.printed).toContain("Marked 20261012063830_init/migration.sql as applied\n");
+      expect([applied.code, applied.printed]).toEqual([
+        0,
+        expect.stringContaining("No migrations to apply"),
+      ]);
+    }, 120_000);
+
+    test("refuses a project with no local database yet, which nothing has migrated", async () => {
+      const { code, printed } = await migrated(project(), { markApplied: true });
+
+      expect([code, printed]).toEqual([
+        1,
+        "DB has no local database in .wrangler/state: run `arbor migrate` first\n",
+      ]);
+    });
+  });
 
   test("then writes the schema, as arbor schema does", async () => {
     const cwd = project();

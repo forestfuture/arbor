@@ -153,6 +153,9 @@ function chosenFrom(loaded: LoadedDatabase): Chosen {
       entry: database.entry,
       configFile,
       migrationsDir,
+      ...(database.migrationsPattern === undefined
+        ? {}
+        : { migrationsPattern: database.migrationsPattern }),
       migrationsTable: database.migrationsTable,
     },
     migrates,

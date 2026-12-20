@@ -167,6 +167,8 @@ export interface ChosenDatabase {
   configFile: string;
   /** Its migrations folder, as an absolute path. */
   migrationsDir: string;
+  /** The pattern its migrations in folders are found by, relative to its config file's folder. */
+  migrationsPattern?: string;
   /** Its record of applied migrations: the adapter's own, or `schema_migrations`. */
   migrationsTable: string;
 }

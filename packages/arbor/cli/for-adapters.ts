@@ -24,7 +24,7 @@ export {
   type MigrationTarget,
   type RunMode,
 } from "./project/migration-runner.ts";
-export { byName, byVersion, type Migration } from "./project/migrations.ts";
+export { byName, byVersion, migrationNames, type Migration } from "./project/migrations.ts";
 export { blanked, ownTransactions } from "./project/transaction-control.ts";
 export { appliedFiles, versionsOf } from "./project/versions.ts";
 export { configFileName, parseJsonc } from "./project/config-file.ts";
