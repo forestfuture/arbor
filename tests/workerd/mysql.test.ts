@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { startMiniflare } from "../support/miniflare.ts";
 import {
   openMysqlDatabase,
+  publicKeyRefusal,
   userWithPassword,
   type MysqlDatabase,
   type MysqlUser,
@@ -75,13 +76,7 @@ describe.skipIf((process.env["MYSQL_URL"] ?? "") === "")(
     });
 
     test("without the opt-in, a first login on the binding fails with mysql2's own error", () => {
-      expect(withoutOptIn).toEqual({
-        name: "Error",
-        code: "PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED",
-        message: expect.stringMatching(
-          /^Server requested authentication using caching_sha2_password, which needs the server's RSA public key\./,
-        ),
-      });
+      expect(withoutOptIn).toEqual(publicKeyRefusal);
     });
   },
 );
