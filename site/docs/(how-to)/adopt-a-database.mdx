@@ -94,7 +94,22 @@ Arbor reads your migrations from `migrations/`. Move them there, so `arbor g` ad
 
 <View title="D1">
 
-Move Drizzle’s SQL files from `drizzle/` to `migrations/`, keeping their names, since Wrangler records each migration by its name. Delete `drizzle/meta/`, and remove `"migrations_dir": "drizzle"` from your Wrangler config. Migrations in folders, as `drizzle/20261012063830_init/migration.sql`, move as they are, with `"migrations_pattern": "migrations/*/migration.sql"` in the config.
+Move Drizzle’s SQL files from `drizzle/` to `migrations/`, keeping their names, since Wrangler records each migration by its name. Delete `drizzle/meta/`, and remove `"migrations_dir": "drizzle"` from the database’s entry in your Wrangler config’s `d1_databases`.
+
+Drizzle’s migrations in folders, such as `drizzle/20261012063830_init/migration.sql`, move as they are. Wrangler needs both settings to find them:
+
+```jsonc wrangler.jsonc
+{
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "my-app-db",
+      "migrations_dir": "migrations",
+      "migrations_pattern": "migrations/*/migration.sql",
+    },
+  ],
+}
+```
 
 Prisma’s migrations on D1 are already Wrangler’s, in `migrations/`, so they stay.
 
