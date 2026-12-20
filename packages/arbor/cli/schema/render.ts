@@ -1,5 +1,6 @@
 // The generated `schema.ts` and `ApplicationRecord` files, and the schema's fingerprint.
 import { stringLiteral } from "../source.ts";
+import type { EpochStorage } from "../../src/epoch-storage.ts";
 import { createHash } from "node:crypto";
 import type { Default, GeneratedTable, Spec } from "../adapter.ts";
 import { isIdentifier } from "../project/names.ts";
@@ -114,10 +115,13 @@ export interface SchemaSource {
   tables: readonly GeneratedTable[];
   binding: string;
   models: readonly ListedModel[];
+  /** How the database keeps its datetimes, from its entry (#915); ISO text when absent. */
+  datetimeStorage?: EpochStorage;
 }
 
 /** A short hash of the schema itself, so `--check` ignores how the file is formatted. */
-export function fingerprintOf({ adapter, tables, binding, models }: SchemaSource): string {
+export function fingerprintOf(source: SchemaSource): string {
+  const { adapter, tables, binding, models, datetimeStorage } = source;
   // In the order the file lists them, whichever order they were found in.
   // A modelName that's the class name is left out, so a schema from before it keeps its hash.
   const listed = byName(models, (model) => model.className).map((model) => {
@@ -129,7 +133,15 @@ export function fingerprintOf({ adapter, tables, binding, models }: SchemaSource
       : { className, modelName, table, module, ...scopes };
   });
   const hash = createHash("sha256").update(
-    JSON.stringify({ format, adapter, tables, binding, models: listed }),
+    // Left out when absent, so a schema from before the setting keeps its hash.
+    JSON.stringify({
+      format,
+      adapter,
+      ...(datetimeStorage !== undefined && { datetimeStorage }),
+      tables,
+      binding,
+      models: listed,
+    }),
   );
   return hash.digest("hex").slice(0, 12);
 }
@@ -159,11 +171,17 @@ function enumScopesSource(models: readonly ListedModel[]): string {
   return entries.length === 0 ? "" : `\n  enumScopes: ${objectSource(entries, "enumScopes")},`;
 }
 
+/** The database's `datetimeStorage` line (#915), when it keeps its datetimes as a Unix time. */
+function datetimeStorageSource(storage: EpochStorage | undefined): string {
+  return storage === undefined ? "" : `\n  datetimeStorage: ${JSON.stringify(storage)},`;
+}
+
 /**
  * The `schema` value: its adapter and binding, every table by name, every Model's table by
  * modelName, and their enum scopes, through `defineSchema`, which makes those statics (#340).
  */
-function schemaValueSource({ adapter, tables, binding, models }: SchemaSource): string {
+function schemaValueSource(source: SchemaSource): string {
+  const { adapter, tables, binding, models, datetimeStorage } = source;
   const entries = tables
     .map((table) => {
       const primaryKey = JSON.stringify(table.primaryKey);
@@ -175,7 +193,7 @@ function schemaValueSource({ adapter, tables, binding, models }: SchemaSource): 
   );
   return `/** The database's adapter and binding, its tables (with their primary keys), and the Models built on them. */
 export const schema = defineSchema({
-  adapter: ${factorySource(adapter, binding)},
+  adapter: ${factorySource(adapter, binding)},${datetimeStorageSource(datetimeStorage)}
   tables: {
 ${entries}
   },

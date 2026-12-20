@@ -2,6 +2,7 @@
 // table, primary key, attributes and aliases from the schema its base class holds (overrides
 // checked), settled on first use, and its binding (#232).
 import type { SchemaAdapter } from "./adapter.ts";
+import type { EpochStorage } from "./epoch-storage.ts";
 import { ancestors } from "./ancestors.ts";
 import {
   aliasesIn,
@@ -310,6 +311,11 @@ export interface DatabaseSchema {
    * Model have from the start, where a Model's other attributes wait for its first use.
    */
   readonly enumScopes?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * How the database keeps its datetimes, from its entry's `datetimeStorage` (#915): a bare
+   * `Date` in a fragment of one of its Models binds as that Unix time. ISO text when absent.
+   */
+  readonly datetimeStorage?: EpochStorage;
 }
 
 /** The statics a generated Model, or a class it's built on, may declare. */

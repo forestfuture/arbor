@@ -14,6 +14,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "vit
 import { runGenerate } from "../../../packages/arbor/cli/generate/command.ts";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { connect } from "../../../packages/arbor/src/adapters/d1/index.ts";
+import { column as attributeColumn, sql } from "../../../packages/arbor/src/index.ts";
 import { cli } from "../../../packages/arbor/cli/adapters/d1/plugin.ts";
 import type { ColumnArg } from "../../../packages/arbor/cli/generate/columns.ts";
 import { d1Config, withD1Config } from "../../support/d1-config.ts";
@@ -418,6 +419,7 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
     expect(read(cwd, "src/db/schema.ts")).toContain(
       '  happenedAt: { type: "datetime", null: false, storage: "unixMilliseconds" },',
     );
+    expect(read(cwd, "src/db/schema.ts")).toContain('  datetimeStorage: "unixMilliseconds",\n');
     mf = startMiniflare({ d1: { DB: "DB" } });
     const binding = await mf.getD1Database("DB");
     for (const file of migrations) {
@@ -434,8 +436,14 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
       )
       .first();
 
+    const matched = await connect(binding)
+      .model(Event)
+      .where(sql`${attributeColumn("happenedAt")} = ${happenedAt}`)
+      .count();
+
     expect(found.happenedAt).toEqual(happenedAt);
     expect(row).toEqual({ stored: "integer", happened_at: 1789115269113, made: "integer" });
+    expect(matched).toBe(1);
   });
 
   // The setting is arbor.jsonc's, not Wrangler's d1_databases entry's (#915).

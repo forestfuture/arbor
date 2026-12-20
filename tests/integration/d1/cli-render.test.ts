@@ -169,6 +169,18 @@ export const schema = defineSchema({
     expect(schema).toContain(`  seen: { type: "datetime", storage: "unixSeconds" },`);
   });
 
+  test("writes the database's datetimeStorage after its adapter, which changes the fingerprint (#915)", async () => {
+    const tables = await tablesOf("CREATE TABLE events (id INTEGER PRIMARY KEY)");
+    const plain = schemaFor(tables);
+    const stored = { ...plain, datetimeStorage: "unixMilliseconds" as const };
+
+    expect(renderSchema(stored, "migrations/")).toContain(
+      `  adapter: d1({ binding: "DB" }),\n  datetimeStorage: "unixMilliseconds",\n  tables: {`,
+    );
+    expect(renderSchema(plain, "migrations/")).not.toContain("datetimeStorage");
+    expect(fingerprintOf(stored)).not.toBe(fingerprintOf(plain));
+  });
+
   test("writes a generated enum's names as escaped literals, whatever they hold (#64)", async () => {
     const names = ['say "hi"', "back\\slash", "two\nlines", "*/ end", "${x}"];
     const table: GeneratedTable = {
