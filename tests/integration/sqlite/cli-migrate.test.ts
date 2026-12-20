@@ -92,7 +92,7 @@ describe("migrate, on /sqlite", () => {
     ]);
   });
 
-  // The SQL the Existing databases page gives for migrations another tool applied (#902).
+  // A record of another tool's migrations written by hand, as before --mark-applied (#902).
   test("applies none of the migrations another tool applied, once their versions are recorded", async () => {
     const cwd = project({
       "migrations/0000_create_users.sql": createUsers["migrations/20261108090503_create_users.sql"],
