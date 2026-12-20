@@ -1,7 +1,6 @@
 // The INTEGER timestamps a database's `datetimeStorage` reads as Unix times (#915): each `…_at` column read as an integer.
 import type { GeneratedTable, SchemaResult, Spec } from "../adapter.ts";
 import type { EpochStorage } from "../../src/epoch-storage.ts";
-import { datetimeStorageOf } from "../project/datetime-storage.ts";
 import { underscore } from "../../src/naming.ts";
 
 /**
@@ -35,9 +34,8 @@ function withStorage(table: GeneratedTable, storage: EpochStorage): GeneratedTab
  */
 export function withDatetimeStorage(
   result: SchemaResult,
-  entry: Record<string, unknown>,
+  storage: EpochStorage | undefined,
 ): SchemaResult {
-  const storage = datetimeStorageOf(entry);
   if (!result.ok || storage === undefined) return result;
   return { ...result, tables: result.tables.map((table) => withStorage(table, storage)) };
 }

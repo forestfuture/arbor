@@ -155,6 +155,11 @@ export interface MigrationChange {
    * g`'s syntax gives none.
    */
   options: { integerId?: boolean; textId?: boolean; timestamps?: boolean };
+  /**
+   * How the database keeps its datetimes, from its entry's `datetimeStorage` (#915): a datetime
+   * column and the timestamps are written as that Unix time's type. ISO text when absent.
+   */
+  datetimeStorage?: EpochStorage;
 }
 
 /** A migration's SQL, or why it can't be written. */

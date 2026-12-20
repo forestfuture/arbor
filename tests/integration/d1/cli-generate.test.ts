@@ -392,6 +392,69 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
     ]);
   });
 
+  // A database whose entry keeps datetimes as Unix times gets them in new tables too (#915, #916).
+  test("with datetimeStorage, datetimes and timestamps are UNIX_MS columns, read and written as Dates", async () => {
+    const cwd = project({
+      "arbor.jsonc": JSON.stringify({
+        databases: { DB: { adapter: "d1", datetimeStorage: "unixMilliseconds" } },
+      }),
+    });
+    await generate(cwd, ["model", "Event", "happenedAt:datetime!", "title:string"]);
+    await generate(cwd, ["migration", "AddSeenAtToEvents", "seenAt:datetime"]);
+
+    const migrations = readdirSync(join(cwd, "migrations")).sort();
+    expect(read(cwd, `migrations/${migrations[0]}`)).toBe(`CREATE TABLE events (
+  id TEXT PRIMARY KEY NOT NULL,
+  happened_at UNIX_MS NOT NULL,
+  title TEXT,
+  created_at UNIX_MS NOT NULL,
+  updated_at UNIX_MS NOT NULL
+);
+`);
+    expect(read(cwd, `migrations/${migrations[1]}`)).toBe(
+      "ALTER TABLE events ADD COLUMN seen_at UNIX_MS;\n",
+    );
+    await migrated(cwd);
+    expect(read(cwd, "src/db/schema.ts")).toContain(
+      '  happenedAt: { type: "datetime", null: false, storage: "unixMilliseconds" },',
+    );
+    mf = startMiniflare({ d1: { DB: "DB" } });
+    const binding = await mf.getD1Database("DB");
+    for (const file of migrations) {
+      await binding.exec(read(cwd, `migrations/${file}`).replaceAll("\n", " "));
+    }
+    const { Event } = await modelsIn(cwd, "src/models/event.ts");
+    const happenedAt = new Date("2026-09-11T08:27:49.113Z");
+
+    const event = await connect(binding).model(Event).createOrThrow({ happenedAt });
+    const found = await connect(binding).model(Event).find(event.id);
+    const row = await binding
+      .prepare(
+        "SELECT typeof(happened_at) AS stored, happened_at, typeof(created_at) AS made FROM events",
+      )
+      .first();
+
+    expect(found.happenedAt).toEqual(happenedAt);
+    expect(row).toEqual({ stored: "integer", happened_at: 1789115269113, made: "integer" });
+  });
+
+  // The setting is arbor.jsonc's, not Wrangler's d1_databases entry's (#915).
+  test("with datetimeStorage, arbor schema reads a D1 INTEGER …_at column as that Unix time", async () => {
+    const cwd = project({
+      "arbor.jsonc": JSON.stringify({
+        databases: { DB: { adapter: "d1", datetimeStorage: "unixSeconds" } },
+      }),
+      "migrations/0001_create_events.sql":
+        "CREATE TABLE events (id INTEGER PRIMARY KEY, published_at INTEGER, views INTEGER);\n",
+    });
+
+    await migrated(cwd);
+
+    const schema = read(cwd, "src/db/schema.ts");
+    expect(schema).toContain('  publishedAt: { type: "datetime", storage: "unixSeconds" },');
+    expect(schema).toContain('  views: "integer",');
+  });
+
   test("a generated reference can be removed again, and the migrations still apply to D1", async () => {
     const cwd = project();
     await generate(cwd, ["model", "User"]);

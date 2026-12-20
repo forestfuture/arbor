@@ -39,6 +39,8 @@ const sqlite: MigrationDialect = {
   key: (kind) => (kind === "integer" ? "id INTEGER PRIMARY KEY" : "id TEXT PRIMARY KEY NOT NULL"),
   referenceTypes: { text: "TEXT", integer: "INTEGER" },
   timestampType: "DATETIME",
+  // Types SQLite gives NUMERIC affinity, so an integer stays one, which the reader knows (#916).
+  epochTypes: { unixSeconds: "UNIX_S", unixMilliseconds: "UNIX_MS" },
   guessedKeyType: "TEXT",
   check: (column, name) => (column.type === "json" ? `CHECK (json_valid(${name}))` : undefined),
   addRefusal: (table, column) =>

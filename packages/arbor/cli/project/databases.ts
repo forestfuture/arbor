@@ -1,5 +1,7 @@
 // The project's databases, each with its adapter's plugin, as the command loads them (#305), and choosing the one a command acts on: the one `--database` names, or else the first.
 import { existsSync, realpathSync } from "node:fs";
+import type { EpochStorage } from "../../src/epoch-storage.ts";
+import { datetimeStorageOf } from "./datetime-storage.ts";
 import { dirname, resolve } from "node:path";
 import type { ChosenDatabase, CliAdapter, DatabaseConfig, ProjectDatabases } from "../adapter.ts";
 import { isSkippedByMigrate, loadAdapters, type NamedAdapters } from "./adapters.ts";
@@ -23,6 +25,8 @@ export interface LoadedDatabase {
   configDir: string;
   /** Whether `migrate` migrates it unless named: not when its entry is `"migrate": false` (#313). */
   migrates: boolean;
+  /** How it keeps its datetimes, from its entry's `datetimeStorage` (#915); ISO text when absent. */
+  datetimeStorage?: EpochStorage;
 }
 
 /** A database's migrations folder, as an absolute path: its config's, beside its config file. */
@@ -47,8 +51,11 @@ function databasesOf({ project, plugins }: NamedAdapters): LoadedProject | strin
       const database = { ...read, migrationsTable: read.migrationsTable ?? defaultMigrationsTable };
       const configFile = database.configFile ?? config.file;
       const configDir = database.configFile === undefined ? config.dir : dirname(configFile);
-      const migrates = !isSkippedByMigrate(project.databases[database.binding]);
-      loaded.databases.push({ adapter, database, configFile, configDir, migrates });
+      const entry = project.databases[database.binding];
+      const migrates = !isSkippedByMigrate(entry);
+      const datetimeStorage = entry === undefined ? undefined : datetimeStorageOf(entry);
+      const storage = datetimeStorage === undefined ? {} : { datetimeStorage };
+      loaded.databases.push({ adapter, database, configFile, configDir, migrates, ...storage });
     }
     loaded.notes.push(...(config.notes ?? []));
   }
