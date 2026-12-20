@@ -1,8 +1,9 @@
 // The /better-auth entry's runtime Models: the tables and columns they store Better Auth's data in, named by Arbor's conventions, and the keys they make.
 import type { BetterAuthOptions } from "better-auth";
 import { afterAll, describe, expect, test } from "vite-plus/test";
-import { withDatabase } from "@forestfuture/arbor";
+import { Model, withDatabase } from "@forestfuture/arbor";
 import { arborAdapter } from "@forestfuture/arbor/better-auth";
+import { d1 } from "@forestfuture/arbor/d1";
 import { openBetterAuthDatabase } from "../support/better-auth.ts";
 
 const database = await openBetterAuthDatabase();
@@ -73,6 +74,50 @@ describe("a runtime Model", () => {
     const created = await adapter.create({ model: "user", data: jane });
 
     expect(created.id).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[\da-f]{4}-[\da-f]{12}$/);
+  });
+});
+
+// A Unix time in a column SQLite made for ISO text stays an integer, as in a UNIX_MS one.
+const keepsUnixTimes = ["d1", "sqlite", "better-sqlite3"].includes(database.adapter);
+
+describe.runIf(keepsUnixTimes)("a runtime Model's datetimes (#915)", () => {
+  const expiresAt = new Date("2026-09-11T08:27:49.113Z");
+  const verification = { identifier: "jane", value: "a1", expiresAt };
+
+  /** The verification's stored expiry, and the one the adapter reads back. */
+  async function storedExpiry(adapter: Awaited<ReturnType<typeof adapterFor>>) {
+    await adapter.create({ model: "verification", data: verification });
+    const rows = await harness.exec(`SELECT "expires_at" FROM "verifications"`);
+    const found = await adapter.findOne<{ expiresAt: Date }>({
+      model: "verification",
+      where: [{ field: "identifier", value: "jane" }],
+    });
+    return { stored: rows[0]!["expires_at"], read: found!.expiresAt };
+  }
+
+  test("are kept as arborAdapter's datetimeStorage says", async () => {
+    await database.runMigrations({});
+    const adapter = arborAdapter({ database: db, datetimeStorage: "unixMilliseconds" })({});
+
+    expect(await storedExpiry(adapter)).toEqual({ stored: expiresAt.getTime(), read: expiresAt });
+  });
+
+  test("are kept as the generated schema of the Models mapped beside them says", async () => {
+    abstract class ApplicationRecord extends Model {
+      static override schema = {
+        adapter: d1({ binding: "DB" }),
+        datetimeStorage: "unixSeconds",
+        tables: {},
+      } as const;
+    }
+    class User extends ApplicationRecord {}
+    await database.runMigrations({});
+    const adapter = arborAdapter({ database: db, models: { user: User } })({});
+
+    expect(await storedExpiry(adapter)).toEqual({
+      stored: Math.floor(expiresAt.getTime() / 1000),
+      read: new Date(Math.floor(expiresAt.getTime() / 1000) * 1000),
+    });
   });
 });
 

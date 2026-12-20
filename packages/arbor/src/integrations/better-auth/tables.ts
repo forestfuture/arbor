@@ -1,5 +1,5 @@
 // Better Auth's tables as Arbor Models (#747, #748): the app's Model mapped to a table, or one built at runtime on the mapped Models' base, named by Arbor's conventions, and the binding that base names (#749); the attribute that holds each of Better Auth's fields, and the attribute types that fit it; and refusing a `models` key Better Auth doesn't have.
-import { Model, type AttributeType } from "@forestfuture/arbor";
+import { Model, type AttributeType, type EpochStorage } from "@forestfuture/arbor";
 import type { BetterAuthOptions } from "better-auth";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
 
@@ -107,10 +107,14 @@ function attributeSpec(
   name: string,
   field: DBFieldAttribute,
   options: BetterAuthOptions,
+  datetimeStorage: EpochStorage | undefined,
 ): [string, Record<string, unknown>] {
   const type = attributeType(field, options);
-  if (!recordMembers.has(name)) return [name, { type, null: true }];
-  return [`${name}Field`, { type, null: true, column: arborColumnOf(name) }];
+  const storage = type === "datetime" &&
+    datetimeStorage !== undefined && { storage: datetimeStorage };
+  const spec = { type, null: true, ...storage };
+  if (!recordMembers.has(name)) return [name, spec];
+  return [`${name}Field`, { ...spec, column: arborColumnOf(name) }];
 }
 
 /** A model key as a class name, which Arbor names the table from: `twoFactor` → `TwoFactor`. */
@@ -118,17 +122,23 @@ function className(modelKey: string): string {
   return modelKey.charAt(0).toUpperCase() + modelKey.slice(1);
 }
 
+/** The class runtime Models extend, and how they keep a datetime: ISO text, or a Unix time. */
+interface RuntimeBase {
+  model: ModelClass;
+  datetimeStorage: EpochStorage | undefined;
+}
+
 /**
  * A Model for one of Better Auth's tables, on `base`, with no validations or callbacks of its own: a text
  * key made by `generateId` (an integer the database counts under `"serial"`), and an attribute
- * for each field. Its table is Better Auth's `modelName` where the app renamed it, else Arbor's
+ * for each field, a datetime kept as `base` keeps one. Its table is Better Auth's `modelName` where the app renamed it, else Arbor's
  * name for the model key (`two_factors`).
  */
 function runtimeModel(
   modelKey: string,
   table: BetterAuthDBSchema[string],
   options: BetterAuthOptions,
-  base: ModelClass,
+  base: RuntimeBase,
 ): { model: ModelClass; attributes: Map<string, string> } {
   const attributes = new Map<string, string>([["id", "id"]]);
   const specs = new Map<string, unknown>([
@@ -139,11 +149,11 @@ function runtimeModel(
   ]);
   for (const [key, field] of Object.entries(table.fields)) {
     const name = fieldNameOf(key, field);
-    const [attribute, spec] = attributeSpec(name, field, options);
+    const [attribute, spec] = attributeSpec(name, field, options, base.datetimeStorage);
     attributes.set(name, attribute);
     specs.set(attribute, spec);
   }
-  const Defined = base.define(Object.fromEntries(specs) as never) as unknown as ModelClass;
+  const Defined = base.model.define(Object.fromEntries(specs) as never) as unknown as ModelClass;
   const named = className(modelKey);
   const renamed = table.modelName !== modelKey ? table.modelName : undefined;
   const model = class extends Defined {
@@ -207,6 +217,17 @@ export function bindingOf(models: Readonly<Record<string, ModelClass>>): string 
 }
 
 /**
+ * How the runtime Models keep a datetime (#915): as `arborAdapter`'s `datetimeStorage` says,
+ * or else as the generated schema the mapped Models are built on says; ISO text without either.
+ */
+export function datetimeStorageOf(
+  models: Readonly<Record<string, ModelClass>>,
+  given: EpochStorage | undefined,
+): EpochStorage | undefined {
+  return given ?? runtimeBase(models).schema?.datetimeStorage;
+}
+
+/**
  * Better Auth's tables, each served by the Model `models` maps to its key, or by a Model built
  * at runtime from its schema. Built again for each set of options Better Auth calls the adapter
  * with, so a Model follows the options' tables and fields.
@@ -215,9 +236,13 @@ export function servedTables(
   schema: BetterAuthDBSchema,
   options: BetterAuthOptions,
   models: Readonly<Record<string, ModelClass>>,
+  datetimeStorage?: EpochStorage,
 ): ServedTables {
   rejectUnknownKeys(schema, models);
-  const base = runtimeBase(models);
+  const base = {
+    model: runtimeBase(models),
+    datetimeStorage: datetimeStorageOf(models, datetimeStorage),
+  };
   const tables = new Map<string, ServedTable>();
   return (modelKey) => {
     let table = tables.get(modelKey);
