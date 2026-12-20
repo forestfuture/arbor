@@ -1,5 +1,5 @@
 // `arbor migrate` on D1: the project's own Wrangler applies the database's migrations, locally or remotely.
-import type { ChosenDatabase, MigrateOutput } from "@forestfuture/arbor/cli";
+import type { ChosenDatabase, MigrateOutput, RunMode } from "@forestfuture/arbor/cli";
 import { runWrangler } from "./wrangler-cli.ts";
 
 /**
@@ -9,9 +9,13 @@ import { runWrangler } from "./wrangler-cli.ts";
 export function migrate(
   cwd: string,
   { binding, configFile }: ChosenDatabase,
-  { remote }: { remote: boolean },
+  { remote, mode }: { remote: boolean; mode: RunMode },
   io: MigrateOutput,
 ): Promise<number> {
+  if (mode === "mark") {
+    io.output("Marking migrations as applied isn't built for D1 yet\n");
+    return Promise.resolve(1);
+  }
   const where = remote ? "--remote" : "--local";
   const args = ["d1", "migrations", "apply", binding, where];
   return runWrangler({ cwd, configFile, command: "migrate", args, output: io.output });

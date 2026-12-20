@@ -22,6 +22,7 @@ export {
   StatementFailure,
   type MigrationFile,
   type MigrationTarget,
+  type RunMode,
 } from "./project/migration-runner.ts";
 export { byName, byVersion, type Migration } from "./project/migrations.ts";
 export { blanked, ownTransactions } from "./project/transaction-control.ts";

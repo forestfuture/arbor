@@ -1,4 +1,4 @@
-// The one rule `arbor migrate` applies migrations by, wherever the command applies them itself: the folder's files in order, their versions, the pending ones, each applied with its version's row in one transaction unless another run applied it meanwhile, what happened, and the exit code (#691); and the record's default name, and what isn't a record.
+// The one rule `arbor migrate` applies migrations by, wherever the command applies them itself: the folder's files in order, their versions, the pending ones, each applied with its version's row in one transaction unless another run applied it meanwhile, or only recorded (#903), what happened, and the exit code (#691); and the record's default name, and what isn't a record.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { quoteIdentifier } from "../../src/sql/quote.ts";
@@ -142,48 +142,88 @@ async function applyOne(
 }
 
 /**
- * Applies the files not applied yet, saying each, and skipping one another run applied meanwhile;
- * false once one fails, and none after it run.
+ * Records one migration's version without running it (#903), in one transaction, unless another
+ * run recorded it meanwhile.
+ */
+async function markOne(database: MigrationTarget, { version }: MigrationFile): Promise<Outcome> {
+  let outcome: Outcome = "skipped";
+  try {
+    await database.transaction(async () => {
+      if (await isRecorded(database, version)) return;
+      const insert = `INSERT INTO ${quotedTable(database)} (version) VALUES (${database.placeholder})`;
+      await database.query(insert, [version]);
+      outcome = "applied";
+    });
+    return outcome;
+  } catch (error) {
+    return { failed: (error as Error).message };
+  }
+}
+
+/** What a run does with each pending migration, and what it says for one and for none. */
+const modes = {
+  apply: {
+    each: applyOne,
+    done: (file: string) => `Applied ${file}`,
+    none: "No migrations to apply",
+  },
+  mark: {
+    each: markOne,
+    done: (file: string) => `Marked ${file} as applied`,
+    none: "No migrations to mark",
+  },
+};
+
+/** Whether a run applies the pending migrations, or only records them as applied (#903). */
+export type RunMode = keyof typeof modes;
+
+/**
+ * Applies (or marks) the files not applied yet, saying each, and skipping one another run applied
+ * meanwhile; false once one fails, and none after it run.
  */
 async function applyPending(
   database: MigrationTarget,
   files: readonly MigrationFile[],
   say: (line: string) => void,
+  mode: RunMode,
 ): Promise<boolean> {
   const applied = await appliedVersions(database);
   if (typeof applied === "string") {
     say(applied);
     return false;
   }
+  const { each, done, none } = modes[mode];
   let anyApplied = false;
-  for (const file of files.filter((each) => !applied.has(each.version))) {
-    const outcome = await applyOne(database, file);
+  for (const file of files.filter((pending) => !applied.has(pending.version))) {
+    const outcome = await each(database, file);
     if (typeof outcome === "object") {
       say(
         `${file.file} failed${outcome.at === undefined ? "" : ` ${outcome.at}`}: ${outcome.failed}`,
       );
       return false;
     }
-    if (outcome === "applied") say(`Applied ${file.file}`);
+    if (outcome === "applied") say(done(file.file));
     anyApplied ||= outcome === "applied";
   }
-  if (!anyApplied) say("No migrations to apply");
+  if (!anyApplied) say(none);
   return true;
 }
 
 /**
- * Applies the pending migrations of `files` to the database, holding its lock while it does. What
- * it does goes to `say`; it resolves to the exit code.
+ * Applies the pending migrations of `files` to the database, or with `mode` "mark" records them as
+ * applied without running them, holding its lock while it does. What it does goes to `say`; it
+ * resolves to the exit code.
  */
 export async function runMigrations(
   database: MigrationTarget,
   files: readonly MigrationFile[],
   say: (line: string) => void,
+  mode: RunMode = "apply",
 ): Promise<number> {
   const refused = await database.lock?.();
   if (refused !== undefined) {
     say(refused);
     return 1;
   }
-  return (await applyPending(database, files, say)) ? 0 : 1;
+  return (await applyPending(database, files, say, mode)) ? 0 : 1;
 }

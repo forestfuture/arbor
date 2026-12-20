@@ -2,7 +2,12 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { runMigrations, type MigrationFile, type MigrationTarget } from "@forestfuture/arbor/cli";
+import {
+  runMigrations,
+  type MigrationFile,
+  type MigrationTarget,
+  type RunMode,
+} from "@forestfuture/arbor/cli";
 import { openFile, queryOn } from "./connection.ts";
 
 /** Ends a transaction that failed; one SQLite already ended on its own has nothing to roll back. */
@@ -57,11 +62,11 @@ export function migrationTarget(database: DatabaseSync, table: string): Migratio
 }
 
 /**
- * Applies the folder's pending migrations to the file at `path`, created with its folder when
+ * Applies (or with `mode` "mark", records) the folder's pending migrations to the file at `path`, created with its folder when
  * it's missing, recording them in `table`. What it does goes to `say`; it resolves to the exit code.
  */
 export async function migrateFile(
-  { path, table }: { path: string; table: string },
+  { path, table, mode }: { path: string; table: string; mode: RunMode },
   files: readonly MigrationFile[],
   say: (line: string) => void,
 ): Promise<number> {
@@ -74,7 +79,7 @@ export async function migrateFile(
     return 1;
   }
   try {
-    return await runMigrations(migrationTarget(database, table), files, say);
+    return await runMigrations(migrationTarget(database, table), files, say, mode);
   } finally {
     database.close();
   }

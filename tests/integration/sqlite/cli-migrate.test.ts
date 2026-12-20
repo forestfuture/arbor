@@ -113,6 +113,76 @@ describe("migrate, on /sqlite", () => {
     expect([code, printed]).toEqual([0, `${local}\nNo migrations to apply\n`]);
   });
 
+  // For migrations another tool ran (#903).
+  describe("--mark-applied", () => {
+    /** A project whose file already has the tables another tool's 0000 and 0001 made, unrecorded. */
+    function ranElsewhere() {
+      const cwd = project({
+        "migrations/0000_create_users.sql":
+          createUsers["migrations/20261108090503_create_users.sql"],
+        "migrations/0001_add_name_to_users.sql":
+          createUsers["migrations/20261108090504_add_name_to_users.sql"],
+      });
+      mkdirSync(join(cwd, "storage"));
+      inFile(cwd, (database) => database.exec(Object.values(createUsers).join("\n")));
+      return cwd;
+    }
+
+    test("records each pending migration as applied without running it, then writes the schema", async () => {
+      const cwd = ranElsewhere();
+
+      const { code, printed, lines } = await migrated(cwd, { markApplied: true });
+
+      expect([code, printed]).toEqual([
+        0,
+        [
+          local,
+          "Marked 0000_create_users.sql as applied",
+          "Marked 0001_add_name_to_users.sql as applied",
+          "",
+        ].join("\n"),
+      ]);
+      expect(versions(cwd)).toEqual(["0", "1"]);
+      expect(lines).toEqual([
+        "Wrote src/db/schema.ts (1 table) from migrations/",
+        "Wrote src/models/application-record.ts",
+      ]);
+      expect(await migrated(cwd)).toMatchObject({ printed: `${local}\nNo migrations to apply\n` });
+    });
+
+    test("leaves the migrations already recorded, and says when none is pending", async () => {
+      const cwd = ranElsewhere();
+      inFile(cwd, (database) =>
+        database.exec(
+          "CREATE TABLE schema_migrations (version TEXT PRIMARY KEY);\n" +
+            "INSERT INTO schema_migrations (version) VALUES ('0');",
+        ),
+      );
+
+      const first = await migrated(cwd, { markApplied: true });
+      const again = await migrated(cwd, { markApplied: true });
+
+      expect(first.printed).toBe(`${local}\nMarked 0001_add_name_to_users.sql as applied\n`);
+      expect([again.code, again.printed, again.lines]).toEqual([
+        0,
+        `${local}\nNo migrations to mark\n`,
+        [],
+      ]);
+    });
+
+    test("refuses a file that isn't there, which nothing has migrated, rather than make it", async () => {
+      const cwd = project(createUsers);
+
+      const { code, printed } = await migrated(cwd, { markApplied: true });
+
+      expect([code, printed]).toEqual([
+        1,
+        "DATABASE_URL has no database at storage/development.sqlite3: run `arbor migrate` first\n",
+      ]);
+      expect(existsSync(join(cwd, "storage/development.sqlite3"))).toBe(false);
+    });
+  });
+
   test("rolls a failed migration back with its record, and runs none after it", async () => {
     const cwd = project({
       "migrations/1_users.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",

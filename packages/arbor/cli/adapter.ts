@@ -1,6 +1,7 @@
 // What an adapter's plugin gives the `arbor` command (#278): its project config, schema reader, migrations and console database.
 import type { AttributeType } from "../src/metadata.ts";
 import type { ColumnArg } from "./generate/columns.ts";
+import type { RunMode } from "./project/migration-runner.ts";
 
 /** One database a project declares, and where its migrations are. */
 export interface DatabaseConfig {
@@ -283,11 +284,14 @@ export interface CliAdapter {
     chosen: ChosenDatabase,
     options: { remote: boolean; sandbox: boolean },
   ): Promise<OpenBinding | string>;
-  /** Applies the pending migrations, locally or with `remote` to the real database; the exit code. */
+  /**
+   * Applies the pending migrations, locally or with `remote` to the real database, or with `mode`
+   * "mark" records them as applied without running them (#903); the exit code.
+   */
   migrate(
     cwd: string,
     chosen: ChosenDatabase,
-    options: { remote: boolean },
+    options: { remote: boolean; mode: RunMode },
     io: MigrateOutput,
   ): Promise<number>;
 }
