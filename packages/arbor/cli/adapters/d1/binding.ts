@@ -170,16 +170,21 @@ const signInHint =
 /**
  * The chosen binding on the project's real D1, through Wrangler's remote proxy: its entry is
  * marked `remote: true` whatever the config says, since asking for `--remote` is the consent.
- * Nothing is kept locally. Which database that is follows Wrangler: `preview_database_id` first.
+ * Nothing is kept locally. Which database that is follows Wrangler, `preview_database_id` first,
+ * for the console; for `migrate`, it's always `database_id`, the one its confirmation names and
+ * `wrangler d1 migrations apply --remote` changes (#903).
  */
 export function openRemoteBinding(
   cwd: string,
   chosen: ChosenDatabase,
+  use: "open" | "migrate" = "open",
 ): Promise<OpenBinding | string> {
-  const target = remoteTarget(chosen);
+  const target = remoteTarget(chosen, use);
   if (typeof target === "string") return Promise.resolve(target);
+  const { preview_database_id: _preview, ...production } = chosen.entry;
+  const entry = use === "migrate" ? production : chosen.entry;
   return open(cwd, chosen, {
-    entry: { ...chosen.entry, remote: true },
+    entry: { ...entry, remote: true },
     persist: false,
     remoteBindings: true,
     command: "console",
