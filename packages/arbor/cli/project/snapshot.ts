@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import type { ChosenDatabase, SchemaResult } from "../adapter.ts";
 import type { LoadedProject } from "./databases.ts";
+import { withDatetimeStorage } from "../schema/epoch-columns.ts";
 import { hasNestedMigrations, migrationsOf, type Migration } from "./migrations.ts";
 import { targetsOf, type ProjectOptions, type Target } from "./targets.ts";
 import { toolsWithFiles, type Tool } from "./tools.ts";
@@ -125,7 +126,8 @@ export async function withLocalSchemas(project: ProjectSnapshot): Promise<Projec
       databases.push(db);
       continue;
     }
-    databases.push({ ...db, local: await db.target.adapter.readSchema(project.cwd, chosenOf(db)) });
+    const local = await db.target.adapter.readSchema(project.cwd, chosenOf(db));
+    databases.push({ ...db, local: withDatetimeStorage(local, db.target.database.entry) });
   }
   return { ...project, databases };
 }
