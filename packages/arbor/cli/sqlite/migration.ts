@@ -2,6 +2,7 @@
 import type { MigrationChange, MigrationResult } from "../adapter.ts";
 import type { ColumnArg } from "../generate/columns.ts";
 import { indexName } from "../generate/migration-plan.ts";
+import { unixTimeTypes } from "./conventions.ts";
 import { migrationSql, quotedName, type MigrationDialect } from "../generate/migration-sql.ts";
 
 // SQLite's keywords (https://sqlite.org/lang_keywords.html): a column or table named one is quoted.
@@ -39,8 +40,7 @@ const sqlite: MigrationDialect = {
   key: (kind) => (kind === "integer" ? "id INTEGER PRIMARY KEY" : "id TEXT PRIMARY KEY NOT NULL"),
   referenceTypes: { text: "TEXT", integer: "INTEGER" },
   timestampType: "DATETIME",
-  // Types SQLite gives NUMERIC affinity, so an integer stays one, which the reader knows (#916).
-  epochTypes: { unixSeconds: "UNIX_S", unixMilliseconds: "UNIX_MS" },
+  epochTypes: unixTimeTypes,
   guessedKeyType: "TEXT",
   check: (column, name) => (column.type === "json" ? `CHECK (json_valid(${name}))` : undefined),
   addRefusal: (table, column) =>

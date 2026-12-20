@@ -63,11 +63,20 @@ function epochDefaultNote(column: Column, type: AttributeType): string | undefin
   );
 }
 
-/** The declared types of a datetime kept as a Unix time, whatever the column's name (#916). */
-const epochTypes: ReadonlyMap<string, EpochStorage> = new Map([
-  ["UNIX_S", "unixSeconds"],
-  ["UNIX_MS", "unixMilliseconds"],
-]);
+/**
+ * The declared type of a datetime kept as each Unix time (#916): SQLite gives it NUMERIC affinity,
+ * so an integer stays one. The generators write it, and the reader reads it whatever the
+ * column's name.
+ */
+export const unixTimeTypes: Readonly<Record<EpochStorage, string>> = {
+  unixSeconds: "UNIX_S",
+  unixMilliseconds: "UNIX_MS",
+};
+
+/** Each Unix time's declared type, read back as its storage. */
+const epochTypes: ReadonlyMap<string, EpochStorage> = new Map(
+  Object.entries(unixTimeTypes).map(([storage, type]) => [type, storage as EpochStorage]),
+);
 
 /** A column's attribute type: its declared type first, then its name for plain TEXT/INTEGER. */
 function typeOf(column: Column): { type: AttributeType; storage?: EpochStorage; note?: string } {
