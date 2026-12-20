@@ -93,7 +93,7 @@ describe("migrate, on /sqlite", () => {
   });
 
   // The SQL the Existing databases page gives for migrations another tool applied (#902).
-  test("guard: applies none of the migrations another tool applied, once their versions are recorded", async () => {
+  test("applies none of the migrations another tool applied, once their versions are recorded", async () => {
     const cwd = project({
       "migrations/0000_create_users.sql": createUsers["migrations/20261108090503_create_users.sql"],
       "migrations/0001_add_name_to_users.sql":
