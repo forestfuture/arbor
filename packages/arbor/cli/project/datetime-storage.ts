@@ -1,10 +1,7 @@
 // A database's `datetimeStorage` (#915): its datetimes kept as Unix times, checked and read from its entry.
 import type { CliAdapter, ProjectDatabases } from "../adapter.ts";
-import { type EpochStorage, epochStorages } from "../../src/epoch-storage.ts";
+import { type EpochStorage, epochStorages, isEpochStorage } from "../../src/epoch-storage.ts";
 import { listed } from "./names.ts";
-
-const isEpochStorage = (value: unknown): value is EpochStorage =>
-  (epochStorages as readonly unknown[]).includes(value);
 
 /** What's wrong with a database's `datetimeStorage` value, if anything. */
 export function datetimeStorageError(

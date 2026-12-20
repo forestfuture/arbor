@@ -4,3 +4,7 @@
 export const epochStorages = ["unixSeconds", "unixMilliseconds"] as const;
 
 export type EpochStorage = (typeof epochStorages)[number];
+
+/** Whether a value is one of the epoch storages, as a setting or a schema gives it. */
+export const isEpochStorage = (value: unknown): value is EpochStorage =>
+  (epochStorages as readonly unknown[]).includes(value);
