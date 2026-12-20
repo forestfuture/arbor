@@ -7,6 +7,6 @@ import { type EpochStorage, isEpochStorage } from "./epoch-storage.ts";
  * in its fragments binds as. Undefined for ISO text, and for a Model declared by hand.
  */
 export function schemaDatetimeStorage(model: object): EpochStorage | undefined {
-  const storage: unknown = schemaHolder(model)?.schema.datetimeStorage;
+  const storage: unknown = schemaHolder(model)?.schema?.datetimeStorage;
   return isEpochStorage(storage) ? storage : undefined;
 }

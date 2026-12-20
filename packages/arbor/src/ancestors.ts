@@ -1,9 +1,12 @@
 // Walking a class's prototype chain: what inherited declarations and table names read, and the class holding a Model's generated schema.
 import type { DatabaseSchema } from "./generated-model.ts";
 
-/** A class holding a generated schema itself, as the app's base class does. */
+/**
+ * A class that sets its own `schema`, as the app's base class does with its generated schema.
+ * Undefined when the class sets it so, holding no schema.
+ */
 export interface SchemaHolder {
-  readonly schema: DatabaseSchema;
+  readonly schema?: DatabaseSchema;
 }
 /** A class and every class (and object) it extends, nearest first. */
 export function ancestors(model: object): object[] {

@@ -50,7 +50,7 @@ function enumScopeOf(model: ModelClass, name: string): unknown {
  */
 function isListedFor(model: ModelClass, name: string): boolean {
   const holder = schemaHolder(model);
-  const scopes = holder?.schema.enumScopes;
+  const scopes = holder?.schema?.enumScopes;
   if (scopes === undefined) return false;
   return ancestors(model)
     .filter((each) => each !== holder)
