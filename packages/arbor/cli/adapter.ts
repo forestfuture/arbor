@@ -1,4 +1,5 @@
 // What an adapter's plugin gives the `arbor` command (#278): its project config, schema reader, migrations and console database.
+import type { EpochStorage } from "../src/epoch-storage.ts";
 import type { AttributeType } from "../src/metadata.ts";
 import type { ColumnArg } from "./generate/columns.ts";
 import type { RunMode } from "./project/migration-runner.ts";
@@ -60,6 +61,8 @@ export interface Spec {
   null?: false;
   column?: string;
   default?: Default;
+  /** How a datetime is kept as a Unix time, from its declared type (#916). */
+  storage?: EpochStorage;
   /** A key made in code by the Model's `generateId` (#99). */
   generateId?: true;
   /** A decimal's digits in all, from `NUMERIC(10, 2)` (#398). */

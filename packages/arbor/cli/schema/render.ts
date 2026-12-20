@@ -59,6 +59,7 @@ function specSource(spec: Spec): string {
   const parts = [`type: ${JSON.stringify(spec.type)}`];
   if (spec.null === false) parts.push("null: false");
   if (spec.column !== undefined) parts.push(`column: ${JSON.stringify(spec.column)}`);
+  if (spec.storage !== undefined) parts.push(`storage: ${JSON.stringify(spec.storage)}`);
   if (spec.default !== undefined) parts.push(`default: ${defaultSource(spec.default)}`);
   if (spec.generateId) parts.push("generateId: true");
   parts.push(...digitsSource(spec));

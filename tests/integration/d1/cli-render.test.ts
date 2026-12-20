@@ -157,6 +157,18 @@ export const schema = defineSchema({
     expect(schema).toContain(`  count: { type: "decimal", precision: 6 },`);
   });
 
+  test("writes a Unix time's storage (#916)", async () => {
+    const tables = await tablesOf(
+      "CREATE TABLE events (id INTEGER PRIMARY KEY, happened UNIX_MS NOT NULL, seen UNIX_S)",
+    );
+    const schema = renderSchema(schemaFor(tables), "migrations/");
+
+    expect(schema).toContain(
+      `  happened: { type: "datetime", null: false, storage: "unixMilliseconds" },`,
+    );
+    expect(schema).toContain(`  seen: { type: "datetime", storage: "unixSeconds" },`);
+  });
+
   test("writes a generated enum's names as escaped literals, whatever they hold (#64)", async () => {
     const names = ['say "hi"', "back\\slash", "two\nlines", "*/ end", "${x}"];
     const table: GeneratedTable = {

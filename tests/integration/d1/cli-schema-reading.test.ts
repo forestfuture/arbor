@@ -54,6 +54,20 @@ describe("a migrated D1's tables, read as table schemas", () => {
     });
   });
 
+  test("a column declared UNIX_MS or UNIX_S is a datetime kept as a Unix time, whatever its name (#916)", async () => {
+    const result = await tables(`CREATE TABLE things (
+      id INTEGER PRIMARY KEY, expires UNIX_MS NOT NULL, published_on unix_s, synced_at UNIX_MS DEFAULT 0
+    )`);
+
+    expect(result.tables[0]!.attributes).toEqual({
+      id: { type: "integer", null: false },
+      expires: { type: "datetime", storage: "unixMilliseconds", null: false },
+      publishedOn: { type: "datetime", storage: "unixSeconds" },
+      syncedAt: { type: "datetime", storage: "unixMilliseconds" },
+    });
+    expect(result.notes).toEqual([]);
+  });
+
   test("a column named __proto__ is an attribute of that name, not dropped", async () => {
     const read = await attributes(`CREATE TABLE things (id INTEGER PRIMARY KEY, "__proto__" TEXT)`);
 
