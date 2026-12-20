@@ -113,7 +113,7 @@ describe("planSchema: what arbor schema writes and prints, from a snapshot", () 
     expect(plan.code).toBe(1);
   });
 
-  // The Existing databases page moves Drizzle's schema aside, so every command keeps its paths (#904).
+  // Migrate from Drizzle moves Drizzle's schema aside, so every command keeps its paths (#904).
   test("a schema file in a Drizzle project says to move Drizzle's schema aside", async () => {
     const drizzle = { toolsFound: ["Drizzle" as const] };
     const file = planSchema(project({ ...drizzle, schema: "export const users = {};\n" }), false);

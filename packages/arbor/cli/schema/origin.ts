@@ -48,12 +48,16 @@ function columnNotes(tool: Tool, tables: readonly GeneratedTable[]): string[] {
   return notes;
 }
 
-/** A note for a datetime whose default writes the database's own date text, which sorts apart from ISO (#143). */
-function textDateNote(where: string): string {
+/**
+ * A note for a datetime whose default writes the database's own date text, which sorts apart from
+ * ISO (#143), linking the section on it in `tool`'s page (#909).
+ */
+function textDateNote(tool: Tool, where: string): string {
   return (
     `${where}: its default writes the database's own date text (2026-10-12 06:38:30), where ` +
     `Arbor writes ISO text (2026-10-12T06:38:30.000Z), and the two sort apart as text, ` +
-    `so range conditions can misplace values within a day (see Existing databases in the guide)`
+    `so range conditions can misplace values within a day: ` +
+    `${switchingGuide(tool)}#comparing-dates-in-two-forms`
   );
 }
 
@@ -71,6 +75,6 @@ export function originNotes(
     `these migrations look like ${tool}'s. Some columns may convert to the wrong type and fail ` +
       `when read, especially numeric timestamps: check the generated types (${switchingGuide(tool)}#checking-the-generated-attributes)`,
     ...columnNotes(tool, tables),
-    ...textDates.map(textDateNote),
+    ...textDates.map((where) => textDateNote(tool, where)),
   ];
 }
