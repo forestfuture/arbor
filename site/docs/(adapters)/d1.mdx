@@ -27,6 +27,8 @@ Then run `npx arbor init`, which names it in your [`arbor.jsonc`](./command-line
 
 If your Wrangler config is in another folder, name it in the database’s entry with [`wranglerConfig`](./command-line#declaring-your-databases).
 
+If your timestamps are Unix times, as Drizzle’s `timestamp_ms` mode writes them, set the entry’s `"datetimeStorage": "unixMilliseconds"` (or `"unixSeconds"`). [Reading Unix timestamps](./adopt-a-database#reading-unix-timestamps) shows what it changes.
+
 ## Migrations are recorded by Wrangler
 
 Wrangler records each migration it applies in a `d1_migrations` table, by its file name. The other adapters record each migration’s version in `schema_migrations`. Wrangler’s `migrations_table` setting renames its table but keeps its columns. To set it on a database that already has migrations applied, rename the table to match first, or Wrangler applies every migration again:
