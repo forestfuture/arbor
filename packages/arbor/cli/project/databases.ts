@@ -54,7 +54,7 @@ function databasesOf({ project, plugins }: NamedAdapters): LoadedProject | strin
       const entry = project.databases[database.binding];
       const migrates = !isSkippedByMigrate(entry);
       const datetimeStorage = entry === undefined ? undefined : datetimeStorageOf(entry);
-      const storage = datetimeStorage === undefined ? {} : { datetimeStorage };
+      const storage = datetimeStorage !== undefined && { datetimeStorage };
       loaded.databases.push({ adapter, database, configFile, configDir, migrates, ...storage });
     }
     loaded.notes.push(...(config.notes ?? []));
