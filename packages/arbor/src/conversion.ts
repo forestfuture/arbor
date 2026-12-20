@@ -257,9 +257,13 @@ export function writeValue(attribute: Convertible, value: unknown): unknown {
 /**
  * Converts a value with no declared attribute type (e.g. one interpolated into
  * an `sql` fragment) using the converter its runtime type implies, so it's
- * stored the same way as an attribute of that type.
+ * stored the same way as an attribute of that type: a `Date` as ISO text, or with `storage`, the
+ * schema's, as that Unix time (#915).
  */
-export function writeUntypedValue(value: unknown): unknown {
+export function writeUntypedValue(value: unknown, storage?: EpochStorage): unknown {
+  if (value instanceof Date && storage !== undefined) {
+    return writeValue({ type: "datetime", storage }, value);
+  }
   if (value instanceof Date)
     return new DatetimeCell(writeValue({ type: "datetime" }, value) as string);
   if (typeof value === "boolean") return writeValue({ type: "boolean" }, value);

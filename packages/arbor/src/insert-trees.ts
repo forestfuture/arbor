@@ -3,6 +3,7 @@ import { type Attribute, attributeFor } from "./attribute.ts";
 import { rowGroups } from "./bulk-rows.ts";
 import type { Assignment, CompiledTree } from "./compiler.ts";
 import { writeUntypedValue } from "./conversion.ts";
+import { schemaDatetimeStorage } from "./schema-datetime-storage.ts";
 import type { Adapter } from "./adapter.ts";
 import type { Model, ModelClass } from "./model.ts";
 import type * as Tree from "./sql/tree.ts";
@@ -227,5 +228,5 @@ function fragmentValue(model: ModelClass<Model>, value: unknown): Tree.Expr {
     const attribute = attributeFor(model, value.attribute);
     return bound(attribute, attribute.storeNormalized(value.assigned));
   }
-  return param(writeUntypedValue(value));
+  return param(writeUntypedValue(value, schemaDatetimeStorage(model)));
 }

@@ -195,6 +195,7 @@ describe("arbor schema, on /sqlite", () => {
     expect(schema).toContain('archivedAt: "datetime",');
     expect(schema).toContain('attempts: "integer",');
     expect(schema).toContain('publishedAt: "datetime",');
+    expect(schema).toContain('  datetimeStorage: "unixMilliseconds",\n');
   });
 
   test("writes the entry's driver into the factory", async () => {

@@ -1,7 +1,9 @@
-// Refuses a bare date beside an integer-stored attribute's column or incoming value (#531) in a fragment (#149).
+// Refuses a bare date beside an attribute's column or incoming value (#531) in a fragment, when it's bound in another form than the attribute stores (#149, #915).
 import { castValue, uncastable, zonelessDateTime } from "./conversion.ts";
 import { columnOf } from "./metadata.ts";
+import type { EpochStorage } from "./epoch-storage.ts";
 import type { ModelClass } from "./model.ts";
+import { schemaDatetimeStorage } from "./schema-datetime-storage.ts";
 import { ColumnReference, IncomingReference, type SafeSql } from "./sql.ts";
 
 /**
@@ -59,22 +61,28 @@ function referenceAfter(fragment: SafeSql, index: number): RowValueReference | u
   return isUpper && isRowValueReference(upper) ? upper : undefined;
 }
 
+/** A form a datetime is held in, as a message names it. */
+const formName = (storage: EpochStorage | undefined) => storage ?? "ISO text";
+
 /**
  * Throws `TypeError` when a fragment puts a bare date directly beside the column of an attribute
- * stored as a Unix time: it's bound as ISO text, which never compares with an integer (#149).
- * Only the text between interpolations is read, never a value.
+ * stored in another form than the date is bound in, which never compares with it (#149): a
+ * `Date` is bound as the schema's `datetimeStorage` (#915) or else ISO text, and date text as
+ * it is. Only the text between interpolations is read, never a value.
  */
 export function refuseBareDates(model: ModelClass, fragment: SafeSql): void {
+  const dateStorage = schemaDatetimeStorage(model);
   fragment.values.forEach((value, index) => {
     const kind = bareDatetimeKind(value);
     if (kind === undefined) return;
     const reference = referenceBefore(fragment, index) ?? referenceAfter(fragment, index);
     if (reference === undefined) return;
-    const { storage } = columnOf(model, reference.attribute);
-    if (storage === undefined) return;
+    const { type, storage } = columnOf(model, reference.attribute);
+    const bound = kind === "Date" ? dateStorage : undefined;
+    if (storage === bound || (storage === undefined && type !== "datetime")) return;
     throw new TypeError(
-      `${model.name}: a ${kind} beside "${reference.attribute}", which is stored as ${storage}, ` +
-        `is bound as ISO text. Use column("${reference.attribute}").value(…) for it.`,
+      `${model.name}: a ${kind} beside "${reference.attribute}", which is stored as ${formName(storage)}, ` +
+        `is bound as ${formName(bound)}. Use column("${reference.attribute}").value(…) for it.`,
     );
   });
 }

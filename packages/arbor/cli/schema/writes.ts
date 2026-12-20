@@ -89,11 +89,13 @@ export function schemaSourceOf(db: DatabaseSnapshot, tables: SchemaSource["table
     module: importPath(dirname(target.out), file),
     enumScopes,
   }));
+  const { datetimeStorage } = target;
   return {
     adapter: schemaAdapterOf(target.adapter, target.database.entry),
     tables,
     binding: target.database.binding,
     models,
+    ...(datetimeStorage !== undefined && { datetimeStorage }),
   };
 }
 

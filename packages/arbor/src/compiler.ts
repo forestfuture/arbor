@@ -29,6 +29,7 @@ import {
   SafeSql,
 } from "./sql.ts";
 import { writeUntypedValue } from "./conversion.ts";
+import { schemaDatetimeStorage } from "./schema-datetime-storage.ts";
 import { CounterSets } from "./counters.ts";
 import { isMixedType } from "./linked-keys.ts";
 import { boundValue } from "./filtering.ts";
@@ -297,7 +298,7 @@ function fragmentValueOf(value: unknown, source: Source): Expr {
     const attribute = attributeFor(source.model, value.attribute);
     return conditionParam(attribute, attribute.storeNormalized(value.assigned));
   }
-  return param(writeUntypedValue(value));
+  return param(writeUntypedValue(value, schemaDatetimeStorage(source.model)));
 }
 
 /** An attribute and the value to write to it. */
