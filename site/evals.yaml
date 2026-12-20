@@ -621,6 +621,19 @@ questions:
       - 'a "timestamp_ms" column takes storage "unixMilliseconds"'
       - "the column stays an INTEGER, and where and between take Dates"
     routes: /migrate-from-drizzle
+  - id: existing-own-migrations
+    question: "My Postgres app has no ORM: its migrations are SQL files in db/migrations/ that I ran with psql. How do I start using Arbor with it?"
+    expected:
+      - "run npx arbor init --adapter postgresql, and set the database's migrationsDir in arbor.jsonc to db/migrations"
+      - "a file whose name doesn't start with a number is refused, so rename it"
+      - "since psql ran them, Arbor has no record of them: run npx arbor migrate --mark-applied, then with --remote for production, never plain arbor migrate, which would run them again"
+    routes: /adopt-a-database
+  - id: existing-d1-wrangler
+    question: "My D1 app's migrations were always applied with wrangler d1 migrations apply. Do I need to mark them as applied before using Arbor?"
+    expected:
+      - "no: Arbor reads Wrangler's own record, so migrations Wrangler applied are already recorded"
+      - "keep each file's name, since Wrangler records a migration by its name and a renamed one would run again"
+    routes: /adopt-a-database
   - id: adopt-large-integers
     question: "Before I use Arbor with an existing database, how do I make sure its ids imported from another service will read correctly?"
     expected:
