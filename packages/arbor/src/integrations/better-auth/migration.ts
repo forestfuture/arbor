@@ -1,4 +1,5 @@
 // Better Auth's tables as a database's migration code takes them (#747), under the names its Models give them: each table to create, in the order they reference each other, with its columns and indexes.
+import type { EpochStorage } from "@forestfuture/arbor";
 import type { BetterAuthOptions } from "better-auth";
 import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
 import {
@@ -51,6 +52,8 @@ export interface Wanted {
   schema: BetterAuthDBSchema;
   options: BetterAuthOptions;
   models?: Readonly<Record<string, ModelClass>>;
+  /** `arborAdapter`'s `datetimeStorage`, if it's given one (#915). */
+  datetimeStorage?: EpochStorage | undefined;
 }
 
 /** Better Auth's tables, and what serves them. */
@@ -61,8 +64,8 @@ export interface Writing {
 }
 
 /** Better Auth's tables as they're written: each served by the app's Model, or one built for it. */
-export function writingOf({ schema, options, models = {} }: Wanted): Writing {
-  return { schema, tables: servedTables(schema, options, models), options };
+export function writingOf({ schema, options, models = {}, datetimeStorage }: Wanted): Writing {
+  return { schema, tables: servedTables(schema, options, models, datetimeStorage), options };
 }
 
 /**

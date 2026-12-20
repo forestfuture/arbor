@@ -1,4 +1,5 @@
 // `arborAdapter` (#747): Better Auth's database adapter on Arbor, built with Better Auth's `createAdapterFactory`, its tables served through Models.
+import type { EpochStorage } from "@forestfuture/arbor";
 import type { AnyDatabase } from "@forestfuture/arbor/adapter";
 import type { BetterAuthOptions } from "better-auth";
 import { createAdapterFactory } from "better-auth/adapters";
@@ -19,6 +20,12 @@ export interface ArborAdapterOptions {
    * Model's own query does: the request's `withDatabase`, or else the Model's binding.
    */
   database?: AnyDatabase;
+  /**
+   * How the Models it builds keep a datetime, as the database's `datetimeStorage` in
+   * `arbor.jsonc` says (#915): `"unixSeconds"` or `"unixMilliseconds"`. Without it, as the
+   * generated schema the mapped Models are built on says, or else ISO text.
+   */
+  datetimeStorage?: EpochStorage;
 }
 
 /**
@@ -26,7 +33,7 @@ export interface ArborAdapterOptions {
  * Auth's flows run without a transaction, as Arbor has no interactive ones, and each key is made
  * by the `static generateId` of the table's Model, unless Better Auth's own `generateId` is set.
  */
-export function arborAdapter({ models = {}, database }: ArborAdapterOptions = {}) {
+export function arborAdapter({ models = {}, database, datetimeStorage }: ArborAdapterOptions = {}) {
   return (options: BetterAuthOptions) => {
     let tables: ServedTables | undefined;
     return createAdapterFactory({
@@ -43,7 +50,7 @@ export function arborAdapter({ models = {}, database }: ArborAdapterOptions = {}
         customIdGenerator: ({ model }) => tables!(model).model.generateId("id"),
       },
       adapter: ({ schema, options: current, getFieldName, getDefaultModelName }) => {
-        tables = checkedOnFirstUse(servedTables(schema, current, models), current);
+        tables = checkedOnFirstUse(servedTables(schema, current, models, datetimeStorage), current);
         const served = operations(tables, database, {
           fieldName: (model, field) => getFieldName({ model, field }),
           modelKey: getDefaultModelName,
@@ -51,7 +58,7 @@ export function arborAdapter({ models = {}, database }: ArborAdapterOptions = {}
         return {
           ...served,
           createSchema: ({ tables: schema, file }) =>
-            createSchema({ schema, options: current, models }, file),
+            createSchema({ schema, options: current, models, datetimeStorage }, file),
         };
       },
     })(options);
