@@ -597,15 +597,15 @@ questions:
     question: "I moved my Postgres app's Drizzle migrations into migrations/, and npx arbor schema says they're pending, though my database already has them. What do I do?"
     expected:
       - "Drizzle's migrator ran them, so Arbor has no record of them; don't run arbor migrate, which would run them again"
-      - "create schema_migrations (version TEXT PRIMARY KEY) and insert each migration's version, the number its file name starts with without leading zeros ('0' for 0000_x.sql)"
-      - "do it on the local database and on production, then run npx arbor schema again"
+      - "run npx arbor migrate --mark-applied, which records each pending migration as applied without running it, then writes the schema"
+      - "run npx arbor migrate --mark-applied --remote for production, which asks for the database's name first"
     routes: /adopt-a-database
   - id: adopt-prisma-folders
     question: "My Prisma app on MySQL keeps its migrations in prisma/migrations/<timestamp>_name/migration.sql. How does Arbor read them?"
     expected:
       - "move each one to migrations/<timestamp>_name.sql, a file named after its folder"
       - "the version stays the number the name starts with"
-      - "mark them as applied in schema_migrations, since prisma migrate deploy recorded them in _prisma_migrations"
+      - "mark them as applied with npx arbor migrate --mark-applied, locally and with --remote, since prisma migrate deploy recorded them in _prisma_migrations"
     routes: /adopt-a-database
   - id: adopt-unix-timestamps
     question: 'A Drizzle column declared integer({ mode: "timestamp" }) fails when Arbor reads it. How do I read it as a Date?'
