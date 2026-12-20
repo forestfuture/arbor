@@ -394,7 +394,7 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
   });
 
   // A database whose entry keeps datetimes as Unix times gets them in new tables too (#915, #916).
-  test("with datetimeStorage, datetimes and timestamps are UNIX_MS columns, read and written as Dates", async () => {
+  test("with datetimeStorage, datetimes and timestamps are INTEGER columns, read and written as Dates", async () => {
     const cwd = project({
       "arbor.jsonc": JSON.stringify({
         databases: { DB: { adapter: "d1", datetimeStorage: "unixMilliseconds" } },
@@ -406,14 +406,14 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
     const migrations = readdirSync(join(cwd, "migrations")).sort();
     expect(read(cwd, `migrations/${migrations[0]}`)).toBe(`CREATE TABLE events (
   id TEXT PRIMARY KEY NOT NULL,
-  happened_at UNIX_MS NOT NULL,
+  happened_at INTEGER NOT NULL,
   title TEXT,
-  created_at UNIX_MS NOT NULL,
-  updated_at UNIX_MS NOT NULL
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
 );
 `);
     expect(read(cwd, `migrations/${migrations[1]}`)).toBe(
-      "ALTER TABLE events ADD COLUMN seen_at UNIX_MS;\n",
+      "ALTER TABLE events ADD COLUMN seen_at INTEGER;\n",
     );
     await migrated(cwd);
     expect(read(cwd, "src/db/schema.ts")).toContain(
@@ -444,6 +444,27 @@ describe("generated files against D1", { timeout: 30_000 }, () => {
     expect(found.happenedAt).toEqual(happenedAt);
     expect(row).toEqual({ stored: "integer", happened_at: 1789115269113, made: "integer" });
     expect(matched).toBe(1);
+  });
+
+  test("with datetimeStorage, a datetime not named …_at is noted, since it would read as an integer", async () => {
+    const cwd = project({
+      "arbor.jsonc": JSON.stringify({
+        databases: { DB: { adapter: "d1", datetimeStorage: "unixMilliseconds" } },
+      }),
+    });
+
+    const { code, output } = await generate(cwd, [
+      "model",
+      "Event",
+      "starts:datetime",
+      "endsAt:datetime",
+    ]);
+
+    expect(code).toBe(0);
+    expect(output).toContain(
+      'Note: events.starts is INTEGER, which arbor schema reads as an integer, not a Date; name it starts_at, or override it in its Model as { type: "datetime", storage: "unixMilliseconds" }',
+    );
+    expect(output).not.toContain("events.ends_at");
   });
 
   // The setting is arbor.jsonc's, not Wrangler's d1_databases entry's (#915).

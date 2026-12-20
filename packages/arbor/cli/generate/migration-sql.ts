@@ -1,6 +1,7 @@
 // A generated migration's SQL, from what its name says to do and its columns, in a dialect each adapter's plugin supplies.
 import type { MigrationChange, MigrationResult } from "../adapter.ts";
 import type { EpochStorage } from "../../src/epoch-storage.ts";
+import { isTimestampName } from "../schema/epoch-columns.ts";
 import type { ColumnArg } from "./columns.ts";
 import { indexName, migrationPlan, type MigrationPlan } from "./migration-plan.ts";
 
@@ -40,10 +41,10 @@ export interface MigrationDialect {
   /** The type of `created_at` and `updated_at`. */
   timestampType: string;
   /**
-   * The type of a datetime kept as each Unix time, for a database whose `datetimeStorage` says so
-   * (#915, #916): its datetime columns and timestamps take it.
+   * The type of a datetime kept as a Unix time, for a database whose `datetimeStorage` says so
+   * (#915): its datetime columns and timestamps take it.
    */
-  epochTypes?: Readonly<Record<EpochStorage, string>>;
+  unixTimeType?: string;
   /** The key type a reference takes when its table isn't in the local database yet. */
   guessedKeyType: string;
   /** A check a column gets beside its type, such as one that its JSON is valid. */
@@ -286,24 +287,42 @@ function referenceNotes(change: MigrationChange, dialect: MigrationDialect): str
 }
 
 /** The dialect with its datetimes and timestamps of the Unix time's type, when the database keeps them so. */
-function withEpochTypes(
+function withUnixTimes(
   dialect: MigrationDialect,
   storage: EpochStorage | undefined,
 ): MigrationDialect {
-  const type = storage === undefined ? undefined : dialect.epochTypes?.[storage];
+  const type = storage === undefined ? undefined : dialect.unixTimeType;
   if (type === undefined) return dialect;
   return { ...dialect, types: { ...dialect.types, datetime: type }, timestampType: type };
 }
 
 /**
+ * Notes for datetimes a database keeps as Unix times (#915) whose names aren't `…_at`: `arbor
+ * schema` reads such an integer as an integer, so each needs a name or an override.
+ */
+function unixTimeNotes(change: MigrationChange, dialect: MigrationDialect): string[] {
+  const storage = change.datetimeStorage;
+  const plan = migrationPlan(change.name);
+  if (storage === undefined || plan.kind === "remove" || dialect.unixTimeType === undefined)
+    return [];
+  return change.columns
+    .filter((column) => column.type === "datetime" && !isTimestampName(column.name))
+    .map(
+      ({ name }) =>
+        `${plan.table}.${name} is ${dialect.unixTimeType}, which arbor schema reads as an integer, not a Date; ` +
+        `name it ${name}_at, or override it in its Model as { type: "datetime", storage: "${storage}" }`,
+    );
+}
+
+/**
  * A migration's SQL in the dialect given: a table created, columns added or removed, or an empty
  * migration, as its name says (`CreateProducts`, `AddSkuToProducts`, …), with a note for each key
- * type it guessed.
+ * type it guessed and each Unix-time datetime not named `…_at`.
  */
 export function migrationSql(change: MigrationChange, given: MigrationDialect): MigrationResult {
-  const dialect = withEpochTypes(given, change.datetimeStorage);
+  const dialect = withUnixTimes(given, change.datetimeStorage);
   const result = migrationFor(change, { dialect, keys: change.keys });
   if (!result.ok) return result;
-  const notes = referenceNotes(change, dialect);
+  const notes = [...referenceNotes(change, dialect), ...unixTimeNotes(change, given)];
   return notes.length === 0 ? result : { ...result, notes };
 }

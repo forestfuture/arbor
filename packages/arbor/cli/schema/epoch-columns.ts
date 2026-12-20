@@ -3,13 +3,15 @@ import type { GeneratedTable, SchemaResult, Spec } from "../adapter.ts";
 import type { EpochStorage } from "../../src/epoch-storage.ts";
 import { underscore } from "../../src/naming.ts";
 
-/**
- * Whether an attribute is a timestamp kept as an integer: an integer named `…_at`, by its words so
- * `createdAt` is one too, that isn't the table's key.
- */
+/** Whether a column's name is a timestamp's, `…_at`, by its words so `createdAt` is one too. */
+export function isTimestampName(column: string): boolean {
+  return underscore(column).endsWith("_at");
+}
+
+/** Whether an attribute is a timestamp kept as an integer: an integer named `…_at` that isn't the table's key. */
 function isIntegerTimestamp(table: GeneratedTable, attribute: string, spec: Spec): boolean {
   if (spec.type !== "integer" || attribute === table.primaryKey) return false;
-  return underscore(spec.column ?? underscore(attribute)).endsWith("_at");
+  return isTimestampName(spec.column ?? underscore(attribute));
 }
 
 /** An integer timestamp's spec as a datetime kept as `storage`; its number default stays with the database. */

@@ -134,13 +134,13 @@ describe("createSchema in a database whose datetimes are Unix times (#915)", () 
   }
   const datetimeStorage = "unixMilliseconds";
 
-  test("creates Better Auth's datetimes as UNIX_MS columns, then has nothing more to write", async () => {
+  test("creates Better Auth's datetimes as INTEGER columns, then has nothing more to write", async () => {
     const cwd = await unixTimeProject();
     printed();
 
     const created = await generate(cwd, {}, { datetimeStorage });
 
-    expect(created.code).toBe(guideMigration.replaceAll(" DATETIME", " UNIX_MS"));
+    expect(created.code).toBe(guideMigration.replaceAll(" DATETIME", " INTEGER"));
     await apply(cwd, created);
     expect((await generate(cwd, {}, { datetimeStorage })).code).toBe("");
   });
