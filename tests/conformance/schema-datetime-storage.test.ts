@@ -97,7 +97,7 @@ describe("a bare Date in a fragment, in a schema whose datetimeStorage is a Unix
     );
   });
 
-  test("column(…).value(…) still binds as its attribute keeps it", async () => {
+  test("column(…).value(…) binds a Date as its attribute keeps it, not as the schema says", async () => {
     await harness.exec("UPDATE guarded_stamps SET seconds = ? WHERE id = 2", [
       Math.floor(later.getTime() / 1000),
     ]);
