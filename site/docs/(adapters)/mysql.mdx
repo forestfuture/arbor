@@ -109,7 +109,7 @@ export default {
 Inside `withDatabase`, your Models use the Pool, since the Pool reaches their binding’s database. A query outside `withDatabase` opens a connection of the binding’s own, which doesn’t fetch the key.
 
 :::warning[Fetch the key only on a trusted path]
-Allow it only where nothing can come between your app and the server, such as Hyperdrive or a server on the same machine. Across a network without TLS, anyone on the path can swap in their own key and read the password.
+Allow fetching the key only where nothing can come between your app and the server, such as Hyperdrive or a server on the same machine. Across a network without TLS, anyone on the path can swap in their own key and read the password.
 :::
 
 On Node and Bun, connect to a remote server over TLS, with `mysql2`’s `ssl` option on a Pool of your own. For a server on your machine, add `allowPublicKeyRetrieval=true` to the connection string:
