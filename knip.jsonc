@@ -35,7 +35,15 @@
           "tests/tsconfig.json",
         ],
       },
-      "ignoreDependencies": ["@arethetypeswrong/core", "publint", "cloudflare"],
+      // tests/unit/schema-lint.test.ts loads eslint and typescript-eslint from tools/eslint, a
+      // workspace of its own, since typescript-eslint doesn't support the root's TypeScript (#920).
+      "ignoreDependencies": [
+        "@arethetypeswrong/core",
+        "publint",
+        "cloudflare",
+        "eslint",
+        "typescript-eslint",
+      ],
       // tests/integration/d1/cli-console-command.test.ts lists a process's children with it.
       "ignoreBinaries": ["pgrep"],
     },

@@ -12,6 +12,13 @@ const wrangler = fileURLToPath(
 
 const steps = [
   { name: "check", args: ["check"] },
+  // The linters tests/unit/schema-lint.test.ts runs, pinned by tools/eslint (#920).
+  {
+    name: "eslint install",
+    command: "pnpm",
+    args: ["install", "--frozen-lockfile", "--ignore-scripts"],
+    cwd: "tools/eslint",
+  },
   { name: "test and coverage", args: ["run", "coverage"] },
   { name: "build", args: ["run", "build"] },
   { name: "public types", args: ["run", "check:public-types"] },

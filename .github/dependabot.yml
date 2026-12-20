@@ -70,3 +70,20 @@ updates:
     groups:
       bun:
         patterns: ["*"]
+
+  # The ESLint, typescript-eslint and TypeScript tests/unit/schema-lint.test.ts lints a generated
+  # schema with (#920), pinned exactly, with a lockfile of their own and outside the workspace.
+  - package-ecosystem: npm
+    directory: /tools/eslint
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # typescript-eslint supports only the TypeScript versions its peer range names: TypeScript
+      # moves to a new major by hand, once typescript-eslint supports it.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+    groups:
+      eslint:
+        patterns: ["*"]

@@ -1,0 +1,17 @@
+{
+  "name": "arbor-eslint",
+  "private": true,
+  "description": "The ESLint, typescript-eslint and TypeScript that tests/unit/schema-lint.test.ts lints a generated schema with, pinned apart from the workspace's dependencies (typescript-eslint doesn't support the workspace's TypeScript).",
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.6.0",
+      "onFail": "download"
+    }
+  }
+}

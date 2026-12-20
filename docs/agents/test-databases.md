@@ -98,3 +98,13 @@ vp run test:bun
 ```
 
 CI runs it in the `static` job, after the build, as it runs `vp run test:workerd`. `vp run validate` installs the pinned Bun and runs it too.
+
+## ESLint
+
+`tests/unit/schema-lint.test.ts` lints a generated schema with ESLint under typescript-eslint's `recommended` and `strict` configs (#920). typescript-eslint doesn't support the workspace's TypeScript, so ESLint, typescript-eslint and a TypeScript it supports are pinned in `tools/eslint`, with a lockfile of their own; Dependabot keeps them current. Without that install the test is skipped, with a line saying so, except on CI, where it fails. Install it once:
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts --dir tools/eslint
+```
+
+CI installs it in each test shard, and `vp run validate` installs it too.
