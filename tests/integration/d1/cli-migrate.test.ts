@@ -1,11 +1,21 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
+import { runWrangler } from "../../../packages/arbor/cli/adapters/d1/wrangler-cli.ts";
 import { runSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import { migrateProjects, migrated, shopDb, tablesIn } from "../../support/migrate-project.ts";
 import { generatedSchema } from "../../support/schema-project.ts";
 
 const project = migrateProjects();
+
+/** Runs the project's Wrangler with these arguments, as a person would; what it printed, or why it failed. */
+async function wrangler(cwd: string, args: string[]): Promise<string> {
+  let printed = "";
+  const run = { cwd, configFile: join(cwd, "wrangler.jsonc"), command: "migrate" };
+  const code = await runWrangler({ ...run, args, output: (text) => (printed += text) });
+  if (code !== 0) throw new Error(printed);
+  return printed;
+}
 
 // `arbor migrate` applies pending migrations through the adapter (#278).
 describe("migrate", () => {
@@ -16,6 +26,20 @@ describe("migrate", () => {
 
     expect([code, printed]).toEqual([0, expect.stringContaining("0001_create_users.sql")]);
     expect(await tablesIn(cwd, shopDb, "migrations")).toEqual(["users"]);
+  }, 120_000);
+
+  // The commands the Existing databases page gives for migrations another tool applied (#902).
+  test("applies none of the migrations another tool applied, once Wrangler's record names them", async () => {
+    const cwd = project();
+    const createUsers = "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL)";
+    await wrangler(cwd, ["d1", "execute", "shop", "--local", "--command", createUsers]);
+    await wrangler(cwd, ["d1", "migrations", "list", "shop", "--local"]);
+    const record = "INSERT INTO d1_migrations (name) VALUES ('0001_create_users.sql')";
+    await wrangler(cwd, ["d1", "execute", "shop", "--local", "--command", record]);
+
+    const { code, printed } = await migrated(cwd);
+
+    expect([code, printed]).toEqual([0, expect.stringContaining("No migrations to apply")]);
   }, 120_000);
 
   test("then writes the schema, as arbor schema does", async () => {
