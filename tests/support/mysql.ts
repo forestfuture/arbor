@@ -68,3 +68,27 @@ export async function openMysqlDatabase(
     },
   };
 }
+
+/** A user of a test's own, with a password, on one database. */
+export interface MysqlUser {
+  /** A connection string to the database as the user. */
+  url: string;
+  drop(): Promise<unknown>;
+}
+
+/**
+ * Creates a user with a password and every privilege on `database`. The server hasn't cached its
+ * password until it first logs in, so on MySQL that login runs the full `caching_sha2_password`
+ * exchange. Drop it in `afterAll`.
+ */
+export async function userWithPassword(database: MysqlDatabase): Promise<MysqlUser> {
+  const name = `arbor_${randomUUID().slice(0, 8)}`;
+  const password = randomUUID();
+  const schema = new URL(database.url).pathname.slice(1);
+  await database.pool.query("CREATE USER ?@'%' IDENTIFIED BY ?", [name, password]);
+  await database.pool.query(`GRANT ALL ON \`${schema}\`.* TO ?@'%'`, [name]);
+  const url = new URL(database.url);
+  url.username = name;
+  url.password = password;
+  return { url: url.href, drop: () => database.pool.query("DROP USER ?@'%'", [name]) };
+}
