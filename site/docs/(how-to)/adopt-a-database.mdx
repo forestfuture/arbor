@@ -225,13 +225,13 @@ A SQLite file has no remote database, so `--remote` is refused. Run `npx arbor m
 
 ## Generating the schema
 
-Generate the schema from your local database:
+Generate the schema from your local database. If you marked migrations as applied, `--mark-applied` has already done this:
 
 ```sh
 npx arbor schema
 ```
 
-It writes `src/db/schema.ts`, and `src/models/application-record.ts`, the base class your Models extend, which imports it. If you marked migrations as applied, they’re written already:
+It writes `src/db/schema.ts`, and `src/models/application-record.ts`, the base class your Models extend, which imports it:
 
 ```ts src/models/application-record.ts
 import { Model } from "@forestfuture/arbor";
