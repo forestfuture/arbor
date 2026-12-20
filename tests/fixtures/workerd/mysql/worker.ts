@@ -8,7 +8,7 @@ type HyperdriveBinding = Parameters<typeof connect>[0];
 interface Env {
   HYPERDRIVE: HyperdriveBinding;
   /** The same database, as a user whose password the server hasn't cached. */
-  NEW_USER_HYPERDRIVE: HyperdriveBinding;
+  UNCACHED_USER_HYPERDRIVE: HyperdriveBinding;
 }
 
 abstract class ApplicationRecord extends Model {
@@ -86,8 +86,8 @@ async function smoke(env: Env) {
  */
 async function withoutOptIn(env: Env) {
   try {
-    await connect(env.NEW_USER_HYPERDRIVE).model(Product).count();
-    return { name: "none" };
+    await connect(env.UNCACHED_USER_HYPERDRIVE).model(Product).count();
+    return { connected: true };
   } catch (error) {
     const { name, code, message } = error as Error & { code?: unknown };
     return { name, code, message };
