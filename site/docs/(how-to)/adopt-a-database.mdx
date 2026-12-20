@@ -13,22 +13,22 @@ Run `npm install @forestfuture/arbor` in your project before any `npx arbor` com
 
 ## At a glance
 
-| Step                                                         | What it takes                                             |
-| ------------------------------------------------------------ | --------------------------------------------------------- |
-| [Move Drizzle’s schema aside](#moving-drizzles-schema-aside) | `src/db/schema.ts` becomes `src/db/drizzle.ts`            |
-| [Declare the database](#declaring-the-database)              | `npx arbor init`                                          |
-| [Move the migrations](#moving-the-migrations)                | Drizzle’s or Prisma’s SQL files, into `migrations/`       |
-| [Check what’s applied](#checking-whats-applied)              | `npx arbor schema`                                        |
-| [Mark migrations as applied](#marking-migrations-as-applied) | If another tool ran them, an `INSERT` into Arbor’s record |
-| [Generate the schema](#generating-the-schema)                | `npx arbor schema`                                        |
-| [Fix attribute types](#checking-the-generated-attributes)    | An override in the Model                                  |
-| [Remove the old tool](#removing-drizzle-or-prisma)           | Uninstall it, and drop its record of migrations           |
+| Step                                                                 | What it takes                                             |
+| -------------------------------------------------------------------- | --------------------------------------------------------- |
+| [Move Drizzle’s schema aside](#moving-drizzles-schema-aside)         | `src/db/schema.ts` becomes `src/db/drizzle.ts`            |
+| [Declare the database](#declaring-the-database)                      | `npx arbor init`                                          |
+| [Move the migrations](#moving-the-migrations)                        | Drizzle’s or Prisma’s SQL files, into `migrations/`       |
+| [Check what’s applied](#checking-whats-applied)                      | `npx arbor schema`                                        |
+| [Mark migrations as applied](#marking-migrations-as-applied)         | If another tool ran them, an `INSERT` into Arbor’s record |
+| [Generate the schema](#generating-the-schema)                        | `npx arbor schema`                                        |
+| [Check the generated attributes](#checking-the-generated-attributes) | An override in the Model                                  |
+| [Remove the old tool](#removing-drizzle-or-prisma)                   | Uninstall it, and drop its record of migrations           |
 
-Your database and its migrations stay as they are. From the switch on, Arbor writes your migrations, and Drizzle’s or Prisma’s queries keep working until you replace them.
+From the switch on, Arbor writes your migrations, and Drizzle’s or Prisma’s queries keep working until you replace them.
 
 ## Moving Drizzle’s schema aside
 
-Arbor writes its schema to `src/db/schema.ts`, where Drizzle’s often is. Move Drizzle’s to `src/db/drizzle.ts` (or the folder `src/db/schema/` to `src/db/drizzle/`), and point Drizzle’s config at it:
+Move Drizzle’s schema from `src/db/schema.ts` to `src/db/drizzle.ts`, and point Drizzle’s config at it:
 
 ```ts drizzle.config.ts
 import { defineConfig } from "drizzle-kit";
@@ -39,7 +39,7 @@ export default defineConfig({
 });
 ```
 
-Then update the files that import it. Every `arbor` command now uses its default paths.
+A schema folder moves the same way, from `src/db/schema/` to `src/db/drizzle/`. Then update the files that import it. Arbor writes its own schema to `src/db/schema.ts`, so every `arbor` command now uses its default paths.
 
 Prisma’s schema is in `prisma/schema.prisma`, so a Prisma app has nothing to move.
 
@@ -63,7 +63,7 @@ It names each database in your Wrangler config’s `d1_databases`.
 npx arbor init --adapter postgresql
 ```
 
-It names each Hyperdrive binding in your Wrangler config. With none, it writes a `DATABASE_URL` entry. Set its `url` to your local database, the one Drizzle’s `dbCredentials.url` or Prisma’s `DATABASE_URL` names, and its `remoteUrl` to production. Install `pg` too.
+It names each Postgres Hyperdrive binding in your Wrangler config. With none, it writes a `DATABASE_URL` entry. Set its `url` to the local database Drizzle’s `dbCredentials.url` or Prisma’s `DATABASE_URL` names. Set its `remoteUrl` to production. Install `pg` too.
 
 </View>
 
@@ -73,7 +73,7 @@ It names each Hyperdrive binding in your Wrangler config. With none, it writes a
 npx arbor init --adapter mysql
 ```
 
-It names each Hyperdrive binding in your Wrangler config whose local connection string starts with `mysql://`. With none, it writes a `DATABASE_URL` entry. Set its `url` to your local database, the one Drizzle’s `dbCredentials.url` or Prisma’s `DATABASE_URL` names, and its `remoteUrl` to production. Install `mysql2` too.
+It names each MySQL Hyperdrive binding in your Wrangler config. With none, it writes a `DATABASE_URL` entry. Set its `url` to the local database Drizzle’s `dbCredentials.url` or Prisma’s `DATABASE_URL` names. Set its `remoteUrl` to production. Install `mysql2` too.
 
 </View>
 
@@ -83,7 +83,7 @@ It names each Hyperdrive binding in your Wrangler config whose local connection 
 npx arbor init --adapter sqlite
 ```
 
-It writes a `DATABASE_URL` entry. Set its `path` to your database’s file, the one Drizzle’s `dbCredentials.url` names. Prisma’s `file:./dev.db` is relative to `prisma/schema.prisma`, so its path is `prisma/dev.db`.
+It writes a `DATABASE_URL` entry. Set its `path` to the file Drizzle’s `dbCredentials.url` names. Prisma’s `file:./dev.db` is relative to `prisma/schema.prisma`, so its path is `prisma/dev.db`.
 
 </View>
 
@@ -269,7 +269,7 @@ export abstract class ApplicationRecord extends Model {
 
 ## Starting with no migrations
 
-For a database built by hand, or by `drizzle-kit push` or `prisma db push`, export its tables, without their data, as the first migration:
+If `drizzle-kit push`, `prisma db push`, or hand-written SQL built your database, export its tables as the first migration:
 
 <View title="D1">
 
