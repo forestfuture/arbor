@@ -113,7 +113,7 @@ describe("the adapter the command uses", () => {
       expect(
         await found(project(files({ adapter, datetimeStorage: "unixSeconds", url: "x://y" }))),
       ).toBe(
-        `arbor.jsonc: databases.DB has a datetimeStorage, which only d1 and sqlite read: ${adapter} keeps a datetime in a timestamp type of its own`,
+        `arbor.jsonc: databases.DB has a datetimeStorage, which ${adapter} doesn't read: it keeps a datetime in a timestamp type of its own`,
       );
     }
   });

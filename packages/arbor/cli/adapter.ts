@@ -243,6 +243,11 @@ export interface CliAdapter {
    * config; none when the adapter reads no pattern, and migrations in folders go unread.
    */
   readonly patternSetting?: string;
+  /**
+   * Whether its databases' entries may set `datetimeStorage` (#915), where a datetime has no
+   * column type of its own; an entry that sets it on any other adapter is refused.
+   */
+  readonly readsDatetimeStorage?: true;
   /** Why this Node can't run the plugin, if it can't; the command refuses before it starts. */
   unsupported?(): string | undefined;
   /**

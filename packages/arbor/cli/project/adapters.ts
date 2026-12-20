@@ -2,7 +2,7 @@
 import { basename } from "node:path";
 import type { CliAdapter, ProjectDatabases } from "../adapter.ts";
 import { projectDatabases } from "./config-file.ts";
-import { datetimeStorageError } from "./datetime-storage.ts";
+import { datetimeStorageError, unreadDatetimeStorage } from "./datetime-storage.ts";
 import { listed } from "./names.ts";
 
 /** An adapter the command knows: the entry its factory is imported from, and its plugin. */
@@ -106,5 +106,7 @@ export async function loadAdapters(
   if (typeof names === "string") return names;
   const plugins = await Promise.all(names.map((name) => pluginOf(name)));
   const unsupported = plugins.map((plugin) => plugin.unsupported?.()).find(Boolean);
-  return unsupported ?? { project, plugins };
+  if (unsupported !== undefined) return unsupported;
+  const unread = unreadDatetimeStorage(project, plugins);
+  return unread === undefined ? { project, plugins } : `${basename(project.file)}: ${unread}`;
 }
