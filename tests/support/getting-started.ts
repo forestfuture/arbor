@@ -139,7 +139,8 @@ export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL
   });
   const exited = once(server, "exit");
   onTestFinished(async () => {
-    process.kill(-server.pid!, "SIGTERM");
+    if (hasExited(server)) return;
+    stop(server.pid!);
     await exited;
   });
   const url = new URL(`http://localhost:${port}/`);
@@ -153,7 +154,7 @@ export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL
  */
 async function answered(url: URL, server: ChildProcess): Promise<void> {
   for (let tries = 1; ; tries++) {
-    if (server.exitCode !== null || server.signalCode !== null) {
+    if (hasExited(server)) {
       throw new Error(
         `The app exited (${server.exitCode ?? server.signalCode}) before answering at ${url.href}`,
       );
@@ -166,6 +167,20 @@ async function answered(url: URL, server: ChildProcess): Promise<void> {
     }
     // oxlint-disable-next-line arbor/no-fixed-delay -- it only paces polling the app's state
     await sleep(200);
+  }
+}
+
+/** Whether `server` has exited, by its code or a signal. */
+function hasExited(server: ChildProcess): boolean {
+  return server.exitCode !== null || server.signalCode !== null;
+}
+
+/** Stops the process group `pid` leads, unless it has just exited on its own. */
+function stop(pid: number): void {
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
   }
 }
 
