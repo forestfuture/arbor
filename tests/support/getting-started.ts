@@ -162,10 +162,13 @@ async function answered(url: URL, server: ChildProcess): Promise<void> {
       );
     }
     try {
-      await fetch(url);
+      // Bounded by the deadline too, for an app that takes the connection and never answers.
+      const signal = AbortSignal.timeout(Math.max(Math.ceil(deadline - performance.now()), 1));
+      await fetch(url, { signal });
       return;
     } catch (error) {
-      if (performance.now() >= deadline) throw error;
+      // fetch fails with a TypeError while nothing listens; anything else is thrown as it is.
+      if (!(error instanceof TypeError) || performance.now() >= deadline) throw error;
     }
     // oxlint-disable-next-line arbor/no-fixed-delay -- it only paces polling the app's state
     await sleep(interval);
