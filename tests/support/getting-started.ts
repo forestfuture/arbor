@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { expect, onTestFinished, vi } from "vite-plus/test";
@@ -126,7 +127,7 @@ const adapterSource = (adapter: string) => [
  * with DATABASE_URL set (a file's path, on SQLite); stopped after the test.
  */
 export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL> {
-  const port = String(20_000 + Math.floor(Math.random() * 20_000));
+  const port = String(await freePort());
   // In a process group of its own, so stopping it stops the Node process vpx starts too, and its
   // connections close before the test's database is dropped.
   const server = spawn("vpx", ["src/server.ts"], {
@@ -143,6 +144,18 @@ export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL
   const url = new URL(`http://localhost:${port}/`);
   await vi.waitFor(() => fetch(url), { timeout: 20_000, interval: 200 });
   return url;
+}
+
+/**
+ * A port no socket holds now, as the system picks one for a server listening on port 0, on every
+ * address as the app listens. Closed before it's returned, so the app can take it.
+ */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const { port } = server.address() as AddressInfo;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
 }
 
 /** Signs Jane up twice, then lists the users, as the tutorial's Trying it does with curl. */
