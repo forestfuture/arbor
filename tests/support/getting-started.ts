@@ -139,7 +139,6 @@ export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL
   });
   const exited = once(server, "exit");
   onTestFinished(async () => {
-    if (hasExited(server)) return;
     stop(server);
     await exited;
   });
@@ -180,7 +179,10 @@ function hasExited(server: ChildProcess): boolean {
   return server.exitCode !== null || server.signalCode !== null;
 }
 
-/** Stops the process group `server` leads, unless it has just exited on its own. */
+/**
+ * Stops the process group `server` leads, which stays while any process in it runs, even once
+ * `server` has exited; a group already gone is left as it is.
+ */
 function stop(server: ChildProcess): void {
   try {
     process.kill(-server.pid!, "SIGTERM");
