@@ -149,11 +149,13 @@ export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL
 }
 
 /**
- * Settles once the app answers at `url`, trying every 200 ms for 20 seconds (counted in tries,
- * since a test may fake `Date`). Throws at once if the app exits first, as when its port is taken.
+ * Settles once the app answers at `url`, trying every 200 ms for 20 seconds. Throws at once if the
+ * app exits first, as when its port is taken.
  */
 async function answered(url: URL, server: ChildProcess): Promise<void> {
-  for (let tries = 1; ; tries++) {
+  const [timeout, interval] = [20_000, 200];
+  const deadline = performance.now() + timeout;
+  for (;;) {
     if (hasExited(server)) {
       throw new Error(
         `The app exited (${server.exitCode ?? server.signalCode}) before answering at ${url.href}`,
@@ -163,10 +165,10 @@ async function answered(url: URL, server: ChildProcess): Promise<void> {
       await fetch(url);
       return;
     } catch (error) {
-      if (tries >= 100) throw error;
+      if (performance.now() >= deadline) throw error;
     }
     // oxlint-disable-next-line arbor/no-fixed-delay -- it only paces polling the app's state
-    await sleep(200);
+    await sleep(interval);
   }
 }
 
