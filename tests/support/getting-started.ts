@@ -140,7 +140,7 @@ export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL
   const exited = once(server, "exit");
   onTestFinished(async () => {
     if (hasExited(server)) return;
-    stop(server.pid!);
+    stop(server);
     await exited;
   });
   const url = new URL(`http://localhost:${port}/`);
@@ -180,10 +180,10 @@ function hasExited(server: ChildProcess): boolean {
   return server.exitCode !== null || server.signalCode !== null;
 }
 
-/** Stops the process group `pid` leads, unless it has just exited on its own. */
-function stop(pid: number): void {
+/** Stops the process group `server` leads, unless it has just exited on its own. */
+function stop(server: ChildProcess): void {
   try {
-    process.kill(-pid, "SIGTERM");
+    process.kill(-server.pid!, "SIGTERM");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
   }
