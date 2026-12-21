@@ -3,7 +3,7 @@
 // checked), settled on first use, and its binding (#232).
 import type { SchemaAdapter } from "./adapter.ts";
 import type { EpochStorage } from "./epoch-storage.ts";
-import { ancestors } from "./ancestors.ts";
+import { ancestors, isSchemaHolder, schemaHolder } from "./ancestors.ts";
 import {
   aliasesIn,
   isAlias,
@@ -352,7 +352,7 @@ const settled = new WeakMap<object, Generated>();
 /** Whether a class is a base for Models, not a Model: it holds a schema, or says it's abstract. */
 export function isBase(each: object): boolean {
   return (
-    Object.hasOwn(each, "schema") ||
+    isSchemaHolder(each) ||
     (Object.hasOwn(each, "abstract") && (each as GeneratedClass).abstract === true)
   );
 }
@@ -371,8 +371,7 @@ function tableOwnerOf(
     .slice(0, index)
     .some((each) => Object.hasOwn(each, "attributeDefinitions"));
   if (index <= 0 || declared) return undefined;
-  const holder = chain.slice(index).find((each) => Object.hasOwn(each, "schema"));
-  const schema = (holder as GeneratedClass | undefined)?.schema;
+  const schema = chain.slice(index).find(isSchemaHolder)?.schema;
   return schema === undefined ? undefined : { owner: chain[index - 1] as GeneratedClass, schema };
 }
 
@@ -492,8 +491,7 @@ export function isGenerated(model: object): boolean {
 
 /** The adapter the generated schema a Model's base holds names, if any. */
 export function schemaAdapter(model: object): SchemaAdapter | undefined {
-  const holder = ancestors(model).find((each) => Object.hasOwn(each, "schema"));
-  return (holder as GeneratedClass | undefined)?.schema?.adapter;
+  return schemaHolder(model)?.schema?.adapter;
 }
 
 /**

@@ -2477,6 +2477,7 @@ It runs on Workers, Node and Bun (#751): `tests/better-auth/` runs it on Node, `
   One `InvalidModel` names the Model, Better Auth's table and every misfit (`Thin can't serve Better Auth's user table: name is integer, not string; no attribute emailVerified (boolean)`), and a Model that fails is checked again on its next use.
 - **Runtime Models:** each of Better Auth's tables the app maps no Model to is served by a Model built with `define` from Better Auth's schema, with no validations or callbacks of its own.
   It's built on the base class holding the generated schema every mapped Model is built on, so it shares their database, their base's callbacks and its `generateId`; with nothing mapped, or mapped Models not all built on one such base, it's built on `Model`.
+  The integration finds that base with the core's `schemaHolder`, which the unstable `/adapter` entry exports for it.
   The Models are built again each time Better Auth calls the adapter's factory, so they follow its options.
   A model key names the Model's class (`twoFactor` → `TwoFactor`), so its table is Arbor's name for it (`two_factors`); a `modelName` that differs from the model key is the table instead (`members`).
   A field's name, or its `fields` rename, is its attribute's name, and its column is Arbor's name for that (`emailAddress` → `email_address`).
