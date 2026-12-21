@@ -1,10 +1,11 @@
 // Getting started on each database but D1 (site/snippets/getting-started/databases/<database>/): its files are what the tutorial's commands write, and its app answers on Node through src/server.ts.
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
+import { setTimeout as sleep } from "node:timers/promises";
 import { expect, onTestFinished, vi } from "vite-plus/test";
 import { runGenerate } from "../../packages/arbor/cli/generate/command.ts";
 import { runInit } from "../../packages/arbor/cli/init/command.ts";
@@ -142,8 +143,30 @@ export async function serveOnNode(cwd: string, databaseUrl: string): Promise<URL
     await exited;
   });
   const url = new URL(`http://localhost:${port}/`);
-  await vi.waitFor(() => fetch(url), { timeout: 20_000, interval: 200 });
+  await answered(url, server);
   return url;
+}
+
+/**
+ * Settles once the app answers at `url`, trying every 200 ms for 20 seconds (counted in tries,
+ * since a test may fake `Date`). Throws at once if the app exits first, as when its port is taken.
+ */
+async function answered(url: URL, server: ChildProcess): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    if (server.exitCode !== null || server.signalCode !== null) {
+      throw new Error(
+        `The app exited (${server.exitCode ?? server.signalCode}) before answering at ${url.href}`,
+      );
+    }
+    try {
+      await fetch(url);
+      return;
+    } catch (error) {
+      if (tries >= 100) throw error;
+    }
+    // oxlint-disable-next-line arbor/no-fixed-delay -- it only paces polling the app's state
+    await sleep(200);
+  }
 }
 
 /**
