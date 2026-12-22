@@ -49,7 +49,18 @@ function copyOfTheApp(): string {
   return cwd;
 }
 
-/** Rows from the app's local D1, as Wrangler reads them. */
+/**
+ * The app in `cwd`, served until the current test ends, so nothing holds its local D1 when a later
+ * test runs Wrangler on it. workerd closes a D1 that's been idle for 10 seconds, which locks its file
+ * for a moment, and a Wrangler command that reads the file just then fails (#871).
+ */
+async function serveForThisTest(cwd: string): Promise<Served> {
+  const served = await serve(cwd);
+  onTestFinished(() => served.dispose());
+  return served;
+}
+
+/** Runs `sql` on the app's local D1 through Wrangler, with the app stopped: the rows it returns. */
 function d1Rows(cwd: string, sql: string): Record<string, unknown>[] {
   const [result] = JSON.parse(
     runWrangler(cwd, ["d1", "execute", "DB", "--local", "--json", "--command", sql]),
@@ -102,7 +113,6 @@ const withoutHash = (schema: string) => schema.replace(/^\/\/ schema: \w+$/m, ""
 // its Models and code unchanged (#270).
 describe("moving the Getting started app from D1 to Postgres", { timeout: 60_000 }, () => {
   let cwd: string;
-  let onD1: Served;
   let onPostgres: Served;
   let listedOnD1: unknown;
   let database: PgDatabase;
@@ -112,21 +122,19 @@ describe("moving the Getting started app from D1 to Postgres", { timeout: 60_000
     database = await openPgDatabase();
   });
   afterAll(async () => {
-    await onD1?.dispose();
     await onPostgres?.dispose();
     await database?.dispose();
   });
 
   test("on D1, the app signs up users and lists them", async () => {
     expect(await command(cwd, ["migrate"])).toMatchObject({ code: 0 });
-    onD1 = await serve(cwd);
+    const onD1 = await serveForThisTest(cwd);
 
     const signups = [];
     for (const email of ["Jane@example.com", "sam@example.com", "jane@example.com"]) {
       signups.push((await onD1.fetch("POST", { email })).status);
     }
     const listed = await onD1.fetch("GET");
-    listedOnD1 = listed.body;
 
     expect(signups).toEqual([201, 201, 422]);
     const users = listed.body as { email: string; posts: { title: string }[] }[];
@@ -134,6 +142,23 @@ describe("moving the Getting started app from D1 to Postgres", { timeout: 60_000
       ["sam@example.com", ["Hello, world"]],
       ["jane@example.com", ["Hello, world"]],
     ]);
+  });
+
+  test("on D1, the app lists a post with an empty title, added through Wrangler", async () => {
+    // A post with an empty title, which the app can't write, for the copy to keep as empty text.
+    d1Rows(
+      cwd,
+      "INSERT INTO posts (id, user_id, title, created_at, updated_at) " +
+        "SELECT '00000000-0000-4000-8000-000000000000', id, '', created_at, updated_at FROM users " +
+        "WHERE email = 'sam@example.com'",
+    );
+
+    // The list on D1 before the move, for the app on Postgres to match.
+    const onD1 = await serveForThisTest(cwd);
+    listedOnD1 = (await onD1.fetch("GET")).body;
+
+    const [author] = listedOnD1 as { posts: { title: string }[] }[];
+    expect(author!.posts.map((post) => post.title).sort()).toEqual(["", "Hello, world"]);
   });
 
   test("with arbor.jsonc on PostgreSQL, migrate creates the tables and regenerates the schema, with only its adapter and its UUID columns' type changed", async () => {
@@ -174,13 +199,6 @@ describe("moving the Getting started app from D1 to Postgres", { timeout: 60_000
   });
 
   test("with Hyperdrive bound beside D1, copy-data.sh copies every row as D1 holds it, empty text as empty text", async () => {
-    // A post the app can't write, with an empty title, in a NOT NULL column.
-    d1Rows(
-      cwd,
-      "INSERT INTO posts (id, user_id, title, created_at, updated_at) " +
-        "SELECT '00000000-0000-4000-8000-000000000000', id, '', created_at, updated_at FROM users " +
-        "WHERE email = 'sam@example.com'",
-    );
     writeFileSync(
       join(cwd, "wrangler.jsonc"),
       readFileSync(join(move, "wrangler.jsonc"), "utf8").replaceAll(guideUrl, hyperdriveUrl()),
@@ -200,8 +218,6 @@ describe("moving the Getting started app from D1 to Postgres", { timeout: 60_000
     }
     const titles = await database.pool.query({ text: "SELECT title FROM posts" });
     expect(titles.rows.map((row) => row["title"])).toContain("");
-    // The list on D1 now, with the post added above, for the app on Postgres to match.
-    listedOnD1 = (await onD1.fetch("GET")).body;
   });
 
   test("on Hyperdrive, the same code lists the same users, and signs up more", async () => {

@@ -102,7 +102,7 @@ Copy your rows with this script. It exports your D1 database through Wrangler, w
 
 <include meta="copy-data.sh">/_excerpts/move-to-postgres/copy-data.sh</include>
 
-Copy your local data to your local database:
+Stop `wrangler dev` if it’s running, since it can lock your local D1 database. Then copy your local data to your local database:
 
 ```sh
 DATABASE_URL=postgres://user:password@localhost:5432/my_app sh copy-data.sh --local users posts
