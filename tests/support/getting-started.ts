@@ -12,6 +12,7 @@ import { runInit } from "../../packages/arbor/cli/init/command.ts";
 import { runMigrate } from "../../packages/arbor/cli/migrate/command.ts";
 import { parseJsonc } from "../../packages/arbor/cli/project/config-file.ts";
 import { libraryPaths } from "./library-paths.ts";
+import { copyProject } from "./scratch.ts";
 
 /** A database the tutorial covers besides D1, as its folder under databases/ names it. */
 type TutorialDatabase = "postgres" | "mysql" | "sqlite";
@@ -100,7 +101,7 @@ export async function migratedApp(
   entry: Record<string, string>,
 ): Promise<string> {
   const cwd = join(folder, "my-app");
-  cpSync(gettingStarted, cwd, { recursive: true });
+  copyProject(gettingStarted, cwd);
   rmSync(join(cwd, "databases"), { recursive: true });
   if (database !== "sqlite") {
     rmSync(join(cwd, "migrations"), { recursive: true });

@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+// Throwaway folders for the tests, removed when a test file finishes, and the files and project copies written in them.
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterAll } from "vite-plus/test";
 
 // Inside tests/ (gitignored): a project there finds this repo's node_modules, as an app finds its own.
@@ -22,6 +23,15 @@ export function scratchDirs() {
     made.push(dir);
     return dir;
   };
+}
+
+/**
+ * Copies the project in `from` to `to`, without the local databases Wrangler keeps in its
+ * `.wrangler`. A test that migrates one of the docs' projects (site/snippets/) does it in a copy, so
+ * it starts with no tables and leaves none for another test to read (#935).
+ */
+export function copyProject(from: string, to: string): void {
+  cpSync(from, to, { recursive: true, filter: (path) => basename(path) !== ".wrangler" });
 }
 
 /** Writes each of `files` (its path in `dir`, and its text), making the folders they need. */

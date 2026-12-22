@@ -23,7 +23,7 @@ import worker from "../../../site/snippets/getting-started/src/index.ts";
 import * as several from "../../../site/snippets/guide/several-databases.ts";
 import { publishDraftsAndRemove } from "../../../site/snippets/getting-started/src/publish.ts";
 import { createTestDatabase, type TestDatabase } from "../../support/d1.ts";
-import { scratchDirs } from "../../support/scratch.ts";
+import { copyProject, scratchDirs } from "../../support/scratch.ts";
 
 const scratch = scratchDirs();
 
@@ -105,12 +105,12 @@ describe("Getting started", () => {
   });
 
   test("its schema.ts is what its migrations generate", async () => {
-    await migrateLocalD1(gettingStarted.pathname);
+    const cwd = scratch("getting-started-");
+    copyProject(gettingStarted.pathname, cwd);
+    await migrateLocalD1(cwd);
     const output: string[] = [];
 
-    expect(
-      await runSchema({ cwd: gettingStarted.pathname, check: true }, (line) => output.push(line)),
-    ).toBe(0);
+    expect(await runSchema({ cwd, check: true }, (line) => output.push(line))).toBe(0);
   });
 
   function request(method: string, body?: unknown): Promise<Response> {
