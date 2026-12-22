@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from 
 import { libraryPaths } from "../../support/library-paths.ts";
 import { openPgDatabase, type PgDatabase } from "../../support/pg.ts";
 import { writePgProject } from "../../support/pg-project.ts";
-import { scratchDirs } from "../../support/scratch.ts";
+import { copyProject, scratchDirs } from "../../support/scratch.ts";
 import { command, serve, type Served } from "../../support/worker-app.ts";
 import { runWrangler } from "../../support/wrangler.ts";
 
@@ -39,7 +39,7 @@ function packageJson(cwd: string, drivers: string[]): void {
  */
 function copyOfTheApp(): string {
   const cwd = scratch("move-");
-  cpSync(app, cwd, { recursive: true });
+  copyProject(app, cwd);
   packageJson(cwd, []);
   const paths = {
     ...libraryPaths,
