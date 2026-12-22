@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, onTestFinished, test } from "vite-plus/test";
+import { describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { openLocalBinding } from "../../../packages/arbor/cli/adapters/d1/binding.ts";
 import { runConsole } from "../../../packages/arbor/cli/console/command.ts";
 import { capturedStreams, stripsTypes, terminalStreams, waitFor } from "../../support/console.ts";
@@ -40,11 +40,20 @@ function localState(cwd: string): Record<string, string> {
   );
 }
 
-/** The sandbox folders in the OS temp folder, any console's. */
-const sandboxes = () => readdirSync(tmpdir()).filter((name) => name.startsWith("arbor-sandbox-"));
+/** The sandbox folders in `tmp`. */
+const sandboxesIn = (tmp: string) =>
+  readdirSync(tmp).filter((name) => name.startsWith("arbor-sandbox-"));
 
-/** The sandbox folders made since `before` was listed: a console's own, as it opens. */
-const madeSince = (before: string[]) => sandboxes().filter((name) => !before.includes(name));
+/**
+ * A temp folder for the current test's console alone, since other test files open sandboxes in the
+ * system's at the same time (#929).
+ */
+function ownTempFolder(): string {
+  const tmp = scratch("sandbox-tmp-");
+  vi.stubEnv("TMPDIR", tmp);
+  onTestFinished(() => void vi.unstubAllEnvs());
+  return tmp;
+}
 
 // `arbor console --sandbox` on D1 (#107): a copy of the local database, discarded on exit.
 describe("arbor console --sandbox, on a local D1", () => {
@@ -52,11 +61,11 @@ describe("arbor console --sandbox, on a local D1", () => {
     const cwd = await shop();
     const state = localState(cwd);
     const terminal = terminalStreams();
+    const tmp = ownTempFolder();
 
-    const before = sandboxes();
     const done = runConsole({ cwd, sandbox: true }, () => {}, terminal);
     await terminal.ready();
-    const made = madeSince(before);
+    const opened = sandboxesIn(tmp);
     await terminal.send('await (await User.find(1)).update({ name: "Johnny" })');
     expect(await terminal.send("(await User.find(1)).name")).toBe("#=> 'Johnny'");
     terminal.input.end();
@@ -64,8 +73,8 @@ describe("arbor console --sandbox, on a local D1", () => {
     expect(await done).toBe(0);
     expect(localState(cwd)).toEqual(state);
     expect(await savedName(cwd)).toBe("Alice");
-    expect(made).toHaveLength(1);
-    expect(existsSync(join(tmpdir(), made[0]!))).toBe(false);
+    expect(opened).toHaveLength(1);
+    expect(sandboxesIn(tmp)).toEqual([]);
   }, 90_000);
 
   test("-e runs its code on the copy, then discards it", async () => {
@@ -246,7 +255,7 @@ describe("arbor console --remote --sandbox, on D1", () => {
     const { cwd } = await remoteProject(scratch);
     writeFileSync(join(cwd, "export-fails"), "");
     const lines: string[] = [];
-    const before = sandboxes();
+    const tmp = ownTempFolder();
 
     const code = await runConsole(
       { cwd, remote: true, sandbox: true, yes: true },
@@ -256,7 +265,7 @@ describe("arbor console --remote --sandbox, on D1", () => {
 
     expect(code).toBe(1);
     expect(lines).toEqual(["Wrangler couldn't export DB: ✘ [ERROR] Export failed: see <url>"]);
-    expect(madeSince(before)).toEqual([]);
+    expect(sandboxesIn(tmp)).toEqual([]);
   }, 90_000);
 });
 
@@ -279,7 +288,7 @@ describe
     const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
     // Even when a step fails first, so no console outlives its test.
     onTestFinished(() => void child.kill("SIGKILL"));
-    const left = () => readdirSync(tmp).filter((name) => name.startsWith("arbor-sandbox-"));
+    const left = () => sandboxesIn(tmp);
     return { child, printed: () => printed, exited, left };
   }
 
