@@ -25,6 +25,8 @@ overrides:
   # Dev-only advisories in the docs site's tree (#928). @mapbox/node-pre-gyp, which @vercel/nft
   # brings in, asks for tar 7, and only 8 has all the fixes.
   "tar@>=7 <8.0.2": ^8.0.2
+  # css-select 4 to 6 and svgo ask for css-what 6 or 7, and only 8.1 has the fixes.
+  "css-what@<8.1.0": ^8.1.0
 allowBuilds:
   # better-sqlite3 ships a prebuilt binary for each platform, and builds nothing (#693).
   better-sqlite3: false
