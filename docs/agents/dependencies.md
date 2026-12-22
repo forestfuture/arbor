@@ -35,7 +35,7 @@ Dependabot is told to leave `vite-plus`, `vitest` and `@vitest/coverage-v8` alon
 
 CI's `docs-deploy` job runs its own Wrangler, pinned exactly in `tools/docs-deploy/package.json`, so the job holding the docs token never installs the workspace ([cloudflare-tokens.md](cloudflare-tokens.md)). Dependabot bumps it in a pull request of its own, separate from the workspace's `wrangler`. The folder sits outside `.github/` because Dependabot couldn't open pull requests for it there (#554). To bump it by hand, change the version there and run `pnpm install --ignore-scripts` in that folder. A release under a week old fails there too ([Waiting a week for new releases](#waiting-a-week-for-new-releases)). The `check` job dry-runs both docs deploys with it, so a pull request that breaks that Wrangler fails `check` before it reaches `main`.
 
-That folder also names pnpm's version in its `devEngines`, so a pnpm bump changes it there as well as in the root `package.json`.
+That folder also names pnpm's version in its `devEngines`, so a pnpm bump changes it there, in `tools/eslint` and in `tools/bun`, as well as in the root `package.json`. Reinstall in each, since each lockfile records it too.
 
 ## Bumping the schema lint test's ESLint
 
