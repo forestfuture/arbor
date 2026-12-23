@@ -200,6 +200,24 @@ describe("afterFind and afterInitialize", () => {
     ]);
   });
 
+  test("a parent and its subclass each keep their own callbacks, once both are used (guard)", async () => {
+    const members = () => harness.connect().model(Member);
+    await members().find(1);
+    await people().find(1);
+    log.length = 0;
+
+    await people().find(2);
+    await members().find(2);
+
+    expect(log).toEqual([
+      "afterFind b@example.com",
+      "afterInitialize b@example.com",
+      "afterFind b@example.com",
+      "member afterFind b@example.com",
+      "afterInitialize b@example.com",
+    ]);
+  });
+
   test("reload runs afterFind, then afterInitialize, on the record itself", async () => {
     const person = await people().find(1);
     await harness.exec("UPDATE users SET email = 'new@example.com' WHERE id = 1");
