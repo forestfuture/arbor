@@ -90,6 +90,58 @@ describe("the PostgreSQL adapter's values", () => {
   });
 });
 
+class Moment extends Model.define({ id: { type: "integer", null: false }, at: "datetime" }) {
+  static table = "moments";
+}
+
+// Postgres writes a timestamptz in its session's time zone, and its year and fraction as they are (#947).
+describe.each(["UTC", "America/New_York", "Asia/Kolkata"])(
+  "the PostgreSQL adapter's timestamptz values, in a session on %s",
+  (timeZone) => {
+    let schema: PgSchema;
+    const moments = () => {
+      const url = new URL(schema.url);
+      url.searchParams.set("options", `${url.searchParams.get("options")} -c timezone=${timeZone}`);
+      return connect(url.toString()).model(Moment);
+    };
+    const write = (at: string) =>
+      schema.pool.query({ text: "INSERT INTO moments (id, at) VALUES (1, $1)", values: [at] });
+
+    beforeAll(async () => {
+      schema = await openPgSchema();
+      await schema.pool.query({
+        text: "CREATE TABLE moments (id INTEGER PRIMARY KEY, at TIMESTAMPTZ)",
+      });
+    });
+    afterAll(() => schema.dispose());
+    afterEach(async () => {
+      await schema.pool.query({ text: "DELETE FROM moments" });
+    });
+
+    test.each([
+      ["no fraction", "2026-01-02 03:04:05Z", "2026-01-02T03:04:05.000Z"],
+      ["a fraction of one digit", "2026-01-02 03:04:05.6Z", "2026-01-02T03:04:05.600Z"],
+      ["milliseconds", "2026-07-02 03:04:05.678Z", "2026-07-02T03:04:05.678Z"],
+      ["microseconds, cut", "2026-01-02 03:04:05.678999Z", "2026-01-02T03:04:05.678Z"],
+      ["less than a millisecond", "2026-01-02 03:04:05.000999Z", "2026-01-02T03:04:05.000Z"],
+      ["a leap day", "2024-02-29 23:59:59.999Z", "2024-02-29T23:59:59.999Z"],
+      ["a year below 100", "0099-06-01 00:00:00Z", "0099-06-01T00:00:00.000Z"],
+      ["a year past 9999", "10000-06-01 00:00:00Z", "+010000-06-01T00:00:00.000Z"],
+      ["a year BC", "0044-03-15 00:00:00Z BC", "-000043-03-15T00:00:00.000Z"],
+    ])("a timestamptz with %s reads as the moment it names (guard)", async (_, at, expected) => {
+      await write(at);
+
+      expect((await moments().find(1)).at).toEqual(new Date(expected));
+    });
+
+    test("an infinite timestamptz is refused, naming the attribute (guard)", async () => {
+      await write("infinity");
+
+      await expect(moments().find(1)).rejects.toThrow(/Moment: .*infinity.* "at"/);
+    });
+  },
+);
+
 class Amount extends Model.define({
   id: { type: "integer", null: false },
   value: "decimal",
