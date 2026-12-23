@@ -134,6 +134,17 @@ describe("the git guard hook", () => {
     'echo "$(ls (a|b).ts; git add -A)"',
     "noglob git add -A",
     "repeat 3 git add -A",
+    "env -C /x/git git push -f",
+    "env GIT_EDITOR=/bin/sh git push -f",
+    "find /x/git -exec git add -A ';'",
+    "find . -exec git status ';' -exec git add -A ';'",
+    "vp exec git reset --hard",
+    "pnpm exec git reset --hard",
+    "npx git reset --hard",
+    "caffeinate -i git reset --hard",
+    "builtin command git reset --hard",
+    "fish -c 'git reset --hard'",
+    "ksh -c 'git reset --hard'",
   ])("blocks %j", (command) => {
     expect(statusFor(command)).toBe(2);
   });
@@ -181,6 +192,8 @@ describe("the git guard hook", () => {
     "git add src/*.ts",
     "ls *.(ts|js) && git status",
     "for f (*.ts) git add $f",
+    "find . -exec git add {} ';' -exec echo -A ';'",
+    "vp run build",
   ])("lets %j run", (command) => {
     expect(statusFor(command)).toBe(0);
   });
