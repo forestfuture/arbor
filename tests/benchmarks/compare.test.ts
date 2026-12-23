@@ -29,8 +29,8 @@ describe("a benchmark run", () => {
     run = readRun(file);
   });
 
-  test("compares raw pg and Arbor", () => {
-    expect(contenders.map(({ name }) => name)).toEqual(["pg", "arbor"]);
+  test("compares raw pg with each ORM", () => {
+    expect(contenders.map(({ name }) => name)).toEqual(["pg", "arbor", "drizzle"]);
   });
 
   test("writes every contender's figures for every operation", () => {
