@@ -6,6 +6,10 @@ import type { DataSize } from "./data-size.ts";
 
 export interface BenchmarkDatabase {
   url: string;
+  /** Puts the seeded rows back: removes each author added since, and gives their keys again. */
+  restore(): Promise<void>;
+  /** The authors added since the seed, in key order. */
+  addedAuthors(): Promise<Record<string, unknown>[]>;
   dispose(): Promise<void>;
 }
 
@@ -62,5 +66,26 @@ export async function createDatabase(server: string, size: DataSize): Promise<Be
     await dispose();
     throw error;
   }
-  return { url: url.href, dispose };
+  return {
+    url: url.href,
+    dispose,
+    restore: () =>
+      withClient(url.href, async (client) => {
+        await client.query({ text: "DELETE FROM authors WHERE id > $1", values: [size.authors] });
+        await client.query({
+          text: "SELECT setval(pg_get_serial_sequence('authors', 'id'), $1)",
+          values: [size.authors],
+        });
+        // Gives the deleted rows' space back, so no contender writes to a larger table than another.
+        await client.query({ text: "VACUUM ANALYZE authors" });
+      }),
+    addedAuthors: () =>
+      withClient(url.href, async (client) => {
+        const { rows } = await client.query({
+          text: "SELECT * FROM authors WHERE id > $1 ORDER BY id",
+          values: [size.authors],
+        });
+        return rows;
+      }),
+  };
 }

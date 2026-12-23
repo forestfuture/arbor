@@ -35,6 +35,15 @@ export const open: OpenContender = () => ({
       plain: (authors: Author[]) =>
         authors.map((author) => author.toJSON({ include: { posts: { include: "comments" } } })),
     },
+    insert: {
+      queries: 1,
+      async run(input) {
+        const { rows } = await Author.insert(input, {
+          returning: ["id", "name", "email", "createdAt"],
+        });
+        return rows[0];
+      },
+    },
   },
   // Its pool is Arbor's own, which never keeps the process running.
   close: async () => {},

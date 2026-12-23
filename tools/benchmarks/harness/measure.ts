@@ -23,7 +23,6 @@ export async function measure<Input>(
   const latenciesMs: number[] = [];
   for (const input of inputs) {
     const started = clock.now();
-    // oxlint-disable-next-line no-await-in-loop -- one operation at a time is what's measured
     await run(input);
     latenciesMs.push(clock.now() - started);
   }
