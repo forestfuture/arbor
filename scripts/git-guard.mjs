@@ -6,7 +6,6 @@
 // message, passes, and each block says what to do instead. It stops mistakes, not a determined
 // bypass: a variable (`git $CMD`) or a script file isn't followed.
 import { text } from "node:stream/consumers";
-import { forEachChild, parse } from "unbash";
 
 const STAGE = "Stage files by path: git add <path>..., or git add -u <path>...";
 const DISCARD =
@@ -219,9 +218,19 @@ function findBlocked(source) {
   return blocked;
 }
 
-const input = JSON.parse(await text(process.stdin));
-const blocked = findBlocked(input.tool_input?.command ?? "");
-if (blocked) {
-  process.stderr.write(`BLOCKED: '${blocked.command}'. ${blocked.instead}\n`);
-  process.exitCode = 2;
+/** Blocks the command: Claude Code reads exit status 2 as a refusal, and shows the agent why. */
+function block(command, instead) {
+  process.stderr.write(`BLOCKED: '${command}'. ${instead}\n`);
+  process.exit(2);
 }
+
+const input = JSON.parse(await text(process.stdin));
+const source = input.tool_input?.command ?? "";
+// Without its parser the guard can't tell a blocked command, and any other exit status would let
+// each one run. The install itself has to pass.
+const { forEachChild, parse } = await import("unbash").catch(() => {
+  if (/\bgit\b/.test(source)) block(source, "The git guard's parser is missing: run vp install.");
+  process.exit(0);
+});
+const blocked = findBlocked(source);
+if (blocked) block(blocked.command, blocked.instead);
