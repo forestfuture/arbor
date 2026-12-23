@@ -194,6 +194,11 @@ describe("the git guard hook", () => {
     "for f (*.ts) git add $f",
     "find . -exec git add {} ';' -exec echo -A ';'",
     "vp run build",
+    "git stash -m drop",
+    "git stash --message clear",
+    "git add -u --pathspec-from-file list.txt",
+    "git add -u --pathspec-from-file=list.txt",
+    "git branch --sort -refname -d x",
   ])("lets %j run", (command) => {
     expect(statusFor(command)).toBe(0);
   });
