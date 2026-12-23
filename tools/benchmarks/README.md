@@ -78,7 +78,7 @@ The page has the same name as the JSON file, ending in `.html`. It charts each o
 vp run bench:report tools/benchmarks/results/<run>.json
 ```
 
-It gives no ranks, since the gap between two contenders can be smaller than the one between two runs. Its headings use Bogue Light only where that font is installed, because its license keeps it out of the page.
+It gives no ranks, since the gap between two contenders can be smaller than the one between two runs. Its headings use Bogue Light where that font is installed, and a serif elsewhere, because its license keeps it out of the page. The page also asks the docs site's font server for it, which refuses a page opened from a folder.
 
 Results aren't published until they've been reviewed.
 

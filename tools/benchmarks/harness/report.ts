@@ -103,7 +103,7 @@ function chart(results: readonly Result[], measure: Measure): string {
   const rows = others.map(
     (each) => `<div class="figure">
           <span class="name">${escaped(nameOf(each.contender))}</span>
-          <span class="value"><span class="ratio">${times(ratio(each))}</span>${digits(of(each))} ms</span>
+          <span class="value"><span class="ratio">${times(ratio(each))}</span> ${digits(of(each))} ms</span>
           ${bar(of(each), baseline, end)}
         </div>`,
   );
@@ -148,8 +148,8 @@ function table({ results }: Run): string {
   const columns = ["p50", "× pg", "p95", "× pg", "CPU", "× pg", "Queries"];
   return `<details>
     <summary>Every figure, as a table</summary>
-    <div class="scroll"><table>
-      <thead><tr><th scope="col">Operation</th><th scope="col">ORM</th>${columns
+    <div class="scroll" tabindex="0" role="region" aria-label="Every figure"><table>
+      <thead><tr><th scope="col">Operation</th><th scope="col">Contender</th>${columns
         .map((column) => `<th scope="col" class="number">${column}</th>`)
         .join("")}</tr></thead>
       <tbody>
@@ -160,16 +160,15 @@ function table({ results }: Run): string {
 }
 
 /** What the figures depend on: the versions, the machine, Postgres, the data and the commit. */
-function details(run: Run): string {
+function runFacts(run: Run): string {
   const { machine, postgres, data, sampling, versions } = run;
   const count = (value: number) => value.toLocaleString("en-US");
   const posts = data.authors * data.postsPerAuthor;
   const facts = {
     Versions: Object.entries(versions)
-      .filter(([contender]) => contender !== "pg")
       .map(([contender, packages]) => `${nameOf(contender)} ${Object.values(packages)[0]}`)
       .join(", "),
-    Machine: `${machine.cpu}, ${machine.cores} cores, ${machine.memoryGb} GB, Node ${run.node}`,
+    Machine: `${machine.cpu}, ${machine.cores} cores, ${machine.memoryGb} GB, ${machine.system}, Node ${run.node}`,
     Postgres: postgres.version.split(" ")[0]!,
     Data: `${count(data.authors)} authors, ${count(posts)} posts, ${count(posts * data.commentsPerPost)} comments`,
     Rounds: `${sampling.rounds}, after ${sampling.warmUpRounds} to warm up`,
@@ -219,7 +218,7 @@ ${styles()}</style>
   <header class="intro">
     <div>
       <h1>Arbor beside other ORMs</h1>
-      <p><span class="p50">How long each operation takes on Postgres.</span><span class="cpu">The CPU time Node uses for each operation, without Postgres’s own.</span> In milliseconds, and shorter is better. Measured on ${day}.</p>
+      <p><span class="p50">How long each operation takes on Postgres.</span><span class="cpu">The CPU time Node uses for each operation, without Postgres’s own.</span> In milliseconds, and shorter is better. Measured on ${day} (UTC).</p>
     </div>
     <fieldset class="measures">
       <legend>Show</legend>
@@ -234,9 +233,9 @@ ${styles()}</style>
   <div class="operations">
     ${operations.map((operation) => operationCard(run, operation)).join("\n    ")}
   </div>
-  <p class="key"><span><span class="tick"></span>Raw pg, the driver every ORM here runs on</span><span>1.50× is half as long again as the one it names, or as raw pg</span><span>A small gap can be noise: compare two runs before trusting it</span></p>
+  <p class="key"><span><span class="tick"></span>Raw pg, the driver every ORM here runs on</span><span>1.50× is half as long again as the one it names, or as raw pg</span><span>A small gap can be noise: compare two runs before trusting it</span><span class="cpu">Drizzle loads two levels with one query that builds the result in Postgres, so less of that work counts here</span></p>
   ${table(run)}
-  ${details(run)}
+  ${runFacts(run)}
 </main>
 </body>
 </html>
