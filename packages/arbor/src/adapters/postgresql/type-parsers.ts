@@ -24,8 +24,21 @@ function int8(text: string): number | bigint {
   return Number.isSafeInteger(value) ? value : BigInt(text);
 }
 
-/** A `timestamptz` as ISO text, or its own text when it's no instant (`infinity`). */
+/** A `timestamptz` as Postgres writes it in a UTC session, for years 0001 to 9999: `2026-01-02 03:04:05.678+00`. */
+const utcForm = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?\+00$/;
+
+/** Text in `utcForm` as ISO text: its microseconds cut to milliseconds, as a `Date` holds them. */
+function isoText(text: string): string {
+  const milliseconds = text.slice(20, -3).slice(0, 3).padEnd(3, "0");
+  return `${text.slice(0, 10)}T${text.slice(11, 19)}.${milliseconds}Z`;
+}
+
+/**
+ * A `timestamptz` as ISO text, or its own text when it's no instant (`infinity`). UTC's is rewritten
+ * without making a `Date`, since the core makes one from the ISO text (#947).
+ */
 function timestamptz(text: string): string {
+  if (utcForm.test(text)) return isoText(text);
   const read = pg.types.getTypeParser(oids.timestamptz)(text);
   return read instanceof Date && !Number.isNaN(read.getTime()) ? read.toISOString() : text;
 }
