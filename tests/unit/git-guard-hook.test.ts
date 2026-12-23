@@ -145,6 +145,9 @@ describe("the git guard hook", () => {
     "builtin command git reset --hard",
     "fish -c 'git reset --hard'",
     "ksh -c 'git reset --hard'",
+    "() { git add -A }",
+    "echo x &| git add -A",
+    "foreach f (a b)\ngit add -A\nend",
   ])("blocks %j", (command) => {
     expect(statusFor(command)).toBe(2);
   });
@@ -199,6 +202,9 @@ describe("the git guard hook", () => {
     "git add -u --pathspec-from-file list.txt",
     "git add -u --pathspec-from-file=list.txt",
     "git branch --sort -refname -d x",
+    'ls *.(ts|js); git commit -m "ban git add . here"',
+    'rg "git push -f" **/*.(md|ts)',
+    "git commit -F - <<'EOF'\ngit push -f is refused\nEOF\nls *.(ts|js)",
   ])("lets %j run", (command) => {
     expect(statusFor(command)).toBe(0);
   });
@@ -210,6 +216,12 @@ describe("the git guard hook", () => {
     expect(statusFor(commit)).toBe(0);
     expect(statusFor("cat <<EOF > notes\ngit reset --hard\nEOF")).toBe(0);
   });
+
+  test("answers a long command in zsh's syntax in seconds", () => {
+    const long = `ls *.(ts|js)\n${"git status\n".repeat(9000)}`;
+
+    expect(statusFor(long)).toBe(0);
+  }, 5000);
 
   test.each([
     ["git add -A", "Stage files by path"],
