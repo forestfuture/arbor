@@ -1,0 +1,18 @@
+// Raw `pg`, but its record lacks a column, for compare.test.ts.
+import { open as openPg } from "../../../tools/benchmarks/contenders/pg/contender.ts";
+import type { OpenContender } from "../../../tools/benchmarks/harness/contender.ts";
+
+export const open: OpenContender = (url) => {
+  const pg = openPg(url);
+  const find = pg.operations["find-by-key"];
+  return {
+    ...pg,
+    operations: {
+      ...pg.operations,
+      "find-by-key": {
+        ...find,
+        run: async (input) => ({ ...((await find.run(input)) as object), email: undefined }),
+      },
+    },
+  };
+};

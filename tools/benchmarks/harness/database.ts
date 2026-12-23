@@ -15,11 +15,14 @@ export interface BenchmarkDatabase {
   dispose(): Promise<void>;
 }
 
-const schema = readFileSync(new URL("../database/schema.sql", import.meta.url), "utf8");
+const schema = readFileSync(
+  new URL("../database/migrations/0001_create_tables.sql", import.meta.url),
+  "utf8",
+);
 const rows = readFileSync(new URL("../database/seed.sql", import.meta.url), "utf8");
 
 /** Runs `work` on a client of its own, connected to `url`. */
-export async function withClient<T>(
+async function withClient<T>(
   url: string,
   work: (client: InstanceType<typeof pg.Client>) => Promise<T>,
 ): Promise<T> {

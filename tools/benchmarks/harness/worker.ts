@@ -1,22 +1,21 @@
 // The process one contender runs in: opens it, then performs each operation the harness asks for (contender-process.ts), until the harness disconnects.
 import type { Request, Response } from "./contender-process.ts";
-import type { OpenContender, Operation } from "./contender.ts";
+import type { OpenContender } from "./contender.ts";
 import { countQueries } from "./count-queries.ts";
 import { measure } from "./measure.ts";
 
-const [name, poolSize] = process.argv.slice(2);
-const module = new URL(`../contenders/${name}/contender.ts`, import.meta.url).href;
-const { open } = (await import(module)) as { open: OpenContender };
-const contender = open(process.env["DATABASE_URL"]!, Number(poolSize));
+const { open } = (await import(process.argv[2]!)) as { open: OpenContender };
+const contender = open(process.env["DATABASE_URL"]!);
 
 async function answer(request: Request): Promise<Response> {
-  // The input is the named operation's: the harness's types tie the two together, not the message's.
-  const operation = contender.operations[request.operation] as Operation<unknown>;
+  const operation = contender.operations[request.operation];
   if (request.kind === "measure") {
     return { answer: await measure((input) => operation.run(input), request.inputs) };
   }
-  const { result, queries } = await countQueries(module, () => operation.run(request.input));
-  return { answer: { result: operation.plain?.(result as never) ?? result, queries } };
+  const { result, queries } = await countQueries(() => operation.run(request.input));
+  // Through JSON, so a Date is its text, and a record is what its toJSON() gives.
+  const plain: unknown = JSON.parse(JSON.stringify(contender.plain?.(result) ?? result));
+  return { answer: { result: plain, queries, expectedQueries: operation.queries } };
 }
 
 process.on("message", (request: Request) => {
