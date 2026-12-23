@@ -20,6 +20,13 @@ const registry = new WeakMap<object, Map<string, readonly unknown[]>>();
 /** The declarations each class made itself, without its parent's, for reading class by class. */
 const ownRegistry = new WeakMap<object, Map<string, readonly unknown[]>>();
 
+/**
+ * What `declared` found for each class, by kind, since every loaded record asks for its callbacks
+ * (#947). Derived from the registry (ADR-0003), so any declaration forgets it all: one on a class
+ * changes what those extending it inherit, and `Model` itself is never sealed.
+ */
+let remembered = new WeakMap<object, Map<string, readonly unknown[]>>();
+
 /** Models that have been used; their declarations can no longer change. */
 const sealed = new WeakSet<object>();
 
@@ -30,12 +37,6 @@ const sealed = new WeakSet<object>();
 export function seal(model: object): void {
   sealed.add(model);
 }
-
-/**
- * The declarations `declared` found for each used Model, by kind. They can't change any more, and
- * every loaded record asks for its callbacks (#947). Derived from the class (ADR-0003).
- */
-const settled = new WeakMap<object, Map<string, readonly unknown[]>>();
 
 /** Whether a Model has been used, so its declarations, and its ancestors', can no longer change. */
 export function isSealed(model: object): boolean {
@@ -124,17 +125,17 @@ export type Declarations = {
 };
 
 /**
- * The declarations of `kind` for `model`: its own, or else its nearest ancestor's. Remembered once
- * the Model has been used.
+ * The declarations of `kind` for `model`: its own, or else its nearest ancestor's. Remembered
+ * until the next declaration.
  */
 export function declared<K extends keyof Declarations>(
   model: object,
   kind: K,
 ): readonly Declarations[K][] {
-  const known = settled.get(model)?.get(kind);
+  const known = remembered.get(model)?.get(kind);
   if (known !== undefined) return known as readonly Declarations[K][];
   const found = nearestDeclared(model, kind);
-  if (sealed.has(model)) listsOf(settled, model).set(kind, found);
+  listsOf(remembered, model).set(kind, found);
   return found;
 }
 
@@ -176,6 +177,7 @@ export function declare<K extends keyof Declarations>(
   listsOf(registry, model).set(kind, [...declared(model, kind), entry]);
   const own = listsOf(ownRegistry, model);
   own.set(kind, [...(own.get(kind) ?? []), entry]);
+  remembered = new WeakMap();
 }
 
 /** `model`'s lists in a registry, by kind, made empty the first time. */
