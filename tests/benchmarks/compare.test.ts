@@ -1,5 +1,5 @@
 // The ORM benchmarks' harness on a real Postgres (#941): a small run of every contender, the results file it writes, and the differences that stop it. Needs `vp run bench:install` first.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { compare } from "../../tools/benchmarks/harness/compare.ts";
@@ -20,6 +20,18 @@ const fixture = (name: string) => ({
   packages: [],
 });
 
+/** The version a contender's package.json pins, so a bump needs no change here. */
+function pinned(contender: string, dependency: string): string | undefined {
+  const file = new URL(
+    `../../tools/benchmarks/contenders/${contender}/package.json`,
+    import.meta.url,
+  );
+  const manifest = JSON.parse(readFileSync(file, "utf8")) as {
+    dependencies: Record<string, string>;
+  };
+  return manifest.dependencies[dependency];
+}
+
 // Each contender's results and query counts are checked as the run starts, so a run that ends says
 // that they match raw pg's and those written down.
 describe("a benchmark run", () => {
@@ -32,11 +44,15 @@ describe("a benchmark run", () => {
   });
 
   test("compares raw pg with each ORM", () => {
-    expect(contenders.map(({ name }) => name)).toEqual(["pg", "arbor", "drizzle", "prisma-7"]);
+    const compared = new Set(run.results.map(({ contender }) => contender));
+
+    expect([...compared]).toEqual(["pg", "arbor", "drizzle", "prisma-7"]);
   });
 
   test("times each operation of the comparison", () => {
-    expect(operationNames).toEqual([
+    const timed = new Set(run.results.map(({ operation }) => operation));
+
+    expect([...timed]).toEqual([
       "find-by-key",
       "filtered-page",
       "load-1000",
@@ -89,11 +105,16 @@ describe("a benchmark run", () => {
   });
 
   test("names each contender's version", () => {
-    expect(run.versions).toMatchObject({
-      pg: { pg: "8.23.1" },
-      arbor: { "@forestfuture/arbor": expect.stringMatching(/^\d+\.\d+\.\d+/) },
-      drizzle: { "drizzle-orm": "0.45.4" },
-      "prisma-7": { "@prisma/client": "7.10.1" },
+    const version = expect.stringMatching(/^\d+\.\d+\.\d+/);
+
+    expect(run.versions).toEqual({
+      pg: { pg: version },
+      arbor: { "@forestfuture/arbor": version, pg: version },
+      drizzle: { "drizzle-orm": pinned("drizzle", "drizzle-orm"), pg: version },
+      "prisma-7": {
+        "@prisma/client": pinned("prisma-7", "@prisma/client"),
+        "@prisma/adapter-pg": pinned("prisma-7", "@prisma/adapter-pg"),
+      },
     });
   });
 
