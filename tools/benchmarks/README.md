@@ -82,7 +82,9 @@ Run it twice, then see how far apart the two runs' p50s are:
 vp run bench:agreement tools/benchmarks/results/<first>.json tools/benchmarks/results/<second>.json
 ```
 
-Take two p50s less than 10% apart as the same. On 2026-12-23, two runs one after the other on an Apple M2 Max, with Node, Postgres 17 and other apps on the one machine, had every p50 within 8.5% of the other run's, and most within 5%. That's provisional: the machine wasn't idle, and the server was a Postgres installed on it, not `postgres-bench`. Measure it again on yours. The p95s and CPU times move more.
+A gap between two contenders that's smaller than the largest difference it prints isn't a result.
+
+No tolerance is settled yet (#942). On 2026-12-23, two runs one after the other had 19 of their 21 p50s within 7% of each other, but the other two were 11% and 20% apart. The machine, an Apple M2 Max, was busy with other apps, and the server was a Postgres installed on it, not `postgres-bench`. A dedicated, idle machine should do better. The p95s and CPU times move more.
 
 ## Check the contenders
 
