@@ -17,7 +17,7 @@ const schema = readFileSync(
   new URL("../database/migrations/0001_create_tables.sql", import.meta.url),
   "utf8",
 );
-const rows = readFileSync(new URL("../database/seed.sql", import.meta.url), "utf8");
+const seed = readFileSync(new URL("../database/seed.sql", import.meta.url), "utf8");
 
 /** Runs `work` on a client of its own, connected to `url`. */
 export async function withClient<T>(
@@ -35,7 +35,7 @@ export async function withClient<T>(
 
 /** The seed's SQL with each `:name` replaced by its number. */
 function seedSql(size: DataSize): string {
-  return rows.replaceAll(/:(authors|postsPerAuthor|commentsPerPost)\b/g, (_, name) =>
+  return seed.replaceAll(/:(authors|postsPerAuthor|commentsPerPost)\b/g, (_, name) =>
     String(size[name as keyof DataSize]),
   );
 }
@@ -52,9 +52,12 @@ export async function createDatabase(server: string, size: DataSize): Promise<Be
   await withClient(server, (client) => client.query({ text: `CREATE DATABASE ${name}` }));
   try {
     // Every later connection's time zone: Prisma 7's adapter reads a timestamptz's text as UTC,
-    // whatever offset it ends with, so it's wrong in a session on another zone.
+    // whatever offset it ends with, so it's wrong in a session on another zone. Set for this user in
+    // this database, which outranks a zone set for either one, and goes when the database does.
     await withClient(server, (client) =>
-      client.query({ text: `ALTER DATABASE ${name} SET timezone TO 'UTC'` }),
+      client.query({
+        text: `ALTER ROLE CURRENT_USER IN DATABASE ${name} SET timezone TO 'UTC'`,
+      }),
     );
     await withClient(url.href, async (client) => {
       await client.query({ text: schema });
