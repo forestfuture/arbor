@@ -2,7 +2,7 @@
 import type { Inputs, OperationName } from "./operations.ts";
 
 /** One operation as a contender performs it. */
-interface Operation<Input> {
+export interface Operation<Input> {
   /** How many queries it sends, written down here and checked before anything is timed. */
   queries: number;
   /** What's timed: the ORM's own call, awaited, and nothing else. */

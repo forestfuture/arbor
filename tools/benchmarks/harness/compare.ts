@@ -2,8 +2,10 @@
 import { checkOperation } from "./check.ts";
 import { startContender, type ContenderProcess } from "./contender-process.ts";
 import { contenders as allContenders, type ContenderModule } from "./contenders.ts";
-import { createDatabase, type DataSize } from "./database.ts";
-import { operationNames, type OperationName } from "./operations.ts";
+import type { DataSize } from "./data-size.ts";
+import { createDatabase } from "./database.ts";
+import { inputsFor, operationNames, type OperationName } from "./operations.ts";
+import { seededRandom } from "./random.ts";
 import { writeRun, type Result } from "./run-file.ts";
 import { percentile } from "./statistics.ts";
 
@@ -17,15 +19,20 @@ export interface CompareOptions {
   contenders?: readonly ContenderModule[];
 }
 
+/** Where the inputs' random numbers start: any number, kept so every run has the same ones. */
+const seed = 941;
+
 /** Checks every contender's every operation, then times them, one contender at a time. */
 async function results(running: readonly ContenderProcess[], data: DataSize): Promise<Result[]> {
+  const random = seededRandom(seed);
   const queries = new Map<OperationName, Map<string, number>>();
   for (const operation of operationNames) {
-    queries.set(operation, await checkOperation(running, operation, { id: 1 }));
+    const [input] = inputsFor(operation, data, 1, random);
+    queries.set(operation, await checkOperation(running, operation, input!));
   }
-  const inputs = Array.from({ length: 100 }, (_, index) => ({ id: (index % data.authors) + 1 }));
   const measured: Result[] = [];
   for (const operation of operationNames) {
+    const inputs = inputsFor(operation, data, 100, random);
     for (const contender of running) {
       const { latenciesMs } = await contender.measure(operation, inputs);
       measured.push({

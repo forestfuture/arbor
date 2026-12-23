@@ -33,6 +33,10 @@ describe("a benchmark run", () => {
     expect(contenders.map(({ name }) => name)).toEqual(["pg", "arbor", "drizzle", "prisma-7"]);
   });
 
+  test("times each operation of the comparison", () => {
+    expect(operationNames).toEqual(["find-by-key", "filtered-page"]);
+  });
+
   test("writes every contender's figures for every operation", () => {
     const written = run.results.map(({ contender, operation }) => `${contender} ${operation}`);
 

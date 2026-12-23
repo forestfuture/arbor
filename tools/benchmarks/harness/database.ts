@@ -2,13 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
-
-/** How many rows to seed. */
-export interface DataSize {
-  authors: number;
-  postsPerAuthor: number;
-  commentsPerPost: number;
-}
+import type { DataSize } from "./data-size.ts";
 
 export interface BenchmarkDatabase {
   url: string;

@@ -2,6 +2,7 @@
 import pg from "pg";
 import type { OpenContender } from "../../harness/contender.ts";
 
+const post = `id, author_id AS "authorId", title, body, published, created_at AS "createdAt"`;
 const author = `id, name, email, created_at AS "createdAt"`;
 
 export const open: OpenContender = (url) => {
@@ -13,6 +14,17 @@ export const open: OpenContender = (url) => {
         async run({ id }) {
           const { rows } = await pool.query(`SELECT ${author} FROM authors WHERE id = $1`, [id]);
           return rows[0];
+        },
+      },
+      "filtered-page": {
+        queries: 1,
+        async run({ before }) {
+          const { rows } = await pool.query(
+            `SELECT ${post} FROM posts WHERE published = $1 AND created_at < $2
+             ORDER BY created_at DESC LIMIT 10 OFFSET 10`,
+            [true, before],
+          );
+          return rows;
         },
       },
     },
