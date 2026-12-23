@@ -87,6 +87,21 @@ describe("the git guard hook", () => {
     "cat <<<EOF\ngit reset --hard",
     "cat <<EOF1\nx\nEOF1\ngit reset --hard",
     "cat <<EOF\n$(git reset --hard)\nEOF",
+    "bash -c 'git reset --hard'",
+    "bash -lc 'cd x && git add -A'",
+    "sh -e -c 'git clean -fd'",
+    "eval 'git reset --hard'",
+    "eval git reset --hard",
+    "echo x | xargs git reset --hard",
+    "echo x | xargs -n 1 git branch -D",
+    "env GIT_PAGER=cat git push -f",
+    "command git reset --hard",
+    "time git reset --hard",
+    "timeout 5 bash -c 'git reset --hard'",
+    "find . -name x -exec git add -A ';'",
+    "GIT_PAGER=cat git push -f",
+    "if true; then git reset --hard; fi",
+    "(cd x; git reset --hard)",
   ])("blocks %j", (command) => {
     expect(statusFor(command)).toBe(2);
   });
@@ -116,6 +131,10 @@ describe("the git guard hook", () => {
     "rg 'git push --force' docs",
     "echo git add -A",
     "git commit -m -a",
+    "bash -c 'git status'",
+    "bash scripts/x.sh -c 'git add -A'",
+    "command -v git",
+    "ls | xargs git add",
   ])("lets %j run", (command) => {
     expect(statusFor(command)).toBe(0);
   });
