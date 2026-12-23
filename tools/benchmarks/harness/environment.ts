@@ -40,6 +40,7 @@ const speedSettings = [
   "synchronous_commit",
   "TimeZone",
   "wal_level",
+  "wal_sync_method",
   "work_mem",
 ];
 
