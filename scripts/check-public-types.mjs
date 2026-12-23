@@ -76,5 +76,5 @@ for (const { database, errors } of failures) {
 }
 if (failures.length > 0) process.exit(1);
 console.log(
-  "The published types expose no internals and name only exported types, and an app can emit its own from them",
+  "The published types expose no internals and name only exported types, and a generated schema and its Models can emit theirs",
 );

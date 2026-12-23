@@ -7,12 +7,13 @@ import { fileURLToPath } from "node:url";
 
 /** The app's source: a schema as `arbor schema` writes one, its base class, and two Models. */
 const source = (/** @type {string} */ database) => ({
-  "db/schema.ts": `import { defineSchema, type TableAttributes } from "@forestfuture/arbor";
+  "db/schema.ts": `import { defineSchema, type ScopeStatic, type TableAttributes } from "@forestfuture/arbor";
 import { ${database} } from "@forestfuture/arbor/${database}";
 
 export const posts = {
   id: { type: "integer", null: false },
   userId: { type: "integer", null: false },
+  status: "string",
 } as const;
 export const users = { id: { type: "integer", null: false } } as const;
 
@@ -23,13 +24,20 @@ export const schema = defineSchema({
     users: { attributes: users, primaryKey: "id" },
   },
   models: { Post: "posts", User: "users" },
+  enumScopes: { Post: ["draft", "notDraft", "live", "notLive"] },
 });
 
 declare module "../models/post" {
-  interface Post extends TableAttributes<typeof posts> {}
+  interface Post extends TableAttributes<typeof posts, (typeof Post)["attributes"]> {}
+  namespace Post {
+    export const draft: ScopeStatic<[]>;
+    export const notDraft: ScopeStatic<[]>;
+    export const live: ScopeStatic<[]>;
+    export const notLive: ScopeStatic<[]>;
+  }
 }
 declare module "../models/user" {
-  interface User extends TableAttributes<typeof users> {}
+  interface User extends TableAttributes<typeof users, (typeof User)["attributes"]> {}
 }
 `,
   "models/application-record.ts": `import { Model } from "@forestfuture/arbor";
@@ -44,6 +52,8 @@ import { ApplicationRecord } from "./application-record";
 import { User } from "./user";
 
 export class Post extends ApplicationRecord {
+  static override attributes = { status: { enum: ["draft", "live"] } } as const;
+
   user = belongsTo(User);
 }
 `,
