@@ -1,4 +1,5 @@
 // A whole run: seeds a database, checks that every contender does the same work, times them in turn, and writes the figures to a file.
+import { randomInt } from "node:crypto";
 import { checkOperation } from "./check.ts";
 import { startContender, type ContenderProcess } from "./contender-process.ts";
 import { contenders as allContenders, type ContenderModule } from "./contenders.ts";
@@ -34,7 +35,7 @@ export interface CompareOptions {
   signal?: AbortSignal;
 }
 
-/** Where the random numbers start: any number, kept so every run has the same inputs and turns. */
+/** Where the inputs' random numbers start: any number, kept so every run has the same ones. */
 const seed = 941;
 
 /** The queries each contender sends for each operation, once every one is known to do the same work. */
@@ -48,6 +49,7 @@ interface Running {
   running: readonly ContenderProcess[];
   database: BenchmarkDatabase;
   data: DataSize;
+  turnSeed: number;
   signal: AbortSignal | undefined;
 }
 
@@ -62,7 +64,7 @@ async function checkAll({ running, database, data, signal }: Running): Promise<Q
 }
 
 async function timeAll(
-  { running, database, data, signal }: Running,
+  { running, database, data, turnSeed, signal }: Running,
   { warmUpRounds, rounds, untimed, samples }: Sampling,
 ): Promise<Batches> {
   const batches = new Map(
@@ -74,7 +76,7 @@ async function timeAll(
   const order = {
     rounds: warmUpRounds + rounds,
     operations: operationNames,
-    random: seededRandom(seed),
+    random: seededRandom(turnSeed),
   };
   for (const { round, operation, contender } of turns(order, running)) {
     signal?.throwIfAborted();
@@ -118,12 +120,14 @@ export async function compare(options: CompareOptions): Promise<Run> {
   const { server, data, sampling, file, contenders = allContenders, onProgress, signal } = options;
   // Read before the run, during which someone may commit or change a file.
   const source = { date: new Date().toISOString(), ...commit() };
+  // New each time, so an order that favors a contender shows as a difference between two runs.
+  const turnSeed = randomInt(2 ** 31);
   onProgress?.("Seeding the database");
   const database = await createDatabase(server, data);
   const running: ContenderProcess[] = [];
   try {
     for (const contender of contenders) running.push(await startContender(contender, database.url));
-    const current = { running, database, data, signal };
+    const current = { running, database, data, turnSeed, signal };
     onProgress?.("Checking that every contender does the same work");
     const counts = await checkAll(current);
     onProgress?.("Timing them");
@@ -137,6 +141,7 @@ export async function compare(options: CompareOptions): Promise<Run> {
       postgres: await postgres(database.url),
       data,
       sampling,
+      turnSeed,
       results: resultsOf(current, counts, batches),
     };
     writeRun(file, run);

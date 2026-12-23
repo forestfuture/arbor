@@ -32,27 +32,33 @@ If you know one of these ORMs well, or maintain it, and its code here isn't how 
 | `insert`          | Inserts one author and returns it                                                                             |
 | `create`          | Arbor only: saves the same author through a Model with validations and callbacks, compared with `pg`'s insert |
 
-`create` does more work than the insert it's compared with. The others have no equal of it, so read it as what validations and callbacks cost, not as a comparison between ORMs.
+`create` does more work than the insert it's compared with. The others have no equal of it, so it isn't a comparison between ORMs. Its ratio is what saving a record through a Model costs beside raw SQL, most of which isn't the validations and callbacks. Nor is its gap from Arbor's own `insert` what they cost: `insert` is Arbor's bulk write, which sends SQL made for many rows, and one row goes faster through `create`.
 
 For each, a run gives:
 
 - **p50** and **p95**: the milliseconds that half, and 95%, of the calls took at most
-- **CPU**: the CPU time the Node process used for each call, on average, without Postgres's own
+- **CPU**: the CPU time the Node process used for each call, on average, without Postgres's own. It includes Node's background threads, which compile code and collect garbage, and it's a mean, so it can be above p50
 - **queries**: how many queries it sends, counted at the `pg` client
 
 Each figure also has its ratio to raw `pg`'s: `2.00x` is twice as much.
+
+Some figures need care:
+
+- **A p95 doesn't rank the ORMs.** It moves too much between rounds, so compare p50s.
+- **CPU leaves out work an ORM hands to Postgres.** Drizzle's two-level load is one query that builds the JSON there, so its CPU is low, and its p50 shows the whole cost.
+- **An insert waits for the disk.** The slower the disk, the closer every insert's ratio is to 1.
 
 ## How a run works
 
 1. It creates a database and seeds it with 10,000 authors, 10 posts each, and 5 comments on each post.
 2. It checks that every contender returns raw `pg`'s result in full, leaves the same rows and sends the queries its file says. A difference stops the run before anything is timed.
-3. It runs 5 rounds to warm up, then 30 timed ones. A round goes through the operations in the order above. At each one, every contender has a turn, in a new random order, with the same inputs. The first calls of each turn aren't timed.
+3. It runs 5 rounds to warm up, then 30 timed ones. A round goes through the operations in the order above. At each one, every contender has a turn, in a new random order, with the same inputs. The order is new for each run too, and the inputs never change. The first calls of each turn aren't timed.
 4. Before each turn that writes, it puts the seeded rows back.
 5. It writes one JSON file with the figures, every version, the machine, Postgres's version and settings, the commit and the date, then drops the database.
 
 Each contender runs in a Node process of its own, and one operation runs at a time, so this measures how long a call takes, not how many a server can handle at once. All have a pool of 10 connections, though one is enough here.
 
-Each ORM runs with its documented defaults. So none uses prepared statements, which some offer as an option, and Prisma loads associations with a query for each. The database's time zone is UTC, because Prisma 7's adapter reads a `timestamptz` as UTC whatever its offset.
+Each ORM runs with its documented defaults. So none uses prepared statements, which some offer as an option, and Prisma loads associations with a query for each. Prisma's docs say its `join` strategy, a preview feature in version 7, is faster in most cases, so an app that turns it on may see other figures. Each process has `NODE_ENV=production`, as a deployed app does, since Prisma does more work on every call without it. The database's time zone is UTC, because Prisma 7's adapter reads a `timestamptz` as UTC whatever its offset.
 
 ## Run it
 

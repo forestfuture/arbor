@@ -20,6 +20,7 @@ const run: Run = {
   postgres: { version: "17.11", settings: { fsync: "on" } },
   data: smallData,
   sampling: smallSampling,
+  turnSeed: 7,
   results: [
     {
       contender: "pg",

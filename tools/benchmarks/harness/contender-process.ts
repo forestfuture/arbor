@@ -50,7 +50,8 @@ export async function startContender(
   url: string,
 ): Promise<ContenderProcess> {
   const worker = fork(workerFile, [module.href], {
-    env: { ...process.env, DATABASE_URL: url },
+    // As a deployed app runs: Prisma takes a stack trace on every call otherwise.
+    env: { ...process.env, DATABASE_URL: url, NODE_ENV: "production" },
     serialization: "advanced", // keeps a Date a Date
   });
   // Rejects when the process ends, so a crash fails the call waiting on it rather than hanging it.
