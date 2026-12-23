@@ -2,12 +2,12 @@ import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "vite-plus/test";
 
 // The PreToolUse hook that stops an agent staging everything or throwing work away (#302 retro), and says what to do instead (#620).
-const hook = new URL("../../.claude/hooks/block-dangerous-git.sh", import.meta.url).pathname;
+const hook = new URL("../../scripts/git-guard.mjs", import.meta.url).pathname;
 
 /** The hook's answer to a Bash command: status 2 blocks it, 0 lets it run; stderr says why. */
 function run(command: string) {
   const input = JSON.stringify({ tool_input: { command } });
-  return spawnSync(hook, { input, encoding: "utf8" });
+  return spawnSync(process.execPath, [hook], { input, encoding: "utf8" });
 }
 
 /** The hook's exit status for a Bash command. */
@@ -93,6 +93,13 @@ describe("the git guard hook", () => {
     "git checkout -b 302-retro",
     "git branch -d old",
     "git restore --staged f.ts",
+    'gh pr create --body "never git push -f origin main"',
+    'git commit -m "ban git add . here"',
+    'git commit -m "say why\ngit reset --hard\nis blocked"',
+    "git log --grep='git clean -f'",
+    "rg 'git push --force' docs",
+    "echo git add -A",
+    "git commit -m -a",
   ])("lets %j run", (command) => {
     expect(statusFor(command)).toBe(0);
   });

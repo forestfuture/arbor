@@ -1,0 +1,147 @@
+// The PreToolUse hook that blocks git commands an agent must not run here (.claude/settings.json):
+// staging everything at once (the human may have work in progress, so stage files by path), and
+// commands that throw work away. A force-push goes through `node scripts/push-branch.mjs`, which
+// pushes only the checked-out issue branch, with a lease (docs/agents/workflow.md, step 5). It reads
+// the command with a shell parser, so a blocked command named in a quoted argument, such as a commit
+// message, passes, and each block says what to do instead. It stops mistakes, not a determined
+// bypass: a variable (`git $CMD`) or a script file isn't followed.
+import { text } from "node:stream/consumers";
+import { forEachChild, parse } from "unbash";
+
+const STAGE = "Stage files by path: git add <path>..., or git add -u <path>...";
+const DISCARD =
+  "Leave discarding work to the human: say what you'd discard, and ask them to do it.";
+const PUSH =
+  "Push the checked-out issue branch with node scripts/push-branch.mjs; a branch other than <issue>-<slug> is the human's to push.";
+const BRANCH =
+  "Remove a merged branch with node scripts/remove-merged-branch.mjs <branch>, from the main checkout; otherwise leave it to the human.";
+
+/** Paths that name the whole tree. */
+const WHOLE_TREE = new Set([".", "./", ":/", ":/."]);
+
+/**
+ * Each git subcommand with a blocked form: whether its arguments are one, what to do instead, and
+ * its options that take the next word as their value, so a value isn't read as a flag or a path.
+ * `attached` names the short options whose value, if any, is the rest of their word.
+ */
+const RULES = {
+  add: { isBlocked: isStagingEverything, instead: STAGE, valued: ["pathspec-from-file"] },
+  commit: {
+    isBlocked: ({ flags }) => hasAny(flags, "a", "all"),
+    instead: STAGE,
+    valued: ["m", "F", "C", "c", "t", "message", "file", "author", "date", "template", "trailer"],
+    attached: ["S", "u"],
+  },
+  reset: { isBlocked: ({ flags }) => flags.has("hard"), instead: DISCARD },
+  clean: {
+    isBlocked: ({ flags }) => flags.has("f"),
+    instead: DISCARD,
+    valued: ["e", "exclude"],
+  },
+  checkout: {
+    isBlocked: ({ words }) => WHOLE_TREE.has(words[0]),
+    instead: DISCARD,
+    valued: ["b", "B", "orphan", "conflict"],
+  },
+  restore: {
+    isBlocked: ({ words }) => WHOLE_TREE.has(words[0]),
+    instead: DISCARD,
+    valued: ["s", "source"],
+  },
+  branch: { isBlocked: isForcedBranchDelete, instead: BRANCH, valued: ["u", "set-upstream-to"] },
+  push: {
+    isBlocked: isForcedPush,
+    instead: PUSH,
+    valued: ["o", "push-option", "repo", "receive-pack", "exec"],
+  },
+};
+
+/** Whether flags holds any of names. */
+function hasAny(flags, ...names) {
+  return names.some((name) => flags.has(name));
+}
+
+/** Whether a git add stages everything: all, the whole tree by path, or updates without a path. */
+function isStagingEverything({ flags, words }) {
+  if (hasAny(flags, "A", "all", "no-ignore-removal")) return true;
+  if (words.some((word) => WHOLE_TREE.has(word))) return true;
+  return hasAny(flags, "u", "update") && words.length === 0;
+}
+
+/** Whether a git branch deletes a branch that may hold unmerged commits. */
+function isForcedBranchDelete({ flags }) {
+  return flags.has("D") || (hasAny(flags, "d", "delete") && hasAny(flags, "f", "force"));
+}
+
+/** Whether a git push rewrites or deletes a remote branch, by a flag or by a refspec. */
+function isForcedPush({ flags, words }) {
+  if (hasAny(flags, "f", "d", "delete", "mirror")) return true;
+  if ([...flags].some((flag) => flag.startsWith("force"))) return true;
+  return words.some((word) => /^(?:\+|:.)/.test(word));
+}
+
+/** Reads a cluster of short options, such as `-fd`, into flags. Returns how many of the next words are its value. */
+function readCluster(cluster, { valued = [], attached = [] }, flags) {
+  for (const [index, letter] of [...cluster].entries()) {
+    flags.add(letter);
+    if (attached.includes(letter)) return 0;
+    if (valued.includes(letter)) return index === cluster.length - 1 ? 1 : 0;
+  }
+  return 0;
+}
+
+/** A git subcommand's arguments as the flags it's given, without dashes, and its other words. */
+function readArguments(args, rule) {
+  const flags = new Set();
+  const words = [];
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === "--") return { flags, words: [...words, ...args.slice(index + 1)] };
+    if (arg.startsWith("--")) {
+      const [name] = arg.slice(2).split("=");
+      flags.add(name);
+      if (rule.valued?.includes(name) && !arg.includes("=")) index++;
+    } else if (/^-./.test(arg)) {
+      index += readCluster(arg.slice(1), rule, flags);
+    } else words.push(arg);
+  }
+  return { flags, words };
+}
+
+/** Where a git command's subcommand is, past git's own options. */
+function subcommandIndex(words) {
+  let index = 1;
+  while (words[index] === "-c" || words[index] === "-C") index += 2;
+  return index;
+}
+
+/** What to do instead of a command, given as its words, or undefined when it may run. */
+function insteadOf(words) {
+  if (words[0]?.split("/").pop() !== "git") return undefined;
+  const at = subcommandIndex(words);
+  const rule = Object.hasOwn(RULES, words[at] ?? "") ? RULES[words[at]] : undefined;
+  return rule?.isBlocked(readArguments(words.slice(at + 1), rule)) ? rule.instead : undefined;
+}
+
+/** The first blocked command in a script, nested ones included, as `{ command, instead }`. */
+function findBlocked(source) {
+  let blocked;
+  const visit = (node) => {
+    if (blocked) return;
+    if (node.type === "Command") {
+      const words = [node.name, ...node.args].map((word) => word?.value ?? word?.text ?? "");
+      const instead = insteadOf(words);
+      if (instead) blocked = { command: words.join(" "), instead };
+    }
+    forEachChild(node, visit);
+  };
+  visit(parse(source));
+  return blocked;
+}
+
+const input = JSON.parse(await text(process.stdin));
+const blocked = findBlocked(input.tool_input?.command ?? "");
+if (blocked) {
+  process.stderr.write(`BLOCKED: '${blocked.command}'. ${blocked.instead}\n`);
+  process.exitCode = 2;
+}
