@@ -229,31 +229,31 @@ function blockedDirectly(words) {
 
 /** The first blocked command in a script, nested ones included, as `{ command, instead }`. */
 function findBlocked(script) {
-  const { found, isMisread } = search(script);
-  if (found || !isMisread) return found;
+  let { found, errorAt } = search(script);
+  let rest = script;
   // The parser reads bash, and drops part of a script in zsh's own syntax, such as
-  // `for f (*.ts) git add -A`, so read it again from each git it names.
-  for (const { index } of script.matchAll(/\bgit\b/g)) {
-    const again = search(script.slice(index));
-    if (again.found) return again.found;
+  // `for f (*.ts) git add -A`, so read on from its first error, past the character it stops at.
+  while (!found && errorAt !== undefined) {
+    rest = rest.slice(errorAt || 1);
+    ({ found, errorAt } = search(rest));
   }
-  return undefined;
+  return found;
 }
 
-/** The first blocked command the parser sees in a script, and whether it misread any of it. */
+/** The first blocked command the parser sees in a script, and where its first error is, if any. */
 function search(script) {
   let found;
-  let isMisread = false;
+  let errorAt;
   const visit = (node) => {
     if (found) return;
-    if (node.errors?.length) isMisread = true;
+    for (const { pos } of node.errors ?? []) errorAt = Math.min(errorAt ?? pos, pos);
     if (node.type === "Command") {
       found = blockedBy([node.name, ...node.args].map((word) => word?.value ?? word?.text ?? ""));
     }
     forEachChild(node, visit);
   };
   visit(parse(script));
-  return { found, isMisread };
+  return { found, errorAt };
 }
 
 /** Blocks the command: Claude Code reads exit status 2 as a refusal, and shows the agent why. */
