@@ -33,7 +33,12 @@ const run: Run = {
   date: "2026-12-23T23:30:00.000Z",
   commit: "9fb95279b0000000000000000000000000000000",
   hasChanges: false,
-  versions: { pg: { pg: "8.23.1" }, arbor: { "@forestfuture/arbor": "0.19.5", pg: "8.23.1" } },
+  versions: {
+    pg: { pg: "8.23.1" },
+    arbor: { "@forestfuture/arbor": "0.19.5", pg: "8.23.1" },
+    drizzle: { "drizzle-orm": "0.45.4", pg: "8.23.1" },
+    "prisma-7": { "@prisma/client": "7.10.1", "@prisma/adapter-pg": "7.10.1" },
+  },
   node: "v24.16.0",
   machine: { cpu: "A CPU", cores: 8, memoryGb: 32, system: "linux 6.1 x64" },
   postgres: { version: "17.11 (Debian 17.11-1)", settings: { fsync: "on" } },
@@ -157,7 +162,7 @@ describe("a run's page", () => {
   });
 
   test("gives every contender's version, raw pg's included", () => {
-    expect(report(run)).toContain("Raw pg 8.23.1, Arbor 0.19.5");
+    expect(report(run)).toContain("Raw pg 8.23.1, Arbor 0.19.5, Drizzle 0.45.4, Prisma 7 7.10.1");
   });
 
   test("says when the commit had changes it doesn't hold", () => {
