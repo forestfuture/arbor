@@ -1,9 +1,11 @@
-// A whole run: seeds a database, checks and times each contender on it, and writes the figures to a file.
+// A whole run: seeds a database, checks that every contender does the same work, times them in turn, and writes the figures to a file.
 import { checkOperation } from "./check.ts";
 import { startContender, type ContenderProcess } from "./contender-process.ts";
 import { contenders as allContenders, type ContenderModule } from "./contenders.ts";
 import type { DataSize } from "./data-size.ts";
 import { createDatabase, type BenchmarkDatabase } from "./database.ts";
+import { commit, machine, postgres, versionsOf } from "./environment.ts";
+import type { Batch } from "./measure.ts";
 import {
   comparedWith,
   inputsFor,
@@ -12,64 +14,127 @@ import {
   type OperationName,
 } from "./operations.ts";
 import { seededRandom } from "./random.ts";
-import { writeRun, type Result } from "./run-file.ts";
-import { percentile } from "./statistics.ts";
+import { writeRun, type Result, type Run } from "./run-file.ts";
+import type { Sampling } from "./sampling.ts";
+import { relativeTo, summarize } from "./statistics.ts";
+import { turns } from "./turns.ts";
 
 export interface CompareOptions {
   /** The Postgres server's connection string. The run makes a database of its own there. */
   server: string;
   data: DataSize;
+  sampling: Sampling;
   /** Where to write the figures. */
   file: string;
   /** What to compare, the baseline first. */
   contenders?: readonly ContenderModule[];
+  /** Told what the run is doing, for someone watching. */
+  onProgress?: (message: string) => void;
 }
 
-/** Where the inputs' random numbers start: any number, kept so every run has the same ones. */
+/** Where the random numbers start: any number, kept so every run has the same inputs and turns. */
 const seed = 941;
 
-/** Checks every contender's every operation, then times them, one contender at a time. */
-async function results(
-  running: readonly ContenderProcess[],
-  data: DataSize,
-  database: BenchmarkDatabase,
-): Promise<Result[]> {
-  const random = seededRandom(seed);
-  const queries = new Map<OperationName, Map<string, number>>();
-  for (const operation of operationNames) {
-    const [input] = inputsFor(operation, data, 1, random);
-    queries.set(operation, await checkOperation(running, operation, input!, database));
-  }
-  const measured: Result[] = [];
-  for (const operation of operationNames) {
-    const inputs = inputsFor(operation, data, 100, random);
-    for (const contender of running.filter((each) => each.hasOperation(operation))) {
-      if (isWrite(operation)) await database.restore();
-      const { latenciesMs } = await contender.measure(operation, inputs);
-      measured.push({
-        contender: contender.name,
-        operation,
-        comparedWith: comparedWith(operation),
-        doesMoreWork: comparedWith(operation) !== operation,
-        queries: queries.get(operation)!.get(contender.name)!,
-        p50Ms: percentile(latenciesMs, 50),
-      });
-    }
-  }
-  return measured;
+/** The queries each contender sends for each operation, once every one is known to do the same work. */
+type QueryCounts = ReadonlyMap<OperationName, ReadonlyMap<string, number>>;
+
+/** Each contender's batches of each operation. */
+type Batches = ReadonlyMap<OperationName, ReadonlyMap<string, Batch[]>>;
+
+interface Setting {
+  running: readonly ContenderProcess[];
+  database: BenchmarkDatabase;
+  data: DataSize;
 }
 
-export async function compare({
-  server,
-  data,
-  file,
-  contenders = allContenders,
-}: CompareOptions): Promise<void> {
+async function checkAll({ running, database, data }: Setting): Promise<QueryCounts> {
+  const counts = new Map<OperationName, ReadonlyMap<string, number>>();
+  for (const operation of operationNames) {
+    const [input] = inputsFor(operation, data, 1, seededRandom(seed));
+    counts.set(operation, await checkOperation(running, operation, input!, database));
+  }
+  return counts;
+}
+
+async function timeAll(
+  { running, database, data }: Setting,
+  { warmUpRounds, rounds, untimed, samples }: Sampling,
+): Promise<Batches> {
+  const batches = new Map(
+    operationNames.map((operation) => [
+      operation,
+      new Map(running.map(({ name }): [string, Batch[]] => [name, []])),
+    ]),
+  );
+  const order = {
+    rounds: warmUpRounds + rounds,
+    operations: operationNames,
+    random: seededRandom(seed),
+  };
+  for (const { round, operation, contender } of turns(order, running)) {
+    if (!contender.hasOperation(operation)) continue;
+    if (isWrite(operation)) await database.restore();
+    // Seeded by the round, so each contender gets the same inputs in it.
+    const random = seededRandom(seed + round);
+    const inputs = inputsFor(operation, data, untimed + samples[operation], random);
+    const batch = await contender.measure(operation, inputs, untimed);
+    if (round >= warmUpRounds) batches.get(operation)!.get(contender.name)!.push(batch);
+  }
+  return batches;
+}
+
+/** Each operation's figures for each contender that has it, in the contenders' order. */
+function resultsOf({ running }: Setting, counts: QueryCounts, batches: Batches): Result[] {
+  const figuresOf = (name: string, operation: OperationName) => ({
+    queries: counts.get(operation)!.get(name)!,
+    ...summarize(batches.get(operation)!.get(name)!),
+  });
+  return operationNames.flatMap((operation) => {
+    const compared = comparedWith(operation);
+    const baseline = figuresOf(running[0]!.name, compared);
+    return running
+      .filter((contender) => contender.hasOperation(operation))
+      .map(({ name }) => {
+        const figures = figuresOf(name, operation);
+        return {
+          contender: name,
+          operation,
+          comparedWith: compared,
+          doesMoreWork: compared !== operation,
+          ...figures,
+          relative: relativeTo(baseline, figures),
+        };
+      });
+  });
+}
+
+export async function compare(options: CompareOptions): Promise<Run> {
+  const { server, data, sampling, file, contenders = allContenders, onProgress } = options;
+  const date = new Date().toISOString();
+  onProgress?.("Seeding the database");
   const database = await createDatabase(server, data);
   const running: ContenderProcess[] = [];
   try {
     for (const contender of contenders) running.push(await startContender(contender, database.url));
-    writeRun(file, { format: 1, results: await results(running, data, database) });
+    const setting = { running, database, data };
+    onProgress?.("Checking that every contender does the same work");
+    const counts = await checkAll(setting);
+    onProgress?.("Timing them");
+    const batches = await timeAll(setting, sampling);
+    const run: Run = {
+      format: 1,
+      date,
+      ...commit(),
+      versions: versionsOf(contenders),
+      node: process.version,
+      machine: machine(),
+      postgres: await postgres(database.url),
+      data,
+      sampling,
+      results: resultsOf(setting, counts, batches),
+    };
+    writeRun(file, run);
+    return run;
   } finally {
     await Promise.all(running.map((contender) => contender.stop()));
     await database.dispose();

@@ -1,0 +1,143 @@
+// How the benchmarks' harness samples and summarizes (#941), on a fake clock with no database.
+import { describe, expect, test } from "vite-plus/test";
+import { measure, type Clock } from "../../tools/benchmarks/harness/measure.ts";
+import { seededRandom, shuffled } from "../../tools/benchmarks/harness/random.ts";
+import { percentile, relativeTo, summarize } from "../../tools/benchmarks/harness/statistics.ts";
+import { turns } from "../../tools/benchmarks/harness/turns.ts";
+
+/** A clock that only moves when told to: `pass` adds to the time, and to the CPU time used. */
+function fakeClock(): Clock & { pass(ms: number, cpuMs: number): void } {
+  let now = 1000;
+  let cpu = 50;
+  return {
+    now: () => now,
+    cpu: () => cpu,
+    pass(ms, cpuMs) {
+      now += ms;
+      cpu += cpuMs;
+    },
+  };
+}
+
+describe("measure()", () => {
+  test("times each call, and the CPU time of them all", async () => {
+    const clock = fakeClock();
+    const batch = await measure(async (ms: number) => clock.pass(ms, ms / 2), [4, 10, 6], {
+      clock,
+    });
+
+    expect(batch).toEqual({ latenciesMs: [4, 10, 6], cpuMs: 10 });
+  });
+
+  test("leaves the first calls out when they only warm up", async () => {
+    const clock = fakeClock();
+    const given: number[] = [];
+    const run = async (ms: number) => {
+      given.push(ms);
+      clock.pass(ms, ms / 2);
+    };
+    const batch = await measure(run, [90, 80, 4, 6], { clock, untimed: 2 });
+
+    expect(given).toEqual([90, 80, 4, 6]);
+    expect(batch).toEqual({ latenciesMs: [4, 6], cpuMs: 5 });
+  });
+});
+
+describe("percentile()", () => {
+  const samples = [30, 10, 50, 20, 40, 60, 70, 80, 100, 90];
+
+  test("gives the sample that half are at or below", () => {
+    expect(percentile(samples, 50)).toBe(50);
+  });
+
+  test("gives the sample that 95% are at or below", () => {
+    expect(percentile(samples, 95)).toBe(100);
+  });
+
+  test("gives a lone sample at any percent", () => {
+    expect(percentile([7], 50)).toBe(7);
+    expect(percentile([7], 95)).toBe(7);
+  });
+
+  test("refuses no samples", () => {
+    expect(() => percentile([], 50)).toThrow("at least one sample");
+  });
+});
+
+describe("summarize()", () => {
+  test("takes its percentiles over every batch's samples, and CPU time per operation", () => {
+    const figures = summarize([
+      { latenciesMs: [1, 2], cpuMs: 1 },
+      { latenciesMs: [3, 40], cpuMs: 5 },
+    ]);
+
+    expect(figures).toEqual({ samples: 4, p50Ms: 2, p95Ms: 40, cpuMs: 1.5 });
+  });
+});
+
+describe("relativeTo()", () => {
+  test("divides each figure by the baseline's", () => {
+    const relative = relativeTo(
+      { queries: 1, p50Ms: 2, p95Ms: 8, cpuMs: 0.5 },
+      { queries: 3, p50Ms: 3, p95Ms: 8, cpuMs: 2 },
+    );
+
+    expect(relative).toEqual({ queries: 3, p50: 1.5, p95: 1, cpu: 4 });
+  });
+});
+
+describe("shuffled()", () => {
+  const names = ["a", "b", "c", "d", "e"];
+
+  test("keeps every item, and leaves the list it's given as it was", () => {
+    const result = shuffled(names, seededRandom(3));
+
+    expect(result.toSorted()).toEqual(["a", "b", "c", "d", "e"]);
+    expect(names).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
+  test("puts each item first about as often as any other", () => {
+    const random = seededRandom(3);
+    const firsts = Array.from({ length: 5000 }, () => shuffled(names, random)[0]);
+
+    for (const name of names) {
+      const times = firsts.filter((first) => first === name).length;
+      expect(times).toBeGreaterThan(850);
+      expect(times).toBeLessThan(1150);
+    }
+  });
+});
+
+describe("turns()", () => {
+  const all = [
+    ...turns({ rounds: 6, operations: ["find-by-key", "insert"], random: seededRandom(3) }, [
+      "pg",
+      "arbor",
+      "drizzle",
+    ]),
+  ];
+
+  test("gives every contender one turn at each operation in each round", () => {
+    expect(all).toHaveLength(6 * 2 * 3);
+    for (let start = 0; start < all.length; start += 3) {
+      const group = all.slice(start, start + 3);
+      expect(new Set(group.map(({ operation }) => operation)).size).toBe(1);
+      expect(group.map(({ contender }) => contender).toSorted()).toEqual([
+        "arbor",
+        "drizzle",
+        "pg",
+      ]);
+    }
+  });
+
+  test("changes the contenders' order from round to round", () => {
+    const orders = Array.from({ length: 12 }, (_, group) =>
+      all
+        .slice(group * 3, group * 3 + 3)
+        .map(({ contender }) => contender)
+        .join(),
+    );
+
+    expect(new Set(orders).size).toBeGreaterThan(2);
+  });
+});

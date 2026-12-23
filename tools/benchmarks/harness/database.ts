@@ -20,7 +20,7 @@ const schema = readFileSync(
 const rows = readFileSync(new URL("../database/seed.sql", import.meta.url), "utf8");
 
 /** Runs `work` on a client of its own, connected to `url`. */
-async function withClient<T>(
+export async function withClient<T>(
   url: string,
   work: (client: InstanceType<typeof pg.Client>) => Promise<T>,
 ): Promise<T> {
