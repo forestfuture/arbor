@@ -19,6 +19,22 @@ const BRANCH =
 /** Paths that name the whole tree. */
 const WHOLE_TREE = new Set([".", "./", ":/", ":/."]);
 
+/** Programs that run the script given to their -c option. */
+const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
+
+/** Programs that run the command among their arguments. */
+const WRAPPERS = new Set([
+  "command",
+  "env",
+  "exec",
+  "find",
+  "nice",
+  "nohup",
+  "sudo",
+  "timeout",
+  "xargs",
+]);
+
 /** git's own options, before the subcommand, that take the next word as their value. */
 const GIT_VALUED = new Set([
   "-c",
@@ -126,12 +142,44 @@ function subcommandIndex(words) {
   return index;
 }
 
-/** What to do instead of a command, given as its words, or undefined when it may run. */
-function insteadOf(words) {
-  if (words[0]?.split("/").pop() !== "git") return undefined;
+/** The script a shell is given with -c, or undefined when it runs a file or its input. */
+function shellScript(words) {
+  for (let index = 1; words[index]?.startsWith("-"); index++) {
+    if (/^-[a-zA-Z]*c/.test(words[index])) return words[index + 1];
+    if (/^-[a-zA-Z]*[oO]$/.test(words[index])) index++;
+  }
+  return undefined;
+}
+
+/** What to do instead of a git command, or undefined when it may run. */
+function insteadOfGit(words) {
   const at = subcommandIndex(words);
   const rule = Object.hasOwn(RULES, words[at] ?? "") ? RULES[words[at]] : undefined;
   return rule?.isBlocked(readArguments(words.slice(at + 1), rule)) ? rule.instead : undefined;
+}
+
+/** The blocked command that words run, themselves or through a command they pass on, if any. */
+function blockedBy(words) {
+  const name = programOf(words[0]);
+  if (name === "git") {
+    const instead = insteadOfGit(words);
+    return instead && { command: words.join(" "), instead };
+  }
+  if (SHELLS.has(name)) return findBlocked(shellScript(words) ?? "");
+  if (name === "eval") return findBlocked(words.slice(1).join(" "));
+  if (!WRAPPERS.has(name)) return undefined;
+  const at = words.findIndex((word, index) => index > 0 && isRunnable(programOf(word)));
+  return at === -1 ? undefined : blockedBy(words.slice(at));
+}
+
+/** A command word's program, without its folder. */
+function programOf(word) {
+  return word.split("/").pop();
+}
+
+/** Whether a wrapper's word is a program the guard reads, not the wrapper's own argument. */
+function isRunnable(name) {
+  return name === "git" || name === "eval" || SHELLS.has(name) || WRAPPERS.has(name);
 }
 
 /** The first blocked command in a script, nested ones included, as `{ command, instead }`. */
@@ -140,9 +188,7 @@ function findBlocked(source) {
   const visit = (node) => {
     if (blocked) return;
     if (node.type === "Command") {
-      const words = [node.name, ...node.args].map((word) => word?.value ?? word?.text ?? "");
-      const instead = insteadOf(words);
-      if (instead) blocked = { command: words.join(" "), instead };
+      blocked = blockedBy([node.name, ...node.args].map((word) => word?.value ?? word?.text ?? ""));
     }
     forEachChild(node, visit);
   };
