@@ -1,13 +1,18 @@
 import { spawnSync } from "node:child_process";
+import { copyFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
+import { scratchDirs } from "../support/scratch.ts";
 
 // The PreToolUse hook that stops an agent staging everything or throwing work away (#302 retro), and says what to do instead (#620).
 const hook = new URL("../../scripts/git-guard.mjs", import.meta.url).pathname;
 
+const scratch = scratchDirs();
+
 /** The hook's answer to a Bash command: status 2 blocks it, 0 lets it run; stderr says why. */
-function run(command: string) {
+function run(command: string, script = hook) {
   const input = JSON.stringify({ tool_input: { command } });
-  return spawnSync(process.execPath, [hook], { input, encoding: "utf8" });
+  return spawnSync(process.execPath, [script], { input, encoding: "utf8" });
 }
 
 /** The hook's exit status for a Bash command. */
@@ -186,5 +191,25 @@ describe("the git guard hook", () => {
     ["git branch -D 24-joins", "node scripts/remove-merged-branch.mjs"],
   ])("answers %j with what to do instead", (command, instead) => {
     expect(run(command).stderr).toContain(instead);
+  });
+});
+
+describe("the git guard hook before vp install", () => {
+  /** The hook's answer where its parser isn't installed. */
+  function runUninstalled(command: string) {
+    const copy = join(scratch("git-guard-", true), "git-guard.mjs");
+    copyFileSync(hook, copy);
+    return run(command, copy);
+  }
+
+  test("blocks a command that mentions git, and says to install", () => {
+    const { status, stderr } = runUninstalled("cd x && git status");
+
+    expect(status).toBe(2);
+    expect(stderr).toContain("vp install");
+  });
+
+  test("lets the install run", () => {
+    expect(runUninstalled("vp install").status).toBe(0);
   });
 });
