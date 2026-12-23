@@ -31,6 +31,12 @@ export function seal(model: object): void {
   sealed.add(model);
 }
 
+/**
+ * The declarations `declared` found for each used Model, by kind. They can't change any more, and
+ * every loaded record asks for its callbacks (#947). Derived from the class (ADR-0003).
+ */
+const settled = new WeakMap<object, Map<string, readonly unknown[]>>();
+
 /** Whether a Model has been used, so its declarations, and its ancestors', can no longer change. */
 export function isSealed(model: object): boolean {
   return sealed.has(model);
@@ -117,8 +123,23 @@ export type Declarations = {
   [K in AroundCallbackKind]: AroundCallback<Model>;
 };
 
-/** The declarations of `kind` for `model`: its own, or else its nearest ancestor's. */
+/**
+ * The declarations of `kind` for `model`: its own, or else its nearest ancestor's. Remembered once
+ * the Model has been used.
+ */
 export function declared<K extends keyof Declarations>(
+  model: object,
+  kind: K,
+): readonly Declarations[K][] {
+  const known = settled.get(model)?.get(kind);
+  if (known !== undefined) return known as readonly Declarations[K][];
+  const found = nearestDeclared(model, kind);
+  if (sealed.has(model)) listsOf(settled, model).set(kind, found);
+  return found;
+}
+
+/** `declared`, found by walking the class and those it extends. */
+function nearestDeclared<K extends keyof Declarations>(
   model: object,
   kind: K,
 ): readonly Declarations[K][] {
