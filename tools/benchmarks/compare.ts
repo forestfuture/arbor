@@ -17,6 +17,12 @@ const time = new Date().toISOString().replaceAll(":", "-").slice(0, 19);
 const file = values.file ?? fileURLToPath(new URL(`./results/${time}.json`, import.meta.url));
 mkdirSync(dirname(file), { recursive: true });
 
+// Ctrl-C reaches the contenders' processes too, so the run fails or stops, then drops its database.
+const stop = new AbortController();
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.once(signal, () => stop.abort(new Error(`Stopped by ${signal}`)));
+}
+
 const run = await compare({
   // compose.yml's postgres-bench, unless the variable names another server.
   server:
@@ -37,5 +43,6 @@ const run = await compare({
   },
   file,
   onProgress: (message) => console.log(message),
+  signal: stop.signal,
 });
 console.log(`\n${table(run)}\n\nWrote ${file}`);

@@ -30,6 +30,8 @@ export interface CompareOptions {
   contenders?: readonly ContenderModule[];
   /** Told what the run is doing, for someone watching. */
   onProgress?: (message: string) => void;
+  /** Stops the run at its next turn when it aborts, and drops the database. */
+  signal?: AbortSignal;
 }
 
 /** Where the random numbers start: any number, kept so every run has the same inputs and turns. */
@@ -45,11 +47,13 @@ interface Setting {
   running: readonly ContenderProcess[];
   database: BenchmarkDatabase;
   data: DataSize;
+  signal: AbortSignal | undefined;
 }
 
-async function checkAll({ running, database, data }: Setting): Promise<QueryCounts> {
+async function checkAll({ running, database, data, signal }: Setting): Promise<QueryCounts> {
   const counts = new Map<OperationName, ReadonlyMap<string, number>>();
   for (const operation of operationNames) {
+    signal?.throwIfAborted();
     const [input] = inputsFor(operation, data, 1, seededRandom(seed));
     counts.set(operation, await checkOperation(running, operation, input!, database));
   }
@@ -57,7 +61,7 @@ async function checkAll({ running, database, data }: Setting): Promise<QueryCoun
 }
 
 async function timeAll(
-  { running, database, data }: Setting,
+  { running, database, data, signal }: Setting,
   { warmUpRounds, rounds, untimed, samples }: Sampling,
 ): Promise<Batches> {
   const batches = new Map(
@@ -72,6 +76,7 @@ async function timeAll(
     random: seededRandom(seed),
   };
   for (const { round, operation, contender } of turns(order, running)) {
+    signal?.throwIfAborted();
     if (!contender.hasOperation(operation)) continue;
     if (isWrite(operation)) await database.restore();
     // Seeded by the round, so each contender gets the same inputs in it.
@@ -109,7 +114,7 @@ function resultsOf({ running }: Setting, counts: QueryCounts, batches: Batches):
 }
 
 export async function compare(options: CompareOptions): Promise<Run> {
-  const { server, data, sampling, file, contenders = allContenders, onProgress } = options;
+  const { server, data, sampling, file, contenders = allContenders, onProgress, signal } = options;
   // Read before the run, during which someone may commit or change a file.
   const source = { date: new Date().toISOString(), ...commit() };
   onProgress?.("Seeding the database");
@@ -117,7 +122,7 @@ export async function compare(options: CompareOptions): Promise<Run> {
   const running: ContenderProcess[] = [];
   try {
     for (const contender of contenders) running.push(await startContender(contender, database.url));
-    const setting = { running, database, data };
+    const setting = { running, database, data, signal };
     onProgress?.("Checking that every contender does the same work");
     const counts = await checkAll(setting);
     onProgress?.("Timing them");
@@ -136,7 +141,10 @@ export async function compare(options: CompareOptions): Promise<Run> {
     writeRun(file, run);
     return run;
   } finally {
-    await Promise.all(running.map((contender) => contender.stop()));
-    await database.dispose();
+    try {
+      await Promise.all(running.map((contender) => contender.stop()));
+    } finally {
+      await database.dispose();
+    }
   }
 }
