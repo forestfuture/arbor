@@ -20,7 +20,7 @@ mkdirSync(dirname(file), { recursive: true });
 
 // Ctrl-C reaches the contenders' processes too, so the run fails or stops, then drops its database.
 const stop = new AbortController();
-for (const signal of ["SIGINT", "SIGTERM"]) {
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.once(signal, () => stop.abort(new Error(`Stopped by ${signal}`)));
 }
 

@@ -77,7 +77,8 @@ export async function startContender(
     async stop() {
       if (worker.exitCode !== null || worker.signalCode !== null) return;
       const exited = once(worker, "exit");
-      worker.disconnect();
+      // A process that's being killed can lose its channel before its exit is known.
+      if (worker.connected) worker.disconnect();
       await exited;
     },
   };
