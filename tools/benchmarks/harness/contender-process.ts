@@ -9,7 +9,7 @@ import type { Inputs, OperationName } from "./operations.ts";
 /** What the harness asks of a contender's process. */
 export type Request = { operation: OperationName } & (
   | { kind: "check"; input: Inputs[OperationName] }
-  | { kind: "measure"; inputs: readonly Inputs[OperationName][] }
+  | { kind: "measure"; inputs: readonly Inputs[OperationName][]; untimed: number }
 );
 
 /** What an operation returned, as plain objects, and the queries it sent. */
@@ -33,8 +33,12 @@ export interface ContenderProcess {
   hasOperation(operation: OperationName): boolean;
   /** Performs the operation once, untimed. */
   check(operation: OperationName, input: Inputs[OperationName]): Promise<Checked>;
-  /** Performs the operation once with each input, and times each. */
-  measure(operation: OperationName, inputs: readonly Inputs[OperationName][]): Promise<Batch>;
+  /** Performs the operation once with each input, and times each but the first `untimed`. */
+  measure(
+    operation: OperationName,
+    inputs: readonly Inputs[OperationName][],
+    untimed: number,
+  ): Promise<Batch>;
   stop(): Promise<void>;
 }
 
@@ -67,7 +71,8 @@ export async function startContender(
     name,
     hasOperation: (operation) => performs.includes(operation),
     check: (operation, input) => ask({ kind: "check", operation, input }) as Promise<Checked>,
-    measure: (operation, inputs) => ask({ kind: "measure", operation, inputs }) as Promise<Batch>,
+    measure: (operation, inputs, untimed) =>
+      ask({ kind: "measure", operation, inputs, untimed }) as Promise<Batch>,
     async stop() {
       if (worker.exitCode !== null) return;
       const exited = once(worker, "exit");

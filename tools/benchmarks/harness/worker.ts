@@ -12,7 +12,8 @@ async function answer(request: Request): Promise<Response> {
   // The harness pairs each operation with its own inputs (operations.ts), which a message can't say.
   const operation = contender.operations[request.operation] as Operation<unknown>;
   if (request.kind === "measure") {
-    return { answer: await measure((input) => operation.run(input), request.inputs) };
+    const { inputs, untimed } = request;
+    return { answer: await measure((input) => operation.run(input), inputs, { untimed }) };
   }
   const { result, queries } = await countQueries(() => operation.run(request.input));
   const plain = asPlain(operation.plain?.(result) ?? result);

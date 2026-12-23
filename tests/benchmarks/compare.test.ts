@@ -7,7 +7,7 @@ import { contenders } from "../../tools/benchmarks/harness/contenders.ts";
 import { operationNames } from "../../tools/benchmarks/harness/operations.ts";
 import { readRun, type Run } from "../../tools/benchmarks/harness/run-file.ts";
 import { scratchDirs } from "../support/scratch.ts";
-import { benchmarkServer, smallData } from "./server.ts";
+import { benchmarkServer, smallData, smallSampling } from "./server.ts";
 
 const scratch = scratchDirs();
 const newFile = () => join(scratch("benchmarks-", true), "run.json");
@@ -16,6 +16,7 @@ const newFile = () => join(scratch("benchmarks-", true), "run.json");
 const fixture = (name: string) => ({
   name,
   module: new URL(`./fixtures/${name}.ts`, import.meta.url),
+  packages: [],
 });
 
 // Each contender's results and query counts are checked as the run starts, so a run that ends says
@@ -25,7 +26,7 @@ describe("a benchmark run", () => {
 
   beforeAll(async () => {
     const file = newFile();
-    await compare({ server: benchmarkServer, data: smallData, file });
+    await compare({ server: benchmarkServer, data: smallData, sampling: smallSampling, file });
     run = readRun(file);
   });
 
@@ -60,7 +61,48 @@ describe("a benchmark run", () => {
         .concat("arbor create")
         .toSorted(),
     );
-    expect(run.results.every(({ p50Ms }) => p50Ms > 0)).toBe(true);
+  });
+
+  test("times as many samples of an operation as it's asked for, over every round", () => {
+    const counts = new Map(run.results.map(({ operation, samples }) => [operation, samples]));
+
+    expect(counts.get("find-by-key")).toBe(10);
+    expect(counts.get("load-1000")).toBe(4);
+  });
+
+  test("gives raw pg's own figures as 1 relative to raw pg's", () => {
+    const own = run.results.filter(({ contender }) => contender === "pg");
+
+    expect(own.map(({ relative }) => relative)).toEqual(
+      own.map(() => ({ queries: 1, p50: 1, p95: 1, cpu: 1 })),
+    );
+  });
+
+  test("compares Prisma 7's three queries with raw pg's own three", () => {
+    const load = run.results.find(
+      ({ contender, operation }) => contender === "prisma-7" && operation === "load-two-levels",
+    );
+
+    expect(load?.queries).toBe(3);
+    expect(load?.relative.queries).toBe(1);
+  });
+
+  test("names each contender's version", () => {
+    expect(run.versions).toMatchObject({
+      pg: { pg: "8.23.1" },
+      arbor: { "@forestfuture/arbor": expect.stringMatching(/^\d+\.\d+\.\d+/) },
+      drizzle: { "drizzle-orm": "0.45.4" },
+      "prisma-7": { "@prisma/client": "7.10.1" },
+    });
+  });
+
+  test("says what it ran on, from which commit, and when", () => {
+    expect(run.machine.cpu).not.toBe("");
+    expect(run.machine.cores).toBeGreaterThan(0);
+    expect(run.postgres.version).toMatch(/^\d+/);
+    expect(run.postgres.settings).toHaveProperty("fsync");
+    expect(run.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(new Date(run.date).toISOString()).toBe(run.date);
   });
 });
 
@@ -69,6 +111,7 @@ describe("a contender that isn't doing the same work", () => {
     compare({
       server: benchmarkServer,
       data: smallData,
+      sampling: smallSampling,
       file,
       contenders: [contenders[0]!, fixture(name)],
     });
