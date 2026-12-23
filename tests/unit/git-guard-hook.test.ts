@@ -127,6 +127,13 @@ describe("the git guard hook", () => {
     "git update-ref -d refs/heads/x",
     "git add *",
     "git add ./*",
+    "for f (*.ts) git add -A",
+    "ls *.(ts|js)\ngit add -A",
+    "ls (a|b).ts; git reset --hard",
+    "diff =(ls) =(ls -a); git add .",
+    'echo "$(ls (a|b).ts; git add -A)"',
+    "noglob git add -A",
+    "repeat 3 git add -A",
   ])("blocks %j", (command) => {
     expect(statusFor(command)).toBe(2);
   });
@@ -172,6 +179,8 @@ describe("the git guard hook", () => {
     "git worktree add -f x",
     "git update-ref refs/heads/x HEAD",
     "git add src/*.ts",
+    "ls *.(ts|js) && git status",
+    "for f (*.ts) git add $f",
   ])("lets %j run", (command) => {
     expect(statusFor(command)).toBe(0);
   });
