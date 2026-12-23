@@ -7,7 +7,7 @@ export interface Operation<Input> {
   queries: number;
   /** What's timed: the ORM's own call, awaited, and nothing else. */
   run(input: Input): Promise<unknown>;
-  /** The result in the shape of raw `pg`'s, when its JSON isn't, to compare the two. Never timed. */
+  /** The result as plain objects like raw `pg`'s, when it isn't, to compare the two. Never timed. */
   plain?(result: unknown): unknown;
 }
 
