@@ -18,6 +18,7 @@
     "bench:agreement": "node tools/benchmarks/agreement.ts",
     "bench:compare": "vp run bench:install && node tools/benchmarks/compare.ts",
     "bench:install": "vp run build && node tools/benchmarks/install.ts",
+    "bench:report": "node tools/benchmarks/report.ts",
     "bench:types": "tsc --project tools/benchmarks/contenders",
     "bench:datetime-reads": "node scripts/bench/datetime-reads.ts",
     "bench:load": "node scripts/bench/load.ts",

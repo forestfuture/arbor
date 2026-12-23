@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { compare } from "./harness/compare.ts";
+import { writeReport } from "./harness/report-file.ts";
 import { benchmarkServer } from "./harness/server.ts";
 import { table } from "./harness/table.ts";
 
@@ -44,4 +45,4 @@ const run = await compare({
   onProgress: (message) => console.log(message),
   signal: stop.signal,
 });
-console.log(`\n${table(run)}\n\nWrote ${file}`);
+console.log(`\n${table(run)}\n\nWrote ${file}\nand its page, ${writeReport(file)}`);

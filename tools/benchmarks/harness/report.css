@@ -1,0 +1,329 @@
+:root {
+  --background: oklch(98.6% 0.003 300);
+  --surface: oklch(100% 0 0);
+  --foreground: oklch(14.5% 0 0);
+  --muted: oklch(48% 0 0);
+  --border: oklch(90% 0.006 300);
+  --track: oklch(96% 0.004 300);
+  --bar: oklch(76% 0.006 300);
+  --accent: #9651e0;
+  --accent-wash: oklch(97.4% 0.017 305);
+  --accent-track: oklch(92.5% 0.035 305);
+  --display: "Bogue", ui-serif, Georgia, serif;
+  --body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(8.5% 0 0);
+    --surface: oklch(13% 0.004 300);
+    --foreground: oklch(96% 0 0);
+    --muted: oklch(70% 0 0);
+    --border: oklch(25% 0.006 300);
+    --track: oklch(20% 0.005 300);
+    --bar: oklch(48% 0.008 300);
+    --accent: #ad7de3;
+    --accent-wash: oklch(18.5% 0.035 305);
+    --accent-track: oklch(28% 0.05 305);
+  }
+}
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: 400 1rem/1.5 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 4rem 2rem;
+}
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+h1,
+h2 {
+  font-family: var(--display);
+  font-weight: 300;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+}
+h2 {
+  font-size: 1.625rem;
+}
+
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.5rem 3rem;
+  margin-bottom: 2.5rem;
+}
+.intro p {
+  max-width: 40rem;
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 1.0625rem;
+}
+.measures {
+  display: flex;
+  margin: 0;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+.measures legend,
+.measures input {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.measures label {
+  padding: 0.4375rem 0.875rem;
+  border-radius: 0.375rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.measures input:checked + label {
+  background: var(--accent-wash);
+  color: var(--foreground);
+}
+.measures input:focus-visible + label {
+  outline: 2px solid var(--accent);
+}
+
+.operations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 1.25rem;
+}
+.operation {
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--surface);
+}
+.about {
+  margin-top: 0.375rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.measure {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: 1.25rem;
+}
+main:has(#show-p50:checked) .cpu,
+main:has(#show-cpu:checked) .p50 {
+  display: none;
+}
+
+.figure {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.375rem 0.75rem;
+  padding: 0.5rem 0;
+}
+.name {
+  font-size: 0.875rem;
+}
+.value {
+  font: 400 0.875rem/1.5 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.ratio {
+  color: var(--muted);
+  font: 400 0.8125rem/1.5 var(--mono);
+}
+.value .ratio {
+  margin-right: 0.625rem;
+}
+.track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 0.5rem;
+  border-radius: 0 0.25rem 0.25rem 0;
+  background: var(--track);
+}
+.bar {
+  width: calc(var(--share) * 100%);
+  height: 100%;
+  border-radius: 0 0.25rem 0.25rem 0;
+  background: var(--bar);
+}
+/* Where raw pg's bar ends, on every bar. */
+.track::after {
+  position: absolute;
+  top: -0.1875rem;
+  bottom: -0.1875rem;
+  left: calc(var(--baseline) * 100%);
+  width: 1.5px;
+  background: var(--foreground);
+  content: "";
+  opacity: 0.55;
+}
+
+.arbor {
+  margin: 0 -0.875rem 0.625rem;
+  padding: 0.875rem;
+  border-radius: 0.625rem;
+  background: var(--accent-wash);
+}
+.arbor .name {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.arbor .value {
+  font: 300 2.5rem/1 var(--display);
+  font-variant-numeric: normal;
+}
+.arbor .unit {
+  font-size: 1.375rem;
+}
+.arbor .track {
+  height: 1rem;
+  background: var(--accent-track);
+}
+.arbor .bar {
+  background: var(--accent);
+}
+.arbor .note {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.axis {
+  position: relative;
+  height: 1.625rem;
+  margin-top: auto;
+  color: var(--muted);
+  font: 400 0.75rem/1.5 var(--mono);
+}
+
+.axis span {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--at) * 100%);
+  translate: -50%;
+}
+.axis span:first-child {
+  translate: 0;
+}
+.axis span:last-child {
+  translate: -100%;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 1.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.key .tick {
+  display: inline-block;
+  width: 1.5px;
+  height: 0.875rem;
+  margin-right: 0.5rem;
+  background: var(--foreground);
+  opacity: 0.55;
+  vertical-align: -0.125rem;
+}
+
+details {
+  margin-top: 2.5rem;
+  border-top: 1px solid var(--border);
+  padding-top: 1.5rem;
+}
+summary {
+  width: fit-content;
+  font-weight: 500;
+  cursor: pointer;
+}
+.scroll {
+  overflow-x: auto;
+  margin-top: 1rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+th,
+td {
+  padding: 0.5rem 1.25rem 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+thead th {
+  color: var(--muted);
+  font-weight: 500;
+}
+tbody th {
+  font-weight: 500;
+}
+td.number,
+th.number {
+  text-align: right;
+}
+td.number {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.run {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1.5rem 2rem;
+  margin-top: 2.5rem;
+  border-top: 1px solid var(--border);
+  padding-top: 1.5rem;
+}
+.run dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.run dd {
+  font-size: 0.875rem;
+}
+
+@media (max-width: 40rem) {
+  main {
+    padding: 2.5rem 1.25rem;
+  }
+}
+@media print {
+  body {
+    print-color-adjust: exact;
+  }
+  .operation {
+    break-inside: avoid;
+  }
+}
