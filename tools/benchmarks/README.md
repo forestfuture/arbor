@@ -32,7 +32,7 @@ If you know one of these ORMs well, or maintain it, and its code here isn't how 
 | `insert`          | Inserts one author and returns it                                                                             |
 | `create`          | Arbor only: saves the same author through a Model with validations and callbacks, compared with `pg`'s insert |
 
-`create` does more work than the insert it's compared with. The others have no equal of it, so it isn't a comparison between ORMs. Its ratio is what saving a record through a Model costs beside raw SQL, most of which isn't the validations and callbacks. Nor is its gap from Arbor's own `insert` what they cost: `insert` is Arbor's bulk write, which sends SQL made for many rows, and one row goes faster through `create`.
+`create` does more work than the insert it's compared with. The others have no equal of it, so it isn't a comparison between ORMs. Arbor's `insert` saves the same author with the same method, `create()`, through a Model without validations or callbacks, so the gap between Arbor's two figures is what those cost.
 
 For each, a run gives:
 
