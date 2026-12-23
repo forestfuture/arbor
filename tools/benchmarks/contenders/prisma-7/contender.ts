@@ -27,6 +27,16 @@ export const open: OpenContender = (url) => {
             take: 1000,
           }),
       },
+      "load-two-levels": {
+        queries: 3,
+        run: ({ after }) =>
+          prisma.author.findMany({
+            where: { id: { gt: after } },
+            orderBy: { id: "asc" },
+            take: 50,
+            include: { posts: { include: { comments: true } } },
+          }),
+      },
     },
     close: () => prisma.$disconnect(),
   };

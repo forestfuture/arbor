@@ -24,6 +24,17 @@ export const open: OpenContender = () => ({
           .limit(1000)
           .toArray(),
     },
+    "load-two-levels": {
+      queries: 3,
+      run: ({ after }) =>
+        Author.where({ id: gt(after) })
+          .order({ id: "asc" })
+          .limit(50)
+          .includes({ posts: "comments" })
+          .toArray(),
+      plain: (authors: Author[]) =>
+        authors.map((author) => author.toJSON({ include: { posts: { include: "comments" } } })),
+    },
   },
   // Its pool is Arbor's own, which never keeps the process running.
   close: async () => {},
