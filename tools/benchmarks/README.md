@@ -1,0 +1,93 @@
+# Benchmarks
+
+How fast Arbor is on Postgres beside other TypeScript ORMs, and beside raw `pg`, the driver they all run on.
+
+| Contender  | What it is                                                                             |
+| ---------- | -------------------------------------------------------------------------------------- |
+| `pg`       | SQL written by hand on node-postgres: the baseline every other figure is compared with |
+| `arbor`    | This repository's Arbor, installed from its packed tarball as an app gets it           |
+| `drizzle`  | Drizzle ORM on its node-postgres driver                                                |
+| `prisma-7` | Prisma ORM 7 on its `pg` driver adapter                                                |
+
+Every version is pinned exactly, in each contender's `package.json` and in the lockfile.
+
+## Correct an ORM's code
+
+If you know one of these ORMs well, or maintain it, and its code here isn't how an app should write it, please open an issue or a pull request. Each ORM's code is one file, `contenders/<name>/contender.ts`, beside its schema. A correction needs to:
+
+- use the ORM's documented way to do the operation, with its default settings, and link the page that shows it
+- return the same result as raw `pg`, and leave the same rows
+- say in `queries` how many queries it sends
+
+`vp run test:benchmarks` checks the last two.
+
+## What's measured
+
+| Operation         | What it does                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| `find-by-key`     | Finds one author by primary key                                                                               |
+| `filtered-page`   | Filters posts by two columns, newest first, and loads the second page of 10                                   |
+| `load-1000`       | Loads 1,000 posts                                                                                             |
+| `load-two-levels` | Loads 50 authors with their 500 posts and those posts' 2,500 comments                                         |
+| `insert`          | Inserts one author and returns it                                                                             |
+| `create`          | Arbor only: saves the same author through a Model with validations and callbacks, compared with `pg`'s insert |
+
+`create` does more work than the insert it's compared with. The others have no equal of it, so read it as what validations and callbacks cost, not as a comparison between ORMs.
+
+For each, a run gives:
+
+- **p50** and **p95**: the milliseconds that half, and 95%, of the calls took at most
+- **CPU**: the CPU time the Node process used for each call, on average, without Postgres's own
+- **queries**: how many queries it sends, counted at the `pg` client
+
+Each figure also has its ratio to raw `pg`'s: `2.00x` is twice as much.
+
+## How a run works
+
+1. It creates a database and seeds it with 10,000 authors, 10 posts each, and 5 comments on each post.
+2. It checks that every contender returns raw `pg`'s result in full, leaves the same rows and sends the queries its file says. A difference stops the run before anything is timed.
+3. It runs 5 rounds to warm up, then 30 timed ones. In a round, every contender has a turn at every operation, in a new random order, with the same inputs. The first calls of each turn aren't timed.
+4. Before each turn that writes, it puts the seeded rows back.
+5. It writes one JSON file with the figures, every version, the machine, Postgres's version and settings, the commit and the date, then drops the database.
+
+Each contender runs in a Node process of its own, and one operation runs at a time, so this measures how long a call takes, not how many a server can handle at once. All have a pool of 10 connections, though one is enough here.
+
+Each ORM runs with its documented defaults. So none uses prepared statements, which some offer as an option, and Prisma loads associations with a query for each. The database's time zone is UTC, because Prisma 7's adapter reads a `timestamptz` as UTC whatever its offset.
+
+## Run it
+
+Start the benchmarks' own Postgres, which writes durably to disk as an app's does, then compare:
+
+```sh
+docker compose up --detach --wait postgres-bench
+vp run bench:compare
+docker compose rm --stop --force --volumes postgres-bench
+```
+
+`bench:compare` builds Arbor and installs the contenders first. Close other apps and plug a laptop in: a busy machine changes the figures. `--rounds 100` takes more samples, and `--file <path>` names the file, which otherwise goes in `results/`, where git ignores it. Set `BENCHMARK_DATABASE_URL` to use another server. Its user must be able to create databases.
+
+Results aren't published until they've been reviewed.
+
+## How far to trust a difference
+
+Run it twice, then see how far apart the two runs' p50s are:
+
+```sh
+vp run bench:agreement results/<first>.json results/<second>.json
+```
+
+Take two p50s less than 10% apart as the same. On 2026-12-23, two runs one after the other on an Apple M2 Max, with Node, Postgres 17 and other apps on the one machine, had every p50 within 8.5% of the other run's, and most within 5%. They ran on a Postgres installed on the machine, with durable writes, not on `postgres-bench`, so measure it again on yours. The p95s and CPU times move more.
+
+## Check the contenders
+
+```sh
+vp run bench:install
+vp run bench:types
+vp run test:benchmarks
+```
+
+These need `postgres-bench` too. They check results, rows and queries on a small database, and never speed. CI runs them when this folder or `tests/benchmarks` changes.
+
+## Credit
+
+The range of operations follows [Prisma's orm-benchmarks](https://github.com/prisma/orm-benchmarks).
