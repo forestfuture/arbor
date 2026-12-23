@@ -11,7 +11,7 @@ import { smallData, smallSampling } from "./small-run.ts";
 
 const scratch = scratchDirs();
 
-/** A result whose p50 and CPU time are given, beside a raw pg that takes 2 ms and 1 ms. */
+/** A result beside a raw pg whose p50, p95 and CPU time are 2, 6 and 1 ms, so no two of its ratios are alike. */
 function result(contender: string, p50Ms: number, cpuMs: number): Result {
   return {
     contender,
@@ -21,9 +21,9 @@ function result(contender: string, p50Ms: number, cpuMs: number): Result {
     samples: 10,
     queries: 1,
     p50Ms,
-    p95Ms: p50Ms * 2,
+    p95Ms: p50Ms + 4,
     cpuMs,
-    relative: { queries: 1, p50: p50Ms / 2, p95: p50Ms / 2, cpu: cpuMs },
+    relative: { queries: 1, p50: p50Ms / 2, p95: (p50Ms + 4) / 6, cpu: cpuMs },
   };
 }
 
@@ -42,7 +42,7 @@ const run: Run = {
   turnSeed: 7,
   results: [
     result("pg", 2, 1),
-    result("arbor", 6, 3),
+    result("arbor", 6, 3.5),
     result("prisma-7", 5, 2),
     result("drizzle", 4, 2.5),
   ],
@@ -60,6 +60,12 @@ function texts(page: string, element: string, className: string): string[] {
 /** One measure's chart: the page from where it starts to where the next one does. */
 const chartOf = (page: string, measure: "p50" | "cpu") =>
   page.split('<div class="measure ').find((part) => part.startsWith(`${measure}"`))!;
+
+/** Each figure a chart prints, with its ratio to raw pg's where it has one. */
+const values = (chart: string) =>
+  [...chart.matchAll(/<span class="value">(.*?ms)/gs)].map(([, value]) =>
+    value!.replaceAll(/<[^>]*>/g, ""),
+  );
 
 const shares = (chart: string) =>
   [...chart.matchAll(/--share: ([\d.]+)/g)].map(([, share]) => Number(share));
@@ -86,14 +92,32 @@ describe("a run's page", () => {
     const page = report(run);
 
     expect(texts(chartOf(page, "p50"), "span", "note")).toEqual(["3.00× raw pg · 1.50× Drizzle"]);
-    expect(texts(chartOf(page, "cpu"), "span", "note")).toEqual(["3.00× raw pg · 1.50× Prisma 7"]);
+    expect(texts(chartOf(page, "cpu"), "span", "note")).toEqual(["3.50× raw pg · 1.75× Prisma 7"]);
   });
 
-  test("draws each bar from zero, as long as its figure on the axis, which ends at 6 ms", () => {
+  test("prints each contender's own figure and ratio, by each measure", () => {
+    const page = report(run);
+
+    expect(values(chartOf(page, "p50"))).toEqual([
+      "6.00 ms",
+      "1.00× 2.00 ms",
+      "2.00× 4.00 ms",
+      "2.50× 5.00 ms",
+    ]);
+    expect(values(chartOf(page, "cpu"))).toEqual([
+      "3.50 ms",
+      "1.00× 1.00 ms",
+      "2.00× 2.00 ms",
+      "2.50× 2.50 ms",
+    ]);
+  });
+
+  test("draws each bar from zero, as long as its figure on its measure's axis", () => {
     const chart = chartOf(report(run), "p50");
 
     expect(shares(chart)).toEqual([1, 0.3333, 0.6667, 0.8333]);
     expect(chart.match(/--baseline: [\d.]+/g)).toEqual(Array(4).fill("--baseline: 0.3333"));
+    expect(shares(chartOf(report(run), "cpu"))).toEqual([0.875, 0.25, 0.5, 0.625]);
   });
 
   test("shows create, which only Arbor has, beside raw pg's insert", () => {
@@ -124,12 +148,16 @@ describe("a run's page", () => {
       "Arbor",
       "6.00 ms",
       "3.00×",
-      "12.0 ms",
-      "3.00×",
-      "3.00 ms",
-      "3.00×",
+      "10.0 ms",
+      "1.67×",
+      "3.50 ms",
+      "3.50×",
       "1",
     ]);
+  });
+
+  test("gives every contender's version, raw pg's included", () => {
+    expect(report(run)).toContain("Raw pg 8.23.1, Arbor 0.19.5");
   });
 
   test("says when the commit had changes it doesn't hold", () => {
@@ -137,7 +165,7 @@ describe("a run's page", () => {
     expect(report({ ...run, hasChanges: true })).toContain("9fb95279b, with uncommitted changes");
   });
 
-  test("escapes what the machine and packages call themselves", () => {
+  test("escapes the machine's name for its CPU", () => {
     const page = report({ ...run, machine: { ...run.machine, cpu: "<b>A & B</b>" } });
 
     expect(page).toContain("&lt;b>A &amp; B&lt;/b>");

@@ -1,4 +1,4 @@
-// Compares Arbor with other ORMs on Postgres, and prints the figures: `vp run bench:compare`. The README says how to read them.
+// Compares Arbor with other ORMs on Postgres, prints the figures and writes them as JSON and a web page: `vp run bench:compare`. The README says how to read them.
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
