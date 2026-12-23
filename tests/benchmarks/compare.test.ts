@@ -40,15 +40,24 @@ describe("a benchmark run", () => {
       "load-1000",
       "load-two-levels",
       "insert",
+      "create",
     ]);
   });
 
-  test("writes every contender's figures for every operation", () => {
+  test("says that create does more work than the insert it's compared with", () => {
+    const create = run.results.find(({ operation }) => operation === "create");
+
+    expect(create).toMatchObject({ comparedWith: "insert", doesMoreWork: true });
+  });
+
+  test("writes every contender's figures for every operation, and create's for Arbor alone", () => {
     const written = run.results.map(({ contender, operation }) => `${contender} ${operation}`);
+    const shared = operationNames.filter((operation) => operation !== "create");
 
     expect(written.toSorted()).toEqual(
       contenders
-        .flatMap(({ name }) => operationNames.map((operation) => `${name} ${operation}`))
+        .flatMap(({ name }) => shared.map((operation) => `${name} ${operation}`))
+        .concat("arbor create")
         .toSorted(),
     );
     expect(run.results.every(({ p50Ms }) => p50Ms > 0)).toBe(true);

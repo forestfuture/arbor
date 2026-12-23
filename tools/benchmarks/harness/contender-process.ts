@@ -22,8 +22,15 @@ export interface Checked {
 
 export type Response = { answer: Checked | Batch } | { error: string };
 
+/** What a contender's process sends once it's open. */
+interface Opened {
+  performs: OperationName[];
+}
+
 export interface ContenderProcess {
   name: string;
+  /** Whether the contender has the operation: only Arbor has `create`. */
+  hasOperation(operation: OperationName): boolean;
   /** Performs the operation once, untimed. */
   check(operation: OperationName, input: Inputs[OperationName]): Promise<Checked>;
   /** Performs the operation once with each input, and times each. */
@@ -47,17 +54,18 @@ export async function startContender(
     throw new Error(`The ${name} contender's process ended early, with exit code ${code}`);
   });
   ended.catch(() => {}); // stop() ends it on purpose, with no call waiting
-  const next = async () => (await Promise.race([once(worker, "message"), ended]))[0] as Response;
+  const next = async () => (await Promise.race([once(worker, "message"), ended]))[0] as unknown;
   const ask = async (request: Request) => {
     const answered = next();
     worker.send(request);
-    const response = await answered;
+    const response = (await answered) as Response;
     if ("error" in response) throw new Error(`${name}, ${request.operation}: ${response.error}`);
     return response.answer;
   };
-  await next(); // the worker says when it's open
+  const { performs } = (await next()) as Opened;
   return {
     name,
+    hasOperation: (operation) => performs.includes(operation),
     check: (operation, input) => ask({ kind: "check", operation, input }) as Promise<Checked>,
     measure: (operation, inputs) => ask({ kind: "measure", operation, inputs }) as Promise<Batch>,
     async stop() {

@@ -13,7 +13,10 @@ export interface Operation<Input> {
 
 /** An ORM connected to the benchmark's database. */
 interface Contender {
-  operations: { [Name in OperationName]: Operation<Inputs[Name]> };
+  operations: { [Name in Exclude<OperationName, "create">]: Operation<Inputs[Name]> } & {
+    /** Only for an ORM whose Models validate and run callbacks. */
+    create?: Operation<Inputs["create"]>;
+  };
   close(): Promise<void>;
 }
 

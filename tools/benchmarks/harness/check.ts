@@ -2,7 +2,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Checked, ContenderProcess } from "./contender-process.ts";
 import type { BenchmarkDatabase } from "./database.ts";
-import { isWrite, type Inputs, type OperationName } from "./operations.ts";
+import { comparedWith, isWrite, type Inputs, type OperationName } from "./operations.ts";
 
 /** A result as text, cut short: a load's thousands of rows would bury the message. */
 const shown = (result: unknown) => JSON.stringify(result, null, 1)?.slice(0, 1000);
@@ -31,10 +31,11 @@ export async function checkOperation(
   database: BenchmarkDatabase,
 ): Promise<Map<string, number>> {
   const { name } = baseline!;
-  const expected = await perform(baseline!, operation, input, database);
-  checkQueries(name, operation, expected);
+  const compared = comparedWith(operation);
+  const expected = await perform(baseline!, compared, input, database);
+  checkQueries(name, compared, expected);
   const queries = new Map([[name, expected.queries]]);
-  for (const contender of others) {
+  for (const contender of others.filter((other) => other.hasOperation(operation))) {
     const actual = await perform(contender, operation, input, database);
     const label = `${contender.name}'s ${operation}`;
     checkSame(`${label} differs from ${name}'s`, actual.result, expected.result);
