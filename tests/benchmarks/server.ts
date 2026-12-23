@@ -1,5 +1,5 @@
 // The Postgres server the benchmarks' tests run on, and the small amount of data they seed.
-import type { DataSize } from "../../tools/benchmarks/harness/database.ts";
+import type { DataSize } from "../../tools/benchmarks/harness/data-size.ts";
 
 /** The server's connection string: compose.yml's postgres-bench unless the variable names another. */
 export const benchmarkServer =

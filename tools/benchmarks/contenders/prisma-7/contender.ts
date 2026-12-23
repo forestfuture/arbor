@@ -8,6 +8,16 @@ export const open: OpenContender = (url) => {
   return {
     operations: {
       "find-by-key": { queries: 1, run: ({ id }) => prisma.author.findUnique({ where: { id } }) },
+      "filtered-page": {
+        queries: 1,
+        run: ({ before }) =>
+          prisma.post.findMany({
+            where: { published: true, createdAt: { lt: before } },
+            orderBy: { createdAt: "desc" },
+            take: 10,
+            skip: 10,
+          }),
+      },
     },
     close: () => prisma.$disconnect(),
   };

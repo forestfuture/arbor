@@ -1,6 +1,6 @@
 // The process one contender runs in: opens it, then performs each operation the harness asks for (contender-process.ts), until the harness disconnects.
 import type { Request, Response } from "./contender-process.ts";
-import type { OpenContender } from "./contender.ts";
+import type { OpenContender, Operation } from "./contender.ts";
 import { countQueries } from "./count-queries.ts";
 import { measure } from "./measure.ts";
 
@@ -8,7 +8,8 @@ const { open } = (await import(process.argv[2]!)) as { open: OpenContender };
 const contender = open(process.env["DATABASE_URL"]!);
 
 async function answer(request: Request): Promise<Response> {
-  const operation = contender.operations[request.operation];
+  // The harness pairs each operation with its own inputs (operations.ts), which a message can't say.
+  const operation = contender.operations[request.operation] as Operation<unknown>;
   if (request.kind === "measure") {
     return { answer: await measure((input) => operation.run(input), request.inputs) };
   }
