@@ -3,6 +3,7 @@ import { gt, lt } from "@forestfuture/arbor";
 import type { OpenContender } from "../../harness/contender.ts";
 import { Author } from "./src/models/author.ts";
 import { Post } from "./src/models/post.ts";
+import { ValidatedAuthor } from "./src/models/validated-author.ts";
 
 export const open: OpenContender = () => ({
   operations: {
@@ -44,6 +45,7 @@ export const open: OpenContender = () => ({
         return rows[0];
       },
     },
+    create: { queries: 1, run: (input) => ValidatedAuthor.create(input) },
   },
   // Its pool is Arbor's own, which never keeps the process running.
   close: async () => {},

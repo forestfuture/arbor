@@ -27,4 +27,4 @@ process.on("message", (request: Request) => {
   );
 });
 process.once("disconnect", () => void contender.close());
-process.send!({ answer: undefined });
+process.send!({ performs: Object.keys(contender.operations) });

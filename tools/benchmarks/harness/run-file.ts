@@ -5,6 +5,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 export interface Result {
   contender: string;
   operation: string;
+  /** Raw `pg`'s operation it's compared with: the same one, except for `create`. */
+  comparedWith: string;
+  /** Whether it does more than that operation, as `create` does: validations and callbacks. */
+  doesMoreWork: boolean;
   /** How many queries it sends. */
   queries: number;
   p50Ms: number;

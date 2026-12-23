@@ -4,7 +4,13 @@ import { startContender, type ContenderProcess } from "./contender-process.ts";
 import { contenders as allContenders, type ContenderModule } from "./contenders.ts";
 import type { DataSize } from "./data-size.ts";
 import { createDatabase, type BenchmarkDatabase } from "./database.ts";
-import { inputsFor, isWrite, operationNames, type OperationName } from "./operations.ts";
+import {
+  comparedWith,
+  inputsFor,
+  isWrite,
+  operationNames,
+  type OperationName,
+} from "./operations.ts";
 import { seededRandom } from "./random.ts";
 import { writeRun, type Result } from "./run-file.ts";
 import { percentile } from "./statistics.ts";
@@ -37,12 +43,14 @@ async function results(
   const measured: Result[] = [];
   for (const operation of operationNames) {
     const inputs = inputsFor(operation, data, 100, random);
-    for (const contender of running) {
+    for (const contender of running.filter((each) => each.hasOperation(operation))) {
       if (isWrite(operation)) await database.restore();
       const { latenciesMs } = await contender.measure(operation, inputs);
       measured.push({
         contender: contender.name,
         operation,
+        comparedWith: comparedWith(operation),
+        doesMoreWork: comparedWith(operation) !== operation,
         queries: queries.get(operation)!.get(contender.name)!,
         p50Ms: percentile(latenciesMs, 50),
       });
