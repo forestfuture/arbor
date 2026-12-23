@@ -6,7 +6,7 @@ packages:
   - contenders/*
 catalog:
   pg: 8.23.1
-  "@types/pg": 8.20.0
+  "@types/pg": 8.23.1
 # One `pg` for every contender, so each runs on the same driver, and its queries are counted there.
 overrides:
   pg: "catalog:"
