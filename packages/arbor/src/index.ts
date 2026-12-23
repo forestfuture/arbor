@@ -1,4 +1,6 @@
 // The core's public API: everything an app imports from it. Adapters use ./for-adapters.ts too.
+// What a generated schema's `adapter` is: an app that emits declarations names it from here (#948).
+export type { SchemaAdapter } from "./adapter.ts";
 export { belongsTo, hasMany, hasOne } from "./association-fields.ts";
 export type {
   AssociationOptions,
