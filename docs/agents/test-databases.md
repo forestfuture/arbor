@@ -2,17 +2,18 @@
 
 Every public behavior is tested against a real database. This page says which test projects reach which database, what each needs on your machine, and how CI runs the ones a plain `vp test` can't.
 
-| Project                                                                                                                      | Database                                                                                 | Runs in `vp test`                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `conformance:d1`, `integration:d1`, `better-auth:d1`                                                                         | D1, through Miniflare                                                                    | Always                                                                       |
-| `conformance:sqlite`, `conformance:better-sqlite3`, `integration:sqlite`, `better-auth:sqlite`, `better-auth:better-sqlite3` | A temporary SQLite file                                                                  | Always                                                                       |
-| `conformance:pg`, `integration:pg`, `better-auth:pg`                                                                         | The Postgres server `DATABASE_URL` names                                                 | Only with `DATABASE_URL` set                                                 |
-| `conformance:mysql`, `better-auth:mysql`                                                                                     | The MySQL server `MYSQL_URL` names                                                       | Only with `MYSQL_URL` set                                                    |
-| `conformance:mariadb`, `better-auth:mariadb`                                                                                 | The MariaDB server `MARIADB_URL` names                                                   | Only with `MARIADB_URL` set                                                  |
-| `integration:mysql`                                                                                                          | `MYSQL_URL`'s server, or else `MARIADB_URL`'s                                            | Only with either set                                                         |
-| `workerd`                                                                                                                    | D1, and `MYSQL_URL`'s server through local Hyperdrive, in workerd, on the packed package | Only through `vp run test:workerd`; its MySQL file only with `MYSQL_URL` set |
-| `bun`                                                                                                                        | A SQLite file, and `MYSQL_URL`'s server, under Bun, on the packed package                | Only through `vp run test:bun`; its MySQL file only with `MYSQL_URL` set     |
-| `remote`                                                                                                                     | A real remote D1 and Hyperdrive                                                          | Only through `vp run test:remote` ([remote-smoke.md](remote-smoke.md))       |
+| Project                                                                                                                      | Database                                                                                   | Runs in `vp test`                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `conformance:d1`, `integration:d1`, `better-auth:d1`                                                                         | D1, through Miniflare                                                                      | Always                                                                       |
+| `conformance:sqlite`, `conformance:better-sqlite3`, `integration:sqlite`, `better-auth:sqlite`, `better-auth:better-sqlite3` | A temporary SQLite file                                                                    | Always                                                                       |
+| `conformance:pg`, `integration:pg`, `better-auth:pg`                                                                         | The Postgres server `DATABASE_URL` names                                                   | Only with `DATABASE_URL` set                                                 |
+| `conformance:mysql`, `better-auth:mysql`                                                                                     | The MySQL server `MYSQL_URL` names                                                         | Only with `MYSQL_URL` set                                                    |
+| `conformance:mariadb`, `better-auth:mariadb`                                                                                 | The MariaDB server `MARIADB_URL` names                                                     | Only with `MARIADB_URL` set                                                  |
+| `integration:mysql`                                                                                                          | `MYSQL_URL`'s server, or else `MARIADB_URL`'s                                              | Only with either set                                                         |
+| `workerd`                                                                                                                    | D1, and `MYSQL_URL`'s server through local Hyperdrive, in workerd, on the packed package   | Only through `vp run test:workerd`; its MySQL file only with `MYSQL_URL` set |
+| `bun`                                                                                                                        | A SQLite file, and `MYSQL_URL`'s server, under Bun, on the packed package                  | Only through `vp run test:bun`; its MySQL file only with `MYSQL_URL` set     |
+| `benchmarks`                                                                                                                 | The Postgres server `BENCHMARK_DATABASE_URL` names, or else compose.yml's `postgres-bench` | Only through `vp run test:benchmarks`                                        |
+| `remote`                                                                                                                     | A real remote D1 and Hyperdrive                                                            | Only through `vp run test:remote` ([remote-smoke.md](remote-smoke.md))       |
 
 The `better-auth:*` projects run Better Auth's own adapter test suites against the `/better-auth` entry on each database (#747). `tests/better-auth/disabled-tests.ts` lists any of its tests that can't pass yet, each with its reason and issue.
 
@@ -98,6 +99,18 @@ vp run test:bun
 ```
 
 CI runs it in the `static` job, after the build, as it runs `vp run test:workerd`. `vp run validate` installs the pinned Bun and runs it too.
+
+## Benchmarks
+
+`vp run test:benchmarks` checks that each ORM in `tools/benchmarks` does the same work as raw `pg` (#941): its results, the rows it leaves and the queries it sends. It never checks speed. It has a Postgres of its own in `compose.yml`, on port 5433, whose writes are durable, since the comparison times them. [The benchmarks' README](../../tools/benchmarks/README.md) says how to install the ORMs and run the comparison.
+
+```sh
+docker compose up --detach --wait postgres-bench
+vp run bench:install
+vp run test:benchmarks
+```
+
+CI runs it in the `Benchmarks` workflow, only when the benchmarks change. `vp run validate` leaves it out.
 
 ## ESLint
 

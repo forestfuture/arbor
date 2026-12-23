@@ -12,7 +12,7 @@ Read a dependency's types and docs from these paths, rather than searching `node
 
 ## Waiting a week for new releases
 
-`minimumReleaseAge` in `pnpm-workspace.yaml` (and in `tools/docs-deploy/pnpm-workspace.yaml`) holds every release back for a week, as Dependabot's `cooldown` does, so a compromised release is usually caught before it gets here. It applies to every install, not only Dependabot's: a hand bump or `pnpm update` takes the newest release that's at least a week old. A frozen install checks the lockfile too, and fails with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` on any entry younger than a week that isn't excluded.
+`minimumReleaseAge` in `pnpm-workspace.yaml` (and in `tools/docs-deploy/pnpm-workspace.yaml` and `tools/benchmarks/pnpm-workspace.yaml`) holds every release back for a week, as Dependabot's `cooldown` does, so a compromised release is usually caught before it gets here. It applies to every install, not only Dependabot's: a hand bump or `pnpm update` takes the newest release that's at least a week old. A frozen install checks the lockfile too, and fails with `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` on any entry younger than a week that isn't excluded.
 
 A release that can't wait, such as a security fix, goes in `minimumReleaseAgeExclude` as one exact version (`"name@1.2.3"`). Never exclude a bare name: that lets every later release through as well. Add a comment naming the advisory, and remove the entry once that version is a week old. The Vite+ entries stay, since each Vite+ bump replaces them.
 
@@ -35,8 +35,12 @@ Dependabot is told to leave `vite-plus`, `vitest` and `@vitest/coverage-v8` alon
 
 CI's `docs-deploy` job runs its own Wrangler, pinned exactly in `tools/docs-deploy/package.json`, so the job holding the docs token never installs the workspace ([cloudflare-tokens.md](cloudflare-tokens.md)). Dependabot bumps it in a pull request of its own, separate from the workspace's `wrangler`. The folder sits outside `.github/` because Dependabot couldn't open pull requests for it there (#554). To bump it by hand, change the version there and run `pnpm install --ignore-scripts` in that folder. A release under a week old fails there too ([Waiting a week for new releases](#waiting-a-week-for-new-releases)). The `check` job dry-runs both docs deploys with it, so a pull request that breaks that Wrangler fails `check` before it reaches `main`.
 
-That folder also names pnpm's version in its `devEngines`, so a pnpm bump changes it there, in `tools/eslint` and in `tools/bun`, as well as in the root `package.json`. Reinstall in each, since each lockfile records it too.
+That folder also names pnpm's version in its `devEngines`, so a pnpm bump changes it there, in `tools/eslint`, in `tools/bun` and in `tools/benchmarks`, as well as in the root `package.json`. Reinstall in each, since each lockfile records it too.
 
 ## Bumping the schema lint test's ESLint
 
 `tests/unit/schema-lint.test.ts` lints a generated schema with the ESLint, typescript-eslint and TypeScript pinned exactly in `tools/eslint/package.json`, outside the workspace, because typescript-eslint supports only the TypeScript versions its peer range names, and the workspace's TypeScript is newer (#920). Dependabot bumps them in a pull request of their own, but leaves TypeScript's major alone: move it by hand once typescript-eslint's peer range takes the new one. To bump by hand, change the version there and run `pnpm install --ignore-scripts` in that folder. A release under a week old fails there too ([Waiting a week for new releases](#waiting-a-week-for-new-releases)). That folder names pnpm's version in its `devEngines` too.
+
+## Bumping the benchmarks' ORMs
+
+`tools/benchmarks` pins each ORM it compares exactly, in `contenders/<name>/package.json`, outside the workspace and with one lockfile (#941). Dependabot bumps their minors and patches together. A new major is a contender of its own, or takes the old one's place, so add it by hand. `pg` is in that folder's catalog and overridden to one version, so every ORM runs on the same driver. To bump by hand, change the version and run `pnpm install --ignore-scripts` in `tools/benchmarks`, then `vp run bench:install`, `vp run bench:types` and `vp run test:benchmarks`.

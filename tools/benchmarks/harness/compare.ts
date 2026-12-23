@@ -110,7 +110,8 @@ function resultsOf({ running }: Setting, counts: QueryCounts, batches: Batches):
 
 export async function compare(options: CompareOptions): Promise<Run> {
   const { server, data, sampling, file, contenders = allContenders, onProgress } = options;
-  const date = new Date().toISOString();
+  // Read before the run, during which someone may commit or change a file.
+  const source = { date: new Date().toISOString(), ...commit() };
   onProgress?.("Seeding the database");
   const database = await createDatabase(server, data);
   const running: ContenderProcess[] = [];
@@ -123,8 +124,7 @@ export async function compare(options: CompareOptions): Promise<Run> {
     const batches = await timeAll(setting, sampling);
     const run: Run = {
       format: 1,
-      date,
-      ...commit(),
+      ...source,
       versions: versionsOf(contenders),
       node: process.version,
       machine: machine(),
