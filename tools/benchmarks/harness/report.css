@@ -268,6 +268,25 @@ main:has(#show-cpu:checked) .p50 {
   vertical-align: -0.125rem;
 }
 
+/* Forced colors drop backgrounds, which draw every bar and mark. */
+@media (forced-colors: active) {
+  .bar,
+  .track::after,
+  .key .tick {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  .arbor .bar {
+    background: Highlight;
+  }
+  .track {
+    outline: 1px solid GrayText;
+  }
+  .track::after {
+    outline: 1px solid Canvas;
+  }
+}
+
 details {
   margin-top: 2.5rem;
   border-top: 1px solid var(--border);
