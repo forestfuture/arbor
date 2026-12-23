@@ -24,7 +24,7 @@ function int8(text: string): number | bigint {
   return Number.isSafeInteger(value) ? value : BigInt(text);
 }
 
-/** A `timestamptz` as Postgres writes it in a UTC session, for years 0001 to 9999: `2026-01-02 03:04:05.678+00`. */
+/** A `timestamptz` as Postgres writes it at offset zero, as in a UTC session, for years 0001 to 9999: `2026-01-02 03:04:05.678+00`. */
 const utcForm = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?\+00$/;
 
 /** Text in `utcForm` as ISO text: its microseconds cut to milliseconds, as a `Date` holds them. */
@@ -34,7 +34,7 @@ function isoText(text: string): string {
 }
 
 /**
- * A `timestamptz` as ISO text, or its own text when it's no instant (`infinity`). UTC's is rewritten
+ * A `timestamptz` as ISO text, or its own text when it's no instant (`infinity`). One at offset zero is rewritten
  * without making a `Date`, since the core makes one from the ISO text (#947).
  */
 function timestamptz(text: string): string {
