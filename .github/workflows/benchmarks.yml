@@ -1,0 +1,42 @@
+name: Benchmarks
+
+# Checks that every ORM in tools/benchmarks still does the same work (#941): its results, the rows it
+# leaves and the queries it sends. It times nothing, since a shared runner is too noisy. It runs only
+# when the benchmarks change, so it isn't a required check, and an Arbor change that breaks them
+# shows at their next run.
+on:
+  push:
+    branches: [main]
+    paths:
+      - tools/benchmarks/**
+      - tests/benchmarks/**
+      - .github/workflows/benchmarks.yml
+  pull_request:
+    paths:
+      - tools/benchmarks/**
+      - tests/benchmarks/**
+      - .github/workflows/benchmarks.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmarks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmarks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/databases.sh start postgres-bench
+      - uses: ./.github/actions/setup-vp
+      # Builds Arbor, then installs it packed beside the other ORMs, frozen, with install scripts off.
+      - run: vp run bench:install
+      - run: vp run bench:types
+      - run: scripts/databases.sh wait
+      - run: vp run test:benchmarks
+      - if: failure()
+        run: scripts/databases.sh logs

@@ -87,3 +87,20 @@ updates:
     groups:
       eslint:
         patterns: ["*"]
+
+  # The ORMs `vp run bench:compare` compares (#941), each pinned exactly in its own package, with one
+  # lockfile, outside the workspace.
+  - package-ecosystem: npm
+    directory: /tools/benchmarks
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # A contender is one ORM at one major version, so a new major is a contender added by hand, or
+      # takes the old one's place.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      benchmarks:
+        patterns: ["*"]

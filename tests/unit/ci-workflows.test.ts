@@ -304,13 +304,15 @@ describe("CI's MySQL databases", () => {
 
 // The servers CI tests against, and a developer can run, all in compose.yml (#806).
 describe("CI's test databases", () => {
-  // Each server's image: the newest Postgres, the newest and oldest MySQL and MariaDB.
+  // Each server's image: the newest Postgres, the newest and oldest MySQL and MariaDB, and the
+  // ORM benchmarks' Postgres.
   const servers = {
     postgres: "postgres:17",
     mysql: "mysql:9.7",
     "mysql-8.4": "mysql:8.4",
     "mariadb-10.11": "mariadb:10.11",
     "mariadb-12.3": "mariadb:12.3",
+    "postgres-bench": "postgres:17",
   };
 
   test("are compose.yml's servers, each pinned by its digest", () => {
@@ -341,6 +343,14 @@ describe("CI's test databases", () => {
     }
   });
 
+  // Writes with fsync off, or to memory, would flatter every ORM's insert (#941).
+  test("keep the benchmarks' data on disk, with the work that makes writes survive a crash", () => {
+    const { tmpfs, command } = composeServices.get("postgres-bench")!;
+
+    expect(tmpfs).toBeUndefined();
+    expect(command).not.toMatch(/fsync|synchronous_commit|full_page_writes/);
+  });
+
   // A service container starts before the first step, so the job waits for it with nothing to do.
   test("start in the background before setup-vp, and are waited for only when the tests need them", () => {
     const needs = {
@@ -364,6 +374,30 @@ describe("CI's test databases", () => {
       expect(order, name).toEqual(order.toSorted((a, b) => a - b));
       expect(steps, name).toContainEqual({ if: "failure()", run: "scripts/databases.sh logs" });
     }
+  });
+});
+
+// The ORM benchmarks' checks (#941), in a workflow of their own, since they run only when the
+// benchmarks change. A runner is too noisy to time anything on.
+describe("CI's benchmark checks", () => {
+  const workflow = () => readFileSync(join(github, "workflows/benchmarks.yml"), "utf8");
+
+  test("run when the benchmarks, their tests or the workflow change", () => {
+    const { on } = parse(workflow()) as { on: Record<string, { paths: string[] }> };
+    const paths = [
+      "tools/benchmarks/**",
+      "tests/benchmarks/**",
+      ".github/workflows/benchmarks.yml",
+    ];
+
+    expect(on["pull_request"]?.paths).toEqual(paths);
+    expect(on["push"]?.paths).toEqual(paths);
+  });
+
+  test("check what each ORM does, and time nothing", () => {
+    expect(workflow()).toContain("- run: vp run bench:types\n");
+    expect(workflow()).toContain("- run: vp run test:benchmarks\n");
+    expect(workflow()).not.toContain("bench:compare");
   });
 });
 

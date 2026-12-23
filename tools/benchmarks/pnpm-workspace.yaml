@@ -4,8 +4,11 @@
 packages:
   - .
   - contenders/*
+catalog:
+  pg: 8.23.1
+  "@types/pg": 8.20.0
 # One `pg` for every contender, so each runs on the same driver, and its queries are counted there.
 overrides:
-  pg: 8.23.1
+  pg: "catalog:"
 # New releases wait a week (in minutes), as in the root's pnpm-workspace.yaml (#424).
 minimumReleaseAge: 10080
