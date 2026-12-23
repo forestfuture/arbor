@@ -16,6 +16,25 @@ function attach(parents: Row[], name: string, rows: Row[], key: string): void {
   for (const parent of parents) parent[name] = byParent.get(parent["id"]);
 }
 
+/** 50 authors, their posts and those posts' comments: a query for each, joined here by key. */
+async function loadTwoLevels(pool: pg.Pool, after: number): Promise<Row[]> {
+  const { rows: authors } = await pool.query<Row>(
+    `SELECT ${author} FROM authors WHERE id > $1 ORDER BY id LIMIT 50`,
+    [after],
+  );
+  const { rows: posts } = await pool.query<Row>(
+    `SELECT ${post} FROM posts WHERE author_id = ANY($1)`,
+    [authors.map(({ id }) => id)],
+  );
+  const { rows: comments } = await pool.query<Row>(
+    `SELECT ${comment} FROM comments WHERE post_id = ANY($1)`,
+    [posts.map(({ id }) => id)],
+  );
+  attach(posts, "comments", comments, "postId");
+  attach(authors, "posts", posts, "authorId");
+  return authors;
+}
+
 export const open: OpenContender = (url) => {
   const pool = new pg.Pool({ connectionString: url });
   return {
@@ -50,23 +69,7 @@ export const open: OpenContender = (url) => {
       },
       "load-two-levels": {
         queries: 3,
-        async run({ after }) {
-          const { rows: authors } = await pool.query<Row>(
-            `SELECT ${author} FROM authors WHERE id > $1 ORDER BY id LIMIT 50`,
-            [after],
-          );
-          const { rows: posts } = await pool.query<Row>(
-            `SELECT ${post} FROM posts WHERE author_id = ANY($1)`,
-            [authors.map(({ id }) => id)],
-          );
-          const { rows: comments } = await pool.query<Row>(
-            `SELECT ${comment} FROM comments WHERE post_id = ANY($1)`,
-            [posts.map(({ id }) => id)],
-          );
-          attach(posts, "comments", comments, "postId");
-          attach(authors, "posts", posts, "authorId");
-          return authors;
-        },
+        run: ({ after }) => loadTwoLevels(pool, after),
       },
       insert: {
         queries: 1,

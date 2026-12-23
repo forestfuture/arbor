@@ -43,14 +43,15 @@ type QueryCounts = ReadonlyMap<OperationName, ReadonlyMap<string, number>>;
 /** Each contender's batches of each operation. */
 type Batches = ReadonlyMap<OperationName, ReadonlyMap<string, Batch[]>>;
 
-interface Setting {
+/** A run under way: its contenders, on its database. */
+interface Running {
   running: readonly ContenderProcess[];
   database: BenchmarkDatabase;
   data: DataSize;
   signal: AbortSignal | undefined;
 }
 
-async function checkAll({ running, database, data, signal }: Setting): Promise<QueryCounts> {
+async function checkAll({ running, database, data, signal }: Running): Promise<QueryCounts> {
   const counts = new Map<OperationName, ReadonlyMap<string, number>>();
   for (const operation of operationNames) {
     signal?.throwIfAborted();
@@ -61,7 +62,7 @@ async function checkAll({ running, database, data, signal }: Setting): Promise<Q
 }
 
 async function timeAll(
-  { running, database, data, signal }: Setting,
+  { running, database, data, signal }: Running,
   { warmUpRounds, rounds, untimed, samples }: Sampling,
 ): Promise<Batches> {
   const batches = new Map(
@@ -89,7 +90,7 @@ async function timeAll(
 }
 
 /** Each operation's figures for each contender that has it, in the contenders' order. */
-function resultsOf({ running }: Setting, counts: QueryCounts, batches: Batches): Result[] {
+function resultsOf({ running }: Running, counts: QueryCounts, batches: Batches): Result[] {
   const figuresOf = (name: string, operation: OperationName) => ({
     queries: counts.get(operation)!.get(name)!,
     ...summarize(batches.get(operation)!.get(name)!),
@@ -122,11 +123,11 @@ export async function compare(options: CompareOptions): Promise<Run> {
   const running: ContenderProcess[] = [];
   try {
     for (const contender of contenders) running.push(await startContender(contender, database.url));
-    const setting = { running, database, data, signal };
+    const current = { running, database, data, signal };
     onProgress?.("Checking that every contender does the same work");
-    const counts = await checkAll(setting);
+    const counts = await checkAll(current);
     onProgress?.("Timing them");
-    const batches = await timeAll(setting, sampling);
+    const batches = await timeAll(current, sampling);
     const run: Run = {
       format: 1,
       ...source,
@@ -136,7 +137,7 @@ export async function compare(options: CompareOptions): Promise<Run> {
       postgres: await postgres(database.url),
       data,
       sampling,
-      results: resultsOf(setting, counts, batches),
+      results: resultsOf(current, counts, batches),
     };
     writeRun(file, run);
     return run;

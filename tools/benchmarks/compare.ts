@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { compare } from "./harness/compare.ts";
+import { benchmarkServer } from "./harness/server.ts";
 import { table } from "./harness/table.ts";
 
 const { values } = parseArgs({
@@ -24,9 +25,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 }
 
 const run = await compare({
-  // compose.yml's postgres-bench, unless the variable names another server.
-  server:
-    process.env["BENCHMARK_DATABASE_URL"] ?? "postgres://postgres:postgres@127.0.0.1:5433/postgres",
+  server: benchmarkServer,
   data: { authors: 10_000, postsPerAuthor: 10, commentsPerPost: 5 },
   sampling: {
     warmUpRounds: 5,
