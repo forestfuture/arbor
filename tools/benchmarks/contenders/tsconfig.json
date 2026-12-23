@@ -1,6 +1,16 @@
 {
   // Each contender against its own install's types: `vp run bench:types`, after `vp run bench:install`.
   "extends": "../../../tsconfig.json",
-  "compilerOptions": { "erasableSyntaxOnly": true, "skipLibCheck": true },
+  "compilerOptions": {
+    "erasableSyntaxOnly": true,
+    "skipLibCheck": true,
+    // As a bundler resolves them: a schema `arbor schema` writes imports its Models with no extension.
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    // The packed Arbor, not the source the root's `paths` name.
+    "paths": {},
+    // They run as they are, so nothing emits their declarations.
+    "declaration": false
+  },
   "include": ["."]
 }

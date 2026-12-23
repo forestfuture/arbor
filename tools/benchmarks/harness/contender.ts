@@ -1,19 +1,27 @@
-// What a contender is: one ORM at one version, in a folder of contenders/ that exports `open`.
+// What a contender is: one ORM at one version, in a folder of contenders/ whose contender.ts exports `open`.
 import type { Inputs, OperationName } from "./operations.ts";
 
 /** One operation as a contender performs it. */
-export interface Operation<Input> {
+interface Operation<Input> {
+  /** How many queries it sends, written down here and checked before anything is timed. */
+  queries: number;
   /** What's timed: the ORM's own call, awaited, and nothing else. */
   run(input: Input): Promise<unknown>;
-  /** The result as plain objects with camelCase names, to compare with raw `pg`'s. Never timed. */
-  plain?(result: never): unknown;
 }
 
 /** An ORM connected to the benchmark's database. */
 interface Contender {
   operations: { [Name in OperationName]: Operation<Inputs[Name]> };
+  /**
+   * An operation's result in the shape of raw `pg`'s, when its JSON isn't already, to compare the
+   * two. Never timed.
+   */
+  plain?(result: unknown): unknown;
   close(): Promise<void>;
 }
 
-/** Each contender's `open`: connects to the database at `url`, with a pool of `poolSize` clients. */
-export type OpenContender = (url: string, poolSize: number) => Contender;
+/**
+ * Connects to the database at `url`, which `DATABASE_URL` names too, for an ORM that reads it. Each
+ * contender keeps the pool its documentation gives it: 10 clients, `pg`'s default, in every one.
+ */
+export type OpenContender = (url: string) => Contender;

@@ -1,0 +1,32 @@
+// Installs what the benchmarks need, as `vp run bench:install` does after building Arbor: each contender's dependencies from the lockfile, and Arbor as an app gets it, from its packed tarball.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+const arbor = join(here, "../../packages/arbor");
+
+function run(command: string, args: string[], cwd: string): void {
+  execFileSync(command, args, { cwd, stdio: ["ignore", "ignore", "inherit"] });
+}
+
+/** Packs Arbor's build and unpacks it where the contender's imports find it, over any older one. */
+function installArbor(): void {
+  const installed = join(here, "contenders/arbor/node_modules/@forestfuture/arbor");
+  const scratch = mkdtempSync(join(tmpdir(), "arbor-pack-"));
+  try {
+    const tarball = join(scratch, "arbor.tgz");
+    // prepack would build the package again, and the whole docs site.
+    run("pnpm", ["pack", "--out", tarball, "--config.ignore-scripts=true"], arbor);
+    rmSync(installed, { recursive: true, force: true });
+    mkdirSync(installed, { recursive: true });
+    run("tar", ["-xzf", tarball, "-C", installed, "--strip-components=1"], here);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+run("pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"], here);
+installArbor();

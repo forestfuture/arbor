@@ -35,6 +35,8 @@
         // The contenders tools/benchmarks/harness/worker.ts imports by name, each with an install of
         // its own (#941).
         "tools/benchmarks/contenders/**",
+        // The contenders tests/benchmarks/compare.test.ts names by their files, not imported.
+        "tests/benchmarks/fixtures/*.ts",
       ],
       "typescript": {
         "config": [

@@ -7,3 +7,5 @@ export interface Inputs {
 }
 
 export type OperationName = keyof Inputs;
+
+export const operationNames = ["find-by-key"] as const satisfies readonly OperationName[];

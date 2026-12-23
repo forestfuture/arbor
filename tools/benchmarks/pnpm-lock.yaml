@@ -192,6 +192,15 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
+  contenders/arbor:
+    dependencies:
+      jiti:
+        specifier: 2.7.0
+        version: 2.7.0
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+
   contenders/pg:
     dependencies:
       pg:
@@ -209,6 +218,10 @@ packages:
 
   '@types/pg@8.20.0':
     resolution: {integrity: sha512-bEPFOaMAHTEP1EzpvHTbmwR8UsFyHSKsRisLIHVMXnpNefSbGA1bD6CVy+qKjGSqmZqNqBDV2azOBo8TgkcVow==}
+
+  jiti@2.7.0:
+    resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
+    hasBin: true
 
   pg-cloudflare@1.4.1:
     resolution: {integrity: sha512-6PQbsFWZcp9EmJEwy5cGQ2La+AMWpP46lgbb8X+U/XsHIUweYDNCpeuKck5RxL2MdVFi7krbbEi5nX4Zh7JhrQ==}
@@ -282,6 +295,8 @@ snapshots:
       '@types/node': 26.6.12
       pg-protocol: 1.16.1
       pg-types: 2.2.0
+
+  jiti@2.7.0: {}
 
   pg-cloudflare@1.4.1:
     optional: true

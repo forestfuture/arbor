@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/@forestfuture/arbor/config-schema.json",
+  "databases": {
+    "DATABASE_URL": {
+      "adapter": "postgresql",
+      "migrationsDir": "../../database/migrations",
+      "url": "${DATABASE_URL}",
+    },
+  },
+}

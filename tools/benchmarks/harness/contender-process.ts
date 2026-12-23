@@ -1,6 +1,8 @@
 // A contender in a process of its own, as the harness calls it: each call is a message to worker.ts, which answers it.
 import { fork } from "node:child_process";
 import { once } from "node:events";
+import { fileURLToPath } from "node:url";
+import type { ContenderModule } from "./contenders.ts";
 import type { Batch } from "./measure.ts";
 import type { Inputs, OperationName } from "./operations.ts";
 
@@ -10,10 +12,12 @@ export type Request = { operation: OperationName } & (
   | { kind: "measure"; inputs: readonly Inputs[OperationName][] }
 );
 
-/** An operation's result, as plain objects, and how many queries it sent. */
-interface Checked {
+/** What an operation returned, as plain objects, and the queries it sent. */
+export interface Checked {
   result: unknown;
   queries: number;
+  /** How many the contender's file says it sends. */
+  expectedQueries: number;
 }
 
 export type Response = { answer: Checked | Batch } | { error: string };
@@ -27,13 +31,14 @@ export interface ContenderProcess {
   stop(): Promise<void>;
 }
 
-/** Starts the contender in the folder `name` of contenders/, connected to the database at `url`. */
+const workerFile = fileURLToPath(new URL("./worker.ts", import.meta.url));
+
+/** Starts a contender, connected to the database at `url`. */
 export async function startContender(
-  name: string,
+  { name, module }: ContenderModule,
   url: string,
-  poolSize: number,
 ): Promise<ContenderProcess> {
-  const worker = fork(new URL("./worker.ts", import.meta.url), [name, String(poolSize)], {
+  const worker = fork(workerFile, [module.href], {
     env: { ...process.env, DATABASE_URL: url },
     serialization: "advanced", // keeps a Date a Date
   });
