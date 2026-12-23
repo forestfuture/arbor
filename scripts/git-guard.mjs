@@ -28,7 +28,10 @@ const WRAPPERS = new Set([
   "exec",
   "find",
   "nice",
+  "nocorrect",
+  "noglob",
   "nohup",
+  "repeat",
   "sudo",
   "timeout",
   "xargs",
@@ -205,17 +208,32 @@ function isRunnable(name) {
 }
 
 /** The first blocked command in a script, nested ones included, as `{ command, instead }`. */
-function findBlocked(source) {
-  let blocked;
+function findBlocked(script) {
+  const { found, isMisread } = search(script);
+  if (found || !isMisread) return found;
+  // The parser reads bash, and drops part of a script in zsh's own syntax, such as
+  // `for f (*.ts) git add -A`, so read it again from each git it names.
+  for (const { index } of script.matchAll(/\bgit\b/g)) {
+    const again = search(script.slice(index));
+    if (again.found) return again.found;
+  }
+  return undefined;
+}
+
+/** The first blocked command the parser sees in a script, and whether it misread any of it. */
+function search(script) {
+  let found;
+  let isMisread = false;
   const visit = (node) => {
-    if (blocked) return;
+    if (found) return;
+    if (node.errors?.length) isMisread = true;
     if (node.type === "Command") {
-      blocked = blockedBy([node.name, ...node.args].map((word) => word?.value ?? word?.text ?? ""));
+      found = blockedBy([node.name, ...node.args].map((word) => word?.value ?? word?.text ?? ""));
     }
     forEachChild(node, visit);
   };
-  visit(parse(source));
-  return blocked;
+  visit(parse(script));
+  return { found, isMisread };
 }
 
 /** Blocks the command: Claude Code reads exit status 2 as a refusal, and shows the agent why. */
