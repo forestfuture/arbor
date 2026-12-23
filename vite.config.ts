@@ -274,6 +274,25 @@ export default defineConfig({
             },
           ]
         : []),
+      // The harness that compares Arbor with other ORMs (tools/benchmarks, #941), on the Postgres
+      // server BENCHMARK_DATABASE_URL names: only for `vp run test:benchmarks`, which sets
+      // ARBOR_BENCHMARKS, since it needs `vp run build` and `vp run bench:install` first. It checks
+      // what each ORM returns, writes and sends, never how fast. Its files run one at a time, so no
+      // two seed the server at once.
+      ...(process.env["ARBOR_BENCHMARKS"] === "1"
+        ? [
+            {
+              extends: true,
+              test: {
+                name: "benchmarks",
+                include: ["tests/benchmarks/**/*.test.ts"],
+                fileParallelism: false,
+                testTimeout: 30_000,
+                hookTimeout: 120_000,
+              },
+            },
+          ]
+        : []),
       // Real remote D1 through Wrangler's remote bindings (docs/agents/remote-smoke.md): only for
       // `vp run test:remote`, which sets D1_REMOTE_SMOKE, so a plain `vp test` stays local even
       // with the credentials in the environment (#202). Still skipped without them.
@@ -293,6 +312,9 @@ export default defineConfig({
     ],
   },
   lint: {
+    // Each contender of the ORM benchmarks (#941) needs its own install, which this check doesn't
+    // have: `vp run bench:types` type-checks them after `vp run bench:install`.
+    ignorePatterns: ["tools/benchmarks/contenders/**"],
     options: {
       typeAware: true,
       typeCheck: true,
