@@ -36,6 +36,8 @@ export interface Run {
   postgres: Postgres;
   data: DataSize;
   sampling: Sampling;
+  /** Where the random order of the contenders' turns started: new for each run. */
+  turnSeed: number;
   results: Result[];
 }
 

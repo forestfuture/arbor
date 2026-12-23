@@ -119,6 +119,11 @@ describe("a benchmark run", () => {
     });
   });
 
+  test("records the seed its turns were shuffled with, new for each run", () => {
+    expect(run.turnSeed).toBeGreaterThanOrEqual(0);
+    expect(Number.isInteger(run.turnSeed)).toBe(true);
+  });
+
   test("says what it ran on, from which commit, and when", () => {
     expect(run.machine.cpu).not.toBe("");
     expect(run.machine.cores).toBeGreaterThan(0);
@@ -138,6 +143,10 @@ const runWith = async (name: string, file: string, signal?: AbortSignal) =>
     contenders: [contenders[0]!, fixture(name)],
     ...(signal && { signal }),
   });
+
+test("runs each contender as in production, where Prisma skips work on every call", async () => {
+  await expect(runWith("environment", newFile())).rejects.toThrow("NODE_ENV is production");
+});
 
 describe("a run that's cut short", () => {
   /** The runs' databases on the server: a run drops its own, however it ends. */
