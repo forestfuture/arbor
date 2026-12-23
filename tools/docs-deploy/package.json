@@ -3,12 +3,12 @@
   "private": true,
   "description": "The pinned Wrangler that CI's docs-deploy job runs, apart from the workspace's dependencies.",
   "devDependencies": {
-    "wrangler": "4.171.1"
+    "wrangler": "4.173.1"
   },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.6.0",
+      "version": "12.29.0",
       "onFail": "download"
     }
   }

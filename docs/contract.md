@@ -19,7 +19,7 @@ _D1._
 _Code:_ `vite.config.ts`, `package.json`, `packages/*/package.json`, `packages/*/vite.config.ts`, `arbor/src/index.ts`, `arbor/src/for-adapters.ts`, `arbor/cli/for-adapters.ts`.
 
 - Vite+ `1.0.0`, pinned exactly; upgrade with `vp upgrade`, then `vp migrate`.
-  pnpm 12.6.0 through `devEngines`.
+  pnpm 12.29.0 through `devEngines`.
   Node 24 LTS through `.node-version`.
 - One package, `@forestfuture/arbor` (`packages/arbor`, ADR-0019), in a pnpm workspace with the site; scoped, published with `access: public`, ESM-only, target ES2022, `.d.ts` emitted, attw `esm-only` profile and publint on every `vp pack`.
   MIT license.

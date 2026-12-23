@@ -21,7 +21,16 @@ overrides:
   # brings it in: @vercel/routing-utils, @vercel/cli-config and @tailwindcss/typography.
   "path-to-regexp@>=4 <6.3.0": ^6.3.0
   "zod@>=4 <4.6.6": ^4.6.6
-  "postcss-selector-parser@<7.1.6": ^7.1.6
+  "postcss-selector-parser@<7.1.8": ^7.1.8
+  # Dev-only advisories in the docs site's tree (#928). @mapbox/node-pre-gyp, which @vercel/nft
+  # brings in, asks for tar 7, and only 8 has all the fixes.
+  "tar@>=7 <8.0.2": ^8.0.2
+  # css-select 4 to 6 and svgo ask for css-what 6 or 7, and only 8.1 has the fixes.
+  "css-what@<8.1.0": ^8.1.0
+  # css-select 5 and 6 ask for domutils 3, and only 4.1 has the fixes (#933). Their default adapter
+  # breaks on 4 (`adapter.isTag`), but svgo passes its own and node-html-parser works. css-select 4,
+  # in Blume's EPUB export, asks for 2 and uses the default, so 2 stays.
+  "domutils@>=3 <4.1.0": ^4.1.0
 allowBuilds:
   # better-sqlite3 ships a prebuilt binary for each platform, and builds nothing (#693).
   better-sqlite3: false
