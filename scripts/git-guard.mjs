@@ -17,7 +17,7 @@ const BRANCH =
   "Remove a merged branch with node scripts/remove-merged-branch.mjs <branch>, from the main checkout; otherwise leave it to the human.";
 
 /** Paths that name the whole tree. */
-const WHOLE_TREE = new Set([".", "./", ":/", ":/."]);
+const WHOLE_TREE = new Set([".", "./", ":/", ":/.", "*", "./*"]);
 
 /** Programs that run the script given to their -c option. */
 const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
@@ -66,15 +66,27 @@ const RULES = {
     valued: ["e", "exclude"],
   },
   checkout: {
-    isBlocked: ({ words }) => WHOLE_TREE.has(words[0]),
+    isBlocked: ({ flags, words }) => hasAny(flags, "f", "force") || hasWholeTree(words),
     instead: DISCARD,
     valued: ["b", "B", "orphan", "conflict"],
   },
   restore: {
-    isBlocked: ({ words }) => WHOLE_TREE.has(words[0]),
+    isBlocked: isRestoringEverything,
     instead: DISCARD,
     valued: ["s", "source"],
   },
+  switch: {
+    isBlocked: ({ flags }) => hasAny(flags, "f", "force", "discard-changes"),
+    instead: DISCARD,
+    valued: ["c", "C", "create", "force-create", "orphan", "conflict"],
+  },
+  // Every worktree shares one stash, so an entry may be another session's.
+  stash: { isBlocked: ({ words }) => ["clear", "drop"].includes(words[0]), instead: DISCARD },
+  worktree: {
+    isBlocked: ({ flags, words }) => words[0] === "remove" && hasAny(flags, "f", "force"),
+    instead: BRANCH,
+  },
+  "update-ref": { isBlocked: ({ flags }) => flags.has("d"), instead: BRANCH, valued: ["m"] },
   branch: { isBlocked: isForcedBranchDelete, instead: BRANCH, valued: ["u", "set-upstream-to"] },
   push: {
     isBlocked: isForcedPush,
@@ -88,10 +100,21 @@ function hasAny(flags, ...names) {
   return names.some((name) => flags.has(name));
 }
 
+/** Whether any of words names the whole tree. */
+function hasWholeTree(words) {
+  return words.some((word) => WHOLE_TREE.has(word));
+}
+
+/** Whether a git restore discards the whole tree's changes, and doesn't only unstage them. */
+function isRestoringEverything({ flags, words }) {
+  const isUnstaging = hasAny(flags, "S", "staged") && !hasAny(flags, "W", "worktree");
+  return hasWholeTree(words) && !isUnstaging;
+}
+
 /** Whether a git add stages everything: all, the whole tree by path, or updates without a path. */
 function isStagingEverything({ flags, words }) {
   if (hasAny(flags, "A", "all", "no-ignore-removal")) return true;
-  if (words.some((word) => WHOLE_TREE.has(word))) return true;
+  if (hasWholeTree(words)) return true;
   return hasAny(flags, "u", "update") && words.length === 0;
 }
 
