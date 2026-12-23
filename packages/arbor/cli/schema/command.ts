@@ -105,13 +105,18 @@ export async function watchFromCommandLine(
 /**
  * `arbor schema --watch`: generates, then again whenever a Model file changes, keeping the last
  * good file when one fails. Migrations aren't watched: `arbor migrate` writes the schema once it
- * has applied them. Returns a function that stops watching.
+ * has applied them. Returns a function that stops watching; its promise resolves once any run in
+ * progress has finished, so nothing still has the project's database open.
  */
-export async function watchSchema(options: SchemaOptions, print: Print): Promise<() => void> {
+export async function watchSchema(
+  options: SchemaOptions,
+  print: Print,
+): Promise<() => Promise<void>> {
   let running = runSchema(options, print);
+  const waitForRun = async () => void (await running);
   const cwd = resolve(options.cwd ?? process.cwd());
   const loaded = await loadDatabases(cwd, options.config);
-  if (typeof loaded === "string") return () => {};
+  if (typeof loaded === "string") return waitForRun;
   let pending: ReturnType<typeof setTimeout> | undefined;
   const regenerate = () => {
     clearTimeout(pending);
@@ -126,5 +131,6 @@ export async function watchSchema(options: SchemaOptions, print: Print): Promise
   return () => {
     clearTimeout(pending);
     for (const watcher of watchers) watcher.close();
+    return waitForRun();
   };
 }

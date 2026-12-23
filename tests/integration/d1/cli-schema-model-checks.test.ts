@@ -1,6 +1,6 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, onTestFinished, test } from "vite-plus/test";
 import { watchSchema } from "../../../packages/arbor/cli/schema/command.ts";
 import {
   generatedSchema,
@@ -223,7 +223,7 @@ describe("arbor schema, with Models", () => {
 
   test("--watch regenerates when a Model file changes", async () => {
     const cwd = await withModels({});
-    const stop = await watchSchema({ cwd }, () => {});
+    onTestFinished(await watchSchema({ cwd }, () => {}));
 
     await expect
       .poll(() => {
@@ -234,6 +234,5 @@ describe("arbor schema, with Models", () => {
         return generatedSchema(cwd);
       }, watchPoll)
       .toContain('  models: { User: "users" },');
-    stop();
   }, 60_000);
 });
