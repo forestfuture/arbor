@@ -12,7 +12,13 @@ function run(command: string, args: string[], cwd: string): void {
   execFileSync(command, args, {
     cwd,
     stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, CHECKPOINT_DISABLE: "1" }, // no version check or telemetry from Prisma
+    env: {
+      ...process.env,
+      CHECKPOINT_DISABLE: "1", // no version check or telemetry from Prisma
+      // Prisma would download a native engine that no lockfile pins, for its migrations, which
+      // nothing here runs. It downloads none when this names a file, whatever the file is.
+      PRISMA_SCHEMA_ENGINE_BINARY: fileURLToPath(import.meta.url),
+    },
   });
 }
 

@@ -10,5 +10,9 @@ catalog:
 # One `pg` for every contender, so each runs on the same driver, and its queries are counted there.
 overrides:
   pg: "catalog:"
+  # Advisories in packages Prisma's command pins exactly: GHSA-7589-6fvf-x4pw and
+  # GHSA-f763-mv98-7rv9. Nothing here uses either one.
+  "effect@>=3 <3.22.1": ^3.22.1
+  "mysql2@>=3 <3.25.0": ^3.25.0
 # New releases wait a week (in minutes), as in the root's pnpm-workspace.yaml (#424).
 minimumReleaseAge: 10080
