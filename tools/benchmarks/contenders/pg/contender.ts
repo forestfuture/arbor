@@ -27,6 +27,16 @@ export const open: OpenContender = (url) => {
           return rows;
         },
       },
+      "load-1000": {
+        queries: 1,
+        async run({ after }) {
+          const { rows } = await pool.query(
+            `SELECT ${post} FROM posts WHERE id > $1 ORDER BY id LIMIT 1000`,
+            [after],
+          );
+          return rows;
+        },
+      },
     },
     close: () => pool.end(),
   };

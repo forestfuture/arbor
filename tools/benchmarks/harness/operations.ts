@@ -8,6 +8,8 @@ export interface Inputs {
   "find-by-key": { id: number };
   /** The published posts written before a time, newest first: the second page of 10. */
   "filtered-page": { before: Date };
+  /** The 1,000 posts that follow a key, in key order. */
+  "load-1000": { after: number };
 }
 
 export type OperationName = keyof Inputs;
@@ -15,6 +17,7 @@ export type OperationName = keyof Inputs;
 export const operationNames = [
   "find-by-key",
   "filtered-page",
+  "load-1000",
 ] as const satisfies readonly OperationName[];
 
 /** When the seed's post `n` was written (database/seed.sql). */
@@ -25,6 +28,9 @@ const input: { [Name in OperationName]: (data: DataSize, random: Random) => Inpu
   // At least 100 posts are older, so the page is always full.
   "filtered-page": ({ authors, postsPerAuthor }, random) => ({
     before: postWrittenAt(integerBetween(101, authors * postsPerAuthor, random)),
+  }),
+  "load-1000": ({ authors, postsPerAuthor }, random) => ({
+    after: integerBetween(0, authors * postsPerAuthor - 1000, random),
   }),
 };
 
