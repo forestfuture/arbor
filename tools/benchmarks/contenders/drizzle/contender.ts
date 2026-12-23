@@ -1,0 +1,22 @@
+// Drizzle on node-postgres, with its SQL-like queries where one table is read, and its relational queries for associations.
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { OpenContender } from "../../harness/contender.ts";
+import * as schema from "./schema.ts";
+import { authors } from "./schema.ts";
+
+export const open: OpenContender = (url) => {
+  const db = drizzle(url, { schema });
+  return {
+    operations: {
+      "find-by-key": {
+        queries: 1,
+        async run({ id }) {
+          const [author] = await db.select().from(authors).where(eq(authors.id, id));
+          return author;
+        },
+      },
+    },
+    close: () => db.$client.end(),
+  };
+};
