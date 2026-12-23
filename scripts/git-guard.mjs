@@ -1,10 +1,13 @@
 // The PreToolUse hook that blocks git commands an agent must not run here (.claude/settings.json):
 // staging everything at once (the human may have work in progress, so stage files by path), and
 // commands that throw work away. A force-push goes through `node scripts/push-branch.mjs`, which
-// pushes only the checked-out issue branch, with a lease (docs/agents/workflow.md, step 5). It reads
-// the command with a shell parser, so a blocked command named in a quoted argument, such as a commit
-// message, passes, and each block says what to do instead. It stops mistakes, not a determined
-// bypass: a variable (`git $CMD`) or a script file isn't followed.
+// pushes only the checked-out issue branch, with a lease (docs/agents/workflow.md, step 5). Each
+// block says what to do instead.
+//
+// It reads the command with a shell parser, so one that only names a blocked command, as a commit
+// message may, passes. It follows a script given to a shell or eval, and a command run by another,
+// such as xargs. Until `vp install` brings the parser, it blocks every command that mentions git. It
+// stops mistakes, not a determined bypass: a variable (`git $CMD`) or a script file isn't followed.
 import { text } from "node:stream/consumers";
 
 const STAGE = "Stage files by path: git add <path>..., or git add -u <path>...";
