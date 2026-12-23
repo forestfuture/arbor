@@ -252,6 +252,20 @@ migrations_table = "seen"
     expect(stale.output).toBe("src/db/schema.ts is out of date: run `arbor schema`");
   });
 
+  test("stopping --watch waits for the run in progress (#937)", async () => {
+    const cwd = project({
+      "wrangler.jsonc": wranglerJsonc,
+      "migrations/0001.sql": "CREATE TABLE users (id INTEGER PRIMARY KEY);",
+    });
+    await runMigrated(cwd);
+    const output: string[] = [];
+
+    const stop = await watchSchema({ cwd }, (line) => output.push(line));
+    await stop();
+
+    expect(output).toEqual(["src/db/schema.ts is up to date (1 table)"]);
+  });
+
   test("--watch doesn't regenerate when a migration is added: arbor migrate does", async () => {
     const cwd = project({
       "wrangler.jsonc": wranglerJsonc,
@@ -261,12 +275,13 @@ migrations_table = "seen"
     const before = generatedSchema(cwd);
     const output: string[] = [];
     const stop = await watchSchema({ cwd }, (line) => output.push(line));
+    onTestFinished(stop);
     await expect.poll(() => output.length, watchPoll).toBeGreaterThan(0);
 
     writeMigration(cwd, "ALTER TABLE users ADD COLUMN name TEXT;");
     // oxlint-disable-next-line arbor/no-fixed-delay -- waits for a regeneration that must not happen
     await new Promise((resolve) => setTimeout(resolve, 500));
-    stop();
+    await stop();
 
     // A run that saw the migration would refuse it as pending; macOS may report the project's
     // earlier writes late, so a run that finds the schema up to date can still come.
