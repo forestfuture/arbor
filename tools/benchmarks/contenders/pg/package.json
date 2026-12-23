@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "pg": "8.23.1"
+    "pg": "catalog:"
   },
   "devDependencies": {
-    "@types/pg": "8.20.0"
+    "@types/pg": "catalog:"
   }
 }

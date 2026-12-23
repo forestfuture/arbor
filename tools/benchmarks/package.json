@@ -4,7 +4,7 @@
   "description": "Compares Arbor's speed with other TypeScript ORMs on Postgres, apart from the workspace's dependencies.",
   "type": "module",
   "dependencies": {
-    "pg": "8.23.1"
+    "pg": "catalog:"
   },
   "devEngines": {
     "packageManager": {

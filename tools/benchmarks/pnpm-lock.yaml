@@ -181,6 +181,12 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    '@types/pg':
+      specifier: 8.20.0
+      version: 8.20.0
+
 overrides:
   pg: 8.23.1
 
@@ -211,7 +217,7 @@ importers:
         version: 8.23.1
     devDependencies:
       '@types/pg':
-        specifier: 8.20.0
+        specifier: 'catalog:'
         version: 8.20.0
 
   contenders/pg:
@@ -221,7 +227,7 @@ importers:
         version: 8.23.1
     devDependencies:
       '@types/pg':
-        specifier: 8.20.0
+        specifier: 'catalog:'
         version: 8.20.0
 
   contenders/prisma-7:
@@ -234,7 +240,7 @@ importers:
         version: 7.10.1(prisma@7.10.1(@types/node@26.6.12)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3)
     devDependencies:
       '@types/pg':
-        specifier: 8.20.0
+        specifier: 'catalog:'
         version: 8.20.0
       prisma:
         specifier: 7.10.1

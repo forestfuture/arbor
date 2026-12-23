@@ -1,6 +1,8 @@
 // How the benchmarks' harness samples and summarizes (#941), on a fake clock with no database.
 import { describe, expect, test } from "vite-plus/test";
+import { agreement } from "../../tools/benchmarks/harness/agreement.ts";
 import { measure, type Clock } from "../../tools/benchmarks/harness/measure.ts";
+import type { OperationName } from "../../tools/benchmarks/harness/operations.ts";
 import { seededRandom, shuffled } from "../../tools/benchmarks/harness/random.ts";
 import { percentile, relativeTo, summarize } from "../../tools/benchmarks/harness/statistics.ts";
 import { turns } from "../../tools/benchmarks/harness/turns.ts";
@@ -139,5 +141,29 @@ describe("turns()", () => {
     );
 
     expect(new Set(orders).size).toBeGreaterThan(2);
+  });
+});
+
+describe("agreement()", () => {
+  const result = (contender: string, operation: OperationName, p50Ms: number) => ({
+    contender,
+    operation,
+    p50Ms,
+  });
+
+  test("gives how far apart two runs' p50s are, the furthest first", () => {
+    const first = [result("pg", "insert", 2), result("arbor", "insert", 4)];
+    const second = [result("pg", "insert", 2.1), result("arbor", "insert", 3)];
+
+    expect(agreement(first, second)).toEqual([
+      { contender: "arbor", operation: "insert", difference: 0.25 },
+      { contender: "pg", operation: "insert", difference: expect.closeTo(0.05) },
+    ]);
+  });
+
+  test("refuses two runs of different contenders", () => {
+    expect(() => agreement([result("pg", "insert", 2)], [])).toThrow(
+      "Only one of the runs has pg's insert",
+    );
   });
 });

@@ -4,9 +4,9 @@
   "type": "module",
   "dependencies": {
     "drizzle-orm": "0.45.4",
-    "pg": "8.23.1"
+    "pg": "catalog:"
   },
   "devDependencies": {
-    "@types/pg": "8.20.0"
+    "@types/pg": "catalog:"
   }
 }
