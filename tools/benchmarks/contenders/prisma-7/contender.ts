@@ -1,4 +1,7 @@
 // Prisma ORM 7 on its `pg` driver adapter, with its defaults: an association is loaded with a query of its own.
+//
+// Written from https://www.prisma.io/docs/orm/v7/prisma-client/queries/crud, and from
+// filtering-and-sorting, pagination and relation-queries beside it.
 import { PrismaPg } from "@prisma/adapter-pg";
 import type { OpenContender } from "../../harness/contender.ts";
 import { PrismaClient } from "./generated/prisma/client.ts";

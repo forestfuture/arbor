@@ -1,4 +1,6 @@
 // Arbor, as an app on Node uses it: Models on the database `DATABASE_URL` names, from the packed package.
+//
+// Written from the guide's pages on querying, preloading and batches, in site/docs.
 import { gt, lt } from "@forestfuture/arbor";
 import type { OpenContender } from "../../harness/contender.ts";
 import { Author } from "./src/models/author.ts";

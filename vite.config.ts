@@ -313,7 +313,7 @@ export default defineConfig({
   },
   lint: {
     // Each contender of the ORM benchmarks (#941) needs its own install, which this check doesn't
-    // have: `vp run bench:types` type-checks them after `vp run bench:install`.
+    // have, and these rules read types: `vp run bench:types` type-checks them after `vp run bench:install`.
     ignorePatterns: ["tools/benchmarks/contenders/**"],
     options: {
       typeAware: true,

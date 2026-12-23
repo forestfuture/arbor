@@ -7,8 +7,9 @@ import { contenders } from "../../tools/benchmarks/harness/contenders.ts";
 import { withClient } from "../../tools/benchmarks/harness/database.ts";
 import { operationNames } from "../../tools/benchmarks/harness/operations.ts";
 import { readRun, type Run } from "../../tools/benchmarks/harness/run-file.ts";
+import { benchmarkServer } from "../../tools/benchmarks/harness/server.ts";
 import { scratchDirs } from "../support/scratch.ts";
-import { benchmarkServer, smallData, smallSampling } from "./server.ts";
+import { smallData, smallSampling } from "./small-run.ts";
 
 const scratch = scratchDirs();
 const newFile = () => join(scratch("benchmarks-", true), "run.json");

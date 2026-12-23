@@ -5,7 +5,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { asPlain } from "../../tools/benchmarks/harness/plain.ts";
 import { readRun, writeRun, type Run } from "../../tools/benchmarks/harness/run-file.ts";
 import { scratchDirs } from "../support/scratch.ts";
-import { smallData, smallSampling } from "./server.ts";
+import { smallData, smallSampling } from "./small-run.ts";
 
 const scratch = scratchDirs();
 

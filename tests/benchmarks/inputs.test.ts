@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { inputsFor } from "../../tools/benchmarks/harness/operations.ts";
 import { seededRandom } from "../../tools/benchmarks/harness/random.ts";
-import { smallData } from "./server.ts";
+import { smallData } from "./small-run.ts";
 
 describe("an operation's inputs", () => {
   test("are the same for the same seed", () => {

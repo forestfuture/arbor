@@ -46,7 +46,7 @@ Each figure also has its ratio to raw `pg`'s: `2.00x` is twice as much.
 
 1. It creates a database and seeds it with 10,000 authors, 10 posts each, and 5 comments on each post.
 2. It checks that every contender returns raw `pg`'s result in full, leaves the same rows and sends the queries its file says. A difference stops the run before anything is timed.
-3. It runs 5 rounds to warm up, then 30 timed ones. In a round, every contender has a turn at every operation, in a new random order, with the same inputs. The first calls of each turn aren't timed.
+3. It runs 5 rounds to warm up, then 30 timed ones. A round goes through the operations in the order above. At each one, every contender has a turn, in a new random order, with the same inputs. The first calls of each turn aren't timed.
 4. Before each turn that writes, it puts the seeded rows back.
 5. It writes one JSON file with the figures, every version, the machine, Postgres's version and settings, the commit and the date, then drops the database.
 
@@ -64,7 +64,7 @@ vp run bench:compare
 docker compose rm --stop --force --volumes postgres-bench
 ```
 
-`bench:compare` builds Arbor and installs the contenders first. Close other apps and plug a laptop in: a busy machine changes the figures. `--rounds 100` takes more samples, and `--file <path>` names the file, which otherwise goes in `results/`, where git ignores it. Set `BENCHMARK_DATABASE_URL` to use another server. Its user must be able to create databases.
+`bench:compare` builds Arbor and installs the contenders first. Close other apps and plug a laptop in: a busy machine changes the figures. `--rounds 100` takes more samples, and `--file <path>` names the file, which otherwise goes in `tools/benchmarks/results/`, where git ignores it. Set `BENCHMARK_DATABASE_URL` to use another server. Its user must be able to create databases.
 
 Results aren't published until they've been reviewed.
 
@@ -73,10 +73,10 @@ Results aren't published until they've been reviewed.
 Run it twice, then see how far apart the two runs' p50s are:
 
 ```sh
-vp run bench:agreement results/<first>.json results/<second>.json
+vp run bench:agreement tools/benchmarks/results/<first>.json tools/benchmarks/results/<second>.json
 ```
 
-Take two p50s less than 10% apart as the same. On 2026-12-23, two runs one after the other on an Apple M2 Max, with Node, Postgres 17 and other apps on the one machine, had every p50 within 8.5% of the other run's, and most within 5%. They ran on a Postgres installed on the machine, with durable writes, not on `postgres-bench`, so measure it again on yours. The p95s and CPU times move more.
+Take two p50s less than 10% apart as the same. On 2026-12-23, two runs one after the other on an Apple M2 Max, with Node, Postgres 17 and other apps on the one machine, had every p50 within 8.5% of the other run's, and most within 5%. That's provisional: the machine wasn't idle, and the server was a Postgres installed on it, not `postgres-bench`. Measure it again on yours. The p95s and CPU times move more.
 
 ## Check the contenders
 

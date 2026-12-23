@@ -1,4 +1,8 @@
 // Drizzle on node-postgres, with its SQL-like queries where one table is read, and its relational queries for associations.
+//
+// Written from https://orm.drizzle.team/docs/select, https://orm.drizzle.team/docs/insert#returning
+// and, for associations, version 1 of its relational queries, which 0.45 has. Its page is now about
+// version 2, and version 1 is described at https://orm.drizzle.team/docs/singlestore/rqb.
 import { and, asc, desc, eq, gt, lt } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { OpenContender } from "../../harness/contender.ts";
