@@ -19,10 +19,12 @@ const BRANCH =
 const WHOLE_TREE = new Set([".", "./", ":/", ":/.", "*", "./*"]);
 
 /** Programs that run the script given to their -c option. */
-const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
+const SHELLS = new Set(["bash", "dash", "fish", "ksh", "sh", "zsh"]);
 
 /** Programs that run the command among their arguments. */
 const WRAPPERS = new Set([
+  "builtin",
+  "caffeinate",
   "command",
   "env",
   "exec",
@@ -31,9 +33,12 @@ const WRAPPERS = new Set([
   "nocorrect",
   "noglob",
   "nohup",
+  "npx",
+  "pnpm",
   "repeat",
   "sudo",
   "timeout",
+  "vp",
   "xargs",
 ]);
 
@@ -183,28 +188,31 @@ function insteadOfGit(words) {
   return rule?.isBlocked(readArguments(words.slice(at + 1), rule)) ? rule.instead : undefined;
 }
 
-/** The blocked command that words run, themselves or through a command they pass on, if any. */
-function blockedBy(words) {
-  const name = programOf(words[0]);
-  if (name === "git") {
-    const instead = insteadOfGit(words);
-    return instead && { command: words.join(" "), instead };
-  }
-  if (SHELLS.has(name)) return findBlocked(shellScript(words) ?? "");
-  if (name === "eval") return findBlocked(words.slice(1).join(" "));
-  if (!WRAPPERS.has(name)) return undefined;
-  const at = words.findIndex((word, index) => index > 0 && isRunnable(programOf(word)));
-  return at === -1 ? undefined : blockedBy(words.slice(at));
-}
-
 /** A command word's program, without its folder. */
 function programOf(word) {
   return word.split("/").pop();
 }
 
-/** Whether a wrapper's word is a program the guard reads, not the wrapper's own argument. */
-function isRunnable(name) {
-  return name === "git" || name === "eval" || SHELLS.has(name) || WRAPPERS.has(name);
+/** The blocked command that words run, themselves or through a wrapper, if any. */
+function blockedBy(words) {
+  if (!WRAPPERS.has(programOf(words[0]))) return blockedDirectly(words);
+  // Which word starts the wrapped command depends on the wrapper's options, so try each one. A `;`
+  // ends a command that find runs.
+  for (const index of words.keys()) {
+    const end = words.indexOf(";", index);
+    const blocked = blockedDirectly(words.slice(index, end === -1 ? undefined : end));
+    if (blocked) return blocked;
+  }
+  return undefined;
+}
+
+/** The blocked command that words run, their first word being git, a shell or eval, if any. */
+function blockedDirectly(words) {
+  const name = programOf(words[0] ?? "");
+  if (SHELLS.has(name)) return findBlocked(shellScript(words) ?? "");
+  if (name === "eval") return findBlocked(words.slice(1).join(" "));
+  const instead = name === "git" ? insteadOfGit(words) : undefined;
+  return instead && { command: words.join(" "), instead };
 }
 
 /** The first blocked command in a script, nested ones included, as `{ command, instead }`. */
