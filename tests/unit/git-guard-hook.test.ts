@@ -71,6 +71,17 @@ describe("the git guard hook", () => {
     "git -C `x` push --force-with-lease origin 24-joins:24-joins",
     "git push --force-with-lease origin 24-joins:24-joins >x\\\n main",
     "git commit -q -F - <<'EOF'\nx\nEOF\ngit add -A",
+    "git --no-pager push -f origin main",
+    "git -P push -f",
+    "git --work-tree=. clean -fd",
+    "git --git-dir .git reset --hard",
+    'git -c "a.b=c d" push -f',
+    "git clean --force -d",
+    "git branch -d x -f",
+    "git branch --delete x --force",
+    "git push origin \\+main",
+    "git push \\-f",
+    'git push -""f',
   ])("blocks %j", (command) => {
     expect(statusFor(command)).toBe(2);
   });
