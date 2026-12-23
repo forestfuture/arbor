@@ -82,6 +82,11 @@ describe("the git guard hook", () => {
     "git push origin \\+main",
     "git push \\-f",
     'git push -""f',
+    "cat <<-EOF\n\tx\n\tEOF\ngit reset --hard",
+    'echo "<<EOF"\ngit reset --hard',
+    "cat <<<EOF\ngit reset --hard",
+    "cat <<EOF1\nx\nEOF1\ngit reset --hard",
+    "cat <<EOF\n$(git reset --hard)\nEOF",
   ])("blocks %j", (command) => {
     expect(statusFor(command)).toBe(2);
   });
