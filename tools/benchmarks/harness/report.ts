@@ -1,0 +1,244 @@
+// A run's figures as a web page: a chart for each operation, every figure in a table, and what the run ran on.
+import { readFileSync } from "node:fs";
+import type { OperationName } from "./operations.ts";
+import type { Result, Run } from "./run-file.ts";
+
+/** A figure the page charts: how its results hold it, and its ratio to raw `pg`'s. */
+interface Measure {
+  id: "p50" | "cpu";
+  label: string;
+  of: (result: Result) => number;
+  ratio: (result: Result) => number;
+}
+
+const measures: readonly Measure[] = [
+  {
+    id: "p50",
+    label: "Time (p50)",
+    of: ({ p50Ms }) => p50Ms,
+    ratio: ({ relative }) => relative.p50,
+  },
+  { id: "cpu", label: "CPU time", of: ({ cpuMs }) => cpuMs, ratio: ({ relative }) => relative.cpu },
+];
+
+const operationTexts: Record<OperationName, { title: string; about: string }> = {
+  "find-by-key": { title: "Find one record", about: "One author by primary key" },
+  "filtered-page": {
+    title: "Load a page",
+    about: "10 posts, filtered by two columns, newest first",
+  },
+  "load-1000": { title: "Load 1,000 records", about: "1,000 posts, in key order" },
+  "load-two-levels": {
+    title: "Load two levels",
+    about: "50 authors, their posts, and the posts’ comments",
+  },
+  insert: { title: "Insert one record", about: "One author, returned as saved" },
+  create: {
+    title: "Create, with validations",
+    about: "The insert, plus Arbor’s validations and callbacks",
+  },
+};
+
+const contenderNames: Record<string, string> = {
+  pg: "Raw pg",
+  arbor: "Arbor",
+  drizzle: "Drizzle",
+  "prisma-7": "Prisma 7",
+};
+
+const nameOf = (contender: string) => contenderNames[contender] ?? contender;
+
+/** Text as HTML shows it. */
+const escaped = (text: string) =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+
+const times = (ratio: number) => `${ratio.toFixed(2)}×`;
+
+/** Three significant digits, without an exponent. */
+const digits = (value: number) =>
+  value.toLocaleString("en-US", { minimumSignificantDigits: 3, maximumSignificantDigits: 3 });
+
+/** The ends of an axis's parts, from 0 to a round number no value passes. */
+export function axisTicks(largest: number): number[] {
+  const rough = largest / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].map((each) => each * power).find((each) => each >= rough)!;
+  return Array.from({ length: Math.ceil(largest / step) + 1 }, (_, index) =>
+    Number((index * step).toPrecision(6)),
+  );
+}
+
+/** What an operation's chart shows: its own results, and for `create`, those of the insert it's beside. */
+function charted(results: readonly Result[], operation: OperationName): Result[] {
+  const own = results.filter((result) => result.operation === operation);
+  const { comparedWith } = own[0]!;
+  if (comparedWith === operation) return own;
+  return [
+    ...own,
+    ...results.filter((result) => result.operation === comparedWith && result.contender === "pg"),
+  ];
+}
+
+/** How Arbor's figure stands beside the fastest of the other ORMs, when there are any. */
+function standing(arbor: Result, others: readonly Result[], { of }: Measure): string {
+  const [fastest] = others
+    .filter(({ contender }) => contender !== "pg")
+    .toSorted((a, b) => of(a) - of(b));
+  if (fastest === undefined) return "";
+  return ` · ${times(of(arbor) / of(fastest))} ${nameOf(fastest.contender)}`;
+}
+
+function bar(value: number, baseline: number, end: number): string {
+  return `<div class="track" style="--baseline: ${(baseline / end).toFixed(4)}"><div class="bar" style="--share: ${(value / end).toFixed(4)}"></div></div>`;
+}
+
+/** An operation's chart of one measure: Arbor first, then the others from the fastest. */
+function chart(results: readonly Result[], measure: Measure): string {
+  const { id, of, ratio } = measure;
+  const arbor = results.find(({ contender }) => contender === "arbor")!;
+  const others = results.filter((each) => each !== arbor).toSorted((a, b) => of(a) - of(b));
+  const ticks = axisTicks(Math.max(...results.map(of)));
+  const end = ticks.at(-1)!;
+  const baseline = of(results.find(({ contender }) => contender === "pg")!);
+  const rows = others.map(
+    (each) => `<div class="figure">
+          <span class="name">${escaped(nameOf(each.contender))}</span>
+          <span class="value"><span class="ratio">${times(ratio(each))}</span>${digits(of(each))} ms</span>
+          ${bar(of(each), baseline, end)}
+        </div>`,
+  );
+  return `<div class="measure ${id}">
+        <div class="figure arbor">
+          <span class="name">Arbor</span>
+          <span class="value">${digits(of(arbor))}<span class="unit"> ms</span></span>
+          ${bar(of(arbor), baseline, end)}
+          <span class="note">${times(ratio(arbor))} raw pg${escaped(standing(arbor, others, measure))}</span>
+        </div>
+        ${rows.join("\n        ")}
+        <div class="axis" aria-hidden="true">${ticks.map((tick) => `<span style="--at: ${tick / end}">${tick}</span>`).join("")}</div>
+      </div>`;
+}
+
+function operationCard(run: Run, operation: OperationName): string {
+  const { title, about } = operationTexts[operation];
+  const results = charted(run.results, operation);
+  return `<section class="operation">
+      <h2>${title}</h2>
+      <p class="about">${about}</p>
+      ${measures.map((measure) => chart(results, measure)).join("\n      ")}
+    </section>`;
+}
+
+function tableRow(result: Result): string {
+  const figures = [
+    `${digits(result.p50Ms)} ms`,
+    times(result.relative.p50),
+    `${digits(result.p95Ms)} ms`,
+    times(result.relative.p95),
+    `${digits(result.cpuMs)} ms`,
+    times(result.relative.cpu),
+    String(result.queries),
+  ];
+  return `<tr><th scope="row">${operationTexts[result.operation].title}</th><td>${escaped(nameOf(result.contender))}</td>${figures
+    .map((figure) => `<td class="number">${figure}</td>`)
+    .join("")}</tr>`;
+}
+
+function table({ results }: Run): string {
+  const columns = ["p50", "× pg", "p95", "× pg", "CPU", "× pg", "Queries"];
+  return `<details>
+    <summary>Every figure, as a table</summary>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Operation</th><th scope="col">ORM</th>${columns
+        .map((column) => `<th scope="col" class="number">${column}</th>`)
+        .join("")}</tr></thead>
+      <tbody>
+        ${results.map(tableRow).join("\n        ")}
+      </tbody>
+    </table></div>
+  </details>`;
+}
+
+/** What the figures depend on: the versions, the machine, Postgres, the data and the commit. */
+function details(run: Run): string {
+  const { machine, postgres, data, sampling, versions } = run;
+  const count = (value: number) => value.toLocaleString("en-US");
+  const posts = data.authors * data.postsPerAuthor;
+  const facts = {
+    Versions: Object.entries(versions)
+      .filter(([contender]) => contender !== "pg")
+      .map(([contender, packages]) => `${nameOf(contender)} ${Object.values(packages)[0]}`)
+      .join(", "),
+    Machine: `${machine.cpu}, ${machine.cores} cores, ${machine.memoryGb} GB, Node ${run.node}`,
+    Postgres: postgres.version.split(" ")[0]!,
+    Data: `${count(data.authors)} authors, ${count(posts)} posts, ${count(posts * data.commentsPerPost)} comments`,
+    Rounds: `${sampling.rounds}, after ${sampling.warmUpRounds} to warm up`,
+    Commit: `${run.commit.slice(0, 9)}${run.hasChanges ? ", with uncommitted changes" : ""}`,
+  };
+  return `<dl class="run">
+    ${Object.entries(facts)
+      .map(([name, fact]) => `<div><dt>${name}</dt><dd>${escaped(fact)}</dd></div>`)
+      .join("\n    ")}
+  </dl>`;
+}
+
+/** Inter as the guide's own host serves it, inside the page so that the page is one file. */
+const inter = () =>
+  readFileSync(
+    new URL("../../../site/host/public/fonts/inter-latin.woff2", import.meta.url),
+    "base64",
+  );
+
+// Bogue's license keeps its file out of the repository and the page (site/theme.css): it's used where
+// it's installed, or from the guide's bucket when that allows the page's address.
+const fonts =
+  () => `@font-face { font-family: "Inter"; font-weight: 400 700; src: url("data:font/woff2;base64,${inter()}") format("woff2"); }
+@font-face { font-family: "Bogue"; font-weight: 300; src: local("Bogue Light"), local("Bogue-Light"), url("https://fonts.forestfuture.dev/bogue/bogue-light-webfont.woff2") format("woff2"); }`;
+
+const styles = () => readFileSync(new URL("./report.css", import.meta.url), "utf8");
+
+/** The whole page, in one file that needs nothing beside it. */
+export function report(run: Run): string {
+  const operations = [...new Set(run.results.map(({ operation }) => operation))];
+  const day = new Date(run.date).toLocaleDateString("en-US", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  });
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbor beside other ORMs, ${day}</title>
+<style>
+${fonts()}
+${styles()}</style>
+</head>
+<body>
+<main>
+  <header class="intro">
+    <div>
+      <h1>Arbor beside other ORMs</h1>
+      <p><span class="p50">How long each operation takes on Postgres.</span><span class="cpu">The CPU time Node uses for each operation, without Postgres’s own.</span> In milliseconds, and shorter is better. Measured on ${day}.</p>
+    </div>
+    <fieldset class="measures">
+      <legend>Show</legend>
+      ${measures
+        .map(
+          ({ id, label }, index) =>
+            `<input type="radio" name="measure" id="show-${id}"${index === 0 ? " checked" : ""}><label for="show-${id}">${label}</label>`,
+        )
+        .join("\n      ")}
+    </fieldset>
+  </header>
+  <div class="operations">
+    ${operations.map((operation) => operationCard(run, operation)).join("\n    ")}
+  </div>
+  <p class="key"><span><span class="tick"></span>Raw pg, the driver every ORM here runs on</span><span>1.50× is half as long again as the one it names, or as raw pg</span><span>A small gap can be noise: compare two runs before trusting it</span></p>
+  ${table(run)}
+  ${details(run)}
+</main>
+</body>
+</html>
+`;
+}

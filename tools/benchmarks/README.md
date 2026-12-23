@@ -54,7 +54,7 @@ Some figures need care:
 2. It checks that every contender returns raw `pg`'s result in full, leaves the same rows and sends the queries its file says. A difference stops the run before anything is timed.
 3. It runs 5 rounds to warm up, then 30 timed ones. A round goes through the operations in the order above. At each one, every contender has a turn, in a new random order, with the same inputs. The order is new for each run too, and the inputs never change. The first calls of each turn aren't timed.
 4. Before each turn that writes, it puts the seeded rows back.
-5. It writes one JSON file with the figures, every version, the machine, Postgres's version and settings, the commit and the date, then drops the database.
+5. It writes one JSON file with the figures, every version, the machine, Postgres's version and settings, the commit and the date, then drops the database. It makes a web page of the file, beside it.
 
 Each contender runs in a Node process of its own, and one operation runs at a time, so this measures how long a call takes, not how many a server can handle at once. All have a pool of 10 connections, though one is enough here.
 
@@ -71,6 +71,14 @@ docker compose rm --stop --force --volumes postgres-bench
 ```
 
 `bench:compare` builds Arbor and installs the contenders first. Close other apps and plug a laptop in: a busy machine changes the figures. `--rounds 100` takes more samples, and `--file <path>` names the file, which otherwise goes in `tools/benchmarks/results/`, where git ignores it. Set `BENCHMARK_DATABASE_URL` to use another server. Its user must be able to create databases.
+
+The page has the same name as the JSON file, ending in `.html`. It charts each operation's p50 or CPU time, and has every figure in a table. To make one from an earlier run:
+
+```sh
+vp run bench:report tools/benchmarks/results/<run>.json
+```
+
+It gives no ranks, since the gap between two contenders can be smaller than the one between two runs. Its headings use Bogue Light only where that font is installed, because its license keeps it out of the page.
 
 Results aren't published until they've been reviewed.
 
