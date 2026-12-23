@@ -10,6 +10,8 @@ export interface Inputs {
   "filtered-page": { before: Date };
   /** The 1,000 posts that follow a key, in key order. */
   "load-1000": { after: number };
+  /** The 50 authors that follow a key, each with their posts, and each post with its comments. */
+  "load-two-levels": { after: number };
 }
 
 export type OperationName = keyof Inputs;
@@ -18,6 +20,7 @@ export const operationNames = [
   "find-by-key",
   "filtered-page",
   "load-1000",
+  "load-two-levels",
 ] as const satisfies readonly OperationName[];
 
 /** When the seed's post `n` was written (database/seed.sql). */
@@ -32,6 +35,7 @@ const input: { [Name in OperationName]: (data: DataSize, random: Random) => Inpu
   "load-1000": ({ authors, postsPerAuthor }, random) => ({
     after: integerBetween(0, authors * postsPerAuthor - 1000, random),
   }),
+  "load-two-levels": ({ authors }, random) => ({ after: integerBetween(0, authors - 50, random) }),
 };
 
 /** `count` inputs for the operation, for as many samples. */

@@ -7,16 +7,13 @@ export interface Operation<Input> {
   queries: number;
   /** What's timed: the ORM's own call, awaited, and nothing else. */
   run(input: Input): Promise<unknown>;
+  /** The result in the shape of raw `pg`'s, when its JSON isn't, to compare the two. Never timed. */
+  plain?(result: unknown): unknown;
 }
 
 /** An ORM connected to the benchmark's database. */
 interface Contender {
   operations: { [Name in OperationName]: Operation<Inputs[Name]> };
-  /**
-   * An operation's result in the shape of raw `pg`'s, when its JSON isn't already, to compare the
-   * two. Never timed.
-   */
-  plain?(result: unknown): unknown;
   close(): Promise<void>;
 }
 

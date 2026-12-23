@@ -1,6 +1,7 @@
 // The process one contender runs in: opens it, then performs each operation the harness asks for (contender-process.ts), until the harness disconnects.
 import type { Request, Response } from "./contender-process.ts";
 import type { OpenContender, Operation } from "./contender.ts";
+import { asPlain } from "./plain.ts";
 import { countQueries } from "./count-queries.ts";
 import { measure } from "./measure.ts";
 
@@ -14,8 +15,7 @@ async function answer(request: Request): Promise<Response> {
     return { answer: await measure((input) => operation.run(input), request.inputs) };
   }
   const { result, queries } = await countQueries(() => operation.run(request.input));
-  // Through JSON, so a Date is its text, and a record is what its toJSON() gives.
-  const plain: unknown = JSON.parse(JSON.stringify(contender.plain?.(result) ?? result));
+  const plain = asPlain(operation.plain?.(result) ?? result);
   return { answer: { result: plain, queries, expectedQueries: operation.queries } };
 }
 

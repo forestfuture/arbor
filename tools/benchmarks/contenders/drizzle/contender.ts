@@ -32,6 +32,16 @@ export const open: OpenContender = (url) => {
         run: async ({ after }) =>
           db.select().from(posts).where(gt(posts.id, after)).orderBy(asc(posts.id)).limit(1000),
       },
+      "load-two-levels": {
+        queries: 1,
+        run: async ({ after }) =>
+          db.query.authors.findMany({
+            where: gt(authors.id, after),
+            orderBy: asc(authors.id),
+            limit: 50,
+            with: { posts: { with: { comments: true } } },
+          }),
+      },
     },
     close: () => db.$client.end(),
   };
