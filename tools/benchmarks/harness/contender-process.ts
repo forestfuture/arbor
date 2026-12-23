@@ -54,8 +54,9 @@ export async function startContender(
     serialization: "advanced", // keeps a Date a Date
   });
   // Rejects when the process ends, so a crash fails the call waiting on it rather than hanging it.
-  const ended = once(worker, "exit").then(([code]) => {
-    throw new Error(`The ${name} contender's process ended early, with exit code ${code}`);
+  const ended = once(worker, "exit").then(([code, signal]) => {
+    const how = signal ?? `exit code ${code}`;
+    throw new Error(`The ${name} contender's process ended early, with ${how}`);
   });
   ended.catch(() => {}); // stop() ends it on purpose, with no call waiting
   const next = async () => (await Promise.race([once(worker, "message"), ended]))[0] as unknown;
@@ -74,7 +75,7 @@ export async function startContender(
     measure: (operation, inputs, untimed) =>
       ask({ kind: "measure", operation, inputs, untimed }) as Promise<Batch>,
     async stop() {
-      if (worker.exitCode !== null) return;
+      if (worker.exitCode !== null || worker.signalCode !== null) return;
       const exited = once(worker, "exit");
       worker.disconnect();
       await exited;

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { compare } from "../../tools/benchmarks/harness/compare.ts";
 import { contenders } from "../../tools/benchmarks/harness/contenders.ts";
+import { withClient } from "../../tools/benchmarks/harness/database.ts";
 import { operationNames } from "../../tools/benchmarks/harness/operations.ts";
 import { readRun, type Run } from "../../tools/benchmarks/harness/run-file.ts";
 import { scratchDirs } from "../support/scratch.ts";
@@ -106,16 +107,45 @@ describe("a benchmark run", () => {
   });
 });
 
-describe("a contender that isn't doing the same work", () => {
-  const runWith = async (name: string, file: string) =>
-    compare({
-      server: benchmarkServer,
-      data: smallData,
-      sampling: smallSampling,
-      file,
-      contenders: [contenders[0]!, fixture(name)],
+const runWith = async (name: string, file: string, signal?: AbortSignal) =>
+  compare({
+    server: benchmarkServer,
+    data: smallData,
+    sampling: smallSampling,
+    file,
+    contenders: [contenders[0]!, fixture(name)],
+    ...(signal && { signal }),
+  });
+
+describe("a run that's cut short", () => {
+  /** The runs' databases on the server: a run drops its own, however it ends. */
+  const databases = () =>
+    withClient(benchmarkServer, async (client) => {
+      const { rows } = await client.query({
+        text: "SELECT datname FROM pg_database WHERE datname LIKE 'arbor_bench_%' ORDER BY datname",
+      });
+      return rows;
     });
 
+  test("says a contender's process was killed, and leaves no database", async () => {
+    const before = await databases();
+
+    await expect(runWith("killed", newFile())).rejects.toThrow(
+      "The killed contender's process ended early, with SIGKILL",
+    );
+    expect(await databases()).toEqual(before);
+  });
+
+  test("stops when its signal aborts, and leaves no database", async () => {
+    const before = await databases();
+    const signal = AbortSignal.abort(new Error("Stopped"));
+
+    await expect(runWith("extra-query", newFile(), signal)).rejects.toThrow("Stopped");
+    expect(await databases()).toEqual(before);
+  });
+});
+
+describe("a contender that isn't doing the same work", () => {
   test("stops the run when its result differs from raw pg's", async () => {
     const file = newFile();
 
