@@ -1,0 +1,46 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+  // Node runs the client as it's written, so its imports name their files.
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Author {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  posts     Post[]
+
+  @@map("authors")
+}
+
+model Post {
+  id        Int       @id @default(autoincrement())
+  authorId  Int       @map("author_id")
+  title     String
+  body      String
+  published Boolean
+  createdAt DateTime  @map("created_at") @db.Timestamptz(3)
+  author    Author    @relation(fields: [authorId], references: [id])
+  comments  Comment[]
+
+  @@index([authorId])
+  @@index([createdAt])
+  @@map("posts")
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  postId    Int      @map("post_id")
+  body      String
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  post      Post     @relation(fields: [postId], references: [id])
+
+  @@index([postId])
+  @@map("comments")
+}

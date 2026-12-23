@@ -1,0 +1,14 @@
+// Prisma ORM 7 on its `pg` driver adapter, with its defaults: an association is loaded with a query of its own.
+import { PrismaPg } from "@prisma/adapter-pg";
+import type { OpenContender } from "../../harness/contender.ts";
+import { PrismaClient } from "./generated/prisma/client.ts";
+
+export const open: OpenContender = (url) => {
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  return {
+    operations: {
+      "find-by-key": { queries: 1, run: ({ id }) => prisma.author.findUnique({ where: { id } }) },
+    },
+    close: () => prisma.$disconnect(),
+  };
+};

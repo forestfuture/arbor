@@ -30,7 +30,7 @@ describe("a benchmark run", () => {
   });
 
   test("compares raw pg with each ORM", () => {
-    expect(contenders.map(({ name }) => name)).toEqual(["pg", "arbor", "drizzle"]);
+    expect(contenders.map(({ name }) => name)).toEqual(["pg", "arbor", "drizzle", "prisma-7"]);
   });
 
   test("writes every contender's figures for every operation", () => {

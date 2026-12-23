@@ -9,6 +9,7 @@ site/docs/_excerpts
 .wrangler
 /packages/arbor/llms-full.txt
 /tests/.scratch
+/tools/benchmarks/contenders/*/generated/
 
 # Python bytecode from the supply-chain auditor skill
 __pycache__/

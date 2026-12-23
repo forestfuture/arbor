@@ -6,7 +6,9 @@ export interface ContenderModule {
   module: URL;
 }
 
-export const contenders: readonly ContenderModule[] = ["pg", "arbor", "drizzle"].map((name) => ({
-  name,
-  module: new URL(`../contenders/${name}/contender.ts`, import.meta.url),
-}));
+export const contenders: readonly ContenderModule[] = ["pg", "arbor", "drizzle", "prisma-7"].map(
+  (name) => ({
+    name,
+    module: new URL(`../contenders/${name}/contender.ts`, import.meta.url),
+  }),
+);
