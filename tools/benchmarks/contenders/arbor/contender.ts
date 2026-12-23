@@ -1,5 +1,5 @@
 // Arbor, as an app on Node uses it: Models on the database `DATABASE_URL` names, from the packed package.
-import { lt } from "@forestfuture/arbor";
+import { gt, lt } from "@forestfuture/arbor";
 import type { OpenContender } from "../../harness/contender.ts";
 import { Author } from "./src/models/author.ts";
 import { Post } from "./src/models/post.ts";
@@ -14,6 +14,14 @@ export const open: OpenContender = () => ({
           .order({ createdAt: "desc" })
           .limit(10)
           .offset(10)
+          .toArray(),
+    },
+    "load-1000": {
+      queries: 1,
+      run: ({ after }) =>
+        Post.where({ id: gt(after) })
+          .order({ id: "asc" })
+          .limit(1000)
           .toArray(),
     },
   },

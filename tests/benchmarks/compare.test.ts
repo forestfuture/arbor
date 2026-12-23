@@ -34,7 +34,7 @@ describe("a benchmark run", () => {
   });
 
   test("times each operation of the comparison", () => {
-    expect(operationNames).toEqual(["find-by-key", "filtered-page"]);
+    expect(operationNames).toEqual(["find-by-key", "filtered-page", "load-1000"]);
   });
 
   test("writes every contender's figures for every operation", () => {

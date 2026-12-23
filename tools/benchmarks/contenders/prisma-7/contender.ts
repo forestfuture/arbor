@@ -18,6 +18,15 @@ export const open: OpenContender = (url) => {
             skip: 10,
           }),
       },
+      "load-1000": {
+        queries: 1,
+        run: ({ after }) =>
+          prisma.post.findMany({
+            where: { id: { gt: after } },
+            orderBy: { id: "asc" },
+            take: 1000,
+          }),
+      },
     },
     close: () => prisma.$disconnect(),
   };
