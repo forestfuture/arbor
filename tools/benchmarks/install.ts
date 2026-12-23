@@ -1,4 +1,4 @@
-// Installs what the benchmarks need, as `vp run bench:install` does after building Arbor: each contender's dependencies from the lockfile, and Arbor as an app gets it, from its packed tarball.
+// Installs what the benchmarks need, as `vp run bench:install` does after building Arbor: each contender's dependencies from the lockfile, Arbor as an app gets it, from its packed tarball, and the client Prisma generates.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,11 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const arbor = join(here, "../../packages/arbor");
 
 function run(command: string, args: string[], cwd: string): void {
-  execFileSync(command, args, { cwd, stdio: ["ignore", "ignore", "inherit"] });
+  execFileSync(command, args, {
+    cwd,
+    stdio: ["ignore", "ignore", "inherit"],
+    env: { ...process.env, CHECKPOINT_DISABLE: "1" }, // no version check or telemetry from Prisma
+  });
 }
 
 /** Packs Arbor's build and unpacks it where the contender's imports find it, over any older one. */
@@ -30,3 +34,5 @@ function installArbor(): void {
 
 run("pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"], here);
 installArbor();
+// Prisma 7 writes its client from its schema, where git ignores it.
+run("pnpm", ["exec", "prisma", "generate"], join(here, "contenders/prisma-7"));

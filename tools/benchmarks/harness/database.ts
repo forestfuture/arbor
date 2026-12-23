@@ -53,6 +53,11 @@ export async function createDatabase(server: string, size: DataSize): Promise<Be
     });
   await withClient(server, (client) => client.query({ text: `CREATE DATABASE ${name}` }));
   try {
+    // Every later connection's time zone: Prisma 7's adapter reads a timestamptz's text as UTC,
+    // whatever offset it ends with, so it's wrong in a session on another zone.
+    await withClient(server, (client) =>
+      client.query({ text: `ALTER DATABASE ${name} SET timezone TO 'UTC'` }),
+    );
     await withClient(url.href, async (client) => {
       await client.query({ text: schema });
       await client.query({ text: seedSql(size) });
