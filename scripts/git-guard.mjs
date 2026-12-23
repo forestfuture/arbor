@@ -19,6 +19,17 @@ const BRANCH =
 /** Paths that name the whole tree. */
 const WHOLE_TREE = new Set([".", "./", ":/", ":/."]);
 
+/** git's own options, before the subcommand, that take the next word as their value. */
+const GIT_VALUED = new Set([
+  "-c",
+  "-C",
+  "--git-dir",
+  "--work-tree",
+  "--namespace",
+  "--config-env",
+  "--attr-source",
+]);
+
 /**
  * Each git subcommand with a blocked form: whether its arguments are one, what to do instead, and
  * its options that take the next word as their value, so a value isn't read as a flag or a path.
@@ -34,7 +45,7 @@ const RULES = {
   },
   reset: { isBlocked: ({ flags }) => flags.has("hard"), instead: DISCARD },
   clean: {
-    isBlocked: ({ flags }) => flags.has("f"),
+    isBlocked: ({ flags }) => hasAny(flags, "f", "force"),
     instead: DISCARD,
     valued: ["e", "exclude"],
   },
@@ -111,7 +122,7 @@ function readArguments(args, rule) {
 /** Where a git command's subcommand is, past git's own options. */
 function subcommandIndex(words) {
   let index = 1;
-  while (words[index] === "-c" || words[index] === "-C") index += 2;
+  while (words[index]?.startsWith("-")) index += GIT_VALUED.has(words[index]) ? 2 : 1;
   return index;
 }
 
