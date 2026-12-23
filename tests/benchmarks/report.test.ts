@@ -53,13 +53,17 @@ const run: Run = {
   ],
 };
 
+/** The text a piece of the page shows: what's outside its tags. */
+const shown = (html: string) =>
+  [...html.matchAll(/(?:^|>)([^<]*)/g)].map(([, text]) => text).join("");
+
 /** The page's elements of a class, as the text each shows. */
 function texts(page: string, element: string, className: string): string[] {
   const pattern = new RegExp(
     `<${element} class="${className}">(.*?)</${element}>(?!</${element}>)`,
     "gs",
   );
-  return [...page.matchAll(pattern)].map(([, content]) => content!.replaceAll(/<[^>]*>/g, ""));
+  return [...page.matchAll(pattern)].map(([, content]) => shown(content!));
 }
 
 /** One measure's chart: the page from where it starts to where the next one does. */
@@ -68,9 +72,7 @@ const chartOf = (page: string, measure: "p50" | "cpu") =>
 
 /** Each figure a chart prints, with its ratio to raw pg's where it has one. */
 const values = (chart: string) =>
-  [...chart.matchAll(/<span class="value">(.*?ms)/gs)].map(([, value]) =>
-    value!.replaceAll(/<[^>]*>/g, ""),
-  );
+  [...chart.matchAll(/<span class="value">(.*?ms)/gs)].map(([, value]) => shown(value!));
 
 const shares = (chart: string) =>
   [...chart.matchAll(/--share: ([\d.]+)/g)].map(([, share]) => Number(share));
