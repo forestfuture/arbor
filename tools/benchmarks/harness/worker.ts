@@ -16,7 +16,7 @@ async function answer(request: Request): Promise<Response> {
     return { answer: await measure((input) => operation.run(input), inputs, { untimed }) };
   }
   const { result, queries } = await countQueries(() => operation.run(request.input));
-  const plain = asPlain(operation.plain?.(result) ?? result);
+  const plain = asPlain((await operation.plain?.(result)) ?? result);
   return { answer: { result: plain, queries, expectedQueries: operation.queries } };
 }
 

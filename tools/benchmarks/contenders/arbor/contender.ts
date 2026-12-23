@@ -5,9 +5,23 @@ import { Author } from "./src/models/author.ts";
 import { Post } from "./src/models/post.ts";
 import { ValidatedAuthor } from "./src/models/validated-author.ts";
 
+// Compared by their attributes(), which keep a Date a Date: toJSON() makes it text.
+const attributes = (record: Author | Post | ValidatedAuthor) => record.attributes();
+const allAttributes = (records: Post[]) => records.map(attributes);
+
+async function withPosts(author: Author) {
+  const posts = await author.posts().toArray(); // loaded already, as each post's comments are
+  return { ...author.attributes(), posts: await Promise.all(posts.map(withComments)) };
+}
+
+async function withComments(post: Post) {
+  const comments = await post.comments().toArray();
+  return { ...post.attributes(), comments: comments.map((comment) => comment.attributes()) };
+}
+
 export const open: OpenContender = () => ({
   operations: {
-    "find-by-key": { queries: 1, run: ({ id }) => Author.find(id) },
+    "find-by-key": { queries: 1, run: ({ id }) => Author.find(id), plain: attributes },
     "filtered-page": {
       queries: 1,
       run: ({ before }) =>
@@ -16,6 +30,7 @@ export const open: OpenContender = () => ({
           .limit(10)
           .offset(10)
           .toArray(),
+      plain: allAttributes,
     },
     "load-1000": {
       queries: 1,
@@ -24,6 +39,7 @@ export const open: OpenContender = () => ({
           .order({ id: "asc" })
           .limit(1000)
           .toArray(),
+      plain: allAttributes,
     },
     "load-two-levels": {
       queries: 3,
@@ -33,8 +49,7 @@ export const open: OpenContender = () => ({
           .limit(50)
           .includes({ posts: "comments" })
           .toArray(),
-      plain: (authors: Author[]) =>
-        authors.map((author) => author.toJSON({ include: { posts: { include: "comments" } } })),
+      plain: (authors: Author[]) => Promise.all(authors.map(withPosts)),
     },
     insert: {
       queries: 1,
@@ -45,7 +60,7 @@ export const open: OpenContender = () => ({
         return rows[0];
       },
     },
-    create: { queries: 1, run: (input) => ValidatedAuthor.create(input) },
+    create: { queries: 1, run: (input) => ValidatedAuthor.create(input), plain: attributes },
   },
   // Its pool is Arbor's own, which never keeps the process running.
   close: async () => {},
