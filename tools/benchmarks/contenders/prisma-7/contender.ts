@@ -37,6 +37,7 @@ export const open: OpenContender = (url) => {
             include: { posts: { include: { comments: true } } },
           }),
       },
+      insert: { queries: 1, run: (data) => prisma.author.create({ data }) },
     },
     close: () => prisma.$disconnect(),
   };

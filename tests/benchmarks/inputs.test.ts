@@ -18,6 +18,12 @@ describe("an operation's inputs", () => {
     expect(new Set(ids).size).toBeGreaterThan(10);
   });
 
+  test("never insert an author twice in one batch", () => {
+    const emails = inputsFor("insert", smallData, 500, seededRandom(7)).map(({ email }) => email);
+
+    expect(new Set(emails).size).toBe(500);
+  });
+
   test("name rows that were seeded", () => {
     const ids = inputsFor("find-by-key", smallData, 500, seededRandom(7)).map(({ id }) => id);
 

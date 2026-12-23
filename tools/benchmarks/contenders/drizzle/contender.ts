@@ -42,6 +42,13 @@ export const open: OpenContender = (url) => {
             with: { posts: { with: { comments: true } } },
           }),
       },
+      insert: {
+        queries: 1,
+        async run(input) {
+          const [author] = await db.insert(authors).values(input).returning();
+          return author;
+        },
+      },
     },
     close: () => db.$client.end(),
   };

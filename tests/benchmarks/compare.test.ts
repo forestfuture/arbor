@@ -39,6 +39,7 @@ describe("a benchmark run", () => {
       "filtered-page",
       "load-1000",
       "load-two-levels",
+      "insert",
     ]);
   });
 
@@ -68,6 +69,15 @@ describe("a contender that isn't doing the same work", () => {
 
     await expect(runWith("wrong-result", file)).rejects.toThrow(
       /wrong-result's find-by-key differs from pg's/,
+    );
+    expect(existsSync(file)).toBe(false);
+  });
+
+  test("stops the run when its insert leaves other rows than raw pg's", async () => {
+    const file = newFile();
+
+    await expect(runWith("wrong-rows", file)).rejects.toThrow(
+      /wrong-rows's insert left other rows than pg's/,
     );
     expect(existsSync(file)).toBe(false);
   });

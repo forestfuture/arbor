@@ -3,8 +3,8 @@ import { checkOperation } from "./check.ts";
 import { startContender, type ContenderProcess } from "./contender-process.ts";
 import { contenders as allContenders, type ContenderModule } from "./contenders.ts";
 import type { DataSize } from "./data-size.ts";
-import { createDatabase } from "./database.ts";
-import { inputsFor, operationNames, type OperationName } from "./operations.ts";
+import { createDatabase, type BenchmarkDatabase } from "./database.ts";
+import { inputsFor, isWrite, operationNames, type OperationName } from "./operations.ts";
 import { seededRandom } from "./random.ts";
 import { writeRun, type Result } from "./run-file.ts";
 import { percentile } from "./statistics.ts";
@@ -23,17 +23,22 @@ export interface CompareOptions {
 const seed = 941;
 
 /** Checks every contender's every operation, then times them, one contender at a time. */
-async function results(running: readonly ContenderProcess[], data: DataSize): Promise<Result[]> {
+async function results(
+  running: readonly ContenderProcess[],
+  data: DataSize,
+  database: BenchmarkDatabase,
+): Promise<Result[]> {
   const random = seededRandom(seed);
   const queries = new Map<OperationName, Map<string, number>>();
   for (const operation of operationNames) {
     const [input] = inputsFor(operation, data, 1, random);
-    queries.set(operation, await checkOperation(running, operation, input!));
+    queries.set(operation, await checkOperation(running, operation, input!, database));
   }
   const measured: Result[] = [];
   for (const operation of operationNames) {
     const inputs = inputsFor(operation, data, 100, random);
     for (const contender of running) {
+      if (isWrite(operation)) await database.restore();
       const { latenciesMs } = await contender.measure(operation, inputs);
       measured.push({
         contender: contender.name,
@@ -56,7 +61,7 @@ export async function compare({
   const running: ContenderProcess[] = [];
   try {
     for (const contender of contenders) running.push(await startContender(contender, database.url));
-    writeRun(file, { format: 1, results: await results(running, data) });
+    writeRun(file, { format: 1, results: await results(running, data, database) });
   } finally {
     await Promise.all(running.map((contender) => contender.stop()));
     await database.dispose();

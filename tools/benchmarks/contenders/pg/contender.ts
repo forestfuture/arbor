@@ -68,6 +68,16 @@ export const open: OpenContender = (url) => {
           return authors;
         },
       },
+      insert: {
+        queries: 1,
+        async run({ name, email, createdAt }) {
+          const { rows } = await pool.query(
+            `INSERT INTO authors (name, email, created_at) VALUES ($1, $2, $3) RETURNING ${author}`,
+            [name, email, createdAt],
+          );
+          return rows[0];
+        },
+      },
     },
     close: () => pool.end(),
   };
