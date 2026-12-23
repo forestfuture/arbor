@@ -1,0 +1,64 @@
+// The benchmark's database: created on the server for one run, seeded with the same rows every time, and dropped after it.
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import pg from "pg";
+
+/** How many rows to seed. */
+export interface DataSize {
+  authors: number;
+  postsPerAuthor: number;
+  commentsPerPost: number;
+}
+
+export interface BenchmarkDatabase {
+  url: string;
+  dispose(): Promise<void>;
+}
+
+const schema = readFileSync(new URL("../database/schema.sql", import.meta.url), "utf8");
+const rows = readFileSync(new URL("../database/seed.sql", import.meta.url), "utf8");
+
+/** Runs `work` on a client of its own, connected to `url`. */
+export async function withClient<T>(
+  url: string,
+  work: (client: InstanceType<typeof pg.Client>) => Promise<T>,
+): Promise<T> {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    return await work(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** The seed's SQL with each `:name` replaced by its number. */
+function seedSql(size: DataSize): string {
+  return rows.replaceAll(/:(authors|postsPerAuthor|commentsPerPost)\b/g, (_, name) =>
+    String(size[name as keyof DataSize]),
+  );
+}
+
+/** Creates a seeded database on `server`, under a name of its own. */
+export async function createDatabase(server: string, size: DataSize): Promise<BenchmarkDatabase> {
+  const name = `arbor_bench_${randomBytes(6).toString("hex")}`;
+  const url = new URL(server);
+  url.pathname = `/${name}`;
+  const dispose = () =>
+    withClient(server, async (client) => {
+      await client.query({ text: `DROP DATABASE IF EXISTS ${name} WITH (FORCE)` });
+    });
+  await withClient(server, (client) => client.query({ text: `CREATE DATABASE ${name}` }));
+  try {
+    await withClient(url.href, async (client) => {
+      await client.query({ text: schema });
+      await client.query({ text: seedSql(size) });
+      // Its own statement: VACUUM can't run in the transaction several statements share.
+      await client.query({ text: "VACUUM ANALYZE" });
+    });
+  } catch (error) {
+    await dispose();
+    throw error;
+  }
+  return { url: url.href, dispose };
+}

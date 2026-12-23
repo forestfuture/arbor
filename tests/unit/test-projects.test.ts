@@ -16,6 +16,7 @@ const projectFolders = [
   "tests/remote/",
   "tests/workerd/",
   "tests/bun/",
+  "tests/benchmarks/",
   "tests/better-auth/",
 ];
 

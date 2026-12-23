@@ -1,0 +1,65 @@
+// A contender in a process of its own, as the harness calls it: each call is a message to worker.ts, which answers it.
+import { fork } from "node:child_process";
+import { once } from "node:events";
+import type { Batch } from "./measure.ts";
+import type { Inputs, OperationName } from "./operations.ts";
+
+/** What the harness asks of a contender's process. */
+export type Request = { operation: OperationName } & (
+  | { kind: "check"; input: Inputs[OperationName] }
+  | { kind: "measure"; inputs: readonly Inputs[OperationName][] }
+);
+
+/** An operation's result, as plain objects, and how many queries it sent. */
+interface Checked {
+  result: unknown;
+  queries: number;
+}
+
+export type Response = { answer: Checked | Batch } | { error: string };
+
+export interface ContenderProcess {
+  name: string;
+  /** Performs the operation once, untimed. */
+  check(operation: OperationName, input: Inputs[OperationName]): Promise<Checked>;
+  /** Performs the operation once with each input, and times each. */
+  measure(operation: OperationName, inputs: readonly Inputs[OperationName][]): Promise<Batch>;
+  stop(): Promise<void>;
+}
+
+/** Starts the contender in the folder `name` of contenders/, connected to the database at `url`. */
+export async function startContender(
+  name: string,
+  url: string,
+  poolSize: number,
+): Promise<ContenderProcess> {
+  const worker = fork(new URL("./worker.ts", import.meta.url), [name, String(poolSize)], {
+    env: { ...process.env, DATABASE_URL: url },
+    serialization: "advanced", // keeps a Date a Date
+  });
+  // Rejects when the process ends, so a crash fails the call waiting on it rather than hanging it.
+  const ended = once(worker, "exit").then(([code]) => {
+    throw new Error(`The ${name} contender's process ended early, with exit code ${code}`);
+  });
+  ended.catch(() => {}); // stop() ends it on purpose, with no call waiting
+  const next = async () => (await Promise.race([once(worker, "message"), ended]))[0] as Response;
+  const ask = async (request: Request) => {
+    const answered = next();
+    worker.send(request);
+    const response = await answered;
+    if ("error" in response) throw new Error(`${name}, ${request.operation}: ${response.error}`);
+    return response.answer;
+  };
+  await next(); // the worker says when it's open
+  return {
+    name,
+    check: (operation, input) => ask({ kind: "check", operation, input }) as Promise<Checked>,
+    measure: (operation, inputs) => ask({ kind: "measure", operation, inputs }) as Promise<Batch>,
+    async stop() {
+      if (worker.exitCode !== null) return;
+      const exited = once(worker, "exit");
+      worker.disconnect();
+      await exited;
+    },
+  };
+}

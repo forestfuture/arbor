@@ -3,7 +3,13 @@
   "workspaces": {
     ".": {
       // The reporter scripts/record-test-durations.mjs names with --reporter, not an import.
-      "entry": ["tests/support/durations-reporter.ts"],
+      "entry": [
+        "tests/support/durations-reporter.ts",
+        // The process each contender of the ORM benchmarks runs in, forked by its path (#941).
+        "tools/benchmarks/harness/worker.ts",
+        // Run only with ARBOR_BENCHMARKS set, which puts their project in vite.config.ts (#941).
+        "tests/benchmarks/*.test.ts",
+      ],
       // Generated schemas, committed as tests' fixtures: all of each is output, every table
       // exported as arbor schema writes it.
       "ignore": [
@@ -26,6 +32,9 @@
         "tests/fixtures/workerd/concurrent-reads/*.ts",
         // The apps, and the module they share, that tests/bun/*.test.ts copy beside the packed package for Bun to run.
         "tests/fixtures/bun/*.ts",
+        // The contenders tools/benchmarks/harness/worker.ts imports by name, each with an install of
+        // its own (#941).
+        "tools/benchmarks/contenders/**",
       ],
       "typescript": {
         "config": [

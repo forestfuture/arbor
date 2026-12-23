@@ -1,0 +1,6 @@
+{
+  // Each contender against its own install's types: `vp run bench:types`, after `vp run bench:install`.
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": { "erasableSyntaxOnly": true, "skipLibCheck": true },
+  "include": ["."]
+}

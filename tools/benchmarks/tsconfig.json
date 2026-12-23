@@ -1,0 +1,7 @@
+{
+  // The harness, checked by the root's `vp check`. Node runs these files as they are.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "erasableSyntaxOnly": true },
+  // The PostgreSQL adapter types the part of `pg` it calls, which the harness calls too.
+  "include": ["*.ts", "harness", "../../packages/arbor/src/adapters/postgresql/pg-module.d.ts"]
+}
