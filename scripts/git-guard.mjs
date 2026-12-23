@@ -88,13 +88,21 @@ const RULES = {
     valued: ["c", "C", "create", "force-create", "orphan", "conflict"],
   },
   // Every worktree shares one stash, so an entry may be another session's.
-  stash: { isBlocked: ({ words }) => ["clear", "drop"].includes(words[0]), instead: DISCARD },
+  stash: {
+    isBlocked: ({ words }) => ["clear", "drop"].includes(words[0]),
+    instead: DISCARD,
+    valued: ["m", "message"],
+  },
   worktree: {
     isBlocked: ({ flags, words }) => words[0] === "remove" && hasAny(flags, "f", "force"),
     instead: BRANCH,
   },
   "update-ref": { isBlocked: ({ flags }) => flags.has("d"), instead: BRANCH, valued: ["m"] },
-  branch: { isBlocked: isForcedBranchDelete, instead: BRANCH, valued: ["u", "set-upstream-to"] },
+  branch: {
+    isBlocked: isForcedBranchDelete,
+    instead: BRANCH,
+    valued: ["u", "set-upstream-to", "sort"],
+  },
   push: {
     isBlocked: isForcedPush,
     instead: PUSH,
@@ -122,7 +130,8 @@ function isRestoringEverything({ flags, words }) {
 function isStagingEverything({ flags, words }) {
   if (hasAny(flags, "A", "all", "no-ignore-removal")) return true;
   if (hasWholeTree(words)) return true;
-  return hasAny(flags, "u", "update") && words.length === 0;
+  const hasPaths = words.length > 0 || flags.has("pathspec-from-file");
+  return hasAny(flags, "u", "update") && !hasPaths;
 }
 
 /** Whether a git branch deletes a branch that may hold unmerged commits. */
