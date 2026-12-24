@@ -30,7 +30,12 @@ for (const option of ["rounds", "runs"] as const) {
   }
 }
 
-const { run, stop, isStopped } = steps();
+const { run, stop, isStopped } = steps({
+  onStop: () => console.log("\nStopping. Wait until the server is deleted."),
+});
+const stoppable = { stoppable: true, capture: true };
+/** For a command that must finish even when this is stopped, but not wait forever. */
+const unstoppable = { stoppable: false, capture: true, timeLimitMs: 5 * 60 * 1000 };
 
 function fail(message: string): never {
   console.error(message);
@@ -39,13 +44,13 @@ function fail(message: string): never {
 
 // HCLOUD_TOKEN would win over the context, and may reach another project.
 const { HCLOUD_TOKEN: _, ...env } = process.env;
-const hcloud = (args: string[], options: { stoppable: boolean; capture?: boolean }) =>
+const hcloud = (args: string[], options: typeof stoppable | typeof unstoppable) =>
   run("hcloud", ["--context", context, ...args], { ...options, env });
 
 /** The names of the servers this has made that still exist, or undefined if Hetzner didn't say. */
 async function servers(): Promise<string[] | undefined> {
   const args = ["server", "list", "--selector", label, "--output", "json"];
-  const { succeeded, output } = await hcloud(args, { stoppable: false, capture: true });
+  const { succeeded, output } = await hcloud(args, unstoppable);
   if (!succeeded) return undefined;
   try {
     return (JSON.parse(output) as { name: string }[]).map((server) => server.name);
@@ -57,10 +62,7 @@ async function servers(): Promise<string[] | undefined> {
 const deleteCommand = (server: string) => `hcloud --context ${context} server delete ${server}`;
 
 const git = (...args: string[]) =>
-  run("git", ["-C", fileURLToPath(new URL("../..", import.meta.url)), ...args], {
-    stoppable: true,
-    capture: true,
-  });
+  run("git", ["-C", fileURLToPath(new URL("../..", import.meta.url)), ...args], stoppable);
 
 const changes = await git("status", "--porcelain", "--untracked-files=no");
 if (!changes.succeeded) fail("Couldn't read the repository's state.");
@@ -87,20 +89,18 @@ const scratch = mkdtempSync(join(tmpdir(), "arbor-hetzner-"));
 const key = join(scratch, "key");
 const bundle = join(scratch, "repo.bundle");
 
+const stoppedOr = (message: string) => new Error(isStopped() ? "Stopped." : message);
+
 /** Runs a step that has to succeed for the next one to make sense. */
 async function must(what: string, step: Promise<{ succeeded: boolean; output: string }>) {
   const { succeeded, output } = await step;
-  if (!succeeded) throw new Error(isStopped() ? "Stopped." : `Couldn't ${what}.`);
+  if (!succeeded) throw stoppedOr(`Couldn't ${what}.`);
   return output;
 }
 
 // The server's own key, and nothing from the user's SSH settings. A server this new has no known
 // host key, so the first one it shows is kept for the run.
-const sshOptions = [
-  "-F",
-  "none",
-  "-i",
-  key,
+const sshSettings = [
   "IdentitiesOnly=yes",
   "BatchMode=yes",
   "ConnectTimeout=10",
@@ -109,28 +109,28 @@ const sshOptions = [
   "ServerAliveCountMax=8",
   "StrictHostKeyChecking=accept-new",
   `UserKnownHostsFile=${join(scratch, "known_hosts")}`,
-].flatMap((option) => (option.includes("=") ? ["-o", option] : [option]));
+];
+const sshOptions = ["-F", "none", "-i", key, ...sshSettings.flatMap((each) => ["-o", each])];
 
 async function waitForSsh(host: string): Promise<void> {
   for (let attempt = 0; attempt < 60 && !isStopped(); attempt++) {
-    const { succeeded } = await run("ssh", [...sshOptions, host, "true"], {
-      stoppable: true,
-      capture: true,
-    });
+    const { succeeded } = await run("ssh", [...sshOptions, host, "true"], stoppable);
     if (succeeded) return;
     await sleep(2000);
   }
-  throw new Error(isStopped() ? "Stopped." : "The server never answered over SSH.");
+  throw stoppedOr("The server never answered over SSH.");
 }
 
+/** Whether Hetzner was asked for the server, so it may exist even if the command failed. */
+let mayExist = false;
+
 async function compareOnServer(): Promise<void> {
-  const quietly = { stoppable: true, capture: true };
   const keygen = ["-q", "-t", "ed25519", "-N", "", "-C", name, "-f", key];
-  await must("make an SSH key", run("ssh-keygen", keygen, quietly));
+  await must("make an SSH key", run("ssh-keygen", keygen, stoppable));
   await must("bundle the repository", git("bundle", "create", "--quiet", bundle, "HEAD"));
   // Neither is stoppable: stopped halfway, Hetzner could still make one after it was looked for.
   const addKey = ["ssh-key", "create", "--name", name, "--public-key-from-file", `${key}.pub`];
-  await must("add the SSH key", hcloud(addKey, { stoppable: false, capture: true }));
+  await must("add the SSH key", hcloud(addKey, unstoppable));
   if (isStopped()) throw new Error("Stopped.");
   console.log(`Creating ${name}. If this ends without saying it's deleted, delete it yourself:`);
   console.log(deleteCommand(name));
@@ -150,8 +150,9 @@ async function compareOnServer(): Promise<void> {
     "--label",
     `${label}=true`,
   ];
-  await must("create the server", hcloud(create, { stoppable: false, capture: true }));
-  const ip = await must("find its address", hcloud(["server", "ip", name], quietly));
+  mayExist = true;
+  await must("create the server", hcloud(create, unstoppable));
+  const ip = await must("find its address", hcloud(["server", "ip", name], stoppable));
   const host = `root@${ip.trim()}`;
   await waitForSsh(host);
 
@@ -163,30 +164,38 @@ async function compareOnServer(): Promise<void> {
   await must("copy the repository", copy(bundle, script, `${host}:`));
   await must("set the server up", onServer("setup"));
   mkdirSync(folder, { recursive: true });
-  for (let each = 1; each <= Number(values.runs); each++) {
-    console.log(`\nRun ${each} of ${values.runs}`);
-    await must("compare the ORMs", onServer("compare", String(each), values.rounds));
+  for (let number = 1; number <= Number(values.runs); number++) {
+    console.log(`\nRun ${number} of ${values.runs}`);
+    await must("compare the ORMs", onServer("compare", String(number), values.rounds));
     // After each run, so a later one that fails loses only itself.
-    await must("copy the results back", copy(`${host}:results/run-${each}.*`, folder));
+    await must("copy the results back", copy(`${host}:results/run-${number}.*`, folder));
   }
 }
 
-/** Deletes the server and its key, and returns whether the server is certainly gone. */
-async function cleanUp(): Promise<boolean> {
-  const quietly = { stoppable: false, capture: true };
-  let isGone = false;
-  for (let attempt = 0; attempt < 5 && !isGone; attempt++) {
-    if (attempt > 0) await sleep(2000);
-    let left = await servers();
-    if (left === undefined || left.includes(name)) {
-      await hcloud(["server", "delete", name], quietly);
-      left = await servers();
+async function isDeleted(): Promise<boolean> {
+  const left = await servers();
+  return left !== undefined && !left.includes(name);
+}
+
+/**
+ * Deletes the server, and returns whether it's certainly gone. It tries for an hour, since the
+ * network that failed a run may still be down.
+ */
+async function deleteServer(): Promise<boolean> {
+  const deadline = Date.now() + 60 * 60 * 1000;
+  for (let waitMs = 2000; ; waitMs = Math.min(waitMs * 2, 30_000)) {
+    if (await isDeleted()) return true;
+    await hcloud(["server", "delete", name], unstoppable);
+    if (await isDeleted()) return true;
+    if (waitMs === 2000) {
+      console.error(
+        `COULDN'T DELETE ${name}, WHICH COSTS MONEY UNTIL IT'S DELETED. Trying again for an hour. To stop trying, press Ctrl-C and delete it yourself:\n${deleteCommand(name)}`,
+      );
+      process.once("SIGINT", () => process.exit(1));
     }
-    isGone = left !== undefined && !left.includes(name);
+    if (Date.now() > deadline) return false;
+    await sleep(waitMs);
   }
-  await hcloud(["ssh-key", "delete", name], quietly);
-  rmSync(scratch, { recursive: true, force: true });
-  return isGone;
 }
 
 // Asleep, this couldn't delete the server. macOS then stays awake until this ends, unless its lid is
@@ -212,9 +221,17 @@ try {
   process.exitCode = 1;
 }
 clearTimeout(limit);
-if (await cleanUp()) {
-  console.log(`Deleted ${name}.`);
-} else {
-  console.error(`COULDN'T DELETE ${name}, WHICH COSTS MONEY UNTIL YOU DO:\n${deleteCommand(name)}`);
-  process.exitCode = 1;
+try {
+  rmSync(scratch, { recursive: true, force: true });
+} catch (error) {
+  console.error(`Couldn't remove ${scratch}: ${(error as Error).message}`);
 }
+if (mayExist) {
+  if (await deleteServer()) {
+    console.log(`Deleted ${name}.`);
+  } else {
+    console.error(`Gave up. Delete the server yourself:\n${deleteCommand(name)}`);
+    process.exitCode = 1;
+  }
+}
+await hcloud(["ssh-key", "delete", name], unstoppable);

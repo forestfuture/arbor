@@ -94,7 +94,7 @@ Its headings use Bogue Light where that font is installed, and a serif elsewhere
 
 Results aren't published until they've been reviewed.
 
-## Run it on a server
+## Run it on a Hetzner server
 
 A laptop is busy with other work, so its figures move. This runs the comparison five times on a Hetzner Cloud server made for it, then deletes the server:
 
@@ -102,7 +102,7 @@ A laptop is busy with other work, so its figures move. This runs the comparison 
 vp run bench:hetzner
 ```
 
-The server is a CCX33 with 8 dedicated vCPUs, which Hetzner bills by the hour. Postgres gets half of its cores and the benchmarks the other half. It gets the commit you have checked out, pushed or not. Each run's JSON file and page are copied to a folder in `tools/benchmarks/results/`.
+The server is a CCX33 with 8 dedicated vCPUs, which Hetzner bills by the hour. Postgres gets half of its cores and the benchmarks the other half. The server gets the commit you have checked out, pushed or not. Each run's JSON file and page are copied to a folder in `tools/benchmarks/results/`.
 
 Set it up once:
 
@@ -112,7 +112,7 @@ Set it up once:
 
 `--runs 3` and `--rounds 100` change how much it measures, `--location hel1` changes where the server is, and `--folder <path>` names the folder.
 
-It deletes the server when a run fails, when you press Ctrl-C and after three hours. Your computer does the deleting, so keep it on, online and awake until it says `Deleted`. The command stops a Mac from going to sleep by itself, but not when you close the lid. If it never does, list what's left with `hcloud --context arbor-bench server list`. It won't start while an earlier run's server exists.
+It deletes the server when a run fails, when you press Ctrl-C and after three hours. Your computer does the deleting, so keep it on, online and awake until it says `Deleted`. If it never says that, list what's left with `hcloud --context arbor-bench server list`, and delete it. The command stops a Mac from going to sleep by itself, but not when you close the lid. It won't start while an earlier run's server exists.
 
 Two servers of the same plan can have different CPUs. Compare the ORMs with each other within a run, never one server's times with another's.
 
