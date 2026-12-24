@@ -106,6 +106,18 @@ describe("reading a cell of any shape as an attribute", () => {
     }
   });
 
+  test("refuses a time that doesn't exist, even in the form toISOString writes (guard)", () => {
+    for (const time of ["25:00:00.000", "10:60:00.000", "10:00:60.000"]) {
+      expect([time, read("stamp", `2026-02-28T${time}Z`).ok]).toEqual([time, false]);
+    }
+  });
+
+  test("reads a year before 100 as that year (guard)", () => {
+    const { value } = read("stamp", "0050-02-28T10:00:00.000Z") as { value: Date };
+
+    expect(value.getUTCFullYear()).toBe(50);
+  });
+
   test("reads the form toISOString writes as that moment", () => {
     expect(read("stamp", "2026-02-28T10:00:00.000Z")).toEqual({
       ok: true,
