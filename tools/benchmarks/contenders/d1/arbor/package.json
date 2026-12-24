@@ -1,0 +1,12 @@
+{
+  "name": "contender-d1-arbor",
+  "private": true,
+  "description": "Needs @forestfuture/arbor too, which `vp run bench:install` packs from this repository and unpacks into node_modules.",
+  "type": "module",
+  "dependencies": {
+    "jiti": "2.7.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:"
+  }
+}

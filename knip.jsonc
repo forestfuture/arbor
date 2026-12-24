@@ -7,6 +7,9 @@
         "tests/support/durations-reporter.ts",
         // The process each contender of the ORM benchmarks runs in, forked by its path (#941).
         "tools/benchmarks/harness/worker.ts",
+        // What each D1 contender's Worker is served by, bundled by Wrangler from its folder (#976).
+        "tools/benchmarks/harness/d1/serve.ts",
+        "tests/benchmarks/fixtures/*/contender.ts",
         // Run only with ARBOR_BENCHMARKS set, which puts their project in vite.config.ts (#941).
         "tests/benchmarks/*.test.ts",
       ],

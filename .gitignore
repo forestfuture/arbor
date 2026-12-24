@@ -10,6 +10,7 @@ site/docs/_excerpts
 /packages/arbor/llms-full.txt
 /tests/.scratch
 /tools/benchmarks/contenders/*/generated/
+/tools/benchmarks/contenders/d1/*/generated/
 # Unpublished until they have been reviewed (#941)
 /tools/benchmarks/results/
 

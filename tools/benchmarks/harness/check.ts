@@ -1,18 +1,24 @@
-// Checks that a contender does the same work as raw `pg`, before anything is timed.
+// Checks that a contender does the same work as the first one, the raw driver, before anything is timed.
 import { isDeepStrictEqual } from "node:util";
 import type { Checked, ContenderProcess } from "./contender-process.ts";
 import type { BenchmarkDatabase } from "./database.ts";
 import { comparedWith, isWrite, type Inputs, type OperationName } from "./operations.ts";
+
+/** What a check needs of a contender, wherever it runs. */
+export type CheckedContender = Pick<ContenderProcess, "name" | "hasOperation" | "check">;
+
+/** What a check needs of the database the contenders share. */
+export type CheckedDatabase = Pick<BenchmarkDatabase, "restore" | "addedAuthors">;
 
 /** A result as text, cut short: a load's thousands of rows would bury the message. */
 const shown = (result: unknown) => JSON.stringify(result, null, 1)?.slice(0, 1000);
 
 /** The operation performed once, and the rows it left when it writes. */
 async function perform(
-  contender: ContenderProcess,
+  contender: CheckedContender,
   operation: OperationName,
   input: Inputs[OperationName],
-  database: BenchmarkDatabase,
+  database: CheckedDatabase,
 ): Promise<Checked & { left: unknown }> {
   if (!isWrite(operation)) return { ...(await contender.check(operation, input)), left: [] };
   await database.restore();
@@ -25,10 +31,10 @@ async function perform(
  * sends as many queries as its file says. Resolves to how many that is, by contender.
  */
 export async function checkOperation(
-  [baseline, ...others]: readonly ContenderProcess[],
+  [baseline, ...others]: readonly CheckedContender[],
   operation: OperationName,
   input: Inputs[OperationName],
-  database: BenchmarkDatabase,
+  database: CheckedDatabase,
 ): Promise<Map<string, number>> {
   const { name } = baseline!;
   const compared = comparedWith(operation);

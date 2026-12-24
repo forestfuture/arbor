@@ -1,0 +1,15 @@
+// The fixture Worker, bundled by tools/benchmarks/harness/d1/workers.ts.
+{
+  "$schema": "../../../../node_modules/wrangler/config-schema.json",
+  "name": "arbor-bench-extra-trip",
+  "main": "contender.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "arbor-bench",
+      "database_id": "arbor-bench",
+      "migrations_dir": "../../../../tools/benchmarks/database/migrations-d1",
+    },
+  ],
+}

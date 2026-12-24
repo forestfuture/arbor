@@ -1,0 +1,51 @@
+// The Worker a D1 contender runs in: performs the operation a request names, once, and answers with its result and what it sent.
+import { withEnv } from "cloudflare:workers";
+import type { D1Database } from "@cloudflare/workers-types";
+import type { Inputs, OperationName } from "../operations.ts";
+import { asPlain } from "../plain.ts";
+import { counted } from "./count-trips.ts";
+import type { D1Operation, OpenD1Contender } from "./contender.ts";
+import { type CheckAnswer, type CheckRequest, reviveDates } from "./messages.ts";
+
+export interface Env {
+  DB: D1Database;
+}
+
+async function check(
+  open: OpenD1Contender,
+  { operation: name, input }: CheckRequest,
+  env: Env,
+): Promise<CheckAnswer> {
+  const sent = { queries: 0, roundTrips: 0 };
+  const DB = counted(env.DB, sent);
+  // An ORM that finds the binding by its name is counted too.
+  return withEnv({ ...env, DB }, async () => {
+    const { operations } = open(DB);
+    // The harness pairs each operation with its own input, which a request can't say.
+    const operation = operations[name] as D1Operation<Inputs[OperationName]>;
+    const result = await operation.run(input);
+    const { queries, roundTrips } = sent; // before plain(), which may ask for more
+    return {
+      result: asPlain((await operation.plain?.(result)) ?? result),
+      queries,
+      roundTrips,
+      expectedQueries: operation.queries,
+      expectedRoundTrips: operation.roundTrips,
+    };
+  });
+}
+
+/** A Worker that performs the operations of the contender `open` opens. */
+export function serve(open: OpenD1Contender) {
+  return {
+    async fetch(request: Request, env: Env): Promise<Response> {
+      try {
+        const asked = JSON.parse(await request.text(), reviveDates) as CheckRequest;
+        return Response.json(await check(open, asked, env));
+      } catch (error) {
+        const text = error instanceof Error ? String(error.stack) : String(error);
+        return new Response(text, { status: 500 });
+      }
+    },
+  };
+}

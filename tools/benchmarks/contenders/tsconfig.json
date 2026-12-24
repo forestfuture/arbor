@@ -12,5 +12,5 @@
     // They run as they are, so nothing emits their declarations.
     "declaration": false
   },
-  "include": ["."]
+  "include": [".", "../harness/d1/cloudflare-workers.d.ts"]
 }

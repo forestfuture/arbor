@@ -31,5 +31,12 @@
       "@forestfuture/arbor/sqlite": ["./packages/arbor/src/adapters/sqlite/index.ts"]
     }
   },
-  "include": ["vite.config.ts", "tests", "scripts", "packages/*/vite.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "tests",
+    "scripts",
+    "packages/*/vite.config.ts",
+    // What a fixture Worker of the D1 benchmarks imports (#976).
+    "tools/benchmarks/harness/d1/cloudflare-workers.d.ts"
+  ]
 }

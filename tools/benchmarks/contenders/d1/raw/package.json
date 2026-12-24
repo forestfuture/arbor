@@ -1,0 +1,8 @@
+{
+  "name": "contender-d1-raw",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:"
+  }
+}
