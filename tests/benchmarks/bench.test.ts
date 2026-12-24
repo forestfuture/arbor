@@ -1,13 +1,9 @@
 // `vp run bench` (#964), with stand-ins for `docker` and `vp` that write down how they're called.
-import { spawn } from "node:child_process";
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { scratchDirs } from "../support/scratch.ts";
+import { startWithStandIns } from "./stand-ins.ts";
 
 const scratch = scratchDirs();
-const script = fileURLToPath(new URL("../../tools/benchmarks/bench.ts", import.meta.url));
 
 const start = "docker up --detach --wait postgres-bench";
 const compare = "vp run bench:compare";
@@ -20,37 +16,21 @@ function bench({
   vp = "",
   env = {},
 }: { options?: string[]; docker?: string; vp?: string; env?: NodeJS.ProcessEnv } = {}) {
-  const bin = scratch("bench-");
-  const log = join(bin, "calls");
-  writeFileSync(log, "");
-  // The compose file's path is left out of what's written down.
-  const programs = {
-    docker: `LOG="${log}"\n[ "$1" = compose ] && shift 3\necho "docker $*" >> "${log}"\n${docker}`,
-    vp: `LOG="${log}"\necho "vp $*" >> "${log}"\n${vp}`,
-  };
-  for (const [name, code] of Object.entries(programs)) {
-    writeFileSync(join(bin, name), `#!/bin/sh\n${code}\n`);
-    chmodSync(join(bin, name), 0o755);
-  }
   const { BENCHMARK_DATABASE_URL: _, ...inherited } = process.env;
-  const child = spawn(process.execPath, [script, ...options], {
-    env: {
-      ...inherited,
-      PATH: [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter),
-      ...env,
+  const { child, ended, calls } = startWithStandIns({
+    script: "bench.ts",
+    options,
+    folder: scratch("bench-"),
+    // The compose file's path is left out of what's written down.
+    programs: {
+      docker: `[ "$1" = compose ] && shift 3\necho "docker $*" >> "$LOG"\n${docker}`,
+      vp: `echo "vp $*" >> "$LOG"\n${vp}`,
     },
-  });
-  let errors = "";
-  child.stderr.on("data", (chunk) => (errors += chunk));
-  const ended = new Promise<{ code: number | null; errors: string }>((resolve) => {
-    child.once("close", (code) => resolve({ code, errors }));
+    env: { ...inherited, ...env },
   });
   /** The commands that change something, in order. */
-  const calls = () =>
-    readFileSync(log, "utf8")
-      .split("\n")
-      .filter((call) => call !== "" && !/^docker (?:info|ps)/.test(call));
-  return { child, ended, calls };
+  const changes = () => calls().filter((call) => !/^docker (?:info|ps)/.test(call));
+  return { child, ended, calls: changes };
 }
 
 describe("vp run bench", () => {
@@ -130,7 +110,7 @@ describe("vp run bench", () => {
   test("says when Docker isn't running, and starts nothing", async () => {
     const { ended, calls } = bench({ docker: "exit 1" });
 
-    expect(await ended).toEqual({
+    expect(await ended).toMatchObject({
       code: 1,
       errors: "Docker isn't running, or isn't installed. Start it, then try again.\n",
     });

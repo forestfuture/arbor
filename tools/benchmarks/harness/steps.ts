@@ -6,6 +6,8 @@ interface StepOptions {
   stoppable: boolean;
   /** Gives back what it prints to stdout, and shows only its errors. */
   capture?: boolean;
+  /** Kills it after this long, for one that isn't stoppable but could wait forever. */
+  timeLimitMs?: number;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -23,22 +25,28 @@ export interface Steps {
   isStopped: () => boolean;
 }
 
-/** Takes over the script's signals: it outlives the command they stop. Call once. */
-export function steps(): Steps {
+/**
+ * Takes over the script's signals: it outlives the command they stop. Call once. `onStop` runs when
+ * it's first stopped.
+ */
+export function steps({ onStop }: { onStop?: () => void } = {}): Steps {
   let stopped = false;
   let stopCommand: ((signal: NodeJS.Signals) => void) | undefined;
   const stop = (signal: NodeJS.Signals) => {
+    if (!stopped) onStop?.();
     stopped = true;
     stopCommand?.(signal);
   };
-  for (const signal of ["SIGINT", "SIGHUP", "SIGTERM"] as const) process.on(signal, stop);
+  for (const signal of ["SIGINT", "SIGHUP", "SIGQUIT", "SIGTERM"] as const) {
+    process.on(signal, stop);
+  }
   // Once its terminal has closed, printing fails, which would end the script before it cleans up.
   for (const stream of [process.stdout, process.stderr]) stream.on("error", () => {});
 
   return {
     stop,
     isStopped: () => stopped,
-    run(command, args, { stoppable, capture = false, env }) {
+    run(command, args, { stoppable, capture = false, timeLimitMs, env }) {
       if (stoppable && stopped) return Promise.resolve({ succeeded: false, output: "" });
       // In a process group of its own, so a signal is passed on to all of it: `vp run` doesn't pass
       // one to the script it runs. Without the terminal's input, which a process outside the
@@ -50,18 +58,20 @@ export function steps(): Steps {
       });
       let output = "";
       child.stdout?.setEncoding("utf8").on("data", (chunk: string) => (output += chunk));
-      if (stoppable) {
-        stopCommand = (signal) => {
-          try {
-            process.kill(-child.pid!, signal);
-          } catch {
-            // It has just ended.
-          }
-        };
-      }
+      const kill = (signal: NodeJS.Signals) => {
+        try {
+          process.kill(-child.pid!, signal);
+        } catch {
+          // It has just ended.
+        }
+      };
+      if (stoppable) stopCommand = kill;
+      const limit =
+        timeLimitMs === undefined ? undefined : setTimeout(kill, timeLimitMs, "SIGKILL");
       return new Promise((resolve) => {
         const end = (succeeded: boolean) => {
           stopCommand = undefined;
+          clearTimeout(limit);
           resolve({ succeeded, output });
         };
         child.once("error", (error) => {
