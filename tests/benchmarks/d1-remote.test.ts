@@ -12,8 +12,9 @@ import { startWithStandIns } from "./stand-ins.ts";
 const scratch = scratchDirs();
 
 const apiToken = "the-account's-token";
+/** What follows `arbor-bench-` in the names of a run that started that long ago. */
 const stampOf = (msAgo: number) =>
-  new Date(Date.now() - msAgo).toISOString().replaceAll(/\D/g, "").slice(0, 14);
+  `${new Date(Date.now() - msAgo).toISOString().replaceAll(/\D/g, "").slice(0, 14)}-0a1b2c`;
 
 interface Reply {
   status: number;
@@ -25,6 +26,8 @@ class StandIn {
   readonly workers = new Set(["my-app", "arbor-bench-mine"]);
   readonly databases = new Map([["id-of-my-data", "my-data"]]);
   readonly calls: string[] = [];
+  /** The name of the database it was last asked for. */
+  askedFor = "";
   /** Each deployed Worker's config. */
   readonly configs = new Map<string, { vars: { TOKEN: string }; name: string }>();
   readonly timed: { contender: string; request: TimeRequest }[] = [];
@@ -34,26 +37,31 @@ class StandIn {
   api(method: string, path: string, body: string): Reply {
     const call = `${method} ${path}`;
     if (method !== "GET") this.calls.push(call);
+    if (call === "POST /accounts/an-account/d1/database") {
+      this.askedFor = (JSON.parse(body) as { name: string }).name;
+    }
     const own = this.instead(call);
     if (own !== undefined) return own;
     const ok = (result: unknown) => ({ status: 200, body: { success: true, result } });
-    const [, kind, id] = /^\/accounts\/an-account\/(workers\/scripts|d1\/database)\/?([^/?]*)/.exec(
-      path,
-    )!;
+    const [, kind, id] =
+      /^\/accounts\/an-account\/(workers\/scripts|workers\/subdomain|d1\/database)\/?([^/?]*)/.exec(
+        path,
+      )!;
+    if (kind === "workers/subdomain") return ok({ subdomain: "a-subdomain" });
     if (kind === "workers/scripts") {
       if (method === "GET") return ok([...this.workers].map((each) => ({ id: each })));
       this.workers.delete(id!);
       return ok(null);
     }
-    if (method === "GET") {
-      return ok([...this.databases].map(([uuid, name]) => ({ uuid, name })));
-    }
-    if (method === "DELETE") this.databases.delete(id!);
-    if (method === "POST" && id === "") {
-      this.databases.set("a-new-id", (JSON.parse(body) as { name: string }).name);
-      return ok({ uuid: "a-new-id" });
-    }
-    return ok([]);
+    return ok(this.#database(method, id!));
+  }
+
+  #database(method: string, id: string): unknown {
+    if (method === "GET") return [...this.databases].map(([uuid, name]) => ({ uuid, name }));
+    if (method === "DELETE") this.databases.delete(id);
+    if (method !== "POST" || id !== "") return [];
+    this.databases.set("a-new-id", this.askedFor);
+    return { uuid: "a-new-id" };
   }
 
   /** What Wrangler's stand-in calls. */
@@ -69,7 +77,7 @@ class StandIn {
     const { TOKEN } = this.configs.get(name)!.vars;
     if (request.headers.authorization !== `Bearer ${TOKEN}`) return { status: 404, body: "" };
     if (request.method === "GET") return { status: 200, body: [] };
-    const contender = /^arbor-bench-\d+-(.*)$/.exec(name)![1]!;
+    const contender = /^arbor-bench-\d+-[0-9a-f]+-(.*)$/.exec(name)![1]!;
     const asked = JSON.parse(body) as TimeRequest;
     this.timed.push({ contender, request: asked });
     const own = this.instead(`time ${contender} ${asked.operation}`);
@@ -178,7 +186,7 @@ describe.concurrent("vp run bench:d1:remote", () => {
       regions: ["WNAM"],
       placements: ["remote-SEA"],
       roundTripMs: 5,
-      overCpuLimit: [],
+      overLimit: [],
     });
     expect(run.results).toHaveLength(21);
     const twoLevels = run.results.filter(({ operation }) => operation === "load-two-levels");
@@ -252,14 +260,16 @@ describe.concurrent("vp run bench:d1:remote", () => {
 
     const { code, errors } = await ended;
     expect(code).toBe(1);
-    expect(errors).toMatch(/Couldn't deploy arbor-bench-\d+-drizzle/);
+    expect(errors).toMatch(/Couldn't deploy arbor-bench-\d+-[0-9a-f]+-drizzle/);
     expect(existsSync(file)).toBe(false);
+    // Filling the tables takes much of a day's writes, so it waits until every Worker answers.
+    expect(account.calls.filter((call) => call.endsWith("/query"))).toEqual([]);
     expectNothingLeft(account, context);
   });
 
   test("deletes everything when it's stopped by Ctrl-C while it times", async (context) => {
     const { expect } = context;
-    const { child, ended, account } = await remote(context, { options: ["--samples", "100"] });
+    const { child, ended, account } = await remote(context, { options: ["--samples", "90"] });
     await vi.waitFor(() => expect(account.timed.length).toBeGreaterThan(3), 20_000);
 
     child.kill("SIGINT");
@@ -267,15 +277,16 @@ describe.concurrent("vp run bench:d1:remote", () => {
     const { code, errors } = await ended;
     expect(code).toBe(1);
     expect(errors).toContain("Stopped.");
-    expect(account.timed.length).toBeLessThan(2100);
+    expect(account.timed.length).toBeLessThan(1890);
     expectNothingLeft(account, context);
   });
 
   test("deletes a Worker that's being deployed when it's stopped", async (context) => {
     const { expect } = context;
-    const { child, ended, account, output } = await remote(context, { wrangler: "sleep 1" });
-    await vi.waitFor(() => expect(output()).toContain("Creating"), 20_000);
-    await vi.waitFor(() => expect(account.calls.length).toBeGreaterThan(8), 20_000);
+    const { child, ended, account, calls } = await remote(context, {
+      wrangler: 'echo deploying >> "$LOG"; sleep 1',
+    });
+    await vi.waitFor(() => expect(calls()).toEqual(["deploying"]), 20_000);
 
     child.kill("SIGINT");
 
@@ -284,7 +295,7 @@ describe.concurrent("vp run bench:d1:remote", () => {
     expectNothingLeft(account, context);
   });
 
-  test("shows a contender that goes over the CPU limit as over it, and times the others", async (context) => {
+  test("shows a contender that goes over the plan's limit as over it, and times the others", async (context) => {
     const { expect } = context;
     const account = new StandIn();
     account.instead = (call) =>
@@ -296,7 +307,7 @@ describe.concurrent("vp run bench:d1:remote", () => {
 
     expect((await ended).code).toBe(0);
     const run = readD1Run(file);
-    expect(run.overCpuLimit).toEqual([{ contender: "prisma-7", operation: "load-two-levels" }]);
+    expect(run.overLimit).toEqual([{ contender: "prisma-7", operation: "load-two-levels" }]);
     expect(run.results).toHaveLength(20);
   });
 
@@ -338,6 +349,60 @@ describe.concurrent("vp run bench:d1:remote", () => {
     expect(code).toBe(0);
     expect(errors).toContain("Not now (7)");
     expectNothingLeft(account, context);
+  });
+
+  test("deletes a database Cloudflare made though the request failed, once it's listed", async (context) => {
+    const { expect } = context;
+    const account = new StandIn();
+    account.instead = (call) => {
+      if (call !== "POST /accounts/an-account/d1/database") return undefined;
+      setTimeout(() => account.databases.set("a-late-id", account.askedFor), 3000);
+      return { status: 504, body: "Timed out" };
+    };
+
+    const { ended } = await remote(context, { account });
+
+    const { code, errors } = await ended;
+    expect(code).toBe(1);
+    expect(errors).toContain("Cloudflare answered 504 to POST d1/database");
+    expect(account.calls.at(-1)).toBe("DELETE /accounts/an-account/d1/database/a-late-id");
+    expectNothingLeft(account, context);
+  });
+
+  test("creates nothing in an account with no workers.dev subdomain", async (context) => {
+    const { expect } = context;
+    const account = new StandIn();
+    account.instead = (call) =>
+      call.endsWith("workers/subdomain")
+        ? { status: 404, body: { success: false, errors: [{ code: 10007, message: "None" }] } }
+        : undefined;
+
+    const { ended } = await remote(context, { account });
+
+    const { code, errors } = await ended;
+    expect(code).toBe(1);
+    expect(errors).toContain("no workers.dev subdomain");
+    expect(account.calls).toEqual([]);
+  });
+
+  test("counts requests over the limit apart from those that failed", async (context) => {
+    const { expect } = context;
+    const account = new StandIn();
+    const bodies = ["Oops", "Oops", "error code: 1102", "error code: 1102"];
+    account.instead = (call) => {
+      const body = call === "time arbor load-1000" ? bodies.shift() : undefined;
+      return body === undefined ? undefined : { status: 503, body };
+    };
+
+    const { ended, file } = await remote(context, { account });
+
+    expect((await ended).code).toBe(0);
+    const run = readD1Run(file);
+    expect(run.overLimit).toEqual([]);
+    const timed = run.results.find(
+      (each) => each.contender === "arbor" && each.operation === "load-1000",
+    );
+    expect(timed).toMatchObject({ samples: 1, failed: 4 });
   });
 
   test("creates nothing when it would use more than its share of the account's day", async (context) => {

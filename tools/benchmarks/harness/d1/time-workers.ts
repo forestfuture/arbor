@@ -9,7 +9,7 @@ import {
 } from "../operations.ts";
 import { seededRandom, shuffled } from "../random.ts";
 import type { D1Result, D1Run } from "../run-file.ts";
-import { percentile } from "../statistics.ts";
+import { percentileOfWhole } from "../statistics.ts";
 import type { TimeAnswer, TimeRequest } from "./messages.ts";
 
 /** A deployed contender, with what its local check counted for each operation it has. */
@@ -21,19 +21,24 @@ export interface DeployedContender {
 
 type Timings = Pick<
   D1Run,
-  "results" | "overCpuLimit" | "regions" | "placements" | "roundTripMs" | "turnSeed"
+  "results" | "overLimit" | "regions" | "placements" | "roundTripMs" | "turnSeed"
 >;
 
 /** How many requests for one operation may fail before its contender's times mean little. */
 const allowedFailures = 2;
+
+/** The least a time can be: whole milliseconds, a hundred of them, can't tell less apart. */
+const finestMs = 0.1;
 
 /** One contender's turns at one operation. */
 interface Turns {
   contender: DeployedContender;
   operation: OperationName;
   answers: TimeAnswer[];
+  /** Requests that failed for going over a limit of the plan. */
+  overLimit: number;
+  /** Requests that failed for another reason. */
   failures: number;
-  isOverCpuLimit: boolean;
 }
 
 interface Options {
@@ -48,7 +53,7 @@ interface Options {
   onProgress: (message: string) => void;
 }
 
-/** Cloudflare's error for a Worker that used more than its plan allows, which here is its CPU time. */
+/** Cloudflare's error for a Worker that used more CPU time, or memory, than its plan allows. */
 const isOverLimit = (status: number, body: string) => status >= 500 && /\b1102\b/.test(body);
 
 type Reply = { answer: TimeAnswer; placement: string } | { failure: string; isOverLimit: boolean };
@@ -81,6 +86,8 @@ async function send(
   }
 }
 
+const isOver = ({ overLimit }: Turns) => overLimit > allowedFailures;
+
 /** Every contender's turns at every operation it has. */
 const allTurns = (contenders: readonly DeployedContender[]): Turns[] =>
   operationNames.flatMap((operation) =>
@@ -90,8 +97,8 @@ const allTurns = (contenders: readonly DeployedContender[]): Turns[] =>
         contender,
         operation,
         answers: [],
+        overLimit: 0,
         failures: 0,
-        isOverCpuLimit: false,
       })),
   );
 
@@ -109,13 +116,15 @@ export async function timeWorkers(options: Options): Promise<Timings> {
       if (!reply.answer.isFirst) turn.answers.push(reply.answer);
       return;
     }
-    turn.failures += 1;
     if (isWrite(turn.operation)) await restore();
-    if (turn.failures <= allowedFailures) return;
-    if (!reply.isOverLimit) {
+    if (reply.isOverLimit) {
+      turn.overLimit += 1;
+      return;
+    }
+    turn.failures += 1;
+    if (turn.failures > allowedFailures) {
       throw new Error(`${turn.contender.name}'s ${turn.operation} keeps failing: ${reply.failure}`);
     }
-    turn.isOverCpuLimit = true;
   }
 
   const inputs = new Map(
@@ -123,7 +132,7 @@ export async function timeWorkers(options: Options): Promise<Timings> {
   );
   for (let sample = 0; sample < samples; sample++) {
     for (const operation of operationNames) {
-      const due = turns.filter((turn) => turn.operation === operation && !turn.isOverCpuLimit);
+      const due = turns.filter((turn) => turn.operation === operation && !isOver(turn));
       for (const turn of shuffled(due, random)) {
         signal.throwIfAborted();
         await take(turn, inputs.get(operation)![sample]!);
@@ -135,10 +144,9 @@ export async function timeWorkers(options: Options): Promise<Timings> {
 }
 
 function timingsOf(turns: readonly Turns[], baseline: DeployedContender) {
-  const isOver = ({ isOverCpuLimit }: Turns) => isOverCpuLimit;
   const answers = turns.flatMap((turn) => turn.answers);
   // The median, so one slow round trip doesn't change a timing it's taken off.
-  const roundTripMs = percentile(
+  const roundTripMs = percentileOfWhole(
     answers.map(({ tripMs }) => tripMs),
     50,
   );
@@ -148,7 +156,7 @@ function timingsOf(turns: readonly Turns[], baseline: DeployedContender) {
       baseline,
       roundTripMs,
     ),
-    overCpuLimit: turns
+    overLimit: turns
       .filter(isOver)
       .map(({ contender, operation }) => ({ contender: contender.name, operation })),
     regions: [...new Set(answers.map(({ region }) => region ?? "not said"))],
@@ -162,14 +170,15 @@ function resultsOf(
   baseline: DeployedContender,
   roundTripMs: number,
 ): D1Result[] {
-  const figures = turns.map(({ contender, operation, answers }) => {
-    const times = answers.map(({ ms }) => ms - roundTripMs);
+  const figures = turns.map(({ contender, operation, answers, overLimit, failures }) => {
+    const times = answers.map(({ ms }) => ms);
     return {
       contender: contender.name,
       operation,
       samples: times.length,
-      p50Ms: percentile(times, 50),
-      p95Ms: percentile(times, 95),
+      failed: overLimit + failures,
+      p50Ms: Math.max(percentileOfWhole(times, 50) - roundTripMs, finestMs),
+      p95Ms: Math.max(percentileOfWhole(times, 95) - roundTripMs, finestMs),
       queries: contender.sends.get(operation)!.queries,
       roundTrips: contender.sends.get(operation)!.roundTrips,
     };

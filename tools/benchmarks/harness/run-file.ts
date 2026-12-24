@@ -44,6 +44,8 @@ export interface Run {
 /** One contender's times for one operation on D1, whose Workers can't read their own CPU time. */
 export interface D1Result extends Omit<Result, "cpuMs" | "relative"> {
   roundTrips: number;
+  /** Requests that failed, which `samples` leaves out. */
+  failed: number;
   relative: Omit<Relative, "cpu">;
 }
 
@@ -60,8 +62,8 @@ export interface D1Run extends Pick<
   /** A tiny query's round trip, at p50: every timing ended with one, which has been taken off it. */
   roundTripMs: number;
   results: D1Result[];
-  /** The operations a contender has no times for, because it used more CPU than the plan allows. */
-  overCpuLimit: { contender: string; operation: OperationName }[];
+  /** The operations a contender has no times for: it went over the plan's CPU time, or its memory. */
+  overLimit: { contender: string; operation: OperationName }[];
 }
 
 export function writeRun(file: string, run: Run | D1Run): void {

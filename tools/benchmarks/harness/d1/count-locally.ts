@@ -17,12 +17,14 @@ export interface LocalCounts {
   byContender: ReadonlyMap<string, ReadonlyMap<OperationName, Counts>>;
   /** How many rows filling the database wrote, its indexes included. */
   rowsWritten: number;
+  /** How many it read. */
+  rowsRead: number;
 }
 
 export async function countLocally(size: DataSize): Promise<LocalCounts> {
   const workers = await startWorkers(size);
   try {
-    const { contenders, database, rowsWritten } = workers;
+    const { contenders, database, rowsWritten, rowsRead: rowsReadToFill } = workers;
     const byContender = new Map(
       contenders.map(({ name }) => [name, new Map<OperationName, Counts>()]),
     );
@@ -38,7 +40,7 @@ export async function countLocally(size: DataSize): Promise<LocalCounts> {
         });
       }
     }
-    return { byContender, rowsWritten };
+    return { byContender, rowsWritten, rowsRead: rowsReadToFill };
   } finally {
     await workers.dispose();
   }

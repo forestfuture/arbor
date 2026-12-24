@@ -84,6 +84,8 @@ export interface D1Workers {
   database: CheckedDatabase;
   /** How many rows filling the database wrote, its indexes included. */
   rowsWritten: number;
+  /** How many it read. */
+  rowsRead: number;
   /** Sends a contender's Worker a request of its own. */
   send(
     name: string,
@@ -136,6 +138,7 @@ export async function startWorkers(
         });
       },
       rowsWritten: made.reduce((total, { meta }) => total + meta.rows_written, 0),
+      rowsRead: made.reduce((total, { meta }) => total + meta.rows_read, 0),
       dispose,
     };
   } catch (error) {

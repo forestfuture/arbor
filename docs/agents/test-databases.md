@@ -102,7 +102,7 @@ CI runs it in the `static` job, after the build, as it runs `vp run test:workerd
 
 ## Benchmarks
 
-`vp run test:benchmarks` checks that each ORM in `tools/benchmarks` does the same work as raw `pg` (#941): its results, the rows it leaves and the queries it sends. It checks each one on a local D1 too, against the raw binding, with the round trips it makes (#976). Agents ask before `vp run bench:d1:remote`, which deploys to a real Cloudflare account. It never checks speed. It has a Postgres of its own in `compose.yml`, on port 5433, whose writes are durable, since the comparison times them. [The benchmarks' README](../../tools/benchmarks/README.md) says how to install the ORMs and run the comparison.
+`vp run test:benchmarks` checks that each ORM in `tools/benchmarks` does the same work as raw `pg` (#941): its results, the rows it leaves and the queries it sends. It checks each one on a local D1 too, against the raw binding, with the round trips it makes (#976). It never checks speed. It has a Postgres of its own in `compose.yml`, on port 5433, whose writes are durable, since the comparison times them. [The benchmarks' README](../../tools/benchmarks/README.md) says how to install the ORMs and run the comparison. Agents ask before `vp run bench:d1:remote`, which deploys to a real Cloudflare account.
 
 ```sh
 docker compose up --detach --wait postgres-bench

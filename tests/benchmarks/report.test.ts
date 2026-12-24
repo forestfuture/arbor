@@ -266,7 +266,7 @@ describe("the page of a run on D1", () => {
   const d1Result = (contender: string, p50Ms: number, roundTrips = 1): D1Result => {
     const { cpuMs: _, relative, ...figures } = result(contender, p50Ms, 1);
     const { cpu: __, ...others } = relative;
-    return { ...figures, relative: others, roundTrips };
+    return { ...figures, relative: others, roundTrips, failed: 0 };
   };
   const d1Run: D1Run = {
     format: 1,
@@ -286,7 +286,7 @@ describe("the page of a run on D1", () => {
       d1Result("drizzle", 4),
       d1Result("prisma-7", 8, 8),
     ],
-    overCpuLimit: [],
+    overLimit: [],
   };
 
   test("compares the ORMs with the raw binding, by time alone", () => {
@@ -302,6 +302,15 @@ describe("the page of a run on D1", () => {
     expect(page).not.toContain('class="measure cpu"');
     expect(page).not.toContain("<fieldset");
     expect(page).not.toMatch(/Postgres|raw pg/i);
+  });
+
+  test("gives ORMs a shared place when the clock can't tell them apart", () => {
+    const page = report({
+      ...d1Run,
+      results: [d1Result("d1", 1), d1Result("arbor", 2.2), d1Result("drizzle", 2)],
+    });
+
+    expect(names(chartOf(page, "p50"))).toEqual(["Arbor Tied 1st", "Raw D1", "Drizzle Tied 1st"]);
   });
 
   test("lists the round trips, and where it ran", () => {
@@ -329,12 +338,12 @@ describe("the page of a run on D1", () => {
     const page = report({
       ...d1Run,
       results: d1Run.results.slice(0, 3),
-      overCpuLimit: [{ contender: "prisma-7", operation: "load-1000" }],
+      overLimit: [{ contender: "prisma-7", operation: "load-1000" }],
     });
 
     expect(names(chartOf(page, "p50"))).toEqual(["Arbor 2nd", "Raw D1", "Drizzle 1st"]);
     expect(texts(page, "p", "over")).toEqual([
-      "Prisma 7 went over the plan’s CPU limit, so it has no time.",
+      "Prisma 7 went over the plan’s limit for CPU time or memory, so it has no time.",
     ]);
   });
 
@@ -342,12 +351,12 @@ describe("the page of a run on D1", () => {
     const page = report({
       ...d1Run,
       results: d1Run.results.filter(({ contender }) => contender !== "arbor"),
-      overCpuLimit: [{ contender: "arbor", operation: "load-1000" }],
+      overLimit: [{ contender: "arbor", operation: "load-1000" }],
     });
 
     expect(page).not.toContain('class="measure');
     expect(texts(page, "p", "over")).toEqual([
-      "Arbor went over the plan’s CPU limit, so it has no time.",
+      "Arbor went over the plan’s limit for CPU time or memory, so it has no time.",
     ]);
   });
 });
