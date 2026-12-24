@@ -252,10 +252,10 @@ export function readValue(attribute: Convertible, value: unknown): unknown {
 
 /**
  * What reads a stored value that isn't null as the attribute's, or as `uncastable`, when that
- * can't throw: a custom type's own code can, and so can a json value's parser.
+ * can't throw: a custom type's own code can.
  */
 export function safeReaderOf(attribute: Convertible): ((value: unknown) => unknown) | undefined {
-  if (attribute.customType !== undefined || attribute.type === "json") return undefined;
+  if (attribute.customType !== undefined) return undefined;
   const converter = converterOf(attribute);
   return (value) => converter.read(value);
 }
@@ -425,7 +425,7 @@ function twoDigits(text: string, index: number): number {
 const zeroCode = "0".charCodeAt(0);
 
 /**
- * Text in the stored form as a `Date`, made from its digits: a third cheaper than `new Date(text)`,
+ * Text in the stored form as a `Date`, made from its digits: cheaper than `new Date(text)`,
  * and a list has one for every datetime cell (#971). `value` must match `isoStringForm`. It gives
  * undefined, for `dateIfOnCalendar` to decide, when a part is out of its range, since `Date.UTC`
  * rolls it over, or the year is before 100, which `Date.UTC` reads as 19xx.

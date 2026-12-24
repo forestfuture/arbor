@@ -33,7 +33,7 @@ type Lifecycle = "new" | "persisted" | "destroyed";
 /** A record's saved changes before its first save. */
 const noChanges: Changes = Object.freeze({});
 
-interface LoadedAttribute {
+interface RowAttribute {
   name: string;
   definition: AttributeDefinition;
   attribute: Attribute;
@@ -41,26 +41,21 @@ interface LoadedAttribute {
 
 /**
  * Each Model's attributes as `loadRow` goes through them, resolved once, since it does for every row
- * (#971). Kept with the definitions they came from, and made again if the Model is given others.
+ * (#971). They don't change once the Model is used.
  */
-const loadedAttributes = new WeakMap<
-  ModelClass,
-  { definitions: ModelClass["attributeDefinitions"]; attributes: readonly LoadedAttribute[] }
->();
+const rowAttributes = new WeakMap<ModelClass, readonly RowAttribute[]>();
 
-function loadedAttributesOf(model: ModelClass): readonly LoadedAttribute[] {
-  const definitions = model.attributeDefinitions;
-  let loaded = loadedAttributes.get(model);
-  if (loaded?.definitions !== definitions) {
-    const attributes = [...definitions].map(([name, definition]) => ({
+function rowAttributesOf(model: ModelClass): readonly RowAttribute[] {
+  let attributes = rowAttributes.get(model);
+  if (attributes === undefined) {
+    attributes = [...model.attributeDefinitions].map(([name, definition]) => ({
       name,
       definition,
       attribute: attributeFor(model, name),
     }));
-    loaded = { definitions, attributes };
-    loadedAttributes.set(model, loaded);
+    rowAttributes.set(model, attributes);
   }
-  return loaded.attributes;
+  return attributes;
 }
 
 /** What `pointAt` needs of an association: its name, its foreign key, and what it's kept for. */
@@ -322,7 +317,7 @@ export class RecordState {
    */
   loadRow(row: Record<string, unknown>, { keepVirtual = false } = {}): void {
     let loadedCount = 0;
-    for (const { name, definition, attribute } of loadedAttributesOf(this.#model)) {
+    for (const { name, definition, attribute } of rowAttributesOf(this.#model)) {
       if (definition.virtual === true) {
         if (!keepVirtual) this.#values[name] = this.#virtualDefault(name, definition);
         continue;
