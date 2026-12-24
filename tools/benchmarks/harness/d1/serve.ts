@@ -46,8 +46,10 @@ export function serve(open: OpenD1Contender) {
         const asked = JSON.parse(await request.text(), reviveDates) as CheckRequest;
         return Response.json(await check(open, asked, env));
       } catch (error) {
-        const text = error instanceof Error ? String(error.stack) : String(error);
-        return new Response(text, { status: 500 });
+        // The stack goes to the Worker's log only: once deployed, anyone could read the response.
+        console.error(error);
+        const message = error instanceof Error ? error.message : "It threw something else";
+        return new Response(message, { status: 500 });
       }
     },
   };
