@@ -210,6 +210,21 @@ describe("filterAttributes", () => {
       expect(await hiddenNames(named([]))).toEqual([]);
     });
 
+    test("a list replaced or changed in place after a query filters from then on (guard)", async () => {
+      const entries: FilterAttribute[] = [];
+      const Account = named(entries);
+      expect(await hiddenNames(Account)).toEqual([]);
+
+      entries.push("nickname");
+      expect(await hiddenNames(Account)).toEqual(["nickname"]);
+
+      entries[0] = "api_key";
+      expect(await hiddenNames(Account)).toEqual(["apiKey"]);
+
+      Account.filterAttributes = [/_digest$/];
+      expect(await hiddenNames(Account)).toEqual(["passwordDigest"]);
+    });
+
     test("set on an app's base class, every Model built on it inherits it", async () => {
       abstract class Base extends Model {
         static override filterAttributes = [...Model.filterAttributes, "nickname"];

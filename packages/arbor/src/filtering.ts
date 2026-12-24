@@ -41,6 +41,43 @@ export const defaultFilterAttributes: readonly FilterAttribute[] = [
  * RegExp entry matches the name or its snake_case form.
  */
 export function isFiltered(model: ModelClass, given: string): boolean {
+  const answers = answersFor(model);
+  let answer = answers.get(given);
+  if (answer === undefined) {
+    answer = hasFilteredName(model, given);
+    answers.set(given, answer);
+  }
+  return answer;
+}
+
+/**
+ * What `isFiltered` answered for each of a Model's names, since every bound value asks (#972), with
+ * what it answered from. A Model may be given another filter list, or its list changed in place, and
+ * a generated Model used in its own class body gets its definitions and aliases again after it.
+ */
+const answered = new WeakMap<
+  ModelClass,
+  {
+    definitions: ModelClass["attributeDefinitions"];
+    entries: readonly FilterAttribute[];
+    answers: Map<string, boolean>;
+  }
+>();
+
+function answersFor(model: ModelClass): Map<string, boolean> {
+  const { attributeDefinitions: definitions, filterAttributes } = model;
+  const last = answered.get(model);
+  const isCurrent =
+    last?.definitions === definitions &&
+    last.entries.length === filterAttributes.length &&
+    last.entries.every((entry, index) => entry === filterAttributes[index]);
+  if (isCurrent) return last.answers;
+  const answers = new Map<string, boolean>();
+  answered.set(model, { definitions, entries: [...filterAttributes], answers });
+  return answers;
+}
+
+function hasFilteredName(model: ModelClass, given: string): boolean {
   const attribute = attributeName(model, given);
   if (secretAttributeNames(model.attributeDefinitions).has(attribute)) return true;
   const names = [

@@ -231,8 +231,25 @@ export function resetTokenDefinitions(
   );
 }
 
+/** Each Model's secure passwords, by its attributes' definitions, as `secretNames` is kept (#972). */
+const securePasswords = new WeakMap<
+  ReadonlyMap<string, AttributeDefinition>,
+  readonly SecurePassword[]
+>();
+
 /** A Model's secure passwords, from its attributes' definitions. */
 function securePasswordsOf(
+  definitions: ReadonlyMap<string, AttributeDefinition>,
+): readonly SecurePassword[] {
+  let passwords = securePasswords.get(definitions);
+  if (passwords === undefined) {
+    passwords = securePasswordsIn(definitions);
+    securePasswords.set(definitions, passwords);
+  }
+  return passwords;
+}
+
+function securePasswordsIn(
   definitions: ReadonlyMap<string, AttributeDefinition>,
 ): SecurePassword[] {
   return [...definitions].flatMap(([name, { securePassword }]) => {

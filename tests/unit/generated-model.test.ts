@@ -78,6 +78,7 @@ const schema = {
     Unset: "products",
     Narrowed: "products",
     Early: "products",
+    Eager: "products",
     Article: "products",
     Misspelled: "products",
     Listless: "products",
@@ -560,6 +561,21 @@ describe("a generated Model's static {} blocks", () => {
     }
 
     expect(Early.attributeDefinitions.get("flags")?.type).toBe("boolean");
+  });
+
+  test("a value they show before an override makes it secret is hidden after (guard)", () => {
+    const assignNumber = (model: new () => Model) => () => new model().assign({ sku: 42 } as never);
+    class Eager extends AppRecord {
+      static override table = "products";
+      static {
+        expect(assignNumber(this)).toThrow(new TypeError('Eager: 42 isn\'t a string for "sku"'));
+      }
+      static override attributes = { sku: { secureToken: true } } as const;
+    }
+
+    expect(assignNumber(Eager)).toThrow(
+      new TypeError('Eager: [FILTERED] isn\'t a string for "sku"'),
+    );
   });
 
   test("see a static table declared after them", () => {

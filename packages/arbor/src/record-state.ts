@@ -472,13 +472,13 @@ export class RecordState {
    */
   commitInsert(row: Record<string, unknown> | undefined): void {
     const written = new Set(this.changedNames());
-    // Each attribute before the insert: as stored, and its value before any change.
-    const before = new Map(
-      Object.keys(this.#values).map((name) => [
-        name,
-        { stored: this.#storedForm(name), value: this.#valueBefore(name) },
-      ]),
-    );
+    // Each attribute before the insert: its value before any change, and as stored, for the ones
+    // not written, which are compared below.
+    const before = Object.keys(this.#values).map((name) => ({
+      name,
+      stored: written.has(name) ? undefined : this.#storedForm(name),
+      value: this.#valueBefore(name),
+    }));
     if (row === undefined) {
       this.#settle();
       this.#markSaved();
@@ -486,11 +486,11 @@ export class RecordState {
       this.loadRow(row, { keepVirtual: true });
     }
     this.#savedChanges = Object.fromEntries(
-      [...before]
+      before
         .filter(
-          ([name, { stored }]) => written.has(name) || !isSameCell(this.#storedForm(name), stored),
+          ({ name, stored }) => written.has(name) || !isSameCell(this.#storedForm(name), stored),
         )
-        .map(([name, { value }]) => [name, [value, this.#copyOf(name)]]),
+        .map(({ name, value }) => [name, [value, this.#copyOf(name)]]),
     );
     this.isPreviouslyNew = true;
   }
