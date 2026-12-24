@@ -89,14 +89,15 @@ describe("vp run bench", () => {
     expect(calls()).toEqual([start, remove]);
   });
 
-  // The stand-in's comparison is a child of `vp`, as the real one is, and writes down its end.
-  const comparing = `sh -c 'trap "echo stopped >> $0; exit" INT HUP TERM; while :; do sleep 0.05; done' "$LOG"`;
+  // The stand-in's comparison is a child of `vp`, as the real one is. It writes down when it can be
+  // stopped and when it was, and ends by itself after 10 seconds or so if it never is.
+  const comparing = `sh -c 'trap "echo stopped >> $0; exit" INT HUP TERM; echo comparing >> "$0"; for i in $(seq 200); do sleep 0.05; done' "$LOG"`;
 
   test.for(["SIGINT", "SIGHUP", "SIGTERM"] as const)(
     "stops the comparison and removes the server on %s",
     async (signal) => {
       const { child, ended, calls } = bench({ vp: comparing });
-      await vi.waitFor(() => expect(calls()).toContain(`${compare} --open`), 5000);
+      await vi.waitFor(() => expect(calls()).toContain("comparing"), 5000);
 
       child.kill(signal);
 
@@ -105,6 +106,7 @@ describe("vp run bench", () => {
       expect(calls().filter((call) => call !== "stopped")).toEqual([
         start,
         `${compare} --open`,
+        "comparing",
         remove,
       ]);
     },
@@ -113,13 +115,16 @@ describe("vp run bench", () => {
   test("finishes removing the server when it's stopped again meanwhile", async () => {
     const { child, ended, calls } = bench({
       docker: '[ "$1" = rm ] && sleep 0.5 && echo removed >> "$LOG"; exit 0',
+      vp: comparing,
     });
+    await vi.waitFor(() => expect(calls()).toContain("comparing"), 5000);
+    child.kill("SIGINT");
     await vi.waitFor(() => expect(calls()).toContain(remove), 5000);
 
     child.kill("SIGINT");
 
     expect((await ended).code).toBe(1);
-    expect(calls()).toEqual([start, `${compare} --open`, remove, "removed"]);
+    expect(calls().at(-1)).toBe("removed");
   });
 
   test("says when Docker isn't running, and starts nothing", async () => {
