@@ -29,43 +29,51 @@ const running = spawnSync("docker", [...compose, "ps", "--status", "running", "-
 if (running.status !== 0) fail(running.stderr);
 const wasRunning = running.stdout.trim() !== "";
 
-// Ctrl-C reaches the command that's running too, so this only has to outlive it and clean up. A
-// SIGTERM reaches this process alone, so it's passed on.
-let stoppedBy: NodeJS.Signals | undefined;
-let stopCommand: (() => void) | undefined;
+// Each command runs in a process group of its own, so a signal is passed on to all of it: `vp run`
+// doesn't pass one to the script it runs. This process outlives the command, to clean up.
+let isStopped = false;
+let stopCommand: ((signal: NodeJS.Signals) => void) | undefined;
 for (const signal of ["SIGINT", "SIGHUP", "SIGTERM"] as const) {
   process.on(signal, () => {
-    stoppedBy ??= signal;
-    if (signal === "SIGTERM") stopCommand?.();
+    isStopped = true;
+    stopCommand?.(signal);
   });
 }
 
-/** Runs a command to its end, and returns whether it succeeded. */
-function run(command: string, args: string[], { detached = false } = {}): Promise<boolean> {
-  const child = spawn(command, args, { stdio: "inherit", detached });
-  if (!detached) stopCommand = () => child.kill("SIGTERM");
-  return new Promise((resolve, reject) => {
-    child.once("error", reject);
-    child.once("close", (code) => {
-      stopCommand = undefined;
-      resolve(code === 0);
-    });
-  });
-}
-
-let succeeded = false;
-try {
-  succeeded =
-    (await run("docker", [...compose, "up", "--detach", "--wait", service])) &&
-    stoppedBy === undefined &&
-    (await run("vp", ["run", "bench:compare", ...compareOptions]));
-} finally {
-  if (wasRunning) {
-    console.log(`Left ${service} running, as it was before.`);
-  } else {
-    // Detached, so a second Ctrl-C doesn't stop it.
-    const remove = [...compose, "rm", "--stop", "--force", "--volumes", service];
-    if (!(await run("docker", remove, { detached: true }))) succeeded = false;
+/** Runs a command to its end, and returns whether it succeeded. Only a stoppable one gets signals. */
+function run(command: string, args: string[], { stoppable }: { stoppable: boolean }) {
+  // Without the terminal's input, which a process outside the terminal's own group can't read.
+  const child = spawn(command, args, { stdio: ["ignore", "inherit", "inherit"], detached: true });
+  if (stoppable) {
+    stopCommand = (signal) => {
+      try {
+        process.kill(-child.pid!, signal);
+      } catch {
+        // It has just ended.
+      }
+    };
   }
+  return new Promise<boolean>((resolve) => {
+    const end = (succeeded: boolean) => {
+      stopCommand = undefined;
+      resolve(succeeded);
+    };
+    child.once("error", (error) => {
+      console.error(`Couldn't run ${command}: ${error.message}`);
+      end(false);
+    });
+    child.once("close", (code) => end(code === 0));
+  });
 }
-process.exitCode = succeeded && stoppedBy === undefined ? 0 : 1;
+
+let succeeded =
+  (await run("docker", [...compose, "up", "--detach", "--wait", service], { stoppable: true })) &&
+  !isStopped &&
+  (await run("vp", ["run", "bench:compare", ...compareOptions], { stoppable: true }));
+if (wasRunning) {
+  console.log(`Left ${service} running, as it was before.`);
+} else {
+  const remove = [...compose, "rm", "--stop", "--force", "--volumes", service];
+  if (!(await run("docker", remove, { stoppable: false }))) succeeded = false;
+}
+process.exitCode = succeeded && !isStopped ? 0 : 1;

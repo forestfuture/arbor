@@ -25,8 +25,8 @@ function bench({
   writeFileSync(log, "");
   // The compose file's path is left out of what's written down.
   const programs = {
-    docker: `[ "$1" = compose ] && shift 3\necho "docker $*" >> "${log}"\n${docker}`,
-    vp: `echo "vp $*" >> "${log}"\n${vp}`,
+    docker: `LOG="${log}"\n[ "$1" = compose ] && shift 3\necho "docker $*" >> "${log}"\n${docker}`,
+    vp: `LOG="${log}"\necho "vp $*" >> "${log}"\n${vp}`,
   };
   for (const [name, code] of Object.entries(programs)) {
     writeFileSync(join(bin, name), `#!/bin/sh\n${code}\n`);
@@ -89,14 +89,37 @@ describe("vp run bench", () => {
     expect(calls()).toEqual([start, remove]);
   });
 
-  test("stops the comparison and removes the server when it's stopped", async () => {
-    const { child, ended, calls } = bench({ vp: "exec sleep 30" });
-    await vi.waitFor(() => expect(calls()).toContain(`${compare} --open`), 5000);
+  // The stand-in's comparison is a child of `vp`, as the real one is, and writes down its end.
+  const comparing = `sh -c 'trap "echo stopped >> $0; exit" INT HUP TERM; while :; do sleep 0.05; done' "$LOG"`;
 
-    child.kill("SIGTERM");
+  test.for(["SIGINT", "SIGHUP", "SIGTERM"] as const)(
+    "stops the comparison and removes the server on %s",
+    async (signal) => {
+      const { child, ended, calls } = bench({ vp: comparing });
+      await vi.waitFor(() => expect(calls()).toContain(`${compare} --open`), 5000);
+
+      child.kill(signal);
+
+      expect((await ended).code).toBe(1);
+      await vi.waitFor(() => expect(calls()).toContain("stopped"), 5000);
+      expect(calls().filter((call) => call !== "stopped")).toEqual([
+        start,
+        `${compare} --open`,
+        remove,
+      ]);
+    },
+  );
+
+  test("finishes removing the server when it's stopped again meanwhile", async () => {
+    const { child, ended, calls } = bench({
+      docker: '[ "$1" = rm ] && sleep 0.5 && echo removed >> "$LOG"; exit 0',
+    });
+    await vi.waitFor(() => expect(calls()).toContain(remove), 5000);
+
+    child.kill("SIGINT");
 
     expect((await ended).code).toBe(1);
-    expect(calls()).toEqual([start, `${compare} --open`, remove]);
+    expect(calls()).toEqual([start, `${compare} --open`, remove, "removed"]);
   });
 
   test("says when Docker isn't running, and starts nothing", async () => {
