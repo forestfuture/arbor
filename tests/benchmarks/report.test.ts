@@ -347,6 +347,18 @@ describe("the page of a run on D1", () => {
     ]);
   });
 
+  test("says when the raw binding went over the limit, since nothing is compared then", () => {
+    const page = report({
+      ...d1Run,
+      results: [],
+      overLimit: [{ contender: "d1", operation: "load-1000" }],
+    });
+
+    expect(texts(page, "p", "over")).toEqual([
+      "Raw D1 went over the plan’s limit for CPU time or memory, so there’s nothing to compare the ORMs with.",
+    ]);
+  });
+
   test("has no chart for an operation Arbor went over the CPU limit on", () => {
     const page = report({
       ...d1Run,

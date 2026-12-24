@@ -27,7 +27,7 @@ type Timings = Pick<
 /** How many requests for one operation may fail before its contender's times mean little. */
 const allowedFailures = 2;
 
-/** The least a time can be: whole milliseconds, a hundred of them, can't tell less apart. */
+/** The least a time can be: 90 whole milliseconds can't tell less apart. */
 const finestMs = 0.1;
 
 /** One contender's turns at one operation. */
