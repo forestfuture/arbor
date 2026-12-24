@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/@forestfuture/arbor/config-schema.json",
+  "databases": {
+    "DB": { "adapter": "d1", "migrationsDir": "../../../database/migrations-d1" },
+  },
+}

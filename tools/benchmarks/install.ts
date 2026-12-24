@@ -22,23 +22,27 @@ function run(command: string, args: string[], cwd: string): void {
   });
 }
 
-/** Packs Arbor's build and unpacks it where the contender's imports find it, over any older one. */
-function installArbor(): void {
-  const installed = join(here, "contenders/arbor/node_modules/@forestfuture/arbor");
+/** Packs Arbor's build and unpacks it where each contender's imports find it, over any older one. */
+function installArbor(contenders: readonly string[]): void {
   const scratch = mkdtempSync(join(tmpdir(), "arbor-pack-"));
   try {
     const tarball = join(scratch, "arbor.tgz");
     // prepack would build the package again, and the whole docs site.
     run("pnpm", ["pack", "--out", tarball, "--config.ignore-scripts=true"], arbor);
-    rmSync(installed, { recursive: true, force: true });
-    mkdirSync(installed, { recursive: true });
-    run("tar", ["-xzf", tarball, "-C", installed, "--strip-components=1"], here);
+    for (const contender of contenders) {
+      const installed = join(here, contender, "node_modules/@forestfuture/arbor");
+      rmSync(installed, { recursive: true, force: true });
+      mkdirSync(installed, { recursive: true });
+      run("tar", ["-xzf", tarball, "-C", installed, "--strip-components=1"], here);
+    }
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
 }
 
 run("pnpm", ["install", "--frozen-lockfile", "--ignore-scripts"], here);
-installArbor();
+installArbor(["contenders/arbor", "contenders/d1/arbor"]);
 // Prisma 7 writes its client from its schema, where git ignores it.
-run("pnpm", ["exec", "prisma", "generate"], join(here, "contenders/prisma-7"));
+for (const contender of ["contenders/prisma-7", "contenders/d1/prisma-7"]) {
+  run("pnpm", ["exec", "prisma", "generate"], join(here, contender));
+}

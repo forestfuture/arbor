@@ -1,0 +1,16 @@
+// The prisma-7 contender's Worker, bundled by harness/d1/workers.ts.
+{
+  "$schema": "../../../../../node_modules/wrangler/config-schema.json",
+  "name": "arbor-bench-prisma-7",
+  "main": "contender.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "arbor-bench",
+      "database_id": "arbor-bench",
+      "migrations_dir": "../../../database/migrations-d1",
+    },
+  ],
+}

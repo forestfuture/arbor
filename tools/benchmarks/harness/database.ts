@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import type { DataSize } from "./data-size.ts";
+import { type DataSize, withSizes } from "./data-size.ts";
 
 export interface BenchmarkDatabase {
   url: string;
@@ -33,13 +33,6 @@ export async function withClient<T>(
   }
 }
 
-/** The seed's SQL with each `:name` replaced by its number. */
-function seedSql(size: DataSize): string {
-  return seed.replaceAll(/:(authors|postsPerAuthor|commentsPerPost)\b/g, (_, name) =>
-    String(size[name as keyof DataSize]),
-  );
-}
-
 /** Creates a seeded database on `server`, under a name of its own. */
 export async function createDatabase(server: string, size: DataSize): Promise<BenchmarkDatabase> {
   const name = `arbor_bench_${randomBytes(6).toString("hex")}`;
@@ -61,7 +54,7 @@ export async function createDatabase(server: string, size: DataSize): Promise<Be
     );
     await withClient(url.href, async (client) => {
       await client.query({ text: schema });
-      await client.query({ text: seedSql(size) });
+      await client.query({ text: withSizes(seed, size) });
       // Its own statement: VACUUM can't run in the transaction several statements share.
       await client.query({ text: "VACUUM ANALYZE" });
     });

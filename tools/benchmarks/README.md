@@ -13,11 +13,11 @@ Every version is pinned exactly, in each contender's `package.json` and in the l
 
 ## Correct an ORM's code
 
-If you know one of these ORMs well, or maintain it, and its code here isn't how an app should write it, please open an issue or a pull request. Each ORM's code is one file, `contenders/<name>/contender.ts`, beside its schema. A correction needs to:
+If you know one of these ORMs well, or maintain it, and its code here isn't how an app should write it, please open an issue or a pull request. Each ORM's code is one file, `contenders/<name>/contender.ts`, beside its schema, and `contenders/d1/<name>/contender.ts` for D1. A correction needs to:
 
 - use the ORM's documented way to do the operation, with its default settings, and link the page that shows it
 - return the same result as raw `pg`, and leave the same rows
-- say in `queries` how many queries it sends
+- say in `queries` how many queries it sends, and on D1 in `roundTrips` how many times it goes there
 
 `vp run test:benchmarks` checks the last two.
 
@@ -47,6 +47,34 @@ Some figures need care:
 - **A p95 doesn't rank the ORMs.** It moves too much between rounds, so compare p50s.
 - **CPU leaves out work an ORM hands to Postgres.** Drizzle's two-level load is one query that builds the JSON there, so its CPU is low, and its p50 shows the whole cost.
 - **An insert waits for the disk.** The slower the disk, the closer every insert's ratio is to 1.
+
+## On D1
+
+D1 is across the network from a Worker, so how many times an ORM goes there can matter more than its own speed. This checks the same operations on D1 and counts what each contender sends:
+
+```sh
+vp run bench:d1
+```
+
+It needs no Cloudflare account. Each contender is a Worker of its own, in `contenders/d1/`, bundled by Wrangler as a deploy would bundle it and run in Miniflare. They share a local D1 database of 1,000 authors, 10 posts each, and 5 comments on each post. The baseline is SQL written by hand on the D1 binding.
+
+- **queries**: how many queries it sends
+- **round trips**: how many times it goes to D1. A `batch()` is one, however many queries it holds
+
+Every operation takes every contender one query and one round trip, except `load-two-levels`:
+
+| `load-two-levels` | Queries | Round trips |
+| ----------------- | ------- | ----------- |
+| `d1`              | 3       | 1           |
+| `arbor`           | 3       | 1           |
+| `drizzle`         | 1       | 1           |
+| `prisma-7`        | 8       | 8           |
+
+Prisma sends one query for each association, but D1 allows 100 bound values in a query, so its comments, found by the keys of 500 posts, take six. The raw binding, Arbor and Drizzle find them with subqueries instead.
+
+Two contenders differ from their Postgres versions in how they keep a date. Prisma's D1 adapter writes it as ISO text and has no option for another form, so every contender does. Drizzle has no mode for that, so its schema has a custom type.
+
+It times nothing: a local D1 has no network to cross. Deployed Workers come next (#976).
 
 ## How a run works
 
