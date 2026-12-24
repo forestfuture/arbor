@@ -68,7 +68,7 @@ With Docker running, from the repository's root:
 vp run bench
 ```
 
-It starts the benchmarks' own Postgres, which writes durably to disk as an app's does, and builds Arbor and installs the contenders. Then it compares them, opens the page of the run, and removes the server with its data. It removes the server if the run fails or you stop it too, but leaves one that was already running.
+It starts the benchmarks' own Postgres, which writes durably to disk as an app's does, and builds Arbor and installs the contenders. Then it compares them, opens the page of the run, on macOS and Linux, and removes the server with its data. It removes the server if the run fails or you stop it too, but leaves one that was already running.
 
 Close other apps and plug a laptop in: a busy machine changes the figures. `--rounds 100` takes more samples, and `--file <path>` names the file, which otherwise goes in `tools/benchmarks/results/`, where git ignores it. `--no-open` leaves the page unopened.
 
@@ -80,7 +80,7 @@ vp run bench:compare
 docker compose rm --stop --force --volumes postgres-bench
 ```
 
-`bench:compare` takes the same options, but opens the page only with `--open`. To use another server, set `BENCHMARK_DATABASE_URL` for it. The server's user must be able to create databases.
+`bench:compare` takes `--rounds` and `--file` too, and opens the page only with `--open`. To use another server, set `BENCHMARK_DATABASE_URL` for it. The server's user must be able to create databases.
 
 The page has the same name as the JSON file, ending in `.html`. It charts each operation's p50 or CPU time, and has every figure in a table. To make one from an earlier run:
 
