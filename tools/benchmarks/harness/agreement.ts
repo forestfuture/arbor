@@ -1,4 +1,4 @@
-// How closely two runs agree, which says how small a difference between contenders means anything.
+// How closely runs agree, which says how small a difference between contenders means anything.
 import type { Result } from "./run-file.ts";
 
 type Timed = Pick<Result, "contender" | "operation" | "p50Ms">;
@@ -6,23 +6,24 @@ type Timed = Pick<Result, "contender" | "operation" | "p50Ms">;
 interface Agreement {
   contender: string;
   operation: string;
-  /** How far the second run's p50 is from the first's, as a part of the first's: 0.05 is 5%. */
+  /** How far the slowest run's p50 is from the fastest's, as a part of the fastest's: 0.05 is 5%. */
   difference: number;
 }
 
 const nameOf = ({ contender, operation }: Timed) => `${contender}'s ${operation}`;
 
-/** Each p50's difference between two runs of the same contenders, the furthest apart first. */
-export function agreement(first: readonly Timed[], second: readonly Timed[]): Agreement[] {
-  const others = new Map(second.map((result) => [nameOf(result), result]));
-  const differences = first.map((result) => {
-    const other = others.get(nameOf(result));
-    if (other === undefined) throw new Error(`Only one of the runs has ${nameOf(result)}`);
-    others.delete(nameOf(result));
-    const difference = Math.abs(other.p50Ms / result.p50Ms - 1);
-    return { contender: result.contender, operation: result.operation, difference };
+/** Each p50's difference across runs of the same contenders, the furthest apart first. */
+export function agreement(runs: readonly (readonly Timed[])[]): Agreement[] {
+  const byName = new Map<string, Timed[]>();
+  for (const result of runs.flat()) {
+    const name = nameOf(result);
+    byName.set(name, [...(byName.get(name) ?? []), result]);
+  }
+  const differences = [...byName].map(([name, results]) => {
+    if (results.length !== runs.length) throw new Error(`Not every run has ${name}`);
+    const { contender, operation } = results[0]!;
+    const p50s = results.map(({ p50Ms }) => p50Ms);
+    return { contender, operation, difference: Math.max(...p50s) / Math.min(...p50s) - 1 };
   });
-  const [missing] = others.keys();
-  if (missing !== undefined) throw new Error(`Only one of the runs has ${missing}`);
   return differences.toSorted((a, b) => b.difference - a.difference);
 }
