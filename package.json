@@ -15,6 +15,7 @@
     "test:durations": "node scripts/record-test-durations.mjs",
     "check:public-types": "node scripts/check-public-types.mjs",
     "check:package": "node scripts/check-package.mjs",
+    "bench": "node tools/benchmarks/bench.ts",
     "bench:agreement": "node tools/benchmarks/agreement.ts",
     "bench:compare": "vp run bench:install && node tools/benchmarks/compare.ts",
     "bench:install": "vp run build && node tools/benchmarks/install.ts",
