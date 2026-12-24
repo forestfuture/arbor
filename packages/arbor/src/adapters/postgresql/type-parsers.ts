@@ -29,6 +29,9 @@ const utcForm = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?\+00$/;
 
 /** Text in `utcForm` as ISO text: its microseconds cut to milliseconds, as a `Date` holds them. */
 function isoText(text: string): string {
+  // `now()` and most times have at least milliseconds, which need no padding.
+  if (text.length >= "2026-01-02 03:04:05.678+00".length)
+    return `${text.slice(0, 10)}T${text.slice(11, 23)}Z`;
   const milliseconds = text.slice(20, -3).slice(0, 3).padEnd(3, "0");
   return `${text.slice(0, 10)}T${text.slice(11, 19)}.${milliseconds}Z`;
 }

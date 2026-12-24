@@ -408,11 +408,39 @@ function readDatetime(value: unknown): unknown {
   if (typeof value !== "string") return uncastable;
   // The stored form, read with one Date (#91); other text, such as a day that doesn't exist, gets
   // the checks below.
-  const stored = isoStringForm.test(value) ? dateIfOnCalendar(value) : undefined;
+  const stored = isoStringForm.test(value)
+    ? (dateFromDigits(value) ?? dateIfOnCalendar(value))
+    : undefined;
   if (stored !== undefined) return stored;
   // A far year has no other form.
   if (expandedYearDateTime.test(value)) return dateIfCanonical(value) ?? uncastable;
   return castDatetime(zonelessDateTime.test(value) ? `${value}Z` : value);
+}
+
+/** The number the two digits at `index` write. */
+function twoDigits(text: string, index: number): number {
+  return text.charCodeAt(index) * 10 + text.charCodeAt(index + 1) - 11 * zeroCode;
+}
+
+const zeroCode = "0".charCodeAt(0);
+
+/**
+ * Text in the stored form as a `Date`, made from its digits: a third cheaper than `new Date(text)`,
+ * and a list has one for every datetime cell (#971). `value` must match `isoStringForm`. It gives
+ * undefined, for `dateIfOnCalendar` to decide, when a part is out of its range, since `Date.UTC`
+ * rolls it over, or the year is before 100, which `Date.UTC` reads as 19xx.
+ */
+function dateFromDigits(value: string): Date | undefined {
+  const year = twoDigits(value, 0) * 100 + twoDigits(value, 2);
+  const month = twoDigits(value, 5);
+  const day = twoDigits(value, 8);
+  const hour = twoDigits(value, 11);
+  const minute = twoDigits(value, 14);
+  const second = twoDigits(value, 17);
+  if (year < 100 || hour > 23 || minute > 59 || second > 59) return undefined;
+  const milliseconds = twoDigits(value, 20) * 10 + value.charCodeAt(22) - zeroCode;
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second, milliseconds));
+  return date.getUTCDate() === day && date.getUTCMonth() + 1 === month ? date : undefined;
 }
 
 /**
