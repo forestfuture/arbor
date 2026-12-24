@@ -197,10 +197,12 @@ function operationCard(run: Run | D1Run, operation: OperationName): string {
   // Without Arbor or the raw driver there's nothing to compare.
   const canCompare = results.some(isBaseline) && results.some((each) => each.contender === "arbor");
   const overs = over
-    .map(
-      ({ contender }) =>
-        `\n      <p class="over">${escaped(nameOf(contender))} went over the plan’s limit for CPU time or memory, so it has no time.</p>`,
-    )
+    .map((each) => {
+      const effect = isBaseline(each)
+        ? "there’s nothing to compare the ORMs with"
+        : "it has no time";
+      return `\n      <p class="over">${escaped(nameOf(each.contender))} went over the plan’s limit for CPU time or memory, so ${effect}.</p>`;
+    })
     .join("");
   return `<section class="operation">
       <h2>${title}</h2>

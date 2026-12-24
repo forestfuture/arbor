@@ -88,19 +88,19 @@ It checks and counts the contenders locally first. Then it creates a database an
 
 Set it up once:
 
-1. In Cloudflare's dashboard, make an API token for the one account, with Account → **D1** → Edit and Account → **Workers Scripts** → Edit. The account needs a `workers.dev` subdomain, which its Workers & Pages page sets up.
+1. In Cloudflare's dashboard, make an API token for the one account, with Account → **D1** → Edit and Account → **Workers Scripts** → Edit. The account needs a `workers.dev` subdomain, which its Workers & Pages page sets up, and room for one more database: the Free plan allows 10.
 2. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in your shell.
 
-The token can change every Worker and database in the account. The command changes only its own, whose names are `arbor-bench-` and the time it started. While it runs, its Workers are on the public internet, but answer only requests with a token made for the run.
+The token can change every Worker and database in the account. The command changes only its own, whose names are `arbor-bench-`, the time it started and six random characters. While it runs, its Workers are on the public internet, but answer only requests with a token made for the run.
 
-**It fits the Workers Free plan.** The database has 300 authors rather than 1,000, since a day allows 100,000 rows written and this writes about 42,000. It also reads about 2.3 million of the day's 5 million. The plan allows 10 databases, so there must be room for one more. The account's other Workers share those limits, and fail for the rest of the day once they're used up, so it won't start a run that needs more than half. Two runs in a day use nearly all of them. A request on that plan has 10 ms of CPU time. A contender that goes over that, or over its memory, three times in an operation is shown as over the limit, with no time.
+**It fits the Workers Free plan.** The database has 300 authors rather than 1,000, since a day allows 100,000 rows written and this writes about 42,000. It also reads about 2.3 million of the day's 5 million. The account's other Workers share those limits, and fail for the rest of the day once they're used up, so it won't start a run that needs more than half. Two runs in a day use nearly all of them. A request on that plan has 10 ms of CPU time. A contender that goes over that, or over its memory, three times in an operation is shown as over the limit, with no time.
 
 **How it times:**
 
 - The database is in western North America, and the Workers are placed beside it. That suits an ORM that makes many round trips: further away, each costs more.
 - A timing is one request: opening the ORM, as its documentation does for each one, then the operation. The first request to each copy of a Worker is left out, since it also pays for starting up.
 - A deployed Worker's clock moves only when it waits for something. So each timing ends with a tiny query, which catches what the ORM does with its last result. The run's median round trip, timed with a second tiny query, is then taken off.
-- The clock counts whole milliseconds. The p50 and p95 are worked out from how many timings are at each one, so they're good to about 0.2 ms. ORMs that close share a place, and for a small time, its milliseconds say more than its ratio.
+- The clock counts whole milliseconds. The p50 and p95 are worked out from how many timings are at each one, so a p50 is good to about 0.2 ms, and a p95, which rests on the few slowest, to less. ORMs within 0.2 ms share a place, and for a small time, its milliseconds say more than its ratio.
 - A Worker can't read its own CPU time, so there's none.
 
 `--samples 50` times each operation less often, and `--file <path>` names the file. `--no-open` leaves the page unopened. The network is shared, so [compare several runs](#how-far-to-trust-a-difference) here too. `bench:agreement` leaves out a contender that was over the limit in one of them.
