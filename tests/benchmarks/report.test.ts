@@ -70,6 +70,10 @@ function texts(page: string, element: string, className: string): string[] {
 const chartOf = (page: string, measure: "p50" | "cpu") =>
   page.split('<div class="measure ').find((part) => part.startsWith(`${measure}"`))!;
 
+/** Each contender a chart names, with its place where it has one. */
+const names = (chart: string) =>
+  [...chart.matchAll(/<span class="name">(.*?)<\/span>\n/g)].map(([, name]) => shown(name!));
+
 /** Each figure a chart prints, with its ratio to raw pg's where it has one. */
 const values = (chart: string) =>
   [...chart.matchAll(/<span class="value">(.*?ms)/gs)].map(([, value]) => shown(value!));
@@ -81,17 +85,52 @@ describe("a run's page", () => {
   test("shows Arbor first, then the others from the fastest, by each measure", () => {
     const page = report(run);
 
-    expect(texts(chartOf(page, "p50"), "span", "name")).toEqual([
-      "Arbor",
+    expect(names(chartOf(page, "p50"))).toEqual([
+      "Arbor 3rd",
       "Raw pg",
-      "Drizzle",
-      "Prisma 7",
+      "Drizzle 1st",
+      "Prisma 7 2nd",
     ]);
-    expect(texts(chartOf(page, "cpu"), "span", "name")).toEqual([
-      "Arbor",
+    expect(names(chartOf(page, "cpu"))).toEqual([
+      "Arbor 3rd",
       "Raw pg",
-      "Prisma 7",
-      "Drizzle",
+      "Prisma 7 1st",
+      "Drizzle 2nd",
+    ]);
+  });
+
+  test("gives ORMs a shared place when they're within 3% by p50, or 10% by CPU time", () => {
+    const page = report({
+      ...run,
+      results: [
+        result("pg", 1, 1),
+        result("arbor", 1.03, 1.1),
+        result("drizzle", 1, 1),
+        result("prisma-7", 1.04, 1.11),
+      ],
+    });
+
+    const placed = ["Arbor Tied 1st", "Raw pg", "Drizzle Tied 1st", "Prisma 7 3rd"];
+    expect(names(chartOf(page, "p50"))).toEqual(placed);
+    expect(names(chartOf(page, "cpu"))).toEqual(placed);
+  });
+
+  test("measures a tie from the first in the place, not from the one before", () => {
+    const page = report({
+      ...run,
+      results: [
+        result("pg", 1, 1),
+        result("arbor", 2.05, 1),
+        result("drizzle", 2, 1),
+        result("prisma-7", 2.1, 1),
+      ],
+    });
+
+    expect(names(chartOf(page, "p50"))).toEqual([
+      "Arbor Tied 1st",
+      "Raw pg",
+      "Drizzle Tied 1st",
+      "Prisma 7 3rd",
     ]);
   });
 
@@ -140,7 +179,7 @@ describe("a run's page", () => {
     ];
     const [, , create] = report({ ...run, results }).split('<section class="operation">');
 
-    expect(texts(chartOf(create!, "p50"), "span", "name")).toEqual(["Arbor", "Raw pg"]);
+    expect(names(chartOf(create!, "p50"))).toEqual(["Arbor", "Raw pg"]);
     expect(texts(chartOf(create!, "p50"), "span", "note")).toEqual(["3.50× raw pg"]);
   });
 
