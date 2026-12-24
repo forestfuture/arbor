@@ -7,8 +7,8 @@ packages:
   - contenders/d1/*
 catalog:
   pg: 8.23.1
-  "@types/pg": 8.20.0
-  "@cloudflare/workers-types": 5.20261112.1
+  "@types/pg": 8.23.1
+  "@cloudflare/workers-types": 5.20261216.1
 # One `pg` for every contender, so each runs on the same driver, and its queries are counted there.
 overrides:
   pg: "catalog:"
