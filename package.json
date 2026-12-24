@@ -18,6 +18,7 @@
     "bench": "node tools/benchmarks/bench.ts",
     "bench:agreement": "node tools/benchmarks/agreement.ts",
     "bench:d1": "vp run bench:install && node tools/benchmarks/d1.ts",
+    "bench:d1:remote": "vp run bench:install && node tools/benchmarks/d1-remote.ts",
     "bench:compare": "vp run bench:install && node tools/benchmarks/compare.ts",
     "bench:hetzner": "node tools/benchmarks/hetzner.ts",
     "bench:install": "vp run build && node tools/benchmarks/install.ts",

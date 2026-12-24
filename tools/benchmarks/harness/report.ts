@@ -1,14 +1,21 @@
 // A run's figures as a web page: a chart for each operation, every figure in a table, and what the run ran on.
 import { readFileSync } from "node:fs";
-import type { OperationName } from "./operations.ts";
-import type { Result, Run } from "./run-file.ts";
+import { type OperationName, operationNames } from "./operations.ts";
+import type { D1Result, D1Run, Result, Run } from "./run-file.ts";
 
-/** A figure the page charts: how its results hold it, and its ratio to raw `pg`'s. */
+/** A result of either kind of run. Only one on Postgres has CPU time, and only one on D1 round trips. */
+type Figures = Omit<D1Result, "roundTrips"> &
+  Partial<Pick<Result, "cpuMs">> &
+  Partial<Pick<D1Result, "roundTrips">> & { relative: { cpu?: number } };
+
+const isOnD1 = (run: Run | D1Run): run is D1Run => "database" in run;
+
+/** A figure the page charts: how its results hold it, and its ratio to the raw driver's. */
 interface Measure {
   id: "p50" | "cpu";
   label: string;
-  of: (result: Result) => number;
-  ratio: (result: Result) => number;
+  of: (result: Figures) => number;
+  ratio: (result: Figures) => number;
   /** How far behind the first in a place another ORM can be and share it: 0.03 is 3%. */
   tie: number;
 }
@@ -25,11 +32,15 @@ const measures: readonly Measure[] = [
   {
     id: "cpu",
     label: "CPU time",
-    of: ({ cpuMs }) => cpuMs,
-    ratio: ({ relative }) => relative.cpu,
+    of: ({ cpuMs }) => cpuMs!,
+    ratio: ({ relative }) => relative.cpu!,
     tie: 0.1,
   },
 ];
+
+/** The measures a run has: a Worker can't read its own CPU time, so on D1 there's only one. */
+const measuresOf = (run: Run | D1Run) =>
+  isOnD1(run) ? measures.filter(({ id }) => id !== "cpu") : measures;
 
 const operationTexts: Record<OperationName, { title: string; about: string }> = {
   "find-by-key": { title: "Find one record", about: "One author by primary key" },
@@ -51,12 +62,17 @@ const operationTexts: Record<OperationName, { title: string; about: string }> = 
 
 const contenderNames: Record<string, string> = {
   pg: "Raw pg",
+  d1: "Raw D1",
   arbor: "Arbor",
   drizzle: "Drizzle",
   "prisma-7": "Prisma 7",
 };
 
 const nameOf = (contender: string) => contenderNames[contender] ?? contender;
+
+/** Whether it's the raw driver a run's ORMs are compared with. */
+const isBaseline = ({ contender }: Pick<Figures, "contender">) =>
+  contender === "pg" || contender === "d1";
 
 /** Text as HTML shows it. */
 const escaped = (text: string) =>
@@ -79,21 +95,21 @@ export function axisTicks(largest: number): number[] {
 }
 
 /** What an operation's chart shows: its own results, and for `create`, those of the insert it's beside. */
-function charted(results: readonly Result[], operation: OperationName): Result[] {
+function charted(results: readonly Figures[], operation: OperationName): Figures[] {
   const own = results.filter((result) => result.operation === operation);
-  const { comparedWith } = own[0]!;
+  const comparedWith = own[0]?.comparedWith ?? operation;
   if (comparedWith === operation) return own;
   return [
     ...own,
-    ...results.filter((result) => result.operation === comparedWith && result.contender === "pg"),
+    ...results.filter((result) => result.operation === comparedWith && isBaseline(result)),
   ];
 }
 
-const ormsFromFastest = (results: readonly Result[], of: Measure["of"]) =>
-  results.filter(({ contender }) => contender !== "pg").toSorted((a, b) => of(a) - of(b));
+const ormsFromFastest = (results: readonly Figures[], of: Measure["of"]) =>
+  results.filter((result) => !isBaseline(result)).toSorted((a, b) => of(a) - of(b));
 
 /** How Arbor's figure stands beside the fastest of the other ORMs, when there are any. */
-function standing(arbor: Result, others: readonly Result[], { of }: Measure): string {
+function standing(arbor: Figures, others: readonly Figures[], { of }: Measure): string {
   const [fastest] = ormsFromFastest(others, of);
   if (fastest === undefined) return "";
   return ` · ${times(of(arbor) / of(fastest))} ${nameOf(fastest.contender)}`;
@@ -107,9 +123,9 @@ interface Place {
 
 /**
  * Each ORM's place by a measure. ORMs within its `tie` of the first in a place share it, and the next
- * one's counts them all: 1st, 1st, 3rd. Raw pg has none, nor does an ORM with no other beside it.
+ * one's counts them all: 1st, 1st, 3rd. The raw driver has none, nor does an ORM with no other beside it.
  */
-function places(results: readonly Result[], { of, tie }: Measure): Map<Result, Place> {
+function places(results: readonly Figures[], { of, tie }: Measure): Map<Figures, Place> {
   const orms = ormsFromFastest(results, of);
   if (orms.length < 2) return new Map();
   const firsts: number[] = [];
@@ -139,13 +155,14 @@ function bar(value: number, baseline: number, end: number): string {
 }
 
 /** An operation's chart of one measure: Arbor first, then the others from the fastest. */
-function chart(results: readonly Result[], measure: Measure): string {
+function chart(results: readonly Figures[], measure: Measure): string {
   const { id, of, ratio } = measure;
   const arbor = results.find(({ contender }) => contender === "arbor")!;
   const others = results.filter((each) => each !== arbor).toSorted((a, b) => of(a) - of(b));
   const ticks = axisTicks(Math.max(...results.map(of)));
   const end = ticks.at(-1)!;
-  const baseline = of(results.find(({ contender }) => contender === "pg")!);
+  const raw = results.find(isBaseline)!;
+  const baseline = of(raw);
   const placeOf = places(results, measure);
   const rows = others.map(
     (each) => `<div class="figure">
@@ -159,66 +176,98 @@ function chart(results: readonly Result[], measure: Measure): string {
           <span class="name">Arbor${placeBadge(placeOf.get(arbor))}</span>
           <span class="value">${digits(of(arbor))}<span class="unit"> ms</span></span>
           ${bar(of(arbor), baseline, end)}
-          <span class="note">${times(ratio(arbor))} raw pg${escaped(standing(arbor, others, measure))}</span>
+          <span class="note">${times(ratio(arbor))} ${nameOf(raw.contender).replace("Raw", "raw")}${escaped(standing(arbor, others, measure))}</span>
         </div>
         ${rows.join("\n        ")}
         <div class="axis" aria-hidden="true">${ticks.map((tick) => `<span style="--at: ${tick / end}">${tick}</span>`).join("")}</div>
       </div>`;
 }
 
-function operationCard(run: Run, operation: OperationName): string {
+function operationCard(run: Run | D1Run, operation: OperationName): string {
   const { title, about } = operationTexts[operation];
   const results = charted(run.results, operation);
+  const over = isOnD1(run) ? run.overCpuLimit.filter((each) => each.operation === operation) : [];
+  // Without Arbor or the raw driver there's nothing to compare.
+  const canCompare = results.some(isBaseline) && results.some((each) => each.contender === "arbor");
+  const overs = over
+    .map(
+      ({ contender }) =>
+        `\n      <p class="over">${escaped(nameOf(contender))} went over the plan’s CPU limit, so it has no time.</p>`,
+    )
+    .join("");
   return `<section class="operation">
       <h2>${title}</h2>
       <p class="about">${about}</p>
-      ${measures.map((measure) => chart(results, measure)).join("\n      ")}
+      ${
+        canCompare
+          ? measuresOf(run)
+              .map((measure) => chart(results, measure))
+              .join("\n      ")
+          : ""
+      }${overs}
     </section>`;
 }
 
-function tableRow(result: Result): string {
-  const figures = [
-    `${digits(result.p50Ms)} ms`,
-    times(result.relative.p50),
-    `${digits(result.p95Ms)} ms`,
-    times(result.relative.p95),
-    `${digits(result.cpuMs)} ms`,
-    times(result.relative.cpu),
-    String(result.queries),
-  ];
-  return `<tr><th scope="row">${operationTexts[result.operation].title}</th><td>${escaped(nameOf(result.contender))}</td>${figures
-    .map((figure) => `<td class="number">${figure}</td>`)
-    .join("")}</tr>`;
+/** The table's columns: each one's title, and its figure in a result. */
+function columnsOf(run: Run | D1Run): Record<string, (result: Figures) => string> {
+  const raw = isOnD1(run) ? "D1" : "pg";
+  return {
+    p50: ({ p50Ms }) => `${digits(p50Ms)} ms`,
+    [`p50 × ${raw}`]: ({ relative }) => times(relative.p50),
+    p95: ({ p95Ms }) => `${digits(p95Ms)} ms`,
+    [`p95 × ${raw}`]: ({ relative }) => times(relative.p95),
+    ...(!isOnD1(run) && {
+      CPU: ({ cpuMs }) => `${digits(cpuMs!)} ms`,
+      [`CPU × ${raw}`]: ({ relative }) => times(relative.cpu!),
+    }),
+    Queries: ({ queries }) => String(queries),
+    ...(isOnD1(run) && { "Round trips": ({ roundTrips }) => String(roundTrips) }),
+  };
 }
 
-function table({ results }: Run): string {
-  const columns = ["p50", "× pg", "p95", "× pg", "CPU", "× pg", "Queries"];
+function table(run: Run | D1Run): string {
+  const columns = Object.entries(columnsOf(run));
+  const row = (result: Figures) =>
+    `<tr><th scope="row">${operationTexts[result.operation].title}</th><td>${escaped(nameOf(result.contender))}</td>${columns
+      .map(([, figure]) => `<td class="number">${figure(result)}</td>`)
+      .join("")}</tr>`;
   return `<details>
     <summary>Every figure, as a table</summary>
     <div class="scroll" tabindex="0" role="region" aria-label="Every figure"><table>
       <thead><tr><th scope="col">Operation</th><th scope="col">Contender</th>${columns
-        .map((column) => `<th scope="col" class="number">${column}</th>`)
+        .map(([column]) => `<th scope="col" class="number">${column}</th>`)
         .join("")}</tr></thead>
       <tbody>
-        ${results.map(tableRow).join("\n        ")}
+        ${run.results.map(row).join("\n        ")}
       </tbody>
     </table></div>
   </details>`;
 }
 
-/** What the figures depend on: the versions, the machine, Postgres, the data and the commit. */
-function runFacts(run: Run): string {
-  const { machine, postgres, data, sampling, versions } = run;
+const postgresFacts = ({ machine, postgres, node, sampling }: Run) => ({
+  Machine: `${machine.cpu}, ${machine.cores} cores, ${machine.memoryGb} GB, ${machine.system}, Node ${node}`,
+  Postgres: postgres.version.split(" ")[0]!,
+  Rounds: `${sampling.rounds}, after ${sampling.warmUpRounds} to warm up`,
+});
+
+const d1Facts = ({ regions, placements, roundTripMs, results }: D1Run) => ({
+  Database: regions.join(", "),
+  Workers: placements.join(", "),
+  "One round trip": `${digits(roundTripMs)} ms`,
+  Timings: `${Math.min(...results.map(({ samples }) => samples))} or more of each operation`,
+});
+
+/** What the figures depend on: the versions, where it ran, the data and the commit. */
+function runFacts(run: Run | D1Run): string {
+  const { data, versions } = run;
   const count = (value: number) => value.toLocaleString("en-US");
   const posts = data.authors * data.postsPerAuthor;
   const facts = {
     Versions: Object.entries(versions)
       .map(([contender, packages]) => `${nameOf(contender)} ${Object.values(packages)[0]}`)
       .join(", "),
-    Machine: `${machine.cpu}, ${machine.cores} cores, ${machine.memoryGb} GB, ${machine.system}, Node ${run.node}`,
-    Postgres: postgres.version.split(" ")[0]!,
+    ...(isOnD1(run) ? d1Facts(run) : postgresFacts(run)),
     Data: `${count(data.authors)} authors, ${count(posts)} posts, ${count(posts * data.commentsPerPost)} comments`,
-    Rounds: `${sampling.rounds}, after ${sampling.warmUpRounds} to warm up`,
     Commit: `${run.commit.slice(0, 9)}${run.hasChanges ? ", with uncommitted changes" : ""}`,
   };
   return `<dl class="run">
@@ -243,9 +292,24 @@ const fonts =
 
 const styles = () => readFileSync(new URL("./report.css", import.meta.url), "utf8");
 
+const measureChoice = () => `    <fieldset class="measures">
+      <legend>Show</legend>
+      ${measures
+        .map(
+          ({ id, label }, index) =>
+            `<input type="radio" name="measure" id="show-${id}"${index === 0 ? " checked" : ""}><label for="show-${id}">${label}</label>`,
+        )
+        .join("\n      ")}
+    </fieldset>
+`;
+
 /** The whole page, in one file that needs nothing beside it. */
-export function report(run: Run): string {
-  const operations = [...new Set(run.results.map(({ operation }) => operation))];
+export function report(run: Run | D1Run): string {
+  const onD1 = isOnD1(run);
+  const listed = onD1 ? [...run.results, ...run.overCpuLimit] : run.results;
+  const operations = operationNames.filter((name) =>
+    listed.some((each) => each.operation === name),
+  );
   const day = new Date(run.date).toLocaleDateString("en-US", {
     dateStyle: "long",
     timeZone: "UTC",
@@ -265,22 +329,22 @@ ${styles()}</style>
   <header class="intro">
     <div>
       <h1>Arbor beside other ORMs</h1>
-      <p><span class="p50">How long each operation takes on Postgres.</span><span class="cpu">The CPU time Node uses for each operation, without Postgres’s own.</span> In milliseconds, and shorter is better. Measured on ${day} (UTC).</p>
+      <p>${onD1 ? "How long each operation takes in a Worker beside its D1 database, opening the ORM included." : `<span class="p50">How long each operation takes on Postgres.</span><span class="cpu">The CPU time Node uses for each operation, without Postgres’s own.</span>`} In milliseconds, and shorter is better. Measured on ${day} (UTC).</p>
     </div>
-    <fieldset class="measures">
-      <legend>Show</legend>
-      ${measures
-        .map(
-          ({ id, label }, index) =>
-            `<input type="radio" name="measure" id="show-${id}"${index === 0 ? " checked" : ""}><label for="show-${id}">${label}</label>`,
-        )
-        .join("\n      ")}
-    </fieldset>
-  </header>
+${onD1 ? "" : measureChoice()}  </header>
   <div class="operations">
     ${operations.map((operation) => operationCard(run, operation)).join("\n    ")}
   </div>
-  <p class="key"><span><span class="tick"></span>Raw pg, the driver every ORM here runs on</span><span>1.50× is half as long again as the one it names, or as raw pg</span>${measures.map(({ id, tie }) => `<span class="${id}">ORMs within ${tie * 100}% of the fastest in a place share it</span>`).join("")}<span>A place can change between runs: compare two before trusting it</span><span class="cpu">Drizzle loads two levels with one query that builds the result in Postgres, so less of that work counts here</span></p>
+  <p class="key"><span><span class="tick"></span>${onD1 ? "Raw D1, the binding" : "Raw pg, the driver"} every ORM here runs on</span><span>1.50× is half as long again as the one it names, or as ${onD1 ? "raw D1" : "raw pg"}</span>${measuresOf(
+    run,
+  )
+    .map(
+      ({ id, tie }) =>
+        `<span class="${id}">ORMs within ${tie * 100}% of the fastest in a place share it</span>`,
+    )
+    .join(
+      "",
+    )}<span>A place can change between runs: compare two before trusting it</span>${onD1 ? "" : `<span class="cpu">Drizzle loads two levels with one query that builds the result in Postgres, so less of that work counts here</span>`}</p>
   ${table(run)}
   ${runFacts(run)}
 </main>

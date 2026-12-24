@@ -41,7 +41,7 @@ describe("a benchmark run", () => {
   beforeAll(async () => {
     const file = newFile();
     await compare({ server: benchmarkServer, data: smallData, sampling: smallSampling, file });
-    run = readRun(file);
+    run = readRun(file) as Run;
   });
 
   test("compares raw pg with each ORM", () => {
