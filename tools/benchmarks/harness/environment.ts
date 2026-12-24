@@ -1,7 +1,7 @@
 // What a run ran on: the machine, Node, Postgres and its settings, the commit, and every contender's version.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { arch, availableParallelism, cpus, platform, release, totalmem } from "node:os";
+import { arch, cpus, platform, release, totalmem } from "node:os";
 import type { ContenderModule } from "./contenders.ts";
 import { withClient } from "./database.ts";
 
@@ -22,7 +22,8 @@ export interface Postgres {
 export function machine(): Machine {
   return {
     cpu: cpus()[0]?.model ?? "unknown",
-    cores: availableParallelism(),
+    // All of them, though hetzner.sh gives this process only half.
+    cores: cpus().length,
     memoryGb: Math.round(totalmem() / 1024 ** 3),
     system: `${platform()} ${release()} ${arch()}`,
   };
