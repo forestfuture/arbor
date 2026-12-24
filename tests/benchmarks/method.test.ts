@@ -151,19 +151,22 @@ describe("agreement()", () => {
     p50Ms,
   });
 
-  test("gives how far apart two runs' p50s are, the furthest first", () => {
-    const first = [result("pg", "insert", 2), result("arbor", "insert", 4)];
-    const second = [result("pg", "insert", 2.1), result("arbor", "insert", 3)];
+  test("gives how far apart the runs' p50s are, the furthest first", () => {
+    const runs = [
+      [result("pg", "insert", 2), result("arbor", "insert", 4)],
+      [result("pg", "insert", 2.1), result("arbor", "insert", 5)],
+      [result("pg", "insert", 2), result("arbor", "insert", 4.5)],
+    ];
 
-    expect(agreement(first, second)).toEqual([
+    expect(agreement(runs)).toEqual([
       { contender: "arbor", operation: "insert", difference: 0.25 },
       { contender: "pg", operation: "insert", difference: expect.closeTo(0.05) },
     ]);
   });
 
-  test("refuses two runs of different contenders", () => {
-    expect(() => agreement([result("pg", "insert", 2)], [])).toThrow(
-      "Only one of the runs has pg's insert",
+  test("refuses runs of different contenders", () => {
+    expect(() => agreement([[result("pg", "insert", 2)], []])).toThrow(
+      "Not every run has pg's insert",
     );
   });
 });
