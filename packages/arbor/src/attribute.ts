@@ -12,6 +12,7 @@ import {
   castValue,
   isInvalidDate,
   readValue,
+  safeReaderOf,
   uncastable,
   writeValue,
 } from "./conversion.ts";
@@ -47,12 +48,15 @@ export class Attribute {
   readonly #model: ModelClass;
   readonly name: string;
   readonly #definition: AttributeDefinition;
+  /** Reads a cell with no error to catch, found once, since every loaded cell is read (#971). */
+  readonly #safeReader: ((cell: unknown) => unknown) | undefined;
 
   /** @internal Use `attributeFor`. */
   constructor(model: ModelClass, name: string) {
     this.#model = model;
     this.name = name;
     this.#definition = attributeOf(model, name);
+    this.#safeReader = safeReaderOf(this.#definition);
   }
 
   /** Its column; `UnknownAttribute` for a virtual attribute, which has none (#356). */
@@ -263,6 +267,11 @@ export class Attribute {
    * attribute, with the cell hidden if it's filtered, not the parser's own error (#73, #146).
    */
   read(cell: unknown): unknown {
+    if (cell !== null && cell !== undefined && this.#safeReader !== undefined) {
+      const read = this.#safeReader(cell);
+      if (read === uncastable) throw this.#refusal(cell);
+      return read;
+    }
     // A row's NULL lock version is version 0 (#357).
     if (cell === null && isLockVersion(this.#model, this.name)) return 0;
     const value = this.#convertOrRefuse(cell, () => readValue(this.#definition, cell));
