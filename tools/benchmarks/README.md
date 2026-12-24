@@ -94,9 +94,31 @@ Its headings use Bogue Light where that font is installed, and a serif elsewhere
 
 Results aren't published until they've been reviewed.
 
+## Run it on a server
+
+A laptop is busy with other work, so its figures move. This runs the comparison five times on a Hetzner Cloud server made for it, then deletes the server:
+
+```sh
+vp run bench:hetzner
+```
+
+The server is a CCX33 with 8 dedicated vCPUs, which Hetzner bills by the hour. Postgres gets half of its cores and the benchmarks the other half. It gets the commit you have checked out, pushed or not. Each run's JSON file and page are copied to a folder in `tools/benchmarks/results/`.
+
+Set it up once:
+
+1. In [Hetzner's console](https://console.hetzner.com), make a project only for this, so its token can't reach anything else. Set a billing alert too.
+2. Make an API token in that project that can read and write.
+3. Install Hetzner's CLI, with `brew install hcloud` on a Mac, and give it the token: `hcloud context create arbor-bench`.
+
+`--runs 3` and `--rounds 100` change how much it measures, `--location hel1` changes where the server is, and `--folder <path>` names the folder.
+
+It deletes the server when a run fails, when you press Ctrl-C and after three hours. Your computer does the deleting, so keep it on, online and awake until it says `Deleted`. The command stops a Mac from going to sleep by itself, but not when you close the lid. If it never does, list what's left with `hcloud --context arbor-bench server list`. It won't start while an earlier run's server exists.
+
+Two servers of the same plan can have different CPUs. Compare the ORMs with each other within a run, never one server's times with another's.
+
 ## How far to trust a difference
 
-Run it twice, then see how far apart the two runs' p50s are:
+Run it twice or more, then see how far apart the runs' p50s are:
 
 ```sh
 vp run bench:agreement tools/benchmarks/results/<first>.json tools/benchmarks/results/<second>.json
