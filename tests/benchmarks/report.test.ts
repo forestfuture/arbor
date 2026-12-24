@@ -115,6 +115,14 @@ describe("a run's page", () => {
     expect(names(chartOf(page, "cpu"))).toEqual(placed);
   });
 
+  test("marks every ORM that's first, and no other", () => {
+    const first = /<span class="name">(\w+)[^<]*<span class="place first">/g;
+    const page = report(run);
+
+    expect([...chartOf(page, "p50").matchAll(first)].map(([, name]) => name)).toEqual(["Drizzle"]);
+    expect([...chartOf(page, "cpu").matchAll(first)].map(([, name]) => name)).toEqual(["Prisma"]);
+  });
+
   test("measures a tie from the first in the place, not from the one before", () => {
     const page = report({
       ...run,
