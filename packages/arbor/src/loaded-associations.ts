@@ -22,8 +22,11 @@ export class LoadedAssociations {
   /** The owner's attribute value now, which an entry's key is checked against. */
   readonly #keyOf: (attribute: string) => unknown;
   readonly #entries = new Map<string, LoadedEntry>();
-  /** Counted when an association changes, by name and record-wide, so a stale load isn't kept. */
-  readonly #loadsDiscarded = new Map<string, number>();
+  /**
+   * Counted when an association changes, by name and record-wide, so a stale load isn't kept. Made
+   * by the first load, since a preload sets an association on every record and starts none (#970).
+   */
+  #loadsDiscarded: Map<string, number> | undefined;
   #allLoadsDiscarded = 0;
 
   constructor(keyOf: (attribute: string) => unknown) {
@@ -56,6 +59,7 @@ export class LoadedAssociations {
     attribute: KeyAttributes,
     key: unknown = this.#key(attribute),
   ): (value: unknown) => void {
+    this.#loadsDiscarded ??= new Map();
     const generation = this.#generation(name);
     return (value) => {
       if (this.#generation(name) === generation) this.#entries.set(name, { attribute, key, value });
@@ -80,7 +84,7 @@ export class LoadedAssociations {
   }
 
   #discardPendingLoads(name: string): void {
-    this.#loadsDiscarded.set(name, (this.#loadsDiscarded.get(name) ?? 0) + 1);
+    this.#loadsDiscarded?.set(name, (this.#loadsDiscarded.get(name) ?? 0) + 1);
   }
 
   /**
@@ -88,7 +92,7 @@ export class LoadedAssociations {
    * The two counts are summed, so `clearAll()` makes every name stale without touching the map.
    */
   #generation(name: string): number {
-    return this.#allLoadsDiscarded + (this.#loadsDiscarded.get(name) ?? 0);
+    return this.#allLoadsDiscarded + (this.#loadsDiscarded?.get(name) ?? 0);
   }
 }
 

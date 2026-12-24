@@ -30,6 +30,9 @@ export type Changes = Record<string, [before: unknown, after: unknown]>;
 
 type Lifecycle = "new" | "persisted" | "destroyed";
 
+/** A record's saved changes before its first save. */
+const noChanges: Changes = Object.freeze({});
+
 /** What `pointAt` needs of an association: its name, its foreign key, and what it's kept for. */
 interface PointingAssociation {
   name: string;
@@ -44,25 +47,26 @@ interface PointingAssociation {
  *
  * This is the only module that reads or writes those fields. Every rule about them (unloaded
  * attributes, undefined values, destroyed records, change detection) is enforced here.
+ *
+ * Most records are only read, so what a read doesn't use is made the first time it's needed: an
+ * eager collection here costs every row an app loads (#970).
  */
 export class RecordState {
   readonly #model: ModelClass;
   #executor: Executor | undefined;
   #lifecycle: Lifecycle = "new";
   readonly #values: Record<string, unknown> = {};
-  readonly #assigned = new Set<string>();
-  readonly #snapshot = new Map<string, unknown>();
+  #assigned: Set<string> | undefined;
+  #snapshot: Map<string, unknown> | undefined;
   /** The row the Snapshot was loaded from: its entries for the row's cells are made on first use (#91). */
   #snapshotRow: Record<string, unknown> | undefined;
   /** A new record's initial values in stored form, which `restore` returns attributes to. */
-  readonly #initialValues = new Map<string, unknown>();
-  #savedChanges: Changes = {};
-  readonly #errors: Errors;
+  #initialValues: Map<string, unknown> | undefined;
+  #savedChanges = noChanges;
+  #errors: Errors | undefined;
   #abortReason: string | undefined;
-  /** The associations it has loaded, each kept while its key is current. */
-  readonly associations = new LoadedAssociations((attribute) => this.#values[attribute]);
-  /** The new records saving it also saves, built through or pointed at by its associations. */
-  readonly autosaves = new PendingAutosaves();
+  #associations: LoadedAssociations | undefined;
+  #autosaves: PendingAutosaves | undefined;
   /** Destroyed when its owner is saved through an `autosave: true` association (#37). */
   isMarkedForDestruction = false;
   /** Whether the save being prepared sends a locked UPDATE, which sets the row's version (#357). */
@@ -76,13 +80,27 @@ export class RecordState {
 
   constructor(model: ModelClass) {
     this.#model = model;
-    // `%{value}` in a message: an attribute that isn't one, or wasn't loaded, shows as nothing.
-    const read = (name: string) => (Object.hasOwn(this.#values, name) ? this.#values[name] : null);
-    this.#errors = new Errors({ model, read });
+  }
+
+  /** The associations it has loaded, each kept while its key is current. */
+  get associations(): LoadedAssociations {
+    this.#associations ??= new LoadedAssociations((attribute) => this.#values[attribute]);
+    return this.#associations;
+  }
+
+  /** The new records saving it also saves, built through or pointed at by its associations. */
+  get autosaves(): PendingAutosaves {
+    this.#autosaves ??= new PendingAutosaves();
+    return this.#autosaves;
   }
 
   /** The record's validation errors, filled by the last validation run. */
   get errors(): Errors {
+    this.#errors ??= new Errors({
+      model: this.#model,
+      // `%{value}` in a message: an attribute that isn't one, or wasn't loaded, shows as nothing.
+      read: (name) => (Object.hasOwn(this.#values, name) ? this.#values[name] : null),
+    });
     return this.#errors;
   }
 
@@ -185,7 +203,7 @@ export class RecordState {
     if (digest !== undefined && assigned === null) {
       this.#store(digest, null);
       // Saved as cleared, so the password assigned next is a change, even the one it held.
-      if (this.#lifecycle === "persisted") this.#snapshot.set(name, null);
+      if (this.#lifecycle === "persisted") this.#keepInSnapshot(name, null);
     }
     this.#store(name, assigned);
   }
@@ -219,7 +237,7 @@ export class RecordState {
   /** Stores an attribute's already-cast value, as assigned. */
   #store(name: string, value: unknown): void {
     this.#values[name] = value;
-    this.#assigned.add(name);
+    (this.#assigned ??= new Set()).add(name);
   }
 
   /** Assigns several attributes; unknown names throw `UnknownAttribute`. */
@@ -235,7 +253,7 @@ export class RecordState {
     for (const name of this.#model.attributeDefinitions.keys()) this.#values[name] = null;
     for (const [name, value] of initialValues(this.#model)) {
       this.write(name, value);
-      this.#initialValues.set(name, this.#storedForm(name));
+      (this.#initialValues ??= new Map()).set(name, this.#storedForm(name));
     }
     // Cast already, and normalized or a key, so stored as they are (#354).
     for (const [name, value] of Object.entries(kept)) this.#store(name, value);
@@ -263,8 +281,8 @@ export class RecordState {
 
   /** Forgets every association, loaded and autosaved (`reload()`). */
   clearAssociations(): void {
-    this.associations.clearAll();
-    this.autosaves.clearAll();
+    this.#associations?.clearAll();
+    this.#autosaves?.clearAll();
   }
 
   /**
@@ -308,7 +326,7 @@ export class RecordState {
    */
   changedNames(): string[] {
     if (this.#lifecycle === "new") {
-      return [...this.#assigned].filter(
+      return [...(this.#assigned ?? [])].filter(
         (name) => !isSameCell(this.#storedForm(name), this.#initialOf(name)),
       );
     }
@@ -383,11 +401,11 @@ export class RecordState {
       const attribute = this.#attribute(name);
       if (this.#lifecycle !== "new") {
         if (this.#isInSnapshot(name)) this.#values[name] = this.#snapshotValue(name);
-      } else if (this.#initialValues.has(name)) {
+      } else if (this.#initialValues?.has(name)) {
         this.#values[name] = attribute.read(this.#initialValues.get(name));
       } else {
         this.#values[name] = null;
-        this.#assigned.delete(name);
+        this.#assigned?.delete(name);
       }
     }
   }
@@ -404,7 +422,7 @@ export class RecordState {
 
   /** The attributes an insert writes: the assigned ones, so column defaults apply to the rest. */
   insertAssignments(): Assignment[] {
-    return this.#assignmentsOf([...this.#assigned]);
+    return this.#assignmentsOf([...(this.#assigned ?? [])]);
   }
 
   /** The attributes an update writes: the changed ones. */
@@ -476,7 +494,7 @@ export class RecordState {
       const { column } = this.#definition(name);
       const attribute = this.#attribute(name);
       this.#values[name] = column in row ? attribute.read(row[column]) : this.#copyOf(name);
-      this.#snapshot.set(name, this.#storedForm(name));
+      this.#keepInSnapshot(name, this.#storedForm(name));
     }
   }
 
@@ -540,7 +558,7 @@ export class RecordState {
 
   /** A new record's initial value as stored: its declared default or generated id, else null. */
   #initialOf(name: string): unknown {
-    return this.#initialValues.has(name)
+    return this.#initialValues?.has(name)
       ? this.#initialValues.get(name)
       : this.#attribute(name).write(null);
   }
@@ -579,33 +597,37 @@ export class RecordState {
    * only read never writes them (#91).
    */
   #markSaved(row?: Record<string, unknown>, loadedCount = 0): void {
-    this.#snapshot.clear();
+    this.#snapshot?.clear();
     this.#snapshotRow = row;
     const names = Object.keys(this.#values);
     // Values the row didn't hold (none, unless a column is missing from it) are stored now.
     if (names.length !== loadedCount) {
       for (const name of names) {
-        if (!this.#isInRow(name)) this.#snapshot.set(name, this.#storedForm(name));
+        if (!this.#isInRow(name)) this.#keepInSnapshot(name, this.#storedForm(name));
       }
     }
     this.#lifecycle = "persisted";
-    this.#assigned.clear();
+    this.#assigned?.clear();
   }
 
   /** Whether the Snapshot has `name`: it was loaded or saved. */
   #isInSnapshot(name: string): boolean {
-    return this.#snapshot.has(name) || this.#isInRow(name);
+    return this.#snapshot?.has(name) || this.#isInRow(name);
+  }
+
+  #keepInSnapshot(name: string, stored: unknown): void {
+    (this.#snapshot ??= new Map()).set(name, stored);
   }
 
   /** `name`'s Snapshot entry, its stored form, made from the loaded row's cell on first use. */
   #snapshotOf(name: string): unknown {
-    if (this.#snapshot.has(name) || !this.#isInRow(name)) return this.#snapshot.get(name);
+    if (this.#snapshot?.has(name) || !this.#isInRow(name)) return this.#snapshot?.get(name);
     const attribute = this.#attribute(name);
     // #isInRow said the row is held and has the cell.
     const stored = attribute.write(
       attribute.read(this.#snapshotRow![this.#definition(name).column]),
     );
-    this.#snapshot.set(name, stored);
+    this.#keepInSnapshot(name, stored);
     return stored;
   }
 
