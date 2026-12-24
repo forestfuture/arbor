@@ -41,15 +41,38 @@ export interface Run {
   results: Result[];
 }
 
-export function writeRun(file: string, run: Run): void {
+/** One contender's times for one operation on D1, whose Workers can't read their own CPU time. */
+export interface D1Result extends Omit<Result, "cpuMs" | "relative"> {
+  roundTrips: number;
+  relative: Omit<Relative, "cpu">;
+}
+
+/** A run on deployed Workers and a real D1 database. */
+export interface D1Run extends Pick<
+  Run,
+  "format" | "date" | "commit" | "hasChanges" | "versions" | "data" | "turnSeed"
+> {
+  database: "d1";
+  /** Where the database answered from, as D1 names the region. */
+  regions: string[];
+  /** Where the Workers ran: Cloudflare's `cf-placement` header, each value it had. */
+  placements: string[];
+  /** A tiny query's round trip, at p50: every timing ended with one, which has been taken off it. */
+  roundTripMs: number;
+  results: D1Result[];
+  /** The operations a contender has no times for, because it used more CPU than the plan allows. */
+  overCpuLimit: { contender: string; operation: OperationName }[];
+}
+
+export function writeRun(file: string, run: Run | D1Run): void {
   writeFileSync(file, `${JSON.stringify(run, null, 2)}\n`);
 }
 
 /** The run `file` holds, or an error when it isn't one this code reads. */
-export function readRun(file: string): Run {
-  const run = JSON.parse(readFileSync(file, "utf8")) as Partial<Run>;
+export function readRun(file: string): Run | D1Run {
+  const run = JSON.parse(readFileSync(file, "utf8")) as Partial<Run | D1Run>;
   if (run.format !== 1 || !Array.isArray(run.results)) {
     throw new Error(`${file} isn't a benchmark run in format 1`);
   }
-  return run as Run;
+  return run as Run | D1Run;
 }

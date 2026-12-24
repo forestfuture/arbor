@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { onTestFinished } from "vite-plus/test";
+import { onTestFinished, type TestContext } from "vite-plus/test";
 
 /**
  * Starts `tools/benchmarks/<script>` with only `programs` and the system's own commands on its PATH.
@@ -15,12 +15,15 @@ export function startWithStandIns({
   programs,
   folder,
   env,
+  onFinished = onTestFinished,
 }: {
   script: string;
   options: string[];
   programs: Record<string, string>;
   folder: string;
   env: NodeJS.ProcessEnv;
+  /** The test's own, for one that runs beside others. */
+  onFinished?: TestContext["onTestFinished"];
 }) {
   const log = join(folder, "calls");
   writeFileSync(log, "");
@@ -36,7 +39,7 @@ export function startWithStandIns({
       PATH: [folder, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter),
     },
   });
-  onTestFinished(() => void child.kill("SIGKILL"));
+  onFinished(() => void child.kill("SIGKILL"));
   let output = "";
   let errors = "";
   child.stdout.on("data", (chunk) => (output += chunk));
