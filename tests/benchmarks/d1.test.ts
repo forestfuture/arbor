@@ -69,8 +69,7 @@ describe("a contender's Worker, once deployed", () => {
     expect(await first.json()).toMatchObject({ isFirst: true });
     const { ms, tripMs, isFirst } = (await second.json()) as TimeAnswer;
     expect(isFirst).toBe(false);
-    expect(tripMs).toBeGreaterThanOrEqual(0);
-    expect(ms).toBeGreaterThan(0);
+    expect([ms, tripMs].every(Number.isInteger)).toBe(true); // percentileOfWhole() relies on it
     expect(await workers.database.addedAuthors()).toEqual([]);
   });
 

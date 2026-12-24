@@ -1,11 +1,11 @@
 // Runs the comparison on a Hetzner Cloud server made for it, as `vp run bench:hetzner` does: creates the server, copies the checked-out commit to it, compares the ORMs several times, copies each run's files back, then deletes the server. The README says how to set it up.
-import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { keepAwake } from "./harness/keep-awake.ts";
 import { steps } from "./harness/steps.ts";
 
 /** The hcloud context, whose token should reach a project with nothing else in it. */
@@ -208,13 +208,7 @@ async function deleteServer(): Promise<boolean> {
   }
 }
 
-// Asleep, this couldn't delete the server. macOS then stays awake until this ends, unless its lid is
-// closed. Elsewhere, and if it can't start, that's left to the user.
-if (process.platform === "darwin") {
-  spawn("caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" })
-    .on("error", () => {})
-    .unref();
-}
+keepAwake(); // Asleep, this couldn't delete the server.
 const limit = setTimeout(
   () => {
     console.error(`Stopping: this has run for ${timeLimitHours} hours.`);

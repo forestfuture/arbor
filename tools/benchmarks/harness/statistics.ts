@@ -25,6 +25,18 @@ export function percentile(samples: readonly number[], percent: number): number 
   return value;
 }
 
+/**
+ * The same for times in whole milliseconds, as a Worker's clock gives them. It takes the samples at
+ * each millisecond as spread evenly over the one around it, so that how many are at 5 and how many
+ * at 6 says where between the two the value is.
+ */
+export function percentileOfWhole(samples: readonly number[], percent: number): number {
+  const at = percentile(samples, percent);
+  const below = samples.filter((each) => each < at).length;
+  const same = samples.filter((each) => each === at).length;
+  return at - 0.5 + ((percent / 100) * samples.length - below) / same;
+}
+
 export function summarize(batches: readonly Batch[]): Times & { samples: number } {
   const latencies = batches.flatMap(({ latenciesMs }) => latenciesMs);
   const cpuMs = batches.reduce((total, batch) => total + batch.cpuMs, 0);

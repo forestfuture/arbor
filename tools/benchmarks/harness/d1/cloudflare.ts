@@ -1,6 +1,8 @@
 // The calls of Cloudflare's API that a run on deployed Workers makes (d1-remote.ts), in one account.
 
 export interface Cloudflare {
+  /** Whether the account has a workers.dev subdomain, which its Workers' addresses are on. */
+  hasSubdomain(): Promise<boolean>;
   /** The names of the account's Workers. */
   workers(): Promise<string[]>;
   /** The databases whose names hold `name`. */
@@ -19,39 +21,54 @@ interface Answer {
   result?: unknown;
 }
 
-/** `api` is where the API is, for a test's stand-in. */
-export function cloudflare({
-  account,
-  token,
-  api = "https://api.cloudflare.com/client/v4",
-}: {
+interface Account {
   account: string;
   token: string;
+  /** Where the API is, for a test's stand-in. */
   api?: string | undefined;
-}): Cloudflare {
-  async function call(method: string, path: string, body?: object): Promise<unknown> {
-    const response = await fetch(`${api}/accounts/${account}/${path}`, {
-      method,
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      ...(body && { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(60_000),
-    });
-    const text = await response.text();
-    if (method === "DELETE" && (response.ok || response.status === 404)) return undefined;
-    let answer: Answer = {};
-    try {
-      answer = JSON.parse(text) as Answer;
-    } catch {
-      // Not from the API itself: the status below says what there is to say.
-    }
-    if (response.ok && answer.success === true) return answer.result;
-    const errors = (answer.errors ?? []).map(({ code, message }) => `${message} (${code})`);
-    throw new Error(
-      `Cloudflare answered ${response.status} to ${method} ${path.split("?")[0]}. ${errors.join(", ")}`.trim(),
-    );
-  }
+}
 
+/** Sends the account's API a request, and returns its result, or throws what Cloudflare said. */
+async function send(
+  { account, token, api = "https://api.cloudflare.com/client/v4" }: Account,
+  method: string,
+  path: string,
+  body?: object,
+): Promise<unknown> {
+  const response = await fetch(`${api}/accounts/${account}/${path}`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    ...(body && { body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  const text = await response.text();
+  if (method === "DELETE" && (response.ok || response.status === 404)) return undefined;
+  let answer: Answer = {};
+  try {
+    answer = JSON.parse(text) as Answer;
+  } catch {
+    // Not from the API itself: the status below says what there is to say.
+  }
+  if (response.ok && answer.success === true) return answer.result;
+  const errors = (answer.errors ?? []).map(({ code, message }) => `${message} (${code})`);
+  throw new Error(
+    `Cloudflare answered ${response.status} to ${method} ${path.split("?")[0]}. ${errors.join(", ")}`.trim(),
+  );
+}
+
+export function cloudflare(account: Account): Cloudflare {
+  const call = (method: string, path: string, body?: object) => send(account, method, path, body);
   return {
+    hasSubdomain: async () => {
+      try {
+        const found = (await call("GET", "workers/subdomain")) as { subdomain?: string } | null;
+        return Boolean(found?.subdomain);
+      } catch (error) {
+        // Cloudflare's code for an account without one.
+        if ((error as Error).message.includes("(10007)")) return false;
+        throw error;
+      }
+    },
     workers: async () =>
       ((await call("GET", "workers/scripts")) as { id: string }[]).map(({ id }) => id),
     databases: async (name) => {

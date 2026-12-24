@@ -4,10 +4,20 @@ import { readRun } from "./harness/run-file.ts";
 
 const files = process.argv.slice(2);
 if (files.length < 2) {
-  console.error("Usage: vp run bench:agreement <file> <file>..., files bench:compare wrote");
+  console.error(
+    "Usage: vp run bench:agreement <file> <file>..., files bench:compare or bench:d1:remote wrote",
+  );
   process.exit(1);
 }
-for (const each of agreement(files.map((file) => readRun(file).results))) {
+const runs = files.map((file) => readRun(file));
+// Over the plan's limit in one run, a contender has no time there to compare.
+const isTimedInAll = ({ contender, operation }: { contender: string; operation: string }) =>
+  !runs.some(
+    (run) =>
+      "overLimit" in run &&
+      run.overLimit.some((each) => each.contender === contender && each.operation === operation),
+  );
+for (const each of agreement(runs.map(({ results }) => results.filter(isTimedInAll)))) {
   const percent = `${(each.difference * 100).toFixed(1)}%`;
   console.log(`${percent.padStart(6)}  ${each.contender} ${each.operation}`);
 }
