@@ -33,6 +33,36 @@ type Lifecycle = "new" | "persisted" | "destroyed";
 /** A record's saved changes before its first save. */
 const noChanges: Changes = Object.freeze({});
 
+interface LoadedAttribute {
+  name: string;
+  definition: AttributeDefinition;
+  attribute: Attribute;
+}
+
+/**
+ * Each Model's attributes as `loadRow` goes through them, resolved once, since it does for every row
+ * (#971). Kept with the definitions they came from, and made again if the Model is given others.
+ */
+const loadedAttributes = new WeakMap<
+  ModelClass,
+  { definitions: ModelClass["attributeDefinitions"]; attributes: readonly LoadedAttribute[] }
+>();
+
+function loadedAttributesOf(model: ModelClass): readonly LoadedAttribute[] {
+  const definitions = model.attributeDefinitions;
+  let loaded = loadedAttributes.get(model);
+  if (loaded?.definitions !== definitions) {
+    const attributes = [...definitions].map(([name, definition]) => ({
+      name,
+      definition,
+      attribute: attributeFor(model, name),
+    }));
+    loaded = { definitions, attributes };
+    loadedAttributes.set(model, loaded);
+  }
+  return loaded.attributes;
+}
+
 /** What `pointAt` needs of an association: its name, its foreign key, and what it's kept for. */
 interface PointingAssociation {
   name: string;
@@ -292,14 +322,14 @@ export class RecordState {
    */
   loadRow(row: Record<string, unknown>, { keepVirtual = false } = {}): void {
     let loadedCount = 0;
-    for (const [name, definition] of this.#model.attributeDefinitions) {
+    for (const { name, definition, attribute } of loadedAttributesOf(this.#model)) {
       if (definition.virtual === true) {
         if (!keepVirtual) this.#values[name] = this.#virtualDefault(name, definition);
         continue;
       }
-      const { column } = definition;
-      if (!(column in row)) continue;
-      this.#values[name] = this.#attribute(name).read(row[column]);
+      const cell = row[definition.column];
+      if (cell === undefined && !(definition.column in row)) continue;
+      this.#values[name] = attribute.read(cell);
       loadedCount++;
     }
     this.#markSaved(row, loadedCount);

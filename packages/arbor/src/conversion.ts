@@ -250,6 +250,16 @@ export function readValue(attribute: Convertible, value: unknown): unknown {
   return value === null || value === undefined ? null : converterOf(attribute).read(value);
 }
 
+/**
+ * What reads a stored value that isn't null as the attribute's, or as `uncastable`, when that
+ * can't throw: a custom type's own code can, and so can a json value's parser.
+ */
+export function safeReaderOf(attribute: Convertible): ((value: unknown) => unknown) | undefined {
+  if (attribute.customType !== undefined || attribute.type === "json") return undefined;
+  const converter = converterOf(attribute);
+  return (value) => converter.read(value);
+}
+
 export function writeValue(attribute: Convertible, value: unknown): unknown {
   return value === null || value === undefined ? null : converterOf(attribute).write(value);
 }
