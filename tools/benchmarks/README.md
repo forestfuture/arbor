@@ -16,7 +16,7 @@ Every version is pinned exactly, in each contender's `package.json` and in the l
 If you know one of these ORMs well, or maintain it, and its code here isn't how an app should write it, please open an issue or a pull request. Each ORM's code is one file, `contenders/<name>/contender.ts`, beside its schema, and `contenders/d1/<name>/contender.ts` for D1. A correction needs to:
 
 - use the ORM's documented way to do the operation, with its default settings, and link the page that shows it
-- return the same result as raw `pg`, and leave the same rows
+- return the same result as raw `pg`, or on D1 as the raw binding, and leave the same rows
 - say in `queries` how many queries it sends, and on D1 in `roundTrips` how many times it goes there
 
 `vp run test:benchmarks` checks the last two.
@@ -70,7 +70,7 @@ Every operation takes every contender one query and one round trip, except `load
 | `drizzle`         | 1       | 1           |
 | `prisma-7`        | 8       | 8           |
 
-Prisma sends one query for each association, but D1 allows 100 bound values in a query, so its comments, found by the keys of 500 posts, take six. The raw binding, Arbor and Drizzle find them with subqueries instead.
+Prisma sends one query for each association, with the keys of the records above it bound as values. D1 allows 100 in a query, and Prisma leaves room for 96 keys, so the comments of 500 posts take six. The raw binding, Arbor and Drizzle find them with subqueries instead.
 
 Two contenders differ from their Postgres versions in how they keep a date. Prisma's D1 adapter writes it as ISO text and has no option for another form, so every contender does. Drizzle has no mode for that, so its schema has a custom type.
 

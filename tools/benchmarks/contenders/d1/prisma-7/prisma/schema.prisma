@@ -1,7 +1,7 @@
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
-  runtime  = "workerd"
+  runtime  = "cloudflare"
   // The imports name their files, as the rest of this folder's do.
   importFileExtension = "ts"
 }

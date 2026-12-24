@@ -1,4 +1,4 @@
-// The Worker a D1 contender runs in: performs the operation a request names, once, and answers with its result and what it sent.
+// The Worker a D1 contender runs in: a GET answers with the operations it has, and a POST performs the one it names, once, and answers with its result and what it sent.
 import { withEnv } from "cloudflare:workers";
 import type { D1Database } from "@cloudflare/workers-types";
 import type { Inputs, OperationName } from "../operations.ts";
@@ -40,6 +40,9 @@ export function serve(open: OpenD1Contender) {
   return {
     async fetch(request: Request, env: Env): Promise<Response> {
       try {
+        if (request.method === "GET") {
+          return Response.json(Object.keys(open(env.DB).operations));
+        }
         const asked = JSON.parse(await request.text(), reviveDates) as CheckRequest;
         return Response.json(await check(open, asked, env));
       } catch (error) {

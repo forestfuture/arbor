@@ -1,11 +1,11 @@
-// Starts Miniflare for the tests and benchmarks: one Worker and its bindings, in Miniflare's config, kept off the machine's dev registry and telemetry.
-import { readFileSync } from "node:fs";
-import { basename, dirname } from "node:path";
+// Starts Miniflare for the tests and benchmarks: a Worker, or several, and their bindings, in Miniflare's config, kept off the machine's dev registry and telemetry.
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { Miniflare, type WorkerOptions } from "miniflare";
 
 /** The Worker a test runs, and the bindings its env holds. */
 export interface TestWorker {
-  /** The path of the Worker's bundled module, which must be a single file. Without it, the Worker is empty. */
+  /** The path of the Worker's bundled module, which can import only the `.wasm` files beside it. Without it, the Worker is empty. */
   main?: string;
   compatibilityDate?: string;
   compatibilityFlags?: string[];
@@ -24,32 +24,44 @@ type Binding = Env[string];
 
 /** `worker` running in Miniflare. Dispose of it when the test or benchmark is done. */
 export function startMiniflare(worker: TestWorker = {}): Miniflare {
+  return startWorkers({ test: worker }, worker.persistTo);
+}
+
+/** Several Workers in one Miniflare, by name. Those with a D1 binding to the same id share its database. */
+export function startWorkers(
+  workers: Record<string, Omit<TestWorker, "persistTo">>,
+  persistTo?: string,
+): Miniflare {
   return new Miniflare({
     enableDevRegistry: false,
     telemetry: { enabled: false },
-    resourcePersistencePath: worker.persistTo,
-    workers: [
-      {
-        config: {
-          name: "test",
-          compatibilityDate: worker.compatibilityDate ?? "2025-09-01",
-          compatibilityFlags: worker.compatibilityFlags ?? [],
-          manifest: manifest(worker.main),
-          env: env(worker),
-        },
+    resourcePersistencePath: persistTo,
+    workers: Object.entries(workers).map(([name, worker]) => ({
+      config: {
+        name,
+        compatibilityDate: worker.compatibilityDate ?? "2025-09-01",
+        compatibilityFlags: worker.compatibilityFlags ?? [],
+        manifest: manifest(worker.main),
+        env: env(worker),
       },
-    ],
+    })),
   });
 }
 
-/** The Worker's one module: the file at `main`, or an empty Worker. */
+/** The Worker's modules: the file at `main` and any `.wasm` beside it, or an empty Worker. */
 function manifest(main: string | undefined) {
-  if (main === undefined) return singleModule(process.cwd(), "index.mjs", "export default {}");
-  return singleModule(dirname(main), basename(main), readFileSync(main, "utf8"));
+  if (main === undefined) return modulesOf(process.cwd(), "index.mjs", "export default {}");
+  const folder = dirname(main);
+  const wasm = readdirSync(folder).filter((file) => file.endsWith(".wasm"));
+  return modulesOf(folder, basename(main), readFileSync(main, "utf8"), wasm);
 }
 
-function singleModule(modulesRoot: string, name: string, contents: string) {
-  return { mainModule: name, modulesRoot, modules: { [name]: { type: "esm" as const, contents } } };
+function modulesOf(modulesRoot: string, name: string, contents: string, wasm: string[] = []) {
+  const compiled = wasm.map((file) => {
+    return [file, { type: "wasm" as const, contents: readFileSync(join(modulesRoot, file)) }];
+  });
+  const modules = { ...Object.fromEntries(compiled), [name]: { type: "esm" as const, contents } };
+  return { mainModule: name, modulesRoot, modules };
 }
 
 /** The Worker's env, each binding as Miniflare's config writes it. */
