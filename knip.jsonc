@@ -55,8 +55,9 @@
         "eslint",
         "typescript-eslint",
       ],
-      // tests/integration/d1/cli-console-command.test.ts lists a process's children with it.
-      "ignoreBinaries": ["pgrep"],
+      // tests/integration/d1/cli-console-command.test.ts lists a process's children with
+      // pgrep, and tools/benchmarks/hetzner.ts keeps a Mac awake with its caffeinate (#942).
+      "ignoreBinaries": ["pgrep", "caffeinate"],
     },
     "packages/arbor": {
       // Provided by the Workers runtime (#77) to the adapters, and its types, an optional peer the

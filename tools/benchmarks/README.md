@@ -114,7 +114,7 @@ Set it up once:
 
 It deletes the server when a run fails, when you press Ctrl-C and after three hours. Your computer does the deleting, so keep it on, online and awake until it says `Deleted`. If it never says that, list what's left with `hcloud --context arbor-bench server list`, and delete it. The command stops a Mac from going to sleep by itself, but not when you close the lid. It won't start while an earlier run's server exists.
 
-Two servers of the same plan can have different CPUs. Compare the ORMs with each other within a run, never one server's times with another's.
+Two servers of the same plan can differ several times over in speed. Compare the ORMs with each other within a run, never one server's times with another's.
 
 ## How far to trust a difference
 
@@ -124,9 +124,9 @@ Run it twice or more, then see how far apart the runs' p50s are:
 vp run bench:agreement tools/benchmarks/results/<first>.json tools/benchmarks/results/<second>.json
 ```
 
-A gap between two contenders that's smaller than the largest difference it prints isn't a result.
+Trust which of two contenders is faster only if it's the same one in every run, on two servers or more, and don't trust a gap smaller than the largest difference this prints. The margins for a shared place on the page aren't a tolerance.
 
-No tolerance is settled yet (#942), and the margins for a shared place on the page aren't one. On 2026-12-23, two runs one after the other had 19 of their 21 p50s within 7% of each other, but the other two were 11% and 20% apart. The machine, an Apple M2 Max, was busy with other apps, and the server was a Postgres installed on it, not `postgres-bench`. A dedicated, idle machine should do better. The p95s and CPU times move more.
+How far runs differ depends on the server, even with the same plan and CPU model. On 2026-12-24, five runs on one CCX33 had p50s up to 27% apart, and five on another no more than 6%. The first server was also several times slower at the shortest operations. So if the runs' p50s are more than about 10% apart, the server was a poor one: run it again for another. Of the 15 pairs of ORMs, 12 kept their order in all ten runs. The p95s and CPU times move more.
 
 ## Check the contenders
 
