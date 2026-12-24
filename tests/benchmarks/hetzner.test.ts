@@ -118,7 +118,8 @@ describe("vp run bench:hetzner", () => {
 
   test("waits for a server that's being created when it's stopped, then deletes it", async () => {
     const { child, ended, calls, output, server } = hetzner({
-      hcloud: '[ "$1 $2" = "server create" ] && until [ -f "$SERVER.go" ]; do sleep 0.05; done',
+      hcloud:
+        '[ "$1 $2" = "server create" ] && for i in $(seq 200); do [ -f "$SERVER.go" ] && break; sleep 0.05; done',
     });
     await vi.waitFor(() => expect(calls()).toContain("hcloud server create"), 5000);
 
@@ -142,27 +143,23 @@ describe("vp run bench:hetzner", () => {
   });
 
   test("says how to delete a server it can't, and keeps trying", async () => {
-    const { ended, errors, server } = hetzner({
+    const { ended, errors, output, server } = hetzner({
       hcloud: '[ "$1 $2" = "server delete" ] && [ ! -f "$SERVER.online" ] && exit 1',
     });
-    await vi.waitFor(
-      () =>
-        expect(errors()).toMatch(
-          /COULDN'T DELETE [^\n]*\nhcloud --context arbor-bench server delete arbor-bench-/,
-        ),
-      10_000,
+    await vi.waitFor(() => expect(errors()).toContain("COULDN'T DELETE arbor-bench-"), 10_000);
+    expect(output()).toMatch(
+      /Deleting [^\n]*\nhcloud --context arbor-bench server delete arbor-bench-/,
     );
 
     writeFileSync(`${server}.online`, "");
 
-    const { code, output } = await ended;
-    expect(code).toBe(0);
-    expect(output).toMatch(/Deleted arbor-bench-/);
+    expect((await ended).code).toBe(0);
+    expect(output()).toMatch(/Deleted arbor-bench-/);
     expect(existsSync(server)).toBe(false);
   });
 
   test("stops trying to delete the server on Ctrl-C", async () => {
-    const { child, ended, errors } = hetzner({
+    const { child, ended, errors, output } = hetzner({
       hcloud: '[ "$1 $2" = "server delete" ] && exit 1',
     });
     await vi.waitFor(() => expect(errors()).toContain("To stop trying"), 10_000);
@@ -170,6 +167,10 @@ describe("vp run bench:hetzner", () => {
     child.kill("SIGINT");
 
     expect((await ended).code).toBe(1);
+    expect(errors()).toMatch(
+      /Not deleted[^\n]*\nhcloud --context arbor-bench server delete arbor-bench-/,
+    );
+    expect(output()).not.toContain("Stopping.");
   });
 
   test("refuses while a server from an earlier run exists, and leaves it", async () => {

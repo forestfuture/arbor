@@ -110,7 +110,7 @@ Set it up once:
 2. Make an API token in that project that can read and write.
 3. Install Hetzner's CLI, with `brew install hcloud` on a Mac, and give it the token: `hcloud context create arbor-bench`.
 
-`--runs 3` and `--rounds 100` change how much it measures, `--location hel1` changes where the server is, and `--folder <path>` names the folder.
+`--runs 3` and `--rounds 100` change how much it measures, `--location fsn1` changes where the server is, and `--folder <path>` names the folder.
 
 It deletes the server when a run fails, when you press Ctrl-C and after three hours. Your computer does the deleting, so keep it on, online and awake until it says `Deleted`. If it never says that, list what's left with `hcloud --context arbor-bench server list`, and delete it. The command stops a Mac from going to sleep by itself, but not when you close the lid. It won't start while an earlier run's server exists.
 

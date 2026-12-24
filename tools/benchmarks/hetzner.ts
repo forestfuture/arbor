@@ -19,7 +19,7 @@ const timeLimitHours = 3;
 const { values } = parseArgs({
   options: {
     folder: { type: "string" },
-    location: { type: "string", default: "fsn1" },
+    location: { type: "string", default: "hel1" },
     rounds: { type: "string", default: "30" },
     runs: { type: "string", default: "5" },
   },
@@ -30,12 +30,16 @@ for (const option of ["rounds", "runs"] as const) {
   }
 }
 
+/** Whether deleting the server failed once, so Ctrl-C now ends the script without deleting it. */
+let isRetrying = false;
 const { run, stop, isStopped } = steps({
-  onStop: () => console.log("\nStopping. Wait until the server is deleted."),
+  onStop: () => {
+    if (!isRetrying) console.log("\nStopping. Wait until the server is deleted.");
+  },
 });
 const stoppable = { stoppable: true, capture: true };
 /** For a command that must finish even when this is stopped, but not wait forever. */
-const unstoppable = { stoppable: false, capture: true, timeLimitMs: 5 * 60 * 1000 };
+const unstoppable = { stoppable: false, capture: true, timeLimitMs: 60 * 1000 };
 
 function fail(message: string): never {
   console.error(message);
@@ -151,7 +155,7 @@ async function compareOnServer(): Promise<void> {
     `${label}=true`,
   ];
   mayExist = true;
-  await must("create the server", hcloud(create, unstoppable));
+  await must("create the server", hcloud(create, { ...unstoppable, timeLimitMs: 5 * 60 * 1000 }));
   const ip = await must("find its address", hcloud(["server", "ip", name], stoppable));
   const host = `root@${ip.trim()}`;
   await waitForSsh(host);
@@ -182,6 +186,8 @@ async function isDeleted(): Promise<boolean> {
  * network that failed a run may still be down.
  */
 async function deleteServer(): Promise<boolean> {
+  console.log(`\nDeleting ${name}. If this ends without saying it's deleted, delete it yourself:`);
+  console.log(deleteCommand(name));
   const deadline = Date.now() + 60 * 60 * 1000;
   for (let waitMs = 2000; ; waitMs = Math.min(waitMs * 2, 30_000)) {
     if (await isDeleted()) return true;
@@ -189,9 +195,13 @@ async function deleteServer(): Promise<boolean> {
     if (await isDeleted()) return true;
     if (waitMs === 2000) {
       console.error(
-        `COULDN'T DELETE ${name}, WHICH COSTS MONEY UNTIL IT'S DELETED. Trying again for an hour. To stop trying, press Ctrl-C and delete it yourself:\n${deleteCommand(name)}`,
+        `COULDN'T DELETE ${name}, WHICH COSTS MONEY UNTIL IT'S DELETED. Trying again for an hour. To stop trying, press Ctrl-C and delete it yourself.`,
       );
-      process.once("SIGINT", () => process.exit(1));
+      isRetrying = true;
+      process.once("SIGINT", () => {
+        console.error(`\nNot deleted. Delete it yourself:\n${deleteCommand(name)}`);
+        process.exit(1);
+      });
     }
     if (Date.now() > deadline) return false;
     await sleep(waitMs);
