@@ -89,23 +89,28 @@ function charted(results: readonly Result[], operation: OperationName): Result[]
   ];
 }
 
+const ormsFromFastest = (results: readonly Result[], of: Measure["of"]) =>
+  results.filter(({ contender }) => contender !== "pg").toSorted((a, b) => of(a) - of(b));
+
 /** How Arbor's figure stands beside the fastest of the other ORMs, when there are any. */
 function standing(arbor: Result, others: readonly Result[], { of }: Measure): string {
-  const [fastest] = others
-    .filter(({ contender }) => contender !== "pg")
-    .toSorted((a, b) => of(a) - of(b));
+  const [fastest] = ormsFromFastest(others, of);
   if (fastest === undefined) return "";
   return ` · ${times(of(arbor) / of(fastest))} ${nameOf(fastest.contender)}`;
 }
 
+/** An ORM's place by a measure: 1 is the fastest. */
+interface Place {
+  place: number;
+  isShared: boolean;
+}
+
 /**
- * Each ORM's place by a measure, from the fastest. ORMs as close as its `tie` share a place, and the
- * next one's counts them all: 1st, 1st, 3rd. Raw pg has none, nor does an ORM with no other beside it.
+ * Each ORM's place by a measure. ORMs within its `tie` of the first in a place share it, and the next
+ * one's counts them all: 1st, 1st, 3rd. Raw pg has none, nor does an ORM with no other beside it.
  */
-function places(results: readonly Result[], { of, tie }: Measure): Map<Result, string> {
-  const orms = results
-    .filter(({ contender }) => contender !== "pg")
-    .toSorted((a, b) => of(a) - of(b));
+function places(results: readonly Result[], { of, tie }: Measure): Map<Result, Place> {
+  const orms = ormsFromFastest(results, of);
   if (orms.length < 2) return new Map();
   const firsts: number[] = [];
   for (const [index, orm] of orms.entries()) {
@@ -116,16 +121,17 @@ function places(results: readonly Result[], { of, tie }: Measure): Map<Result, s
     orms.map((orm, index) => {
       const first = firsts[index]!;
       const isShared = firsts.filter((each) => each === first).length > 1;
-      return [orm, `${isShared ? "Tied " : ""}${ordinal(first + 1)}`];
+      return [orm, { place: first + 1, isShared }];
     }),
   );
 }
 
 const ordinal = (place: number) => `${place}${["st", "nd", "rd"][place - 1] ?? "th"}`;
 
-function placeBadge(place: string | undefined): string {
-  if (place === undefined) return "";
-  return ` <span class="place${place.endsWith("1st") ? " first" : ""}">${place}</span>`;
+function placeBadge(placed: Place | undefined): string {
+  if (placed === undefined) return "";
+  const { place, isShared } = placed;
+  return ` <span class="place${place === 1 ? " first" : ""}">${isShared ? "Tied " : ""}${ordinal(place)}</span>`;
 }
 
 function bar(value: number, baseline: number, end: number): string {
@@ -274,7 +280,7 @@ ${styles()}</style>
   <div class="operations">
     ${operations.map((operation) => operationCard(run, operation)).join("\n    ")}
   </div>
-  <p class="key"><span><span class="tick"></span>Raw pg, the driver every ORM here runs on</span><span>1.50× is half as long again as the one it names, or as raw pg</span>${measures.map(({ id, tie }) => `<span class="${id}">ORMs within ${tie * 100}% of each other share a place, since two runs can differ by that much</span>`).join("")}<span class="cpu">Drizzle loads two levels with one query that builds the result in Postgres, so less of that work counts here</span></p>
+  <p class="key"><span><span class="tick"></span>Raw pg, the driver every ORM here runs on</span><span>1.50× is half as long again as the one it names, or as raw pg</span>${measures.map(({ id, tie }) => `<span class="${id}">ORMs within ${tie * 100}% of the fastest in a place share it</span>`).join("")}<span>A place can change between runs: compare two before trusting it</span><span class="cpu">Drizzle loads two levels with one query that builds the result in Postgres, so less of that work counts here</span></p>
   ${table(run)}
   ${runFacts(run)}
 </main>

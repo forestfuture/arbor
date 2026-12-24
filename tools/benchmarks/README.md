@@ -78,7 +78,7 @@ The page has the same name as the JSON file, ending in `.html`. It charts each o
 vp run bench:report tools/benchmarks/results/<run>.json
 ```
 
-It gives each ORM its place, from the fastest, but none to raw `pg`, which they all run on. ORMs within 3% of the fastest in a place by p50, or 10% by CPU time, share it, since two runs can differ by that much. A place can still change from one run to the next.
+It gives each ORM its place, from the fastest, but none to raw `pg`, which they all run on. ORMs within 3% of the fastest in a place by p50, or 10% by CPU time, share it. Those margins only keep near-equal figures from looking settled: a place can still change from one run to the next, so [compare two runs](#how-far-to-trust-a-difference) before trusting one.
 
 Its headings use Bogue Light where that font is installed, and a serif elsewhere, because its license keeps it out of the page. The page also asks the docs site's font server for it, which refuses a page opened from a folder.
 
@@ -94,7 +94,7 @@ vp run bench:agreement tools/benchmarks/results/<first>.json tools/benchmarks/re
 
 A gap between two contenders that's smaller than the largest difference it prints isn't a result.
 
-No tolerance is settled yet (#942). On 2026-12-23, two runs one after the other had 19 of their 21 p50s within 7% of each other, but the other two were 11% and 20% apart. The machine, an Apple M2 Max, was busy with other apps, and the server was a Postgres installed on it, not `postgres-bench`. A dedicated, idle machine should do better. The p95s and CPU times move more.
+No tolerance is settled yet (#942), and the margins for a shared place on the page aren't one. On 2026-12-23, two runs one after the other had 19 of their 21 p50s within 7% of each other, but the other two were 11% and 20% apart. The machine, an Apple M2 Max, was busy with other apps, and the server was a Postgres installed on it, not `postgres-bench`. A dedicated, idle machine should do better. The p95s and CPU times move more.
 
 ## Check the contenders
 
