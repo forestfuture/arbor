@@ -1,5 +1,5 @@
 // The ORM benchmarks on D1 (#976): every contender's Worker on a small local database, doing the same work, and what each sends. Needs `vp run bench:install` first.
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { checkOperation } from "../../tools/benchmarks/harness/check.ts";
 import {
   d1Contenders,
@@ -49,20 +49,37 @@ describe("the contenders on D1", () => {
   });
 });
 
-describe("a contender that goes to D1 more often than it says", () => {
+describe("a contender that does something else", () => {
   let workers: D1Workers;
 
   beforeAll(async () => {
-    const folder = new URL("./fixtures/d1-extra-trip/", import.meta.url);
-    workers = await startWorkers(smallData, new Map([["extra-trip", folder]]));
+    const folders = new Map([
+      ["d1", d1Contenders.get("d1")!],
+      ["wrong", new URL("./fixtures/d1-wrong/", import.meta.url)],
+    ]);
+    workers = await startWorkers(smallData, folders);
+    return () => workers.dispose();
   });
-  afterAll(() => workers.dispose());
 
-  test("fails its check", async () => {
-    const check = workers.contenders[0]!.check("find-by-key", { id: 1 });
+  test("fails when it makes more round trips than it says", async () => {
+    const check = workers.contenders[1]!.check("find-by-key", { id: 1 });
 
     await expect(check).rejects.toThrow(
-      "extra-trip's find-by-key made 2 round trips, not the 1 its contender.ts says",
+      "wrong's find-by-key made 2 round trips, not the 1 its contender.ts says",
     );
+  });
+
+  test("fails when it stores a date in another form", async () => {
+    const { contenders, database } = workers;
+
+    const check = checkOperation(contenders, "insert", inputOf("insert"), database);
+
+    await expect(check).rejects.toThrow("wrong's insert left other rows than d1's");
+  });
+
+  test("fails when it sends queries that aren't counted", async () => {
+    const check = workers.contenders[1]!.check("load-1000", { after: 0 });
+
+    await expect(check).rejects.toThrow("The benchmarks don't count D1's exec()");
   });
 });

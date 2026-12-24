@@ -1,10 +1,15 @@
 // The D1 contenders, each its own Worker in Miniflare, bundled by Wrangler as a deploy would, on one local D1 database they share.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Miniflare } from "miniflare";
+import type { Miniflare } from "miniflare";
+import { parseJsonc } from "../../../../packages/arbor/cli/project/config-file.ts";
+import {
+  startWorkers as startMiniflareWorkers,
+  type TestWorker,
+} from "../../../../tests/support/miniflare.ts";
 import type { CheckedContender, CheckedDatabase } from "../check.ts";
 import { type DataSize, withSizes } from "../data-size.ts";
 import type { Inputs, OperationName } from "../operations.ts";
@@ -19,27 +24,41 @@ export const d1Contenders: ReadonlyMap<string, URL> = new Map(
 
 const wrangler = fileURLToPath(new URL("../../../../node_modules/.bin/wrangler", import.meta.url));
 
-/** The Worker in `folder` as Wrangler deploys it: its modules, by name, without uploading them. */
-function bundled(folder: URL) {
-  const out = mkdtempSync(join(tmpdir(), "arbor-bench-worker-"));
+/** What a contender's wrangler.jsonc says of how its Worker runs. */
+interface WranglerConfig {
+  compatibility_date: string;
+  compatibility_flags?: string[];
+}
+
+/** The Worker in `folder` as Wrangler deploys it, bundled into `out` without uploading it, with its own compatibility settings. */
+function bundled(folder: URL, out: string): TestWorker {
+  execFileSync(wrangler, ["deploy", "--dry-run", "--outdir", out], {
+    cwd: fileURLToPath(folder),
+    stdio: ["ignore", "ignore", "inherit"],
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" },
+  });
+  const config = parseJsonc(
+    readFileSync(new URL("wrangler.jsonc", folder), "utf8"),
+  ) as WranglerConfig;
+  return {
+    main: join(out, "contender.js"),
+    compatibilityDate: config.compatibility_date,
+    compatibilityFlags: config.compatibility_flags ?? [],
+    d1: { DB: "arbor-bench" },
+  };
+}
+
+/** Every Worker in `folders` running in one Miniflare, on the one database. */
+function started(folders: ReadonlyMap<string, URL>): Miniflare {
+  const scratch = mkdtempSync(join(tmpdir(), "arbor-bench-workers-"));
   try {
-    execFileSync(wrangler, ["deploy", "--dry-run", "--outdir", out], {
-      cwd: fileURLToPath(folder),
-      stdio: ["ignore", "ignore", "inherit"],
-      env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" },
-    });
-    const modules = readdirSync(out)
-      .filter((file) => /\.(?:js|wasm)$/.test(file))
-      .map((file) => {
-        const contents = readFileSync(join(out, file));
-        const module = file.endsWith(".wasm")
-          ? { type: "wasm" as const, contents }
-          : { type: "esm" as const, contents: contents.toString("utf8") };
-        return [file, module] as const;
-      });
-    return { mainModule: "contender.js", modulesRoot: out, modules: Object.fromEntries(modules) };
+    const workers = [...folders].map(([name, folder]) => [
+      name,
+      bundled(folder, join(scratch, name)),
+    ]);
+    return startMiniflareWorkers(Object.fromEntries(workers) as Record<string, TestWorker>);
   } finally {
-    rmSync(out, { recursive: true, force: true });
+    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
@@ -70,19 +89,7 @@ export async function startWorkers(
   folders: ReadonlyMap<string, URL> = d1Contenders,
 ): Promise<D1Workers> {
   const names = [...folders.keys()];
-  const miniflare = new Miniflare({
-    enableDevRegistry: false,
-    telemetry: { enabled: false },
-    workers: [...folders].map(([name, folder]) => ({
-      config: {
-        name,
-        compatibilityDate: "2026-12-01",
-        compatibilityFlags: ["nodejs_compat"],
-        manifest: bundled(folder),
-        env: { DB: { type: "d1", id: "arbor-bench" } },
-      },
-    })),
-  });
+  const miniflare = started(folders);
   const dispose = () => miniflare.dispose();
   try {
     const db = await miniflare.getD1Database("DB", names[0]!);
@@ -91,7 +98,7 @@ export async function startWorkers(
       await db.batch(statementsOf(sql).map((statement) => db.prepare(statement)));
     }
     return {
-      contenders: names.map((name) => checkedWorker(name, miniflare)),
+      contenders: await Promise.all(names.map((name) => checkedWorker(name, miniflare))),
       database: {
         // Its keys aren't AUTOINCREMENT, so the next author gets the first deleted one's key again.
         restore: async () => {
@@ -101,9 +108,8 @@ export async function startWorkers(
           const { results } = await db
             .prepare("SELECT * FROM authors WHERE id > ? ORDER BY id")
             .bind(size.authors)
-            .all<{ created_at: string }>();
-          // As a moment: Prisma writes the same time with +00:00 where the others write Z.
-          return results.map((row) => ({ ...row, created_at: new Date(row.created_at) }));
+            .all<{ created_at: unknown }>();
+          return results.map((row) => ({ ...row, created_at: storedMoment(row.created_at) }));
         },
       },
       dispose,
@@ -114,14 +120,25 @@ export async function startWorkers(
   }
 }
 
-function checkedWorker(name: string, miniflare: Miniflare): D1Checked {
+/** The moment ISO text names: Prisma writes +00:00 where the others write Z. Anything else is left as it is, so it differs. */
+function storedMoment(stored: unknown): unknown {
+  const isIsoText =
+    typeof stored === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}(?:Z|\+00:00)$/.test(stored);
+  return isIsoText ? new Date(stored) : stored;
+}
+
+async function checkedWorker(name: string, miniflare: Miniflare): Promise<D1Checked> {
+  const worker = await miniflare.getWorker(name);
+  const asked = await worker.fetch("http://benchmark/");
+  if (!asked.ok) throw new Error(`${name}: ${await asked.text()}`);
+  const performs = (await asked.json()) as OperationName[];
   const roundTrips = new Map<OperationName, number>();
   return {
     name,
     roundTrips,
-    hasOperation: (operation) => operation !== "create" || name === "arbor",
+    hasOperation: (operation) => performs.includes(operation),
     async check(operation: OperationName, input: Inputs[OperationName]) {
-      const worker = await miniflare.getWorker(name);
       const request: CheckRequest = { operation, input };
       const response = await worker.fetch("http://benchmark/", {
         method: "POST",

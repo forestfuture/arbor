@@ -1,7 +1,7 @@
 // The fixture Worker, bundled by tools/benchmarks/harness/d1/workers.ts.
 {
   "$schema": "../../../../node_modules/wrangler/config-schema.json",
-  "name": "arbor-bench-extra-trip",
+  "name": "arbor-bench-wrong",
   "main": "contender.ts",
   "compatibility_date": "2026-12-01",
   "d1_databases": [
