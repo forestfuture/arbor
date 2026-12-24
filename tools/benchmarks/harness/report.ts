@@ -9,6 +9,8 @@ interface Measure {
   label: string;
   of: (result: Result) => number;
   ratio: (result: Result) => number;
+  /** How far behind the first in a place another ORM can be and share it: 0.03 is 3%. */
+  tie: number;
 }
 
 const measures: readonly Measure[] = [
@@ -17,8 +19,16 @@ const measures: readonly Measure[] = [
     label: "Time (p50)",
     of: ({ p50Ms }) => p50Ms,
     ratio: ({ relative }) => relative.p50,
+    tie: 0.03,
   },
-  { id: "cpu", label: "CPU time", of: ({ cpuMs }) => cpuMs, ratio: ({ relative }) => relative.cpu },
+  // CPU time moves more between runs than p50 does.
+  {
+    id: "cpu",
+    label: "CPU time",
+    of: ({ cpuMs }) => cpuMs,
+    ratio: ({ relative }) => relative.cpu,
+    tie: 0.1,
+  },
 ];
 
 const operationTexts: Record<OperationName, { title: string; about: string }> = {
@@ -88,6 +98,36 @@ function standing(arbor: Result, others: readonly Result[], { of }: Measure): st
   return ` · ${times(of(arbor) / of(fastest))} ${nameOf(fastest.contender)}`;
 }
 
+/**
+ * Each ORM's place by a measure, from the fastest. ORMs as close as its `tie` share a place, and the
+ * next one's counts them all: 1st, 1st, 3rd. Raw pg has none, nor does an ORM with no other beside it.
+ */
+function places(results: readonly Result[], { of, tie }: Measure): Map<Result, string> {
+  const orms = results
+    .filter(({ contender }) => contender !== "pg")
+    .toSorted((a, b) => of(a) - of(b));
+  if (orms.length < 2) return new Map();
+  const firsts: number[] = [];
+  for (const [index, orm] of orms.entries()) {
+    const first = firsts.at(-1);
+    firsts.push(first !== undefined && of(orm) <= of(orms[first]!) * (1 + tie) ? first : index);
+  }
+  return new Map(
+    orms.map((orm, index) => {
+      const first = firsts[index]!;
+      const isShared = firsts.filter((each) => each === first).length > 1;
+      return [orm, `${isShared ? "Tied " : ""}${ordinal(first + 1)}`];
+    }),
+  );
+}
+
+const ordinal = (place: number) => `${place}${["st", "nd", "rd"][place - 1] ?? "th"}`;
+
+function placeBadge(place: string | undefined): string {
+  if (place === undefined) return "";
+  return ` <span class="place${place.endsWith("1st") ? " first" : ""}">${place}</span>`;
+}
+
 function bar(value: number, baseline: number, end: number): string {
   return `<div class="track" style="--baseline: ${(baseline / end).toFixed(4)}"><div class="bar" style="--share: ${(value / end).toFixed(4)}"></div></div>`;
 }
@@ -100,16 +140,17 @@ function chart(results: readonly Result[], measure: Measure): string {
   const ticks = axisTicks(Math.max(...results.map(of)));
   const end = ticks.at(-1)!;
   const baseline = of(results.find(({ contender }) => contender === "pg")!);
+  const placeOf = places(results, measure);
   const rows = others.map(
     (each) => `<div class="figure">
-          <span class="name">${escaped(nameOf(each.contender))}</span>
+          <span class="name">${escaped(nameOf(each.contender))}${placeBadge(placeOf.get(each))}</span>
           <span class="value"><span class="ratio">${times(ratio(each))}</span> ${digits(of(each))} ms</span>
           ${bar(of(each), baseline, end)}
         </div>`,
   );
   return `<div class="measure ${id}">
         <div class="figure arbor">
-          <span class="name">Arbor</span>
+          <span class="name">Arbor${placeBadge(placeOf.get(arbor))}</span>
           <span class="value">${digits(of(arbor))}<span class="unit"> ms</span></span>
           ${bar(of(arbor), baseline, end)}
           <span class="note">${times(ratio(arbor))} raw pg${escaped(standing(arbor, others, measure))}</span>
@@ -233,7 +274,7 @@ ${styles()}</style>
   <div class="operations">
     ${operations.map((operation) => operationCard(run, operation)).join("\n    ")}
   </div>
-  <p class="key"><span><span class="tick"></span>Raw pg, the driver every ORM here runs on</span><span>1.50× is half as long again as the one it names, or as raw pg</span><span>A small gap can be noise: compare two runs before trusting it</span><span class="cpu">Drizzle loads two levels with one query that builds the result in Postgres, so less of that work counts here</span></p>
+  <p class="key"><span><span class="tick"></span>Raw pg, the driver every ORM here runs on</span><span>1.50× is half as long again as the one it names, or as raw pg</span>${measures.map(({ id, tie }) => `<span class="${id}">ORMs within ${tie * 100}% of each other share a place, since two runs can differ by that much</span>`).join("")}<span class="cpu">Drizzle loads two levels with one query that builds the result in Postgres, so less of that work counts here</span></p>
   ${table(run)}
   ${runFacts(run)}
 </main>

@@ -163,6 +163,22 @@ main:has(#show-cpu:checked) .p50 {
 .name {
   font-size: 0.875rem;
 }
+.place {
+  display: inline-block;
+  margin-left: 0.375rem;
+  padding: 0 0.4375rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+.place.first {
+  border-color: var(--foreground);
+  color: var(--foreground);
+}
 .value {
   font: 400 0.875rem/1.5 var(--mono);
   font-variant-numeric: tabular-nums;
@@ -208,6 +224,17 @@ main:has(#show-cpu:checked) .p50 {
 .arbor .name {
   font-size: 1.0625rem;
   font-weight: 600;
+}
+.arbor .place {
+  border-color: var(--accent);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  vertical-align: 0.0625rem;
+}
+.arbor .place.first {
+  background: var(--accent);
+  color: var(--surface);
 }
 .arbor .value {
   font: 300 2.5rem/1 var(--display);

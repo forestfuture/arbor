@@ -78,7 +78,9 @@ The page has the same name as the JSON file, ending in `.html`. It charts each o
 vp run bench:report tools/benchmarks/results/<run>.json
 ```
 
-It gives no ranks, since the gap between two contenders can be smaller than the one between two runs. Its headings use Bogue Light where that font is installed, and a serif elsewhere, because its license keeps it out of the page. The page also asks the docs site's font server for it, which refuses a page opened from a folder.
+It gives each ORM its place, from the fastest, but none to raw `pg`, which they all run on. ORMs within 3% of the fastest in a place by p50, or 10% by CPU time, share it, since two runs can differ by that much. A place can still change from one run to the next.
+
+Its headings use Bogue Light where that font is installed, and a serif elsewhere, because its license keeps it out of the page. The page also asks the docs site's font server for it, which refuses a page opened from a folder.
 
 Results aren't published until they've been reviewed.
 
