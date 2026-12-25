@@ -24,6 +24,15 @@ type Timings = Pick<
   "results" | "overLimit" | "regions" | "placements" | "roundTripMs" | "turnSeed"
 >;
 
+/**
+ * The headers of a request to a deployed Worker. It names itself, since Cloudflare blocks some clients
+ * that send only their library's default name to workers.dev.
+ */
+export const headersWith = (token: string) => ({
+  authorization: `Bearer ${token}`,
+  "user-agent": "arbor-bench",
+});
+
 /** How many requests for one operation may fail before its contender's times mean little. */
 const allowedFailures = 2;
 
@@ -69,7 +78,7 @@ async function send(
   try {
     const response = await fetch(contender.url, {
       method: "POST",
-      headers: { authorization: `Bearer ${token}` },
+      headers: headersWith(token),
       body: JSON.stringify(request),
       signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
     });

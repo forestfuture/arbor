@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { cloudflare } from "./harness/d1/cloudflare.ts";
 import { countLocally, type LocalCounts } from "./harness/d1/count-locally.ts";
-import { type DeployedContender, timeWorkers } from "./harness/d1/time-workers.ts";
+import { type DeployedContender, headersWith, timeWorkers } from "./harness/d1/time-workers.ts";
 import { d1Contenders, setUpStatements, wranglerConfig } from "./harness/d1/workers.ts";
 import { commit, versionsOf } from "./harness/environment.ts";
 import { isWrite } from "./harness/operations.ts";
@@ -168,12 +168,14 @@ async function deploy(contender: string, folder: URL, databaseId: string): Promi
 
 /** Waits until the Worker answers: a new address takes a while to work everywhere. */
 async function waitFor(url: string): Promise<void> {
-  const headers = { authorization: `Bearer ${token}` };
   for (let attempt = 0; attempt < 60; attempt++) {
     stop.signal.throwIfAborted();
     try {
       const timeout = AbortSignal.timeout(10_000);
-      const { ok } = await fetch(url, { headers, signal: AbortSignal.any([stop.signal, timeout]) });
+      const { ok } = await fetch(url, {
+        headers: headersWith(token),
+        signal: AbortSignal.any([stop.signal, timeout]),
+      });
       if (ok) return;
     } catch {
       // Not there yet, or stopped, which the next attempt throws for.
