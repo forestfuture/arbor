@@ -1,5 +1,21 @@
 # @forestfuture/arbor
 
+## 0.19.6
+
+### Patch Changes
+
+- [#975](https://github.com/forestfuture/arbor/pull/975) [`2141afe`](https://github.com/forestfuture/arbor/commit/2141afe00343be6e8bf71bca972ac8e20b985ede) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Creating a record takes less CPU time on every database.
+
+- [#974](https://github.com/forestfuture/arbor/pull/974) [`6417dea`](https://github.com/forestfuture/arbor/commit/6417dea3801fb9effe95260f5fd49624dbf4f36e) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Loading many records takes less time on every database.
+
+- [#973](https://github.com/forestfuture/arbor/pull/973) [`2471fc1`](https://github.com/forestfuture/arbor/commit/2471fc17ebf1f10da76eb9bd110ec12feff9c007) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Loading many records takes less time and memory on every database, most of all when preloading associations with `includes`.
+
+- [#958](https://github.com/forestfuture/arbor/pull/958) [`04661a0`](https://github.com/forestfuture/arbor/commit/04661a0043cffd67dd7c5fe8148196b22dfc7c0d) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Loading many records takes less time on every database, with the largest gain on Postgres when they have `timestamptz` columns and the session’s time zone is UTC.
+
+- [#950](https://github.com/forestfuture/arbor/pull/950) [`3a32fec`](https://github.com/forestfuture/arbor/commit/3a32fec4f907df4cee856be5f930eec8bf037f6b) Thanks [@christopherstyles](https://github.com/christopherstyles)! - An app that emits declarations (`declaration: true` or `composite: true`) can now compile the schema file `arbor schema` writes and the base class that holds it. TypeScript reported that the schema’s type “cannot be named without a reference to `SchemaAdapter`” (TS2883, or TS2742 before TypeScript 6), because only `/adapter` exported that type. The main entry exports it too now, so you can remove an `import type {} from "@forestfuture/arbor/adapter"` added to work around it.
+
+- [#983](https://github.com/forestfuture/arbor/pull/983) [`54650eb`](https://github.com/forestfuture/arbor/commit/54650eb2bda2733a7c672675e3f3eb3588cf0b10) Thanks [@christopherstyles](https://github.com/christopherstyles)! - On D1, preloading a `hasMany` or `hasOne` no longer reads its rows a second time to sort them, when its foreign key has an index, its primary key is an integer and its scope has no order. Large preloads can be faster on MySQL and SQLite too.
+
 ## 0.19.5
 
 ### Patch Changes
