@@ -97,7 +97,7 @@ The token can change every Worker and database in the account. The command chang
 
 **How it times:**
 
-- The database is in western North America, and the Workers are placed beside it. That suits an ORM that makes many round trips: further away, each costs more.
+- The database is in western North America. D1 chooses the data center, so the Workers are placed only once it says which, as near as Cloudflare allows. The page gives both places and the round trip between them, which should be a few milliseconds. That suits an ORM that makes many round trips: further away, each costs more.
 - A timing is one request: opening the ORM, as its documentation does for each one, then the operation. The first request to each copy of a Worker is left out, since it also pays for starting up.
 - A deployed Worker's clock moves only when it waits for something. So each timing ends with a tiny query, which catches what the ORM does with its last result. The run's median round trip, timed with a second tiny query, is then taken off.
 - The clock counts whole milliseconds. The p50 and p95 are worked out from how many timings are at each one, so a p50 is good to about 0.2 ms, and a p95, which rests on the few slowest, to less. ORMs within 0.2 ms share a place, and for a small time, its milliseconds say more than its ratio.

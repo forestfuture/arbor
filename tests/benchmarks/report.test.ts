@@ -334,6 +334,13 @@ describe("the page of a run on D1", () => {
     }
   });
 
+  test("says how far the Workers were from the database, unless it was beside them", () => {
+    expect(report(d1Run)).toContain("in a Worker beside its D1 database");
+    expect(report({ ...d1Run, roundTripMs: 37.1 })).toContain(
+      "in a Worker a round trip of 37.1 ms from its D1 database",
+    );
+  });
+
   test("says which contender went over the CPU limit, and charts the others", () => {
     const page = report({
       ...d1Run,

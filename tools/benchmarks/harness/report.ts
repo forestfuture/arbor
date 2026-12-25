@@ -330,6 +330,10 @@ const measureChoice = () => `    <fieldset class="measures">
     </fieldset>
 `;
 
+/** How far the Workers were from the database. Beside it, a round trip takes a few milliseconds. */
+const distance = ({ roundTripMs }: D1Run) =>
+  roundTripMs < 10 ? "beside" : `a round trip of ${digits(roundTripMs)} ms from`;
+
 /** The whole page, in one file that needs nothing beside it. */
 export function report(run: Run | D1Run): string {
   const onD1 = isOnD1(run);
@@ -356,7 +360,7 @@ ${styles()}</style>
   <header class="intro">
     <div>
       <h1>Arbor beside other ORMs</h1>
-      <p>${onD1 ? "How long each operation takes in a Worker beside its D1 database, opening the ORM included." : `<span class="p50">How long each operation takes on Postgres.</span><span class="cpu">The CPU time Node uses for each operation, without Postgres’s own.</span>`} In milliseconds, and shorter is better. Measured on ${day} (UTC).</p>
+      <p>${onD1 ? `How long each operation takes in a Worker ${distance(run)} its D1 database, opening the ORM included.` : `<span class="p50">How long each operation takes on Postgres.</span><span class="cpu">The CPU time Node uses for each operation, without Postgres’s own.</span>`} In milliseconds, and shorter is better. Measured on ${day} (UTC).</p>
     </div>
 ${onD1 ? "" : measureChoice()}  </header>
   <div class="operations">

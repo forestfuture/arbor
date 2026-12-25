@@ -22,8 +22,21 @@ import { steps } from "./harness/steps.ts";
 const data = { authors: 300, postsPerAuthor: 10, commentsPerPost: 5 };
 /** About half of what Workers Free allows an account in a day: its other Workers share the rest. */
 const dailyShare = { rowsRead: 2_500_000, rowsWritten: 50_000 };
-/** Where the database is, as D1 names it, and the cloud region the Workers are placed beside. */
-const location = { database: "wnam", workers: "aws:us-west-2" };
+/** Where D1 is asked to put the database: western North America, but not where in it. */
+const databaseLocation = "wnam";
+/** Cloudflare's data centers there, and the cloud region nearest each, which is how a Worker is placed. */
+const regionBeside: Record<string, string> = {
+  SEA: "aws:us-west-2",
+  PDX: "aws:us-west-2",
+  SJC: "aws:us-west-1",
+  SFO: "aws:us-west-1",
+  LAX: "gcp:us-west2",
+  SAN: "gcp:us-west2",
+  LAS: "gcp:us-west4",
+  PHX: "azure:westus3",
+  SLC: "gcp:us-west3",
+  DEN: "gcp:us-west3",
+};
 const timeLimitMinutes = 45;
 /** What this makes, and nothing else in the account: when the run started, then its own characters. */
 const madeHere = /^(arbor-bench-(\d{14})-[0-9a-f]{6})(?:-|$)/;
@@ -123,8 +136,13 @@ async function deleteMade(isDue: (run: string, stamp: string) => boolean): Promi
   return [...workers, ...databases.map((each) => each.name)];
 }
 
-/** Deploys a contender's Worker beside the database, and returns its address. */
-async function deploy(contender: string, folder: URL, databaseId: string): Promise<string> {
+/** Deploys a contender's Worker to the cloud region `placedIn`, and returns its address. */
+async function deploy(
+  contender: string,
+  folder: URL,
+  databaseId: string,
+  placedIn: string,
+): Promise<string> {
   const worker = `${name}-${contender}`;
   const config = join(scratch, `${worker}.json`);
   const output = join(scratch, `${worker}.ndjson`);
@@ -139,7 +157,7 @@ async function deploy(contender: string, folder: URL, databaseId: string): Promi
       account_id: account,
       workers_dev: true,
       preview_urls: false,
-      placement: { region: location.workers },
+      placement: { region: placedIn },
       vars: { TOKEN: token },
       d1_databases: [{ binding: "DB", database_name: name, database_id: databaseId }],
     }),
@@ -187,11 +205,16 @@ async function waitFor(url: string): Promise<void> {
 
 async function timeOnCloudflare({ byContender }: LocalCounts): Promise<D1Run> {
   console.log(`Creating ${name}, a database and ${d1Contenders.size} Workers`);
-  const databaseId = await api.createDatabase(name, location.database);
+  const databaseId = await api.createDatabase(name, databaseLocation);
+  const dataCenter = await api.dataCenterOf(databaseId);
+  const placedIn = regionBeside[dataCenter ?? ""] ?? regionBeside["SEA"]!;
+  console.log(
+    `The database is in ${dataCenter ?? "a place D1 doesn't say"}, the Workers near ${placedIn}`,
+  );
   const contenders: DeployedContender[] = [];
   for (const [contender, folder] of d1Contenders) {
     stop.signal.throwIfAborted();
-    const url = await deploy(contender, folder, databaseId);
+    const url = await deploy(contender, folder, databaseId, placedIn);
     contenders.push({ name: contender, url, sends: byContender.get(contender)! });
   }
   for (const { url } of contenders) await waitFor(url);

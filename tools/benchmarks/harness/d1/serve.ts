@@ -77,8 +77,9 @@ async function time(
   if (lastSeededId !== undefined) {
     await DB.prepare("DELETE FROM authors WHERE id > ?").bind(lastSeededId).run();
   }
-  const region = (meta as { served_by_region?: string }).served_by_region;
-  return { ms: ended - started, tripMs, isFirst, region };
+  const servedBy = meta as { served_by_colo?: string; served_by_region?: string };
+  const region = [servedBy.served_by_colo, servedBy.served_by_region].filter(Boolean).join(" in ");
+  return { ms: ended - started, tripMs, isFirst, region: region || undefined };
 }
 
 /** A Worker that performs the operations of the contender `open` opens. */
