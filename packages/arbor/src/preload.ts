@@ -1,6 +1,6 @@
 // `includes()`: preloading associations, the whole tree planned to go to D1 with its query (#217), and each level on another database to its own (#228).
 import { asStored } from "./normalized-values.ts";
-import { noMatch, type Attribute } from "./attribute.ts";
+import { attributeFor, noMatch, type Attribute } from "./attribute.ts";
 import type { CompiledSql } from "./compiler.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import { databaseNow, type Executor } from "./executor.ts";
@@ -67,7 +67,9 @@ interface Step {
   /** A hop of a through association (#59): its records aren't its owners' loaded association. */
   isHop?: true;
   /** Whether its scope makes its records read-only (#358), as a lazy read of it does. */
-  readonly?: boolean;
+  readonly?: boolean | undefined;
+  /** Whether its rows come in no order, to be sorted by primary key (`scopedQuery`). */
+  isUnordered?: boolean | undefined;
 }
 
 /** A through association's preload (#59): its owners get the records each reaches. */
@@ -313,9 +315,10 @@ function planHopStep(planning: Planning, request: HopRequest): Hop | undefined {
   const query = linkedQuery(association, owners, base);
   if (query === undefined) return undefined;
   const { writer } = planning.executor;
-  const { select, includes } = targetsOf(writer, association, query, { nested, needed: columns });
-  const position =
-    planning.offset + planning.steps.push({ association, ownersAt, select, isHop: true }) - 1;
+  const targets = targetsOf(writer, association, query, { nested, needed: columns });
+  const { select, includes, isUnordered } = targets;
+  const step: Step = { association, ownersAt, select, isUnordered, isHop: true };
+  const position = planning.offset + planning.steps.push(step) - 1;
   let byKey: Map<unknown, Model[]> | undefined;
   return {
     query,
@@ -397,13 +400,30 @@ function linkedQuery(
   return scopedQuery(association, base.where(asStored({ [targetAttribute]: distinct })));
 }
 
-/** `relation`, of `association`'s targets, in its order, as a preload: none for a `none()`. */
+/**
+ * `relation`, of `association`'s targets, in its order, as a preload: none for a `none()`. With
+ * no order but the primary key's, an integer one, the query has none and `inKeyOrder` sorts its
+ * rows: SQLite would read them all again to sort them, which D1 bills for (#982). Text is left
+ * to the database, whose collation decides its order.
+ */
 function scopedQuery(
   association: ResolvedAssociation,
   relation: Scoped<Model>,
 ): QueryDescription | undefined {
-  const query = preloadable(association.inOrder(relation), association.label);
-  return query.none ? undefined : query;
+  const { target, label } = association;
+  const query = preloadable(relation, label);
+  if (query.none) return undefined;
+  const isSortedHere =
+    query.order.length === 0 && attributeFor(target, target.primaryKey).storedType === "integer";
+  return isSortedHere ? query : association.inOrder(relation)[queryOf];
+}
+
+/** A preload's rows, sorted by the integer primary key `query` left them to be sorted by. */
+function inKeyOrder(rows: Rows, { target }: ResolvedAssociation): Rows {
+  const { column } = attributeFor(target, target.primaryKey);
+  // Each is a number, or a bigint past a safe integer, which compare with each other.
+  const key = (row: Rows[number]) => row[column] as number | bigint;
+  return rows.toSorted((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
 /**
@@ -459,8 +479,9 @@ function recordsAtEachPosition(
 ): Found {
   const owners = [...records];
   const results = rows.values();
-  for (const { association, ownersAt, select, isHop, readonly } of steps) {
-    const found = select === undefined ? [] : (results.next().value ?? []);
+  for (const { association, ownersAt, select, isHop, readonly, isUnordered } of steps) {
+    const sent = select === undefined ? [] : (results.next().value ?? []);
+    const found = isUnordered === true ? inKeyOrder(sent, association) : sent;
     const targets = found.map((row) => hydrate(association.target, row, executor));
     if (readonly === true) for (const target of targets) target[state].isReadonly = true;
     if (isHop === undefined) attach(owners[ownersAt] ?? [], association, targets);
@@ -485,29 +506,33 @@ async function preloadStarts(starts: readonly Start[], executor: Executor): Prom
 function stepFor(
   association: ResolvedAssociation,
   ownersAt: number,
-  targets: { select: CompiledSql; readonly?: boolean | undefined } | undefined,
+  targets: Omit<Targets, "includes"> | undefined,
 ): Step {
   if (targets === undefined) return { association, ownersAt, select: undefined };
-  return { association, ownersAt, select: targets.select, readonly: targets.readonly };
+  const { select, readonly, isUnordered } = targets;
+  return { association, ownersAt, select, readonly, isUnordered };
 }
 
-/**
- * The SELECT for an association's targets, `query`, what to preload for them, and whether its
- * scope makes them read-only (#358).
- */
+/** How an association's targets are loaded, and what to preload for them. */
+interface Targets extends Pick<Step, "readonly" | "isUnordered"> {
+  select: CompiledSql;
+  includes: IncludeTree;
+}
+
+/** The SELECT for an association's targets, `query`, and what it says of their rows. */
 function targetsOf(
   writer: SqlWriter,
   association: ResolvedAssociation,
   query: QueryDescription,
   { nested, needed = [] }: { nested: IncludeTree; needed?: readonly string[] },
-): { select: CompiledSql; includes: IncludeTree; readonly: boolean | undefined } {
+): Targets {
   const includes = mergeTrees(query.includes ?? {}, nested);
   // A scope's select keeps the key its records are matched to their owners by (#201), and
   // a through association's hop the key the next hop's are matched to it by (#59).
   const columns = query.select && [...query.select, association.targetAttribute, ...needed];
   // Given to the SELECT, so the keys the nested includes need are loaded too.
   const select = selectFor(writer, association.target, { ...query, select: columns, includes });
-  return { select, includes, readonly: query.readonly };
+  return { select, includes, readonly: query.readonly, isUnordered: query.order.length === 0 };
 }
 
 /**
