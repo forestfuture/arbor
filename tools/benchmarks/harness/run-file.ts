@@ -55,7 +55,7 @@ export interface D1Run extends Pick<
   "format" | "date" | "commit" | "hasChanges" | "versions" | "data" | "turnSeed"
 > {
   database: "d1";
-  /** Where the database answered from, as D1 names the region. */
+  /** Where the database answered from: its data center, in D1's region, such as "SJC in WNAM". */
   regions: string[];
   /** Where the Workers ran: Cloudflare's `cf-placement` header, each value it had. */
   placements: string[];

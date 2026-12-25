@@ -36,7 +36,7 @@ export interface TimeAnswer {
   tripMs: number;
   /** Whether nothing ran before it in this copy of the Worker, so it also paid for starting up. */
   isFirst: boolean;
-  /** Where the database that answered is, as D1 names it. */
+  /** Where the database that answered is: its data center, in D1's region, such as "SJC in WNAM". */
   region: string | undefined;
 }
 

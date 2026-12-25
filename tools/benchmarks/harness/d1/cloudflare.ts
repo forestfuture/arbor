@@ -11,6 +11,8 @@ export interface Cloudflare {
   createDatabase(name: string, location: string): Promise<string>;
   /** Runs one statement. */
   query(databaseId: string, sql: string): Promise<void>;
+  /** The data center the database answers from, by its airport's code, when Cloudflare says. */
+  dataCenterOf(databaseId: string): Promise<string | undefined>;
   deleteWorker(name: string): Promise<void>;
   deleteDatabase(id: string): Promise<void>;
 }
@@ -82,6 +84,11 @@ export function cloudflare(account: Account): Cloudflare {
     },
     query: async (id, sql) => {
       await call("POST", `d1/database/${id}/query`, { sql });
+    },
+    dataCenterOf: async (id) => {
+      const answers = await call("POST", `d1/database/${id}/query`, { sql: "SELECT 1" });
+      const [answer] = answers as { meta?: { served_by_colo?: string } }[];
+      return answer?.meta?.served_by_colo;
     },
     deleteWorker: async (name) => {
       await call("DELETE", `workers/scripts/${name}?force=true`);

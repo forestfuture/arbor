@@ -22,14 +22,22 @@ interface Reply {
 }
 
 /** An account: what it holds, and the calls that changed it. */
+interface Config {
+  name: string;
+  vars: { TOKEN: string };
+  placement: { region: string };
+}
+
 class StandIn {
   readonly workers = new Set(["my-app", "arbor-bench-mine"]);
   readonly databases = new Map([["id-of-my-data", "my-data"]]);
   readonly calls: string[] = [];
+  /** Where its new database is. */
+  dataCenter = "SJC";
   /** The name of the database it was last asked for. */
   askedFor = "";
   /** Each deployed Worker's config. */
-  readonly configs = new Map<string, { vars: { TOKEN: string }; name: string }>();
+  readonly configs = new Map<string, Config>();
   readonly timed: { contender: string; request: TimeRequest }[] = [];
   /** Answers a call in place of the stand-in, when it returns something. */
   instead: (call: string) => Reply | undefined = () => undefined;
@@ -59,14 +67,15 @@ class StandIn {
   #database(method: string, id: string): unknown {
     if (method === "GET") return [...this.databases].map(([uuid, name]) => ({ uuid, name }));
     if (method === "DELETE") this.databases.delete(id);
-    if (method !== "POST" || id !== "") return [];
+    if (method !== "POST") return [];
+    if (id !== "") return [{ meta: { served_by_colo: this.dataCenter } }];
     this.databases.set("a-new-id", this.askedFor);
     return { uuid: "a-new-id" };
   }
 
   /** What Wrangler's stand-in calls. */
   deploy(config: string): Reply {
-    const deployed = JSON.parse(config) as { vars: { TOKEN: string }; name: string };
+    const deployed = JSON.parse(config) as Config;
     this.calls.push(`deploy ${deployed.name}`);
     this.configs.set(deployed.name, deployed);
     this.workers.add(deployed.name);
@@ -263,7 +272,7 @@ describe.concurrent("vp run bench:d1:remote", () => {
     expect(errors).toMatch(/Couldn't deploy arbor-bench-\d+-[0-9a-f]+-drizzle/);
     expect(existsSync(file)).toBe(false);
     // Filling the tables takes much of a day's writes, so it waits until every Worker answers.
-    expect(account.calls.filter((call) => call.endsWith("/query"))).toEqual([]);
+    expect(account.calls.filter((call) => call.endsWith("/query"))).toHaveLength(1); // where it is
     expectNothingLeft(account, context);
   });
 
@@ -327,8 +336,8 @@ describe.concurrent("vp run bench:d1:remote", () => {
     ]);
 
     expect(first.code).toBe(0);
-    // Filling the tables takes 9 statements, and the tenth deletes what the failed write left.
-    expect(once.calls.filter((call) => call.endsWith("/query"))).toHaveLength(10);
+    // One to find where the database is, 9 to fill the tables, and one to delete what the failed write left.
+    expect(once.calls.filter((call) => call.endsWith("/query"))).toHaveLength(11);
     expect(second.code).toBe(1);
     expect(second.errors).toContain("arbor's insert keeps failing: 500 Oops");
     expectNothingLeft(always, context);
@@ -368,6 +377,23 @@ describe.concurrent("vp run bench:d1:remote", () => {
     expect(account.calls.at(-1)).toBe("DELETE /accounts/an-account/d1/database/a-late-id");
     expectNothingLeft(account, context);
   });
+
+  test.for([
+    ["SJC", "aws:us-west-1"],
+    ["a data center it doesn't know", "aws:us-west-2"],
+  ] as const)(
+    "places the Workers by the database, in %s",
+    async ([dataCenter, region], context) => {
+      const account = new StandIn();
+      account.dataCenter = dataCenter;
+
+      const { ended } = await remote(context, { account });
+      await ended;
+
+      const placed = [...account.configs.values()].map(({ placement }) => placement.region);
+      context.expect(placed).toEqual([region, region, region, region]);
+    },
+  );
 
   test("creates nothing in an account with no workers.dev subdomain", async (context) => {
     const { expect } = context;
