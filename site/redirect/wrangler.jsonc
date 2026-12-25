@@ -1,12 +1,13 @@
-// d1-record.forestfuture.dev, where the guide was until #270: a Worker that redirects every request
-// to arbor.forestfuture.dev. It keeps the guide's first Worker name, so deploying it replaces that
-// Worker and its route. active-record.wrangler.jsonc deploys the same redirect for the guide's
-// second host.
+// The guide's old hosts, d1-record.forestfuture.dev (until #270) and active-record.forestfuture.dev
+// (until #558): one Worker that redirects every request to arbor.forestfuture.dev.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "d1-record-docs",
+  "name": "arbor-docs-redirects",
   "main": "worker.ts",
   "compatibility_date": "2026-09-01",
   "workers_dev": false,
-  "routes": [{ "pattern": "d1-record.forestfuture.dev/*", "zone_name": "forestfuture.dev" }],
+  "routes": [
+    { "pattern": "d1-record.forestfuture.dev/*", "zone_name": "forestfuture.dev" },
+    { "pattern": "active-record.forestfuture.dev/*", "zone_name": "forestfuture.dev" },
+  ],
 }
