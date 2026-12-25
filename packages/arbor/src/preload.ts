@@ -421,7 +421,8 @@ function scopedQuery(
 /** A preload's rows, sorted by the integer primary key `query` left them to be sorted by. */
 function inKeyOrder(rows: Rows, { target }: ResolvedAssociation): Rows {
   const { column } = attributeFor(target, target.primaryKey);
-  // Each is a number, or a bigint past a safe integer, which compare with each other.
+  // Each is a number, or a bigint past a safe integer, which compare with each other. The null
+  // that SQLite lets an `INT PRIMARY KEY` hold compares as 0.
   const key = (row: Rows[number]) => row[column] as number | bigint;
   return rows.toSorted((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
