@@ -40,6 +40,17 @@ describe("preloading with includes", () => {
     expect(queries).toHaveLength(0);
   });
 
+  test("each owner's records come in primary key order, however they're stored", async () => {
+    await harness.exec(
+      "INSERT INTO posts (id, user_id, title) VALUES (30, 2, 'B4'), (9, 1, 'A0'), (20, 2, 'B3'), (100, 1, 'A3'), (13, 2, 'B2')",
+    );
+
+    const users = await db().model(User).includes("posts").order({ id: "asc" }).toArray();
+
+    const ids = users.map((user) => user.loaded("posts").map((post) => post.id));
+    expect(ids).toEqual([[9, 10, 11, 100], [12, 13, 20, 30], []]);
+  });
+
   test("belongsTo and hasOne preload, with null where there's nothing", async () => {
     const posts = await db().model(Post).includes("user").order({ id: "asc" }).toArray();
     const users = await db().model(User).includes("profile").order({ id: "asc" }).toArray();
