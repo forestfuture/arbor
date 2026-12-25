@@ -1287,7 +1287,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
   A batch runs as one transaction, so every level reads the same data.
   Each subquery runs its owners' query's conditions again, and its order only with a `limit` or `offset`, so a query that scans its table reads it once more for each association below it (D1 bills rows read): index what it filters and sorts by.
   Each owner's records come in the scope's order, then by primary key.
-  With no order in the scope and an integer primary key, no order is sent and Arbor sorts the rows, since SQLite would read them all again to sort them (#982); a scope's own order, or a key of another type, still costs that second read on D1.
+  With no order in the scope and an integer primary key, no order is sent and Arbor sorts the rows, since SQLite would read them all again to sort them (#982); for a `hasMany` or `hasOne`, a scope's own order, or a primary key of another type, still costs that second read on D1.
   The batch is planned before anything is found, so every association in the tree is sent, even under owners that find nothing; one with a `none()` scope sends nothing, and nor does anything under it.
   With a `limit` or `offset`, a query with `includes` ends its order with the primary key (unless the order has it already), and the subqueries keep its order, limit and offset, so they select the records it loads.
   A level over a mixed-type link (text and an integer or a uuid, #596) is left until its owners are loaded, then selected by their keys (one bound value), cast as the link compares them, so the targets' key keeps its index and no text is parsed in SQL: on D1 that's one more round trip, which the levels under it share, while same-type siblings stay in the first batch.
