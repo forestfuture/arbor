@@ -179,10 +179,10 @@ function forgetRefusal(record: Model): void {
 
 /**
  * What a save with `validate: false` does in place of `validation` (#482): the record is taken as
- * it is, and so are those it saves through an `autosave: true` association. A new record on any
+ * it is, and so are those it saves through an `autosave: true` association. One it saves through any
  * other association is validated, and an invalid one makes this one invalid.
  */
-async function skipValidation(
+async function skipOwnValidation(
   record: Model,
   claimed: Claimed,
   pass: ValidationPass = newPass(),
@@ -191,7 +191,7 @@ async function skipValidation(
     forgetRefusal(record);
     await validateAutosaves(record, claimed, pass, (each) => {
       const isSkipped = each.association.definition.autosave === true;
-      return validityOf(each.record, claimed, pass, isSkipped ? skipValidation : validation);
+      return validityOf(each.record, claimed, pass, isSkipped ? skipOwnValidation : validation);
     });
     return record[state].errors.isEmpty() ? "valid" : "invalid";
   });
@@ -216,8 +216,8 @@ function aborted(record: Model): { status: "aborted"; reason: string } {
 
 /**
  * The save lifecycle, in the contract's order:
- * can this record be used → beforeValidation → validators → afterValidation
- * → beforeSave → aroundSave (to `next()`) → beforeCreate | beforeUpdate
+ * can this record be used → beforeValidation → validators → afterValidation (all three left out
+ * with `validate: false`) → beforeSave → aroundSave (to `next()`) → beforeCreate | beforeUpdate
  * → aroundCreate | aroundUpdate (to `next()`) → write (skipped when clean) → commit state
  * → aroundCreate | aroundUpdate (the rest) → afterCreate | afterUpdate → aroundSave (the rest)
  * → afterSave. An around callback still waiting when it ends has its `next()` rejected.
@@ -257,7 +257,7 @@ export async function prepareSave(
   requireWritable(record, "save");
   const validity =
     validate === false
-      ? await skipValidation(record, claimed)
+      ? await skipOwnValidation(record, claimed)
       : await validation(record, claimed, newPass(context), context);
   if (validity === "invalid") return { status: "invalid" };
   if (validity === "aborted") return aborted(record);
@@ -265,7 +265,7 @@ export async function prepareSave(
 }
 
 /**
- * A validated record's save: the records it autosaves before it, then its before-callbacks, then
+ * The save of a record already validated, or saved without: the records it autosaves before it, then its before-callbacks, then
  * its write with everything else it writes through its associations (`saveEffects`).
  */
 async function prepareWrites(record: Model, claimed: Claimed): Promise<SavePlan> {
