@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { Model } from "../../packages/arbor/src/index.ts";
+import { abort, Model, RecordNotSaved } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
 /** The callbacks the records ran, in order. */
@@ -19,7 +19,10 @@ class Volume extends Model.define({
     this.validates("slug", { format: /^[a-z-]+$/ });
     this.beforeValidation(() => void ran.push("beforeValidation"));
     this.afterValidation(() => void ran.push("afterValidation"));
-    this.beforeSave(() => void ran.push("beforeSave"));
+    this.beforeSave((volume) => {
+      ran.push("beforeSave");
+      if (volume.title === "Atlas") throw abort("the atlas stays as it is");
+    });
     this.aroundSave(async (_, next) => {
       ran.push("aroundSave, before");
       await next();
@@ -77,5 +80,84 @@ describe("save({ validate: false })", () => {
       "afterSave",
       "afterCommit",
     ]);
+  });
+
+  test("clears the errors an earlier validation left", async () => {
+    const volume = await harness.connect().model(Volume).find(1);
+    await volume.isValid();
+    expect(volume.errors.get("slug")).toEqual(["is invalid"]);
+
+    await volume.save({ validate: false });
+
+    expect(volume.errors.isEmpty()).toBe(true);
+  });
+
+  test("clears the abortReason an earlier save left", async () => {
+    const volume = await harness.connect().model(Volume).find(1);
+    volume.title = "Atlas";
+    await volume.save({ validate: false });
+    expect(volume.abortReason).toBe("the atlas stays as it is");
+    volume.title = "Breads";
+
+    await volume.save({ validate: false });
+
+    expect(volume.abortReason).toBeUndefined();
+  });
+
+  test("is false when a callback aborts, writing nothing", async () => {
+    const volume = await harness.connect().model(Volume).find(1);
+    volume.title = "Atlas";
+
+    expect(await volume.save({ validate: false })).toBe(false);
+
+    expect(volume.abortReason).toBe("the atlas stays as it is");
+    expect((await harness.connect().model(Volume).find(1)).title).toBe("Soups");
+  });
+
+  test("writes every unsaved change", async () => {
+    const volume = await harness.connect().model(Volume).find(1);
+    volume.assign({ title: "Stews", slug: "Older Slug", shelvedAt: SHELVED_AT });
+
+    await volume.save({ validate: false });
+
+    expect(await harness.connect().model(Volume).find(1)).toMatchObject({
+      title: "Stews",
+      slug: "Older Slug",
+      shelvedAt: SHELVED_AT,
+    });
+  });
+
+  test("inserts a new record a rule refuses", async () => {
+    const volumes = harness.connect().model(Volume);
+    const volume = volumes.build({ title: "Breads", slug: "Bad Slug" });
+
+    expect(await volume.save({ validate: false })).toBe(true);
+
+    expect((await volumes.find(volume.id)).slug).toBe("Bad Slug");
+  });
+});
+
+describe("saveOrThrow({ validate: false })", () => {
+  let harness: Harness;
+
+  beforeAll(async () => {
+    harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeEach(() => harness.reset("volumes"));
+
+  test("saves a record a rule refuses", async () => {
+    const volumes = harness.connect().model(Volume);
+    const volume = volumes.build({ title: "Breads", slug: "Bad Slug" });
+
+    await volume.saveOrThrow({ validate: false });
+
+    expect(await volumes.count()).toBe(1);
+  });
+
+  test("throws RecordNotSaved when a callback aborts", async () => {
+    const volume = harness.connect().model(Volume).build({ title: "Atlas", slug: "atlas" });
+
+    await expect(volume.saveOrThrow({ validate: false })).rejects.toThrow(RecordNotSaved);
   });
 });
