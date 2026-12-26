@@ -290,9 +290,7 @@ describe("save({ validate: false }) on a record its checks would refuse", () => 
   test("a uniqueness rule sends no query", async () => {
     const events: QueryEvent[] = [];
     const database = harness.connect({ onQuery: (event) => events.push(event) });
-    const volume = database
-      .model(CatalogedVolume)
-      .build({ shelfId: 1, title: "Soups", code: "A1" });
+    const volume = database.model(CatalogedVolume).build({ shelfId: 1, code: "A1" });
 
     await volume.save({ validate: false });
 
