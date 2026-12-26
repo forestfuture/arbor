@@ -43,12 +43,13 @@ export class Batch {
    * Saves `record`, its autosaved associations included. Its validations and before-callbacks
    * run when the batch runs, before anything is written, and its after-callbacks once it is.
    * `context` validates it in that context (`"signup"`), as `save({ context })` does; one its
-   * Model doesn't list throws `TypeError` here.
+   * Model doesn't list throws `TypeError` here. `validate: false` skips its validations, as
+   * `save({ validate: false })` does.
    */
   save<R extends Model>(record: R, options: SaveOptions = {}): RecordStatement<R> {
     this.#requireOpen();
     requireKnownContexts(record, options.context);
-    return new RecordStatement(record, "save", options.context);
+    return new RecordStatement(record, "save", options);
   }
 
   /** Destroys `record`, with its dependents, its callbacks running as `save`'s do. */

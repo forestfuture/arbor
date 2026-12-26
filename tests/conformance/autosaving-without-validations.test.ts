@@ -191,4 +191,17 @@ describe("the records save({ validate: false }) saves with their owner", () => {
 
     expect(validated).toEqual(["Lovely"]);
   });
+
+  test("in a batch, b.save(owner, { validate: false }) saves them the same way", async () => {
+    const database = harness.connect();
+    const post = database.model(Post).build({ title: "Hi" });
+    const author = database.model(Author).build({ email: "jane@example.com" });
+    post.author.set(author);
+
+    await expect(database.batch((b) => [b.save(post, { validate: false })])).rejects.toThrow(
+      RecordInvalid,
+    );
+
+    expect(post.errors.toArray()).toMatchObject([{ attribute: "author", type: "invalid" }]);
+  });
 });
