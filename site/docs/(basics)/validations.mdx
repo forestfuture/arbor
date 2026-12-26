@@ -195,13 +195,13 @@ Pass `strict: true`, as `Invoice` does, for a value only a bug in your own code 
 
 `isValid()`, `save()`, and `saveOrThrow()` all throw it, and the validations after it don’t run. To throw an error class of your own, pass the class as `strict`, such as `strict: UnknownCurrency`. It’s made with the same message.
 
-### Skipping validations
+## Skipping validations
 
 To save a change that has nothing to do with the rules, such as hiding an old record that fails a newer one, pass `validate: false` to `save`. See [Saving without validations](./persistence#saving-without-validations).
 
 ## Validating only when creating or updating
 
-Pass `on: "create"` to run a rule only when a record is created, as `Member` does with `password`. By default, a rule runs on every save.
+Pass `on: "create"` to run a rule only when a record is created, as `Member` does with `password`. By default, a rule runs on updates too.
 
 A new record is validated in the `"create"` context, and a saved one in `"update"`. A rule with `on` runs only in the contexts it names, so `password` is checked when a member is created, and not when one is updated. To name several contexts, pass a list, such as `on: ["create", "signup"]`.
 

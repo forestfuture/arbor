@@ -1218,7 +1218,8 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
   - Records created with `create` aren't autosaved (they're saved at once), and a built record saved on its own isn't saved again.
     In `db.batch`, each record is written once: listing a record twice, or listing a record its owner's autosave already saves, doesn't write it again.
     List the owner rather than its built records: a built record listed before its owner is saved on its own, without the owner's key.
-    `autosave: true` (below) also saves changed records, and built records are always validated with the owner: no association takes a `validate: false` (#39). An owner saved with `save({ validate: false })` skips it for `autosave: true` associations only (#482, see Validation).
+    `autosave: true` (below) also saves changed records, and no association takes a `validate: false` (#39).
+    An owner saved with `save({ validate: false })` skips the validation of its `autosave: true` associations' records only (#482, see Validation).
 - **`autosave: true` (#37)**, as Rails' option, on a `hasMany`, `hasOne` or `belongsTo`: saving the owner also saves the association's records that changed, and destroys those marked with `record.markForDestruction()`.
   Any other value is an `InvalidModel`; `autosave: false` is #378.
   - Only the records the association holds count: those loaded (read, preloaded or set) for the key the owner holds now, and those built through it.
@@ -1627,6 +1628,7 @@ The records it saves through an `autosave: true` association skip their validati
 Those it saves through any other association are validated, as Rails validates them: one that's invalid refuses the save before anything is written, with "Posts is invalid" on the owner, so `save()` resolves to `false` and `saveOrThrow()` throws `RecordInvalid`.
 (Rails refuses the save for an invalid has-many record too, but for an invalid has-one or belongs-to record it saves the owner without it.)
 A record both kinds of association hold is validated or not as the first that reaches it says.
+The old record a `hasOne` replaces is validated as it's unlinked (#40), whatever the owner's or the new record's save is given, as in Rails.
 `context` with `validate: false` is a compile error, and a `TypeError` before anything runs for JavaScript and casts (Rails ignores the context).
 There is no `updateAttribute` (Rails' `update_attribute`): its name says neither that it skips validations nor that it saves every unsaved change.
 `isChanged()` is a pure synchronous state check, while `isValid()` does work and may query D1.
@@ -1846,7 +1848,7 @@ A subclass runs its parent's callbacks and validations plus its own, and declari
 Declarations belong in the class's `static {}` block: once a Model has been used (`db.model(X)`), declaring on it throws `InvalidModel`, so request code can never add callbacks that leak into later requests.
 
 ```text
-beforeValidation → validators → afterValidation
+beforeValidation → validators → afterValidation (left out with `validate: false`)
 → beforeSave → aroundSave (first part) → beforeCreate | beforeUpdate
 → aroundCreate | aroundUpdate (first part)
 → D1 write (skipped when a persisted record is still clean)
@@ -2394,7 +2396,7 @@ await db.model(Post).updateAll(sql`${column("views")} = ${column("views")} + ${1
   1. Each record, in order, runs its validation and before-callbacks, exactly as `save()` or `destroy()` would (a destroy brings in its `dependent:` strategies).
      `b.save(record, { context })` validates it in that validation context, as `save({ context })` does (#420); a context its Model doesn't list throws `TypeError` from `b.save` itself, so nothing runs.
      `b.save(record, { validate: false })` skips its validation, as `save({ validate: false })` does (#482).
-     A record listed twice is saved by its first listing, with that listing's options.
+     A record listed twice is saved by its first listing, with that listing's options, and one its owner's autosave already saves is saved with its owner's.
      `b.destroy` takes none, since a destroy doesn't validate.
      The first that's invalid or aborts throws `RecordInvalid` (with `.record`), `RecordNotSaved` or `RecordNotDestroyed`, as saving with `save!` inside a Rails transaction does, and nothing is sent.
   2. Every write goes out as one atomic batch.
