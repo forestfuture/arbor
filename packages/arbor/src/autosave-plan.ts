@@ -13,7 +13,8 @@ import {
 } from "./autosave.ts";
 import type { Claimed, Planners, SavePlan } from "./write-plans.ts";
 import { isReportedInvalid } from "./associated-validation.ts";
-import { validityOf, type ValidationPass } from "./validation-pass.ts";
+import type { Validity } from "./lifecycle.ts";
+import type { ValidationPass } from "./validation-pass.ts";
 import { prepareLeaving } from "./dependents.ts";
 import { addFailure } from "./errors-collection.ts";
 import type { Model } from "./model.ts";
@@ -45,8 +46,11 @@ export interface PlannedBefore {
   destroyed: readonly Planned[];
 }
 
+/** How a save validates a record it autosaves, in its pass. */
+type ValidateLinked = (linked: Linked) => Promise<Validity>;
+
 /**
- * The records an owner autosaves are validated with it, one after another: an
+ * The records an owner autosaves are validated with it, by `validate`, one after another: an
  * invalid one adds "is invalid" to its association's name, or with
  * `autosave: true` its errors, each under the association's name (`posts.title`).
  */
@@ -54,8 +58,9 @@ export async function validateAutosaves(
   owner: Model,
   claimed: Claimed,
   pass: ValidationPass,
+  validate: ValidateLinked,
 ): Promise<void> {
-  const each = (linked: readonly Linked[]) => validateEach(owner, linked, claimed, pass);
+  const each = (linked: readonly Linked[]) => validateEach(owner, linked, pass, validate);
   await each(autosavedBefore(owner, claimed).saved);
   await each(autosavedAfter(owner, claimed));
 }
@@ -68,12 +73,13 @@ export async function validateAutosaves(
 async function validateEach(
   owner: Model,
   linked: readonly Linked[],
-  claimed: Claimed,
   pass: ValidationPass,
+  validate: ValidateLinked,
 ) {
   const invalid = new Set<string>();
-  for (const { association, record, destroys } of linked) {
-    if (destroys || (await validityOf(record, claimed, pass)) === "valid") continue;
+  for (const each of linked) {
+    const { association, record, destroys } = each;
+    if (destroys || (await validate(each)) === "valid") continue;
     const hasErrors = !record[state].errors.isEmpty();
     if (association.definition.autosave === true && hasErrors) {
       copyErrors(owner, association, record);
