@@ -141,8 +141,7 @@ export async function validation(
   const contexts = listOf(recordContext);
   return whileValidating(pass, record, recordContext, async () => {
     const recordState = record[state];
-    recordState.errors[clearErrors]();
-    recordState.abortReason = undefined;
+    forgetRefusal(record);
     if (!(await runAbortableCallbacks(record, "beforeValidation"))) return "aborted";
     const { attributeDefinitions } = modelOf(record);
     for (const { attribute, type } of await passwordFailures(attributeDefinitions, recordState)) {
@@ -162,6 +161,18 @@ export async function validation(
     if (!(await runAbortableCallbacks(record, "afterValidation"))) return "aborted";
     return recordState.errors.isEmpty() ? "valid" : "invalid";
   });
+}
+
+/** Clears why the record was last refused: its `errors` and `abortReason`. */
+function forgetRefusal(record: Model): void {
+  record[state].errors[clearErrors]();
+  record[state].abortReason = undefined;
+}
+
+/** A save's `validate: false`, in place of its validation: the record is taken as it is (#482). */
+function skipValidation(record: Model): Validity {
+  forgetRefusal(record);
+  return "valid";
 }
 
 /** A record's validations: its enums', its secure passwords' (#355), then its Model's declared ones. */
@@ -223,7 +234,9 @@ export async function prepareSave(
   recordState.requireLive("be saved");
   requireWritable(record, "save");
   const validity =
-    validate === false ? "valid" : await validation(record, claimed, newPass(context), context);
+    validate === false
+      ? skipValidation(record)
+      : await validation(record, claimed, newPass(context), context);
   if (validity === "invalid") return { status: "invalid" };
   if (validity === "aborted") return aborted(record);
   return prepareWrites(record, claimed);
