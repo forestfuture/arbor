@@ -5,7 +5,13 @@ import { describe, expect, test } from "vite-plus/test";
 import type { OperationName } from "../../tools/benchmarks/harness/operations.ts";
 import { writeReport } from "../../tools/benchmarks/harness/report-file.ts";
 import { axisTicks, report } from "../../tools/benchmarks/harness/report.ts";
-import { writeRun, type Result, type Run } from "../../tools/benchmarks/harness/run-file.ts";
+import {
+  type D1Result,
+  type D1Run,
+  writeRun,
+  type Result,
+  type Run,
+} from "../../tools/benchmarks/harness/run-file.ts";
 import { scratchDirs } from "../support/scratch.ts";
 import { smallData, smallSampling } from "./small-run.ts";
 
@@ -253,5 +259,123 @@ describe("axisTicks()", () => {
     [14.5, [0, 5, 10, 15]],
   ] as const)("ends the axis for %d at the next round number", ([largest, ticks]) => {
     expect(axisTicks(largest)).toEqual(ticks);
+  });
+});
+
+describe("the page of a run on D1", () => {
+  const d1Result = (contender: string, p50Ms: number, roundTrips = 1): D1Result => {
+    const { cpuMs: _, relative, ...figures } = result(contender, p50Ms, 1);
+    const { cpu: __, ...others } = relative;
+    return { ...figures, relative: others, roundTrips, failed: 0 };
+  };
+  const d1Run: D1Run = {
+    format: 1,
+    database: "d1",
+    date: run.date,
+    commit: run.commit,
+    hasChanges: false,
+    versions: { arbor: { "@forestfuture/arbor": "0.19.5" } },
+    data: smallData,
+    turnSeed: 7,
+    regions: ["WNAM"],
+    placements: ["remote-SEA"],
+    roundTripMs: 4.2,
+    results: [
+      d1Result("d1", 2),
+      d1Result("arbor", 6),
+      d1Result("drizzle", 4),
+      d1Result("prisma-7", 8, 8),
+    ],
+    overLimit: [],
+  };
+
+  test("compares the ORMs with the raw binding, by time alone", () => {
+    const page = report(d1Run);
+
+    expect(names(chartOf(page, "p50"))).toEqual([
+      "Arbor 2nd",
+      "Raw D1",
+      "Drizzle 1st",
+      "Prisma 7 3rd",
+    ]);
+    expect(texts(chartOf(page, "p50"), "span", "note")).toEqual(["3.00× raw D1 · 1.50× Drizzle"]);
+    expect(page).not.toContain('class="measure cpu"');
+    expect(page).not.toContain("<fieldset");
+    expect(page).not.toMatch(/Postgres|raw pg/i);
+  });
+
+  test("gives ORMs a shared place when the clock can't tell them apart", () => {
+    const page = report({
+      ...d1Run,
+      results: [d1Result("d1", 1), d1Result("arbor", 2.2), d1Result("drizzle", 2)],
+    });
+
+    expect(names(chartOf(page, "p50"))).toEqual(["Arbor Tied 1st", "Raw D1", "Drizzle Tied 1st"]);
+  });
+
+  test("lists the round trips, and where it ran", () => {
+    const page = report(d1Run);
+
+    const rows = [...page.matchAll(/<tr><th scope="row">.*?<\/tr>/g)].map(([row]) =>
+      [...row.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/g)].map(([, cell]) => cell),
+    );
+    expect(rows[3]).toEqual([
+      "Load 1,000 records",
+      "Prisma 7",
+      "8.00 ms",
+      "4.00×",
+      "12.0 ms",
+      "2.00×",
+      "1",
+      "8",
+    ]);
+    for (const fact of ["WNAM", "remote-SEA", "4.20 ms", "Arbor 0.19.5"]) {
+      expect(page).toContain(fact);
+    }
+  });
+
+  test("says how far the Workers were from the database, unless it was beside them", () => {
+    expect(report(d1Run)).toContain("in a Worker beside its D1 database");
+    expect(report({ ...d1Run, roundTripMs: 37.1 })).toContain(
+      "in a Worker a round trip of 37.1 ms from its D1 database",
+    );
+  });
+
+  test("says which contender went over the CPU limit, and charts the others", () => {
+    const page = report({
+      ...d1Run,
+      results: d1Run.results.slice(0, 3),
+      overLimit: [{ contender: "prisma-7", operation: "load-1000" }],
+    });
+
+    expect(names(chartOf(page, "p50"))).toEqual(["Arbor 2nd", "Raw D1", "Drizzle 1st"]);
+    expect(texts(page, "p", "over")).toEqual([
+      "Prisma 7 went over the plan’s limit for CPU time or memory, so it has no time.",
+    ]);
+  });
+
+  test("says when the raw binding went over the limit, since nothing is compared then", () => {
+    const page = report({
+      ...d1Run,
+      results: [],
+      overLimit: [{ contender: "d1", operation: "load-1000" }],
+    });
+
+    expect(texts(page, "p", "over")).toEqual([
+      "Raw D1 went over the plan’s limit for CPU time or memory, so there’s nothing to compare the ORMs with.",
+    ]);
+  });
+
+  test("has no chart for an operation Arbor went over the CPU limit on", () => {
+    const page = report({
+      ...d1Run,
+      results: d1Run.results.filter(({ contender }) => contender !== "arbor"),
+      overLimit: [{ contender: "arbor", operation: "load-1000" }],
+    });
+
+    expect(page).not.toContain('class="measure');
+    expect(texts(page, "p", "over")).toEqual([
+      "Arbor went over the plan’s limit for CPU time or memory, so it has no time.",
+    ]);
   });
 });

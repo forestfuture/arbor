@@ -4,7 +4,12 @@ import { agreement } from "../../tools/benchmarks/harness/agreement.ts";
 import { measure, type Clock } from "../../tools/benchmarks/harness/measure.ts";
 import type { OperationName } from "../../tools/benchmarks/harness/operations.ts";
 import { seededRandom, shuffled } from "../../tools/benchmarks/harness/random.ts";
-import { percentile, relativeTo, summarize } from "../../tools/benchmarks/harness/statistics.ts";
+import {
+  percentile,
+  percentileOfWhole,
+  relativeTo,
+  summarize,
+} from "../../tools/benchmarks/harness/statistics.ts";
 import { turns } from "../../tools/benchmarks/harness/turns.ts";
 
 /** A clock that only moves when told to: `pass` adds to the time, and to the CPU time used. */
@@ -42,6 +47,26 @@ describe("measure()", () => {
 
     expect(given).toEqual([90, 80, 4, 6]);
     expect(batch).toEqual({ latenciesMs: [4, 6], cpuMs: 5 });
+  });
+});
+
+describe("percentileOfWhole()", () => {
+  /** What a clock of whole milliseconds says of `count` times around `ms`, each started at another part of one. */
+  const clocked = (ms: number, count = 90) =>
+    Array.from({ length: count }, (_, index) => {
+      const started = 1000 + index / count;
+      const jittered = ms + ((index * 7) % 10) / 10 - 0.45;
+      return Math.floor(started + jittered) - Math.floor(started);
+    });
+
+  test("tells times apart that a whole millisecond can't", () => {
+    for (const ms of [2, 2.3, 2.5, 2.8, 7.4]) {
+      expect(Math.abs(percentileOfWhole(clocked(ms), 50) - ms)).toBeLessThan(0.2);
+    }
+  });
+
+  test("gives the time itself when every sample is at it", () => {
+    expect(percentileOfWhole([5, 5, 5, 5], 50)).toBe(5);
   });
 });
 

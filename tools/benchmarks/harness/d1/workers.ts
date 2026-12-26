@@ -25,10 +25,13 @@ export const d1Contenders: ReadonlyMap<string, URL> = new Map(
 const wrangler = fileURLToPath(new URL("../../../../node_modules/.bin/wrangler", import.meta.url));
 
 /** What a contender's wrangler.jsonc says of how its Worker runs. */
-interface WranglerConfig {
+export interface WranglerConfig {
   compatibility_date: string;
   compatibility_flags?: string[];
 }
+
+export const wranglerConfig = (folder: URL) =>
+  parseJsonc(readFileSync(new URL("wrangler.jsonc", folder), "utf8")) as WranglerConfig;
 
 /** The Worker in `folder` as Wrangler deploys it, bundled into `out` without uploading it, with its own compatibility settings. */
 function bundled(folder: URL, out: string): TestWorker {
@@ -37,9 +40,7 @@ function bundled(folder: URL, out: string): TestWorker {
     stdio: ["ignore", "ignore", "inherit"],
     env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" },
   });
-  const config = parseJsonc(
-    readFileSync(new URL("wrangler.jsonc", folder), "utf8"),
-  ) as WranglerConfig;
+  const config = wranglerConfig(folder);
   return {
     main: join(out, "contender.js"),
     compatibilityDate: config.compatibility_date,
@@ -49,12 +50,12 @@ function bundled(folder: URL, out: string): TestWorker {
 }
 
 /** Every Worker in `folders` running in one Miniflare, on the one database. */
-function started(folders: ReadonlyMap<string, URL>): Miniflare {
+function started(folders: ReadonlyMap<string, URL>, vars: Record<string, string>): Miniflare {
   const scratch = mkdtempSync(join(tmpdir(), "arbor-bench-workers-"));
   try {
     const workers = [...folders].map(([name, folder]) => [
       name,
-      bundled(folder, join(scratch, name)),
+      { ...bundled(folder, join(scratch, name)), vars },
     ]);
     return startMiniflareWorkers(Object.fromEntries(workers) as Record<string, TestWorker>);
   } finally {
@@ -72,33 +73,49 @@ const statementsOf = (sql: string) =>
     .split(/;\s*$/m)
     .filter((each) => each.trim() !== "");
 
+/** The statements that make the tables and fill them with `size`'s rows. */
+export const setUpStatements = (size: DataSize): string[] => [
+  ...statementsOf(read("migrations-d1/0001_create_tables.sql")),
+  ...statementsOf(withSizes(read("seed-d1.sql"), size)),
+];
+
 export interface D1Workers {
   contenders: readonly D1Checked[];
   database: CheckedDatabase;
+  /** How many rows filling the database wrote, its indexes included. */
+  rowsWritten: number;
+  /** How many it read. */
+  rowsRead: number;
+  /** Sends a contender's Worker a request of its own. */
+  send(
+    name: string,
+    body: object,
+    headers?: Record<string, string>,
+  ): Promise<Pick<Response, "status" | "text" | "json">>;
   dispose(): Promise<void>;
 }
 
-/** A contender to check, and the round trips it made for each operation it was last checked on. */
+/** A contender to check, with the round trips it made and the rows D1 read for each operation it was last checked on. */
 interface D1Checked extends CheckedContender {
   roundTrips: ReadonlyMap<OperationName, number>;
+  rowsRead: ReadonlyMap<OperationName, number>;
 }
 
-/** Starts the Workers in `folders`, by name, on a new database seeded with `size`'s rows. */
+/** Starts the Workers in `folders`, by name, on a new database seeded with `size`'s rows. Each one's env holds `vars`, and the harness's own requests carry `headers`. */
 export async function startWorkers(
   size: DataSize,
   folders: ReadonlyMap<string, URL> = d1Contenders,
+  vars: Record<string, string> = {},
+  headers: Record<string, string> = {},
 ): Promise<D1Workers> {
   const names = [...folders.keys()];
-  const miniflare = started(folders);
+  const miniflare = started(folders, vars);
   const dispose = () => miniflare.dispose();
   try {
     const db = await miniflare.getD1Database("DB", names[0]!);
-    const seed = withSizes(read("seed-d1.sql"), size);
-    for (const sql of [read("migrations-d1/0001_create_tables.sql"), seed]) {
-      await db.batch(statementsOf(sql).map((statement) => db.prepare(statement)));
-    }
+    const made = await db.batch(setUpStatements(size).map((statement) => db.prepare(statement)));
     return {
-      contenders: await Promise.all(names.map((name) => checkedWorker(name, miniflare))),
+      contenders: await Promise.all(names.map((name) => checkedWorker(name, miniflare, headers))),
       database: {
         // Its keys aren't AUTOINCREMENT, so the next author gets the first deleted one's key again.
         restore: async () => {
@@ -112,6 +129,16 @@ export async function startWorkers(
           return results.map((row) => ({ ...row, created_at: storedMoment(row.created_at) }));
         },
       },
+      send: async (name, body, own = {}) => {
+        const worker = await miniflare.getWorker(name);
+        return worker.fetch("http://benchmark/", {
+          method: "POST",
+          headers: own,
+          body: JSON.stringify(body),
+        });
+      },
+      rowsWritten: made.reduce((total, { meta }) => total + meta.rows_written, 0),
+      rowsRead: made.reduce((total, { meta }) => total + meta.rows_read, 0),
       dispose,
     };
   } catch (error) {
@@ -128,20 +155,27 @@ function storedMoment(stored: unknown): unknown {
   return isIsoText ? new Date(stored) : stored;
 }
 
-async function checkedWorker(name: string, miniflare: Miniflare): Promise<D1Checked> {
+async function checkedWorker(
+  name: string,
+  miniflare: Miniflare,
+  headers: Record<string, string>,
+): Promise<D1Checked> {
   const worker = await miniflare.getWorker(name);
-  const asked = await worker.fetch("http://benchmark/");
+  const asked = await worker.fetch("http://benchmark/", { headers });
   if (!asked.ok) throw new Error(`${name}: ${await asked.text()}`);
   const performs = (await asked.json()) as OperationName[];
   const roundTrips = new Map<OperationName, number>();
+  const rowsRead = new Map<OperationName, number>();
   return {
     name,
     roundTrips,
+    rowsRead,
     hasOperation: (operation) => performs.includes(operation),
     async check(operation: OperationName, input: Inputs[OperationName]) {
-      const request: CheckRequest = { operation, input };
+      const request: CheckRequest = { ask: "check", operation, input };
       const response = await worker.fetch("http://benchmark/", {
         method: "POST",
+        headers,
         body: JSON.stringify(request),
       });
       if (!response.ok) throw new Error(`${name}, ${operation}: ${await response.text()}`);
@@ -152,6 +186,7 @@ async function checkedWorker(name: string, miniflare: Miniflare): Promise<D1Chec
         );
       }
       roundTrips.set(operation, answer.roundTrips);
+      rowsRead.set(operation, answer.rowsRead);
       return answer;
     },
   };
