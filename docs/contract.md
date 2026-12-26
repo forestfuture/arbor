@@ -2396,7 +2396,7 @@ await db.model(Post).updateAll(sql`${column("views")} = ${column("views")} + ${1
   1. Each record, in order, runs its validation and before-callbacks, exactly as `save()` or `destroy()` would (a destroy brings in its `dependent:` strategies).
      `b.save(record, { context })` validates it in that validation context, as `save({ context })` does (#420); a context its Model doesn't list throws `TypeError` from `b.save` itself, so nothing runs.
      `b.save(record, { validate: false })` skips its validation, as `save({ validate: false })` does (#482).
-     A record listed twice is saved by its first listing, with that listing's options, and one its owner's autosave already saves is saved with its owner's.
+     A record listed twice is saved by its first listing, with that listing's options, and one its owner's autosave already saves is saved as that autosave saves it, whatever its own listing's options.
      `b.destroy` takes none, since a destroy doesn't validate.
      The first that's invalid or aborts throws `RecordInvalid` (with `.record`), `RecordNotSaved` or `RecordNotDestroyed`, as saving with `save!` inside a Rails transaction does, and nothing is sent.
   2. Every write goes out as one atomic batch.
