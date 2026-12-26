@@ -34,6 +34,14 @@ export async function signUp(request: Request): Promise<Response> {
 }
 // #endregion or-throw
 
+export async function savingWithoutValidations() {
+  // #region without-validations
+  const article = await Article.findByOrThrow({ title: "Hello" });
+  await article.discard(); // true, even when its title is over 80 characters
+  // #endregion without-validations
+  return article;
+}
+
 export async function changingInMemory() {
   // #region in-memory
   const article = await Article.findByOrThrow({ title: "Hello" });

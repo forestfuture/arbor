@@ -244,6 +244,21 @@ describe("the checks save({ validate: false }) skips", () => {
     expect(await volume.save({ validate: false })).toBe(true);
   });
 
+  test("an enum's unknown value throws TypeError when it's written", async () => {
+    class Listing extends Model.define({
+      id: { type: "integer", null: false },
+      title: { type: "string", enum: ["draft", "published"], validate: true },
+    }) {
+      static table = "volumes";
+    }
+    const listing = harness
+      .connect()
+      .model(Listing)
+      .build({ title: untyped("lost") });
+
+    await expect(listing.save({ validate: false })).rejects.toThrow(TypeError);
+  });
+
   test("a uniqueness rule sends no query", async () => {
     const events: QueryEvent[] = [];
     const database = harness.connect({ onQuery: (event) => events.push(event) });

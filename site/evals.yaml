@@ -247,6 +247,13 @@ questions:
       - "createOrThrow throws RecordInvalid, with the record on error.record"
       - "catch it and return error.record.errors.fullMessages() with a 422, and rethrow anything else"
     routes: /persistence
+  - id: save-without-validations
+    question: "I added a length rule to titles, and now I can't soft-delete older articles whose titles are too long. How do I hide them and keep my afterSave callback?"
+    expected:
+      - "set the attribute, then call article.save({ validate: false })"
+      - "it skips validations and their callbacks, and still runs the save callbacks and sets updatedAt"
+      - "updateColumns would skip the callbacks and updatedAt too"
+    routes: /persistence
   - id: create-or-find
     question: "Two requests at once might both create the same label. How do I find or create it safely?"
     expected:
