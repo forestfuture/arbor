@@ -20,6 +20,7 @@ class Author extends Model.define({
   posts = hasMany(Post, { foreignKey: "userId" });
   drafts = hasMany(Draft, { foreignKey: "userId", autosave: true });
   profile = hasOne(Profile, { foreignKey: "userId" });
+  bio = hasOne(Profile, { foreignKey: "userId", autosave: true });
 
   static {
     this.validates("role", { presence: true });
@@ -40,6 +41,16 @@ class Post extends Model.define({
   }
 }
 
+/** A post that saves its author's changes with it. */
+class Column extends Model.define({
+  id: { type: "integer", null: false },
+  userId: "integer",
+  title: { type: "string", null: false },
+}) {
+  static table = "posts";
+  author = belongsTo(Author, { foreignKey: "userId", autosave: true });
+}
+
 /** Saved with its author whenever it changed. */
 class Draft extends Model.define({
   id: { type: "integer", null: false },
@@ -48,6 +59,7 @@ class Draft extends Model.define({
 }) {
   static table = "posts";
   comments = hasMany(Comment, { foreignKey: "postId" });
+  notes = hasMany(Comment, { foreignKey: "postId", autosave: true });
 
   static {
     this.validates("title", { length: { minimum: 4 } });
@@ -128,6 +140,53 @@ describe("the records save({ validate: false }) saves with their owner", () => {
     await author.save({ validate: false });
 
     expect(draft.errors.isEmpty()).toBe(true);
+  });
+
+  test("through autosave: true at every level, a record skips its validations", async () => {
+    const author = buildAuthor();
+    author.drafts().build({ title: "Hi" }).notes().build();
+
+    expect(await author.save({ validate: false })).toBe(true);
+
+    expect(await harness.connect().model(Comment).count()).toBe(1);
+    expect(validated).toEqual([]);
+  });
+
+  test("through a hasOne with autosave: true, a new record skips its validations", async () => {
+    const author = buildAuthor();
+    author.bio.build();
+
+    expect(await author.save({ validate: false })).toBe(true);
+
+    expect(await harness.connect().model(Profile).count()).toBe(1);
+  });
+
+  test("through a belongsTo with autosave: true, a changed record skips its validations", async () => {
+    const database = harness.connect();
+    const column = database.model(Column).build({ title: "Soups" });
+    const author = database.model(Author).build({ email: "jane@example.com" });
+    column.author.set(author);
+    await column.save({ validate: false });
+    author.email = "sam@example.com";
+
+    expect(await column.save({ validate: false })).toBe(true);
+
+    expect((await database.model(Author).find(author.id)).email).toBe("sam@example.com");
+  });
+
+  test("through a plain hasMany, an invalid saved record pushed onto a new owner refuses the save", async () => {
+    const database = harness.connect();
+    const owner = await database
+      .model(Author)
+      .createOrThrow({ email: "sam@example.com", role: "editor" });
+    const post = database.model(Post).build({ userId: owner.id, title: "Hi" });
+    await post.save({ validate: false });
+    const author = database.model(Author).build({ email: "jane@example.com" });
+    await author.posts().push(post);
+
+    expect(await author.save({ validate: false })).toBe(false);
+
+    expect(author.errors.toArray()).toMatchObject([{ attribute: "posts", type: "invalid" }]);
   });
 
   test("through a plain hasMany, an invalid new record refuses the save", async () => {
