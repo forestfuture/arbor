@@ -15,7 +15,13 @@ import {
   type ValidationContexts,
 } from "./validation-context.ts";
 import { requireKnownContexts } from "./listed-contexts.ts";
-import { newPass, whileValidating, type ValidationPass } from "./validation-pass.ts";
+import {
+  newPass,
+  validityOf,
+  whileInProgress,
+  whileValidating,
+  type ValidationPass,
+} from "./validation-pass.ts";
 import { enumValidations } from "./enum-values.ts";
 import { filteredValues, shownKey } from "./filtering.ts";
 import { compileDelete, compileExists, compileSelect, compileUpdate } from "./compiler.ts";
@@ -157,7 +163,9 @@ export async function validation(
       isAssociationValid: (name) => isAssociationValid(record, name, claimed, pass),
       contexts,
     });
-    await validateAutosaves(record, claimed, pass);
+    await validateAutosaves(record, claimed, pass, (each) =>
+      validityOf(each.record, claimed, pass),
+    );
     if (!(await runAbortableCallbacks(record, "afterValidation"))) return "aborted";
     return recordState.errors.isEmpty() ? "valid" : "invalid";
   });
@@ -169,10 +177,24 @@ function forgetRefusal(record: Model): void {
   record[state].abortReason = undefined;
 }
 
-/** A save's `validate: false`, in place of its validation: the record is taken as it is (#482). */
-function skipValidation(record: Model): Validity {
-  forgetRefusal(record);
-  return "valid";
+/**
+ * What a save with `validate: false` does in place of `validation` (#482): the record is taken as
+ * it is, and so are those it saves through an `autosave: true` association. A new record on any
+ * other association is validated, and an invalid one makes this one invalid.
+ */
+async function skipValidation(
+  record: Model,
+  claimed: Claimed,
+  pass: ValidationPass = newPass(),
+): Promise<Validity> {
+  return whileInProgress(pass, record, async () => {
+    forgetRefusal(record);
+    await validateAutosaves(record, claimed, pass, (each) => {
+      const isSkipped = each.association.definition.autosave === true;
+      return validityOf(each.record, claimed, pass, isSkipped ? skipValidation : validation);
+    });
+    return record[state].errors.isEmpty() ? "valid" : "invalid";
+  });
 }
 
 /** A record's validations: its enums', its secure passwords' (#355), then its Model's declared ones. */
@@ -235,7 +257,7 @@ export async function prepareSave(
   requireWritable(record, "save");
   const validity =
     validate === false
-      ? skipValidation(record)
+      ? await skipValidation(record, claimed)
       : await validation(record, claimed, newPass(context), context);
   if (validity === "invalid") return { status: "invalid" };
   if (validity === "aborted") return aborted(record);
