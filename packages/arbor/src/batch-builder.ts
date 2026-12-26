@@ -1,5 +1,5 @@
 // Batch: what `batch((b) => [...])` hands its callback, to prepare each write the batch runs.
-import { requireKnownContexts } from "./listed-contexts.ts";
+import { requireSaveOptions } from "./listed-contexts.ts";
 import { isThenable } from "./thenables.ts";
 import type { AttributesOf, Model, ModelClass } from "./model.ts";
 import { counterSets, type CounterOptions, type Counters } from "./counters.ts";
@@ -48,7 +48,7 @@ export class Batch {
    */
   save<R extends Model>(record: R, options: SaveOptions = {}): RecordStatement<R> {
     this.#requireOpen();
-    requireKnownContexts(record, options.context);
+    requireSaveOptions(record, options);
     return new RecordStatement(record, "save", options);
   }
 
