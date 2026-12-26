@@ -672,10 +672,11 @@ export class Model extends LocaleStatics {
   /**
    * Inserts a new record or updates a persisted one; `false` if it's invalid, a callback aborted,
    * or a record it destroys refused (#37). `context` validates it in that context (`"signup"`), as
-   * `isValid(context)` does.
+   * `isValid(context)` does. `validate: false` skips its validations and their callbacks, for a
+   * write that has nothing to do with them, and runs its other callbacks.
    */
   async save(options: SaveOptions = {}): Promise<boolean> {
-    return (await saveLifecycle(this, options.context)).status === "saved";
+    return (await saveLifecycle(this, options)).status === "saved";
   }
 
   /**
@@ -683,7 +684,7 @@ export class Model extends LocaleStatics {
    * record marked for destruction refused) instead of returning `false`.
    */
   async saveOrThrow(options: SaveOptions = {}): Promise<true> {
-    const outcome = await saveLifecycle(this, options.context);
+    const outcome = await saveLifecycle(this, options);
     if (outcome.status !== "saved") throw refusalError(this, outcome, "save");
     return true;
   }

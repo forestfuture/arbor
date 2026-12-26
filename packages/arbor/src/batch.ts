@@ -168,7 +168,7 @@ async function recordEntry(
 ): Promise<PreparedEntry> {
   const { record, kind, context } = statement[recordStatementParts];
   const plan = await (kind === "save"
-    ? prepareSave(record, claimed, context)
+    ? prepareSave(record, claimed, { context })
     : prepareDestroy(record, claimed));
   if (plan.status !== "ready") throw refusalError(record, plan, kind);
   const batched = asOneBatch(plan);
