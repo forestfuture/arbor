@@ -53,7 +53,7 @@ class Shelf extends Model.define({
   static table = "shelves";
 }
 
-/** A volume with each kind of check that isn't a plain rule. */
+/** A volume with a strict rule, a uniqueness rule and a required shelf. */
 class CatalogedVolume extends Model.define({
   id: { type: "integer", null: false },
   shelfId: "integer",
@@ -220,7 +220,7 @@ describe("saveOrThrow({ validate: false })", () => {
   });
 });
 
-describe("the checks save({ validate: false }) skips", () => {
+describe("save({ validate: false }) on a record its checks would refuse", () => {
   let harness: Harness;
 
   beforeAll(async () => {

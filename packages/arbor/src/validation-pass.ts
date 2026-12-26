@@ -58,9 +58,9 @@ export async function whileValidating<T>(
 }
 
 /**
- * Runs `validate` with `record` in progress in `pass`, so a record validated with it that points
- * back at it doesn't validate it: on its own, for one that skips its validations (#482), which is
- * in no context.
+ * Runs `validate` with `record` in progress in `pass`, so a record that points back at it doesn't
+ * validate it. It sets no validation context, so a save that skips its record's own validations
+ * (#482) calls it directly.
  */
 export async function whileInProgress<T>(
   pass: ValidationPass,

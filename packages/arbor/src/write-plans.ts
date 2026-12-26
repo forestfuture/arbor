@@ -36,7 +36,7 @@ export type Claimed = Set<Model>;
 export interface Planners {
   /** A record's save, validated first. */
   save(record: Model, claimed: Claimed): Promise<SavePlan>;
-  /** A record's save, already validated with its owner. */
+  /** A record's save, already validated with its owner, or saved without (#482). */
   write(record: Model, claimed: Claimed): Promise<SavePlan>;
   /** A record's destroy. */
   destroy(record: Model, claimed: Claimed): Promise<DestroyPlan>;
