@@ -49,7 +49,7 @@ export class Batch {
   save<R extends Model>(record: R, options: SaveOptions = {}): RecordStatement<R> {
     this.#requireOpen();
     requireSaveOptions(record, options);
-    return new RecordStatement(record, "save", options);
+    return new RecordStatement(record, "save", { ...options });
   }
 
   /** Destroys `record`, with its dependents, its callbacks running as `save`'s do. */
