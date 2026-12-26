@@ -13,6 +13,7 @@ seo:
 | ------------------------------------------ | --------------------------------------------------------- |
 | save a record, true or false               | `user.save()`, `User.create({ … })`, `user.update({ … })` |
 | throw when it can’t be saved               | `saveOrThrow()`, `createOrThrow()`, `updateOrThrow()`     |
+| save without validations                   | `save({ validate: false })`                               |
 | return a 422 for an invalid record         | catch `RecordInvalid`, then read `error.record.errors`    |
 | change one attribute in memory             | `increment("viewCount")`, `toggle("isPinned")`            |
 | write straight to the row                  | `incrementColumn(…)`, `updateColumns({ … })`              |
@@ -122,6 +123,43 @@ Instead of returning `false`, they throw:
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
 A TypeScript method name can’t contain `!`, so the `OrThrow` suffix takes its place. `saveOrThrow`, `createOrThrow`, `updateOrThrow`, and `destroyOrThrow` are Rails’ `save!`, `create!`, `update!`, and `destroy!`.
+
+</Callout>
+
+## Saving without validations
+
+Pass `validate: false` to `save` or `saveOrThrow` for a write that has nothing to do with the Model’s rules, as `Article`’s `discard` does:
+
+<include>/_excerpts/pages/persistence/examples/without-validations.mdx</include>
+
+An article saved before the title rule was added may fail it. `discard` still hides that article, and its other callbacks still run.
+
+|                                             | `save()` | `save({ validate: false })` | `updateColumns(attrs)` |
+| ------------------------------------------- | -------- | --------------------------- | ---------------------- |
+| runs validations and their callbacks        | yes      | no                          | no                     |
+| runs the save, update, and commit callbacks | yes      | yes                         | no                     |
+| sets `updatedAt`                            | yes      | yes                         | no                     |
+| checks `lockVersion`                        | yes      | yes                         | no                     |
+| writes the record’s other unsaved changes   | yes      | yes                         | no                     |
+| inserts a new record                        | yes      | yes                         | no                     |
+
+- **Every validation is skipped**, including `strict` rules, uniqueness, and the check that a `belongsTo`’s record exists.
+- **`errors` is cleared**, so it doesn’t hold the errors of an earlier `isValid()`.
+- **The database still checks the row.** A duplicate throws `RecordNotUnique`, and a missing value throws `NotNullViolation`.
+- **A callback can still abort**, and `save` resolves to `false`.
+- **Records saved through `autosave: true`** skip their validations too. A new record on any other association is still validated, and an invalid one makes `save` resolve to `false`.
+
+`validate: false` can’t be combined with a [validation context](./validations#naming-your-own-contexts).
+
+:::warning[Validation callbacks don’t run]
+A value that `beforeValidation` fills in, such as a slug, stays empty. Set it in `beforeSave` if every save needs it. A [secure password](./passwords-and-tokens#confirming-and-challenging)’s confirmation, challenge, and length aren’t checked either.
+:::
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+`save({ validate: false })` is Rails’ `save(validate: false)`. Rails leaves the errors of an earlier validation in place. An invalid new `has_many` record stops the save there too, but an invalid new `has_one` or `belongs_to` record is left unsaved without an error.
+
+There’s no `update_attribute`. Assign the attribute, then call `save({ validate: false })`.
 
 </Callout>
 

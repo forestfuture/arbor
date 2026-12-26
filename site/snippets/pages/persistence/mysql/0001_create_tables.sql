@@ -17,6 +17,7 @@ CREATE TABLE `articles` (
   `view_count` BIGINT NOT NULL DEFAULT 0,
   `is_pinned` BOOLEAN NOT NULL DEFAULT FALSE,
   `viewed_at` DATETIME(6),
+  `discarded_at` DATETIME(6),
   `updated_at` DATETIME(6)
 ) DEFAULT CHARSET=utf8mb4;
 CREATE TABLE `labels` (

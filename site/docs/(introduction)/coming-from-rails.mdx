@@ -29,6 +29,7 @@ Most names are Rails’ own, in camelCase:
 | `created_at` (attribute)                 | `createdAt`, mapped to `created_at`               |
 | `foreign_key: :user_id`                  | `foreignKey: "userId"`                            |
 | `save!`, `create!`, `find_by!`           | `saveOrThrow`, `createOrThrow`, `findByOrThrow`   |
+| `save(validate: false)`                  | `save({ validate: false })`                       |
 | `new_record?`, `persisted?`              | `isNewRecord()`, `isPersisted()`                  |
 | `find_or_create_by(name:) do … end`      | `findOrCreateBy({ name }, (tag) => …)`            |
 | `empty?`, `any?`                         | `isEmpty()`, `hasAny()`                           |
