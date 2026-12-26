@@ -8,7 +8,12 @@ import {
 } from "./around-callbacks.ts";
 import { runLoadedCallbacks } from "./load-callbacks.ts";
 import { isAssociationValid } from "./associated-validation.ts";
-import { contextOf, listOf, type ValidationContexts } from "./validation-context.ts";
+import {
+  contextOf,
+  listOf,
+  type SaveOptions,
+  type ValidationContexts,
+} from "./validation-context.ts";
 import { requireKnownContexts } from "./listed-contexts.ts";
 import { newPass, whileValidating, type ValidationPass } from "./validation-pass.ts";
 import { enumValidations } from "./enum-values.ts";
@@ -184,8 +189,8 @@ function aborted(record: Model): { status: "aborted"; reason: string } {
  * → aroundCreate | aroundUpdate (the rest) → afterCreate | afterUpdate → aroundSave (the rest)
  * → afterSave. An around callback still waiting when it ends has its `next()` rejected.
  */
-export async function saveLifecycle(record: Model, context?: ValidationContexts): Promise<Outcome> {
-  requireKnownContexts(record, context);
+export async function saveLifecycle(record: Model, options: SaveOptions = {}): Promise<Outcome> {
+  requireKnownContexts(record, options.context);
   const needs = "save() needs its records";
   // Each database's records pinned to it before anything runs (#93), and each one's again
   // before anything is written, with any a callback added.
@@ -195,7 +200,7 @@ export async function saveLifecycle(record: Model, context?: ValidationContexts)
   for (const { records } of groups) await pinBefore(linksOf(records), needs);
   return withClaimedRecords(
     async (claimed): Promise<Outcome> => {
-      const plan = await prepareSave(record, claimed, context);
+      const plan = await prepareSave(record, claimed, options);
       if (plan.status !== "ready") return plan;
       await runStages(stagesOf(plan), needs);
       return { status: "saved" };
@@ -205,19 +210,20 @@ export async function saveLifecycle(record: Model, context?: ValidationContexts)
 }
 
 /**
- * Everything a save does before writing: validation (in `context`, if given) and the
- * before-callbacks.
+ * Everything a save does before writing: validation (in `context`, if given, or none with
+ * `validate: false`) and the before-callbacks.
  */
 export async function prepareSave(
   record: Model,
   claimed: Claimed,
-  context?: ValidationContexts,
+  { validate, context }: SaveOptions = {},
 ): Promise<SavePlan> {
   if (claimed.has(record)) return nothing;
   const recordState = record[state];
   recordState.requireLive("be saved");
   requireWritable(record, "save");
-  const validity = await validation(record, claimed, newPass(context), context);
+  const validity =
+    validate === false ? "valid" : await validation(record, claimed, newPass(context), context);
   if (validity === "invalid") return { status: "invalid" };
   if (validity === "aborted") return aborted(record);
   return prepareWrites(record, claimed);

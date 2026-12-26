@@ -52,7 +52,15 @@ describe("validation contexts' types", () => {
     expectTypeOf<Note["isValid"]>().parameters.toEqualTypeOf<[context?: ValidationContexts]>();
     expectTypeOf<Note["save"]>().parameters.toEqualTypeOf<[options?: SaveOptions]>();
     expectTypeOf<Note["saveOrThrow"]>().parameters.toEqualTypeOf<[options?: SaveOptions]>();
-    expectTypeOf<SaveOptions>().toEqualTypeOf<{ context?: ValidationContexts }>();
+    expectTypeOf<{ context: ValidationContexts }>().toExtend<SaveOptions>();
+  });
+
+  test("save takes validate, but no context when it may be false", () => {
+    expectTypeOf<{ validate: false }>().toExtend<SaveOptions>();
+    expectTypeOf<{ validate: boolean }>().toExtend<SaveOptions>();
+    expectTypeOf<{ validate: true; context: "signup" }>().toExtend<SaveOptions>();
+    expectTypeOf<{ validate: false; context: "signup" }>().not.toExtend<SaveOptions>();
+    expectTypeOf<{ validate: boolean; context: "signup" }>().not.toExtend<SaveOptions>();
   });
 
   test("a batch's save takes a context as an option, and its destroy takes none", () => {
