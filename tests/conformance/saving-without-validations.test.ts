@@ -9,6 +9,7 @@ import {
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 import { statementKinds } from "../support/statement-kinds.ts";
+import { untyped } from "../support/untyped.ts";
 
 /** The callbacks the records ran, in order. */
 const ran: string[] = [];
@@ -236,5 +237,44 @@ describe("the checks save({ validate: false }) skips", () => {
 
     await expect(volume.save({ validate: false })).rejects.toThrow(RecordNotUnique);
     expect(volume.isNewRecord()).toBe(true);
+  });
+});
+
+describe("validate: false with a context", () => {
+  let harness: Harness;
+
+  beforeAll(async () => {
+    harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeEach(async () => {
+    await harness.reset("volumes");
+    ran.length = 0;
+  });
+
+  const both = untyped({ validate: false, context: "create" });
+  const refusal = new TypeError(
+    "save takes a context or validate: false, not both: a context only chooses which validations run",
+  );
+
+  test("save and saveOrThrow throw TypeError before anything runs", async () => {
+    const volume = harness.connect().model(Volume).build({ title: "Soups", slug: "soups" });
+
+    await expect(volume.save(both)).rejects.toThrow(refusal);
+    await expect(volume.saveOrThrow(both)).rejects.toThrow(refusal);
+
+    expect(ran).toEqual([]);
+  });
+
+  test("b.save throws TypeError as the batch is prepared", async () => {
+    const database = harness.connect();
+    const volume = database.model(Volume).build({ title: "Soups", slug: "soups" });
+
+    await database.batch((b) => {
+      expect(() => b.save(volume, both)).toThrow(refusal);
+      return [];
+    });
+
+    expect(ran).toEqual([]);
   });
 });

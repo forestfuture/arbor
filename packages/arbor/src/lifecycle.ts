@@ -14,7 +14,7 @@ import {
   type SaveOptions,
   type ValidationContexts,
 } from "./validation-context.ts";
-import { requireKnownContexts } from "./listed-contexts.ts";
+import { requireKnownContexts, requireSaveOptions } from "./listed-contexts.ts";
 import {
   newPass,
   validityOf,
@@ -223,7 +223,7 @@ function aborted(record: Model): { status: "aborted"; reason: string } {
  * → afterSave. An around callback still waiting when it ends has its `next()` rejected.
  */
 export async function saveLifecycle(record: Model, options: SaveOptions = {}): Promise<Outcome> {
-  requireKnownContexts(record, options.context);
+  requireSaveOptions(record, options);
   const needs = "save() needs its records";
   // Each database's records pinned to it before anything runs (#93), and each one's again
   // before anything is written, with any a callback added.

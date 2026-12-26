@@ -1,4 +1,4 @@
-// A Model's own validation contexts (#51): `static validationContexts`, and refusing a context it doesn't list.
+// A Model's own validation contexts (#51): `static validationContexts`, and refusing a context it doesn't list, or one given to a save that skips its validations.
 import { ancestors } from "./ancestors.ts";
 import { declaredByClass } from "./declarations.ts";
 import { InvalidModel } from "./errors.ts";
@@ -8,6 +8,7 @@ import {
   contextsOfCallback,
   listOf,
   VALIDATION_CALLBACK_KINDS,
+  type SaveOptions,
   type ValidationContexts,
 } from "./validation-context.ts";
 
@@ -117,5 +118,17 @@ export function requireKnownContexts(record: object, given: ValidationContexts |
   if (name === undefined) return;
   throw new TypeError(
     `${nameOf(model)} has no validation context "${name}"; list it in static validationContexts`,
+  );
+}
+
+/**
+ * Refuses a save's options its types don't allow: a context its record's Model doesn't list, and
+ * one given with `validate: false`, whose rules it would choose in vain (#482).
+ */
+export function requireSaveOptions(record: object, { validate, context }: SaveOptions): void {
+  requireKnownContexts(record, context);
+  if (validate !== false || context === undefined) return;
+  throw new TypeError(
+    "save takes a context or validate: false, not both: a context only chooses which validations run",
   );
 }
