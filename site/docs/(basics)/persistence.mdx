@@ -146,8 +146,7 @@ An article saved before the title rule was added may fail it. `discard` still hi
 - **Every validation is skipped**, including `strict` rules, uniqueness, and the check that a `belongsTo`’s record exists.
 - **`errors` is cleared**, so it doesn’t hold the errors of an earlier `isValid()`.
 - **The database still checks the row.** A duplicate throws `RecordNotUnique`, and a missing value throws `NotNullViolation`.
-- **A callback can still abort**, and `save` resolves to `false`.
-- **Records saved through `autosave: true`** skip their validations too. A new record on any other association is still validated, and an invalid one makes `save` resolve to `false`.
+- **Records saved through `autosave: true`** skip their validations too. A record saved through any other association is still validated, and an invalid one makes `save` resolve to `false`.
 
 `validate: false` can’t be combined with a [validation context](./validations#naming-your-own-contexts).
 

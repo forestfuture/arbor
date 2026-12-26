@@ -93,7 +93,7 @@ Once a Model has been used, registering another callback throws `InvalidModel`, 
 | Order          | Callback             | Runs                                                     | `abort()`                         |
 | -------------- | -------------------- | -------------------------------------------------------- | --------------------------------- |
 | **Saving**     |                      |                                                          |                                   |
-| 1              | `beforeValidation`   | Before the validators, on every save, and on `isValid()` | Stops the save                    |
+| 1              | `beforeValidation`   | Before the validators, on saves and on `isValid()` calls | Stops the save                    |
 | 2              | `afterValidation`    | After the validators                                     | Stops the save                    |
 | 3              | `beforeSave`         | Before every write, new or persisted                     | Stops the save                    |
 | 4              | `aroundSave`         | Its first part, before `next()`                          | Stops the save                    |
