@@ -3,8 +3,10 @@ import {
   abort,
   belongsTo,
   Model,
+  ReadonlyRecord,
   RecordNotSaved,
   RecordNotUnique,
+  StaleRecord,
 } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -64,6 +66,30 @@ class CatalogedVolume extends Model.define({
   static {
     this.validates("title", { presence: true, strict: true });
     this.validates("code", { uniqueness: true });
+  }
+}
+
+class Notebook extends Model.define({
+  id: { type: "integer", null: false },
+  title: "string",
+  pagesCount: "integer",
+  updatedAt: "datetime",
+}) {
+  static table = "notebooks";
+}
+
+/** A locked page, counted on and touching its notebook, whose body its rule refuses when blank. */
+class Page extends Model.define({
+  id: { type: "integer", null: false },
+  notebookId: "integer",
+  body: "string",
+  lockVersion: { type: "integer", null: false, default: () => 0 },
+}) {
+  static table = "pages";
+  notebook = belongsTo(Notebook, { counterCache: "pagesCount", touch: true });
+
+  static {
+    this.validates("body", { presence: true });
   }
 }
 
@@ -276,5 +302,51 @@ describe("validate: false with a context", () => {
     });
 
     expect(ran).toEqual([]);
+  });
+});
+
+describe("what save({ validate: false }) still does", () => {
+  let harness: Harness;
+
+  beforeAll(async () => {
+    harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeEach(async () => {
+    await harness.reset("pages", "notebooks");
+    await harness.exec("INSERT INTO notebooks (id, title, pages_count) VALUES (?, ?, ?)", [
+      1,
+      "Recipes",
+      0,
+    ]);
+  });
+
+  test("counts the record on its belongsTo and touches it", async () => {
+    const page = harness.connect().model(Page).build({ notebookId: 1 });
+
+    await page.save({ validate: false });
+
+    const notebook = await harness.connect().model(Notebook).find(1);
+    expect(notebook.pagesCount).toBe(1);
+    expect(notebook.updatedAt).toBeInstanceOf(Date);
+  });
+
+  test("checks the record's lockVersion", async () => {
+    const pages = harness.connect().model(Page);
+    const page = await pages.createOrThrow({ notebookId: 1, body: "Soup" });
+    const copy = await pages.find(page.id);
+    await page.update({ body: "Stew" });
+    copy.body = "";
+
+    await expect(copy.save({ validate: false })).rejects.toThrow(StaleRecord);
+  });
+
+  test("refuses a read-only record", async () => {
+    const pages = harness.connect().model(Page);
+    await pages.createOrThrow({ notebookId: 1, body: "Soup" });
+    const page = await pages.where({ body: "Soup" }).readonly().firstOrThrow();
+    page.body = "";
+
+    await expect(page.save({ validate: false })).rejects.toThrow(ReadonlyRecord);
   });
 });
