@@ -1,6 +1,14 @@
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { abort, Model, RecordNotSaved } from "../../packages/arbor/src/index.ts";
+import {
+  abort,
+  belongsTo,
+  Model,
+  RecordNotSaved,
+  RecordNotUnique,
+} from "../../packages/arbor/src/index.ts";
+import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
+import { statementKinds } from "../support/statement-kinds.ts";
 
 /** The callbacks the records ran, in order. */
 const ran: string[] = [];
@@ -32,6 +40,29 @@ class Volume extends Model.define({
     this.afterUpdate(() => void ran.push("afterUpdate"));
     this.afterSave(() => void ran.push("afterSave"));
     this.afterCommit(() => void ran.push("afterCommit"));
+  }
+}
+
+class Shelf extends Model.define({
+  id: { type: "integer", null: false },
+  name: "string",
+}) {
+  static table = "shelves";
+}
+
+/** A volume with each kind of check that isn't a plain rule. */
+class CatalogedVolume extends Model.define({
+  id: { type: "integer", null: false },
+  shelfId: "integer",
+  title: "string",
+  code: "string",
+}) {
+  static table = "volumes";
+  shelf = belongsTo(Shelf);
+
+  static {
+    this.validates("title", { presence: true, strict: true });
+    this.validates("code", { uniqueness: true });
   }
 }
 
@@ -159,5 +190,51 @@ describe("saveOrThrow({ validate: false })", () => {
     const volume = harness.connect().model(Volume).build({ title: "Atlas", slug: "atlas" });
 
     await expect(volume.saveOrThrow({ validate: false })).rejects.toThrow(RecordNotSaved);
+  });
+});
+
+describe("the checks save({ validate: false }) skips", () => {
+  let harness: Harness;
+
+  beforeAll(async () => {
+    harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeEach(async () => {
+    await harness.reset("volumes", "shelves");
+    await harness.exec("INSERT INTO shelves (id, name) VALUES (?, ?)", [1, "Cooking"]);
+  });
+
+  test("a strict rule doesn't throw", async () => {
+    const volume = harness.connect().model(CatalogedVolume).build({ shelfId: 1, code: "A1" });
+
+    expect(await volume.save({ validate: false })).toBe(true);
+  });
+
+  test("a required belongsTo may point at nothing", async () => {
+    const volume = harness.connect().model(CatalogedVolume).build({ title: "Soups", code: "A1" });
+
+    expect(await volume.save({ validate: false })).toBe(true);
+  });
+
+  test("a uniqueness rule sends no query", async () => {
+    const events: QueryEvent[] = [];
+    const database = harness.connect({ onQuery: (event) => events.push(event) });
+    const volume = database
+      .model(CatalogedVolume)
+      .build({ shelfId: 1, title: "Soups", code: "A1" });
+
+    await volume.save({ validate: false });
+
+    expect(statementKinds(events)).not.toContain("SELECT");
+  });
+
+  test("a taken value throws the database's RecordNotUnique", async () => {
+    const volumes = harness.connect().model(CatalogedVolume);
+    await volumes.createOrThrow({ shelfId: 1, title: "Soups", code: "A1" });
+    const volume = volumes.build({ shelfId: 1, title: "Stews", code: "A1" });
+
+    await expect(volume.save({ validate: false })).rejects.toThrow(RecordNotUnique);
+    expect(volume.isNewRecord()).toBe(true);
   });
 });
