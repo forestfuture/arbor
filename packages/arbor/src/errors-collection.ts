@@ -33,7 +33,7 @@ export type Failure = Pick<ErrorEntry, "type" | "message" | "form"> & {
   attribute?: string;
 };
 
-/** A record's validation errors: `record.errors`. Cleared at the start of each validation run. */
+/** A record's validation errors: `record.errors`. Cleared as each validation or save starts. */
 export class Errors {
   #entries: ErrorEntry[] = [];
   readonly #source: MessageSource;
@@ -117,7 +117,7 @@ export class Errors {
     return this.#fullMessage({ attribute, values, ...failure });
   }
 
-  /** @internal Called at the start of each validation run. */
+  /** @internal Called as each validation or save starts. */
   [clearErrors](): void {
     this.#entries = [];
   }

@@ -8,9 +8,20 @@ import {
 } from "./around-callbacks.ts";
 import { runLoadedCallbacks } from "./load-callbacks.ts";
 import { isAssociationValid } from "./associated-validation.ts";
-import { contextOf, listOf, type ValidationContexts } from "./validation-context.ts";
-import { requireKnownContexts } from "./listed-contexts.ts";
-import { newPass, whileValidating, type ValidationPass } from "./validation-pass.ts";
+import {
+  contextOf,
+  listOf,
+  type SaveOptions,
+  type ValidationContexts,
+} from "./validation-context.ts";
+import { requireKnownContexts, requireSaveOptions } from "./listed-contexts.ts";
+import {
+  newPass,
+  validityOf,
+  whileInProgress,
+  whileValidating,
+  type ValidationPass,
+} from "./validation-pass.ts";
 import { enumValidations } from "./enum-values.ts";
 import { filteredValues, shownKey } from "./filtering.ts";
 import { compileDelete, compileExists, compileSelect, compileUpdate } from "./compiler.ts";
@@ -136,8 +147,7 @@ export async function validation(
   const contexts = listOf(recordContext);
   return whileValidating(pass, record, recordContext, async () => {
     const recordState = record[state];
-    recordState.errors[clearErrors]();
-    recordState.abortReason = undefined;
+    forgetRefusal(record);
     if (!(await runAbortableCallbacks(record, "beforeValidation"))) return "aborted";
     const { attributeDefinitions } = modelOf(record);
     for (const { attribute, type } of await passwordFailures(attributeDefinitions, recordState)) {
@@ -153,9 +163,37 @@ export async function validation(
       isAssociationValid: (name) => isAssociationValid(record, name, claimed, pass),
       contexts,
     });
-    await validateAutosaves(record, claimed, pass);
+    await validateAutosaves(record, claimed, pass, (each) =>
+      validityOf(each.record, claimed, pass),
+    );
     if (!(await runAbortableCallbacks(record, "afterValidation"))) return "aborted";
     return recordState.errors.isEmpty() ? "valid" : "invalid";
+  });
+}
+
+/** Clears why the record was last refused: its `errors` and `abortReason`. */
+function forgetRefusal(record: Model): void {
+  record[state].errors[clearErrors]();
+  record[state].abortReason = undefined;
+}
+
+/**
+ * What a save with `validate: false` does in place of `validation` (#482): the record is taken as
+ * it is, and so are those it saves through an `autosave: true` association. One it saves through any
+ * other association is validated, and an invalid one makes this one invalid.
+ */
+async function skipOwnValidation(
+  record: Model,
+  claimed: Claimed,
+  pass: ValidationPass = newPass(),
+): Promise<Validity> {
+  return whileInProgress(pass, record, async () => {
+    forgetRefusal(record);
+    await validateAutosaves(record, claimed, pass, (each) => {
+      const isSkipped = each.association.definition.autosave === true;
+      return validityOf(each.record, claimed, pass, isSkipped ? skipOwnValidation : validation);
+    });
+    return record[state].errors.isEmpty() ? "valid" : "invalid";
   });
 }
 
@@ -178,14 +216,14 @@ function aborted(record: Model): { status: "aborted"; reason: string } {
 
 /**
  * The save lifecycle, in the contract's order:
- * can this record be used → beforeValidation → validators → afterValidation
- * → beforeSave → aroundSave (to `next()`) → beforeCreate | beforeUpdate
+ * can this record be used → beforeValidation → validators → afterValidation (all three left out
+ * with `validate: false`) → beforeSave → aroundSave (to `next()`) → beforeCreate | beforeUpdate
  * → aroundCreate | aroundUpdate (to `next()`) → write (skipped when clean) → commit state
  * → aroundCreate | aroundUpdate (the rest) → afterCreate | afterUpdate → aroundSave (the rest)
  * → afterSave. An around callback still waiting when it ends has its `next()` rejected.
  */
-export async function saveLifecycle(record: Model, context?: ValidationContexts): Promise<Outcome> {
-  requireKnownContexts(record, context);
+export async function saveLifecycle(record: Model, options: SaveOptions = {}): Promise<Outcome> {
+  requireSaveOptions(record, options);
   const needs = "save() needs its records";
   // Each database's records pinned to it before anything runs (#93), and each one's again
   // before anything is written, with any a callback added.
@@ -195,7 +233,7 @@ export async function saveLifecycle(record: Model, context?: ValidationContexts)
   for (const { records } of groups) await pinBefore(linksOf(records), needs);
   return withClaimedRecords(
     async (claimed): Promise<Outcome> => {
-      const plan = await prepareSave(record, claimed, context);
+      const plan = await prepareSave(record, claimed, options);
       if (plan.status !== "ready") return plan;
       await runStages(stagesOf(plan), needs);
       return { status: "saved" };
@@ -205,26 +243,29 @@ export async function saveLifecycle(record: Model, context?: ValidationContexts)
 }
 
 /**
- * Everything a save does before writing: validation (in `context`, if given) and the
- * before-callbacks.
+ * Everything a save does before writing: validation (in `context`, if given, or none with
+ * `validate: false`) and the before-callbacks.
  */
 export async function prepareSave(
   record: Model,
   claimed: Claimed,
-  context?: ValidationContexts,
+  { validate, context }: SaveOptions = {},
 ): Promise<SavePlan> {
   if (claimed.has(record)) return nothing;
   const recordState = record[state];
   recordState.requireLive("be saved");
   requireWritable(record, "save");
-  const validity = await validation(record, claimed, newPass(context), context);
+  const validity =
+    validate === false
+      ? await skipOwnValidation(record, claimed)
+      : await validation(record, claimed, newPass(context), context);
   if (validity === "invalid") return { status: "invalid" };
   if (validity === "aborted") return aborted(record);
   return prepareWrites(record, claimed);
 }
 
 /**
- * A validated record's save: the records it autosaves before it, then its before-callbacks, then
+ * The save of a record already validated, or saved without: the records it autosaves before it, then its before-callbacks, then
  * its write with everything else it writes through its associations (`saveEffects`).
  */
 async function prepareWrites(record: Model, claimed: Claimed): Promise<SavePlan> {

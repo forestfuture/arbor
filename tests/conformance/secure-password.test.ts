@@ -93,6 +93,17 @@ describe("a secure password", () => {
         "correct horse",
       );
     });
+
+    test("is hashed without its checks, given validate: false", async () => {
+      const password = "correct horse ".repeat(6);
+      const member = db()
+        .model(Member)
+        .build({ email: "jane@example.com", password, passwordConfirmation: "battery staple" });
+
+      expect(await member.save({ validate: false })).toBe(true);
+
+      expect(await member.authenticate(password)).toBe(member);
+    });
   });
 
   describe("filtered", () => {

@@ -350,3 +350,67 @@ describe("a validation context in a batch", () => {
     expect(await database.model(Member).count()).toBe(0);
   });
 });
+
+describe("a record saved without validations in a batch", () => {
+  class Member extends Model.define({
+    id: { type: "integer", null: false },
+    email: { type: "string", null: false },
+    role: "string",
+  }) {
+    static table = "users";
+
+    static {
+      this.validates("role", { presence: true });
+    }
+  }
+
+  let harness: Harness;
+
+  beforeAll(async () => {
+    harness = await openHarness();
+    return () => harness.dispose();
+  });
+  beforeEach(() => harness.reset("users"));
+
+  test("is written, though a rule refuses it", async () => {
+    const database = harness.connect();
+    const member = database.model(Member).build({ email: "jane@example.com" });
+
+    await database.batch((b) => [b.save(member, { validate: false })]);
+
+    expect(member.isPersisted()).toBe(true);
+    expect(await database.model(Member).count()).toBe(1);
+  });
+
+  test("is written when it's listed again with its validations", async () => {
+    const database = harness.connect();
+    const member = database.model(Member).build({ email: "jane@example.com" });
+
+    await database.batch((b) => [b.save(member, { validate: false }), b.save(member)]);
+
+    expect(await database.model(Member).count()).toBe(1);
+  });
+
+  test("keeps the options b.save was given when they change afterwards", async () => {
+    const database = harness.connect();
+    const member = database.model(Member).build({ email: "jane@example.com" });
+    const options: { validate: boolean } = { validate: false };
+
+    await database.batch((b) => {
+      const saving = b.save(member, options);
+      options.validate = true;
+      return [saving];
+    });
+
+    expect(member.isPersisted()).toBe(true);
+  });
+
+  test("is refused when its first listing validates it", async () => {
+    const database = harness.connect();
+    const member = database.model(Member).build({ email: "jane@example.com" });
+
+    await expect(
+      database.batch((b) => [b.save(member), b.save(member, { validate: false })]),
+    ).rejects.toThrow(RecordInvalid);
+  });
+});

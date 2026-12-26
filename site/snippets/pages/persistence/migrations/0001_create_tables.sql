@@ -16,6 +16,7 @@ CREATE TABLE articles (
   view_count INTEGER NOT NULL DEFAULT 0,
   is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
   viewed_at DATETIME,
+  discarded_at DATETIME,
   updated_at DATETIME
 );
 CREATE TABLE labels (

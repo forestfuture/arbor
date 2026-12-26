@@ -1,6 +1,6 @@
 // RecordStatement: a record's save or destroy, prepared for `db.batch`.
 import type { Model } from "./model.ts";
-import type { ValidationContexts } from "./validation-context.ts";
+import type { SaveOptions } from "./validation-context.ts";
 
 declare const recordType: unique symbol;
 
@@ -18,24 +18,24 @@ export class RecordStatement<R extends Model = Model> {
 
   readonly #record: R;
   readonly #kind: "save" | "destroy";
-  readonly #context: ValidationContexts | undefined;
+  readonly #options: SaveOptions;
 
   /** @internal Use a Batch's `save` or `destroy`. */
-  constructor(record: R, kind: "save" | "destroy", context?: ValidationContexts) {
+  constructor(record: R, kind: "save" | "destroy", options: SaveOptions = {}) {
     this.#record = record;
     this.#kind = kind;
-    this.#context = context;
+    this.#options = options;
   }
 
   /**
-   * @internal What `db.batch` needs: the record, whether it's saved or destroyed, and the
-   * validation context a save validates it in, if given (#420).
+   * @internal What `db.batch` needs: the record, whether it's saved or destroyed, and a
+   * save's options: the context it's validated in (#420), or that it isn't (#482).
    */
   get [recordStatementParts](): {
     record: R;
     kind: "save" | "destroy";
-    context: ValidationContexts | undefined;
+    options: SaveOptions;
   } {
-    return { record: this.#record, kind: this.#kind, context: this.#context };
+    return { record: this.#record, kind: this.#kind, options: this.#options };
   }
 }

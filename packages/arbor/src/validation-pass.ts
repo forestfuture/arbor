@@ -46,15 +46,33 @@ export async function whileValidating<T>(
   context: ValidationContexts,
   validate: () => Promise<T>,
 ): Promise<T> {
+  return whileInProgress(pass, record, async () => {
+    const outer = record[state].validationContext;
+    record[state].validationContext = context;
+    try {
+      return await validate();
+    } finally {
+      record[state].validationContext = outer;
+    }
+  });
+}
+
+/**
+ * Runs `validate` with `record` in progress in `pass`, so a record that points back at it doesn't
+ * validate it. It sets no validation context, so a save that skips its record's own validations
+ * (#482) calls it directly.
+ */
+export async function whileInProgress<T>(
+  pass: ValidationPass,
+  record: Model,
+  validate: () => Promise<T>,
+): Promise<T> {
   const row = rowOf(record);
   pass.inProgress.add(record);
   if (row) rowsOf(pass, row.model).add(row.key);
-  const outer = record[state].validationContext;
-  record[state].validationContext = context;
   try {
     return await validate();
   } finally {
-    record[state].validationContext = outer;
     pass.inProgress.delete(record);
     if (row) rowsOf(pass, row.model).delete(row.key);
   }
@@ -87,16 +105,18 @@ function rowsOf(pass: ValidationPass, model: ModelClass): Set<unknown> {
 /**
  * A record's validity, validated once per pass. One still being validated higher up counts as
  * valid, so `validatesAssociated` on both sides of an association, or through an inverse, ends.
+ * `validate` is how: `validation`, unless it skips its own (#482).
  */
 export async function validityOf(
   record: Model,
   claimed: Claimed,
   pass: ValidationPass,
+  validate = validation,
 ): Promise<Validity> {
   if (isInProgress(pass, record)) return "valid";
   let validity = pass.validities.get(record);
   if (validity === undefined) {
-    validity = await validation(record, claimed, pass);
+    validity = await validate(record, claimed, pass);
     pass.validities.set(record, validity);
   }
   return validity;

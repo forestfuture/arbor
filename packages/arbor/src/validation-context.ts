@@ -53,11 +53,19 @@ export function contextsOfCallback(callback: object): readonly string[] {
   return callbackContexts.get(callback) ?? [];
 }
 
-/** The options of `save` and `saveOrThrow`. */
-export interface SaveOptions {
-  /** Validate in this context (`"signup"`), or these, in place of `"create"` or `"update"`. */
-  context?: ValidationContexts;
-}
+/** The options of `save` and `saveOrThrow`: without validations, there's no context to run them in. */
+export type SaveOptions =
+  | {
+      /** `true`, the default, runs the validations. */
+      validate?: true;
+      /** Validate in this context (`"signup"`), or these, in place of `"create"` or `"update"`. */
+      context?: ValidationContexts;
+    }
+  | {
+      /** Saves without validations or their callbacks (#482). */
+      validate: false;
+      context?: undefined;
+    };
 
 /**
  * The context a record is validated in, as given (a name or a list); when none is given,

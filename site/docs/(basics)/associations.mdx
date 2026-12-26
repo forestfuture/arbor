@@ -117,7 +117,7 @@ Use `belongsTo` on the Model whose table holds the foreign key, as an article be
 
 ## Requiring the record
 
-Saving a record checks that each `belongsTo` points at a record that exists, unless it’s declared `optional: true`, as a category’s `parent` is:
+Saving a record checks that each `belongsTo` points at a record that exists, unless it’s declared `optional: true`, as a category’s `parent` is, or you [save without validations](./persistence#saving-without-validations):
 
 - If the foreign key is `null`, or no row has that key, the save fails with “must exist” on the association, such as `author`. The record it finds stays loaded.
 - A saved record whose foreign key hasn’t changed isn’t checked again.
