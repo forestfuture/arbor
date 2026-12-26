@@ -93,7 +93,7 @@ Set it up once:
 
 The token can change every Worker and database in the account. The command changes only its own, whose names are `arbor-bench-`, the time it started and six random characters. While it runs, its Workers are on the public internet, but answer only requests with a token made for the run.
 
-**It fits the Workers Free plan.** The database has 300 authors rather than 1,000, since a day allows 100,000 rows written and this writes about 42,000. It also reads about 2.3 million of the day's 5 million. The account's other Workers share those limits, and fail for the rest of the day once they're used up, so it won't start a run that needs more than half. Two runs in a day use nearly all of them. A request on that plan has 10 ms of CPU time. A contender that goes over that, or over its memory, three times in an operation is shown as over the limit, with no time.
+**It fits the Workers Free plan.** The database has 300 authors rather than 1,000, since a day allows 100,000 rows written and this writes about 42,000. It also reads about 2 million of the day's 5 million. The account's other Workers share those limits, and fail for the rest of the day once they're used up, so it won't start a run that needs more than half. Two runs in a day use nearly all of them. A request on that plan has 10 ms of CPU time. A contender that goes over that, or over its memory, three times in an operation is shown as over the limit, with no time.
 
 **How it times:**
 
