@@ -39,6 +39,9 @@ class Volume extends Model.define({
       await next();
       ran.push("aroundSave, after");
     });
+    this.normalizes("title", { with: (title) => title.trim() });
+    this.beforeCreate(() => void ran.push("beforeCreate"));
+    this.afterCreate(() => void ran.push("afterCreate"));
     this.beforeUpdate(() => void ran.push("beforeUpdate"));
     this.afterUpdate(() => void ran.push("afterUpdate"));
     this.afterSave(() => void ran.push("afterSave"));
@@ -183,6 +186,31 @@ describe("save({ validate: false })", () => {
       slug: "Older Slug",
       shelvedAt: SHELVED_AT,
     });
+  });
+
+  test("runs the create callbacks of a new record", async () => {
+    const volume = harness.connect().model(Volume).build({ title: "Breads", slug: "Bad Slug" });
+
+    await volume.save({ validate: false });
+
+    expect(ran).toEqual([
+      "beforeSave",
+      "aroundSave, before",
+      "beforeCreate",
+      "afterCreate",
+      "aroundSave, after",
+      "afterSave",
+      "afterCommit",
+    ]);
+  });
+
+  test("writes a normalized value", async () => {
+    const volume = await harness.connect().model(Volume).find(1);
+    volume.title = "  Stews ";
+
+    await volume.save({ validate: false });
+
+    expect((await harness.connect().model(Volume).find(1)).title).toBe("Stews");
   });
 
   test("inserts a new record a rule refuses", async () => {
