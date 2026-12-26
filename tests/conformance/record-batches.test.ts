@@ -391,6 +391,20 @@ describe("a record saved without validations in a batch", () => {
     expect(await database.model(Member).count()).toBe(1);
   });
 
+  test("keeps the options b.save was given when they change afterwards", async () => {
+    const database = harness.connect();
+    const member = database.model(Member).build({ email: "jane@example.com" });
+    const options: { validate: boolean } = { validate: false };
+
+    await database.batch((b) => {
+      const saving = b.save(member, options);
+      options.validate = true;
+      return [saving];
+    });
+
+    expect(member.isPersisted()).toBe(true);
+  });
+
   test("is refused when its first listing validates it", async () => {
     const database = harness.connect();
     const member = database.model(Member).build({ email: "jane@example.com" });
