@@ -4,6 +4,8 @@ import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types"
 export interface Sent {
   queries: number;
   roundTrips: number;
+  /** Each query that only reads, to send again. */
+  reads: D1PreparedStatement[];
 }
 
 const sending = new Set<string | symbol>(["all", "run", "raw", "first"]);
@@ -12,21 +14,27 @@ const sending = new Set<string | symbol>(["all", "run", "raw", "first"]);
 export function counted(db: D1Database, sent: Sent): D1Database {
   /** Each counted statement's own, which `batch()` needs. */
   const originals = new WeakMap<object, D1PreparedStatement>();
-  const count = (queries: number) => {
-    sent.queries += queries;
+  const reading = new WeakSet<D1PreparedStatement>();
+  const count = (statements: readonly D1PreparedStatement[]) => {
+    sent.queries += statements.length;
     sent.roundTrips += 1;
+    sent.reads.push(...statements.filter((each) => reading.has(each)));
   };
 
-  const countedStatement = (statement: D1PreparedStatement): D1PreparedStatement => {
+  const countedStatement = (
+    statement: D1PreparedStatement,
+    isRead: boolean,
+  ): D1PreparedStatement => {
+    if (isRead) reading.add(statement);
     const proxy = new Proxy(statement, {
       get(target, name) {
         if (name === "bind") {
-          return (...values: unknown[]) => countedStatement(target.bind(...values));
+          return (...values: unknown[]) => countedStatement(target.bind(...values), isRead);
         }
         const member = Reflect.get(target, name) as unknown;
         if (typeof member !== "function") return member;
         return (...args: unknown[]) => {
-          if (sending.has(name)) count(1);
+          if (sending.has(name)) count([target]);
           return Reflect.apply(member, target, args) as unknown;
         };
       },
@@ -37,11 +45,15 @@ export function counted(db: D1Database, sent: Sent): D1Database {
 
   return new Proxy(db, {
     get(target, name) {
-      if (name === "prepare") return (sql: string) => countedStatement(target.prepare(sql));
+      if (name === "prepare") {
+        return (sql: string) =>
+          countedStatement(target.prepare(sql), /^\s*(?:select|with)\b/i.test(sql));
+      }
       if (name === "batch") {
         return (statements: D1PreparedStatement[]) => {
-          count(statements.length);
-          return target.batch(statements.map((each) => originals.get(each) ?? each));
+          const own = statements.map((each) => originals.get(each) ?? each);
+          count(own);
+          return target.batch(own);
         };
       }
       // Its queries would go uncounted, and a check would pass that shouldn't.

@@ -6,6 +6,7 @@ import {
   type D1Workers,
   startWorkers,
 } from "../../tools/benchmarks/harness/d1/workers.ts";
+import type { TimeAnswer } from "../../tools/benchmarks/harness/d1/messages.ts";
 import {
   inputsFor,
   operationNames,
@@ -46,6 +47,39 @@ describe("the contenders on D1", () => {
     ]);
 
     expect(Object.fromEntries(trips)).toEqual({ d1: 1, arbor: 1, drizzle: 1, "prisma-7": 8 });
+  });
+});
+
+describe("a contender's Worker, once deployed", () => {
+  const token = { authorization: "Bearer a-token" };
+  let workers: D1Workers;
+
+  beforeAll(async () => {
+    workers = await startWorkers(smallData, d1Contenders, { TOKEN: "a-token" }, token);
+    return () => workers.dispose();
+  });
+
+  test.each([...d1Contenders.keys()])("times %s, and deletes what it wrote", async (name) => {
+    const input = inputOf("insert");
+    const request = { ask: "time", operation: "insert", input, lastSeededId: smallData.authors };
+
+    const first = await workers.send(name, request, token);
+    const second = await workers.send(name, request, token);
+
+    expect(await first.json()).toMatchObject({ isFirst: true });
+    const { ms, tripMs, isFirst } = (await second.json()) as TimeAnswer;
+    expect(isFirst).toBe(false);
+    expect([ms, tripMs].every(Number.isInteger)).toBe(true); // percentileOfWhole() relies on it
+    expect(await workers.database.addedAuthors()).toEqual([]);
+  });
+
+  test("answers no one without the run's token", async () => {
+    const request = { ask: "time", operation: "find-by-key", input: { id: 1 } };
+
+    const without = await workers.send("d1", request);
+    const withAnother = await workers.send("d1", request, { authorization: "Bearer another" });
+
+    expect([without.status, withAnother.status]).toEqual([404, 404]);
   });
 });
 
