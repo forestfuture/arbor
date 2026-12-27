@@ -59,6 +59,8 @@ Name your database in `arbor.jsonc`, which every `arbor` command reads:
 npx arbor init
 ```
 
+Without `@forestfuture/arbor` installed, `npx arbor` runs a different npm package named `arbor`.
+
 The generator writes each table’s migration and its Model, as `rails generate model` does. These commands need Node.js 22.19 or later, for Wrangler:
 
 ```sh

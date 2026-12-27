@@ -14,6 +14,8 @@ npx arbor g model Post 'title:string!' publishedAt:datetime
 npx arbor migrate
 ```
 
+Without `@forestfuture/arbor` installed, `npx arbor` runs a different npm package named `arbor`.
+
 ```ts
 import { Post } from "./models/post";
 
