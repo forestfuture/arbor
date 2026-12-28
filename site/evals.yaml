@@ -675,3 +675,15 @@ questions:
       - "in a Worker, build a mysql2 Pool from env.HYPERDRIVE.connectionString with disableEval: true and allowPublicKeyRetrieval: true, and pass connect(pool) to withDatabase"
       - "on Node or Bun, connect to a remote server over TLS, or add allowPublicKeyRetrieval=true to a local server's connection string"
     routes: /mysql
+  - id: benchmark-overhead
+    question: "How much time does Arbor add to a query, compared with Drizzle and Prisma?"
+    expected:
+      - "less than 0.2 ms over the raw pg driver for finding a record or loading a page of 10, about the same as Drizzle and less than Prisma"
+      - "more for loading thousands of records, about 1.2 ms for 1,000, where Drizzle adds the least"
+    routes: /benchmarks
+  - id: benchmark-d1-trips
+    question: "How many round trips to D1 does Arbor make to load authors with their posts and comments, compared with other ORMs?"
+    expected:
+      - "one round trip, since each level's query is sent in one batch"
+      - "Drizzle makes one too, and Prisma makes 8"
+    routes: /benchmarks
