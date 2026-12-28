@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { render } from "takumi-js";
 import { container, googleFonts, image, text, type Node } from "takumi-js/helpers";
+import { accent } from "../accent.ts";
 import { pageTexts, type PageText } from "./pages.ts";
 
 const site = join(import.meta.dirname, "..");
@@ -19,20 +20,14 @@ const tagline: PageText = {
 
 const icon = readFileSync(join(site, "public/icon.svg")).toString("base64");
 
-function heading(value: string, fontSize: number, lineHeight = 1.15): Node {
-  return text(value, {
-    color: ink,
-    fontFamily: "Bogue",
-    fontSize,
-    fontWeight: 300,
-    lineHeight,
-    maxWidth: 1056,
-  });
+function inBogue(value: string, style: { color: string; fontSize: number; lineHeight: number }) {
+  return text(value, { fontFamily: "Bogue", fontWeight: 300, maxWidth: 1056, ...style });
 }
 
 /** The mark beside the name, as the site's header has them. */
 function brand(size: number): Node {
-  const name = heading("Arbor", Math.round(size * 1.05), 1);
+  const fontSize = Math.round(size * 1.05);
+  const name = inBogue("Arbor", { color: ink, fontSize, lineHeight: 1 });
   return container({
     style: { display: "flex", alignItems: "center", gap: Math.round(size * 0.27) },
     children: [
@@ -46,6 +41,7 @@ function brand(size: number): Node {
 }
 
 function card(brandSize: number, titleSize: number, { title, description }: PageText): Node {
+  const heading = inBogue(title, { color: accent.light, fontSize: titleSize, lineHeight: 1.15 });
   const deck = text(description, {
     color: gray,
     fontFamily: "Inter",
@@ -69,7 +65,7 @@ function card(brandSize: number, titleSize: number, { title, description }: Page
       brand(brandSize),
       container({
         style: { display: "flex", flexDirection: "column" },
-        children: [heading(title, titleSize), deck],
+        children: [heading, deck],
       }),
     ],
   });

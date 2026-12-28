@@ -1,5 +1,6 @@
 import { defineConfig } from "blume";
 import { script } from "blume/analytics";
+import { accent } from "./accent.ts";
 import { feedbackScript } from "./feedback-script.ts";
 
 export default defineConfig({
@@ -21,7 +22,7 @@ export default defineConfig({
   analytics: [script({ content: feedbackScript })],
   feedback: { comments: true },
   theme: {
-    accent: { light: "#9651e0", dark: "#ad7de3" },
+    accent,
     // No `fonts`: the headings' font, Bogue Light, is licensed for the web but can't be committed,
     // so theme.css loads it from fonts.forestfuture.dev instead of Blume self-hosting it.
   },
