@@ -1,6 +1,6 @@
 // Draws each page's social card in Bogue Light, whose file it's given: vp run docs:cards <bogue-light.ttf>
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { render } from "takumi-js";
 import { container, googleFonts, image, text, type Node } from "takumi-js/helpers";
 import { pageTexts, type PageText } from "./pages.ts";
@@ -11,7 +11,7 @@ const height = 630;
 const ink = "#0a0a0a";
 const gray = "#666666";
 
-/** The home page's card says what Arbor is, in place of the page's long title. */
+/** What the home page's card says, in place of the page's long title and its description. */
 const tagline: PageText = {
   title: "Active Record ORM for TypeScript",
   description: "Cloudflare D1, Postgres, MySQL, and SQLite",
@@ -81,27 +81,33 @@ function cardFor(name: string, page: PageText): Node {
   return card(64, page.title.length > 20 ? 84 : 100, page);
 }
 
-async function drawCards(font: string): Promise<void> {
+async function drawCards(fontFile: string): Promise<void> {
   // The site's own fonts: Bogue for headings, and Blume's default, Inter, for the rest.
-  const bogue = { name: "Bogue", data: readFileSync(font), weight: 300, style: "normal" as const };
+  const bogue = {
+    name: "Bogue",
+    data: readFileSync(fontFile),
+    weight: 300,
+    style: "normal" as const,
+  };
   const fonts = [bogue, ...(await googleFonts([{ name: "Inter", weight: 400 }]))];
   const pages = pageTexts(site);
   const out = join(import.meta.dirname, "cards");
-  rmSync(out, { recursive: true, force: true });
-  mkdirSync(out);
+  rmSync(out, { recursive: true, force: true }); // a page that's gone takes its card with it
   for (const [name, page] of pages) {
     const png = await render(cardFor(name, page), { fonts, format: "png", width, height });
-    writeFileSync(join(out, `${name}.png`), png);
+    const file = join(out, `${name}.png`);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, png);
   }
   const drawn = JSON.stringify(Object.fromEntries(pages), null, 2);
   writeFileSync(join(import.meta.dirname, "cards.json"), `${drawn}\n`);
   console.log(`Drew ${pages.size} cards.`);
 }
 
-const [font] = process.argv.slice(2);
-if (font === undefined) {
+const [fontFile] = process.argv.slice(2);
+if (fontFile === undefined) {
   console.error("Name Bogue Light's desktop file: vp run docs:cards <bogue-light.ttf>");
   process.exitCode = 1;
 } else {
-  await drawCards(font);
+  await drawCards(fontFile);
 }
