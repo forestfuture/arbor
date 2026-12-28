@@ -66,7 +66,7 @@ The guide is in `site/docs/` (a [Blume](https://useblume.dev) site at [arbor.for
 - **Examples use Arbor's syntax**, even for features not built yet. Rails syntax appears only when comparing.
 - **Where Arbor goes beyond Rails or differs from it**, a Rails box says so.
 - **Larger examples live in `site/snippets/`**, where `vp check` type-checks them against the library. A standalone page’s examples come from its project in `site/snippets/pages/`. No test runs them, so the values their comments show are written from the behavior in `docs/contract.md`. The rest run on D1 in the site tests (`tests/integration/d1/site-examples.test.ts`). A page embeds one with `<include>`, from the excerpts `site/excerpts.ts` writes. An example written inline in a page imports what it uses.
-- **Each page has a social card** in `site/social-cards/cards/`, the image a link to it previews with. After adding a page, or changing a title or description, draw the cards again with `vp run docs:cards <bogue-light.ttf>` and commit them. That takes the desktop file of Bogue Light, a licensed font that's never committed. Without it, leave the cards as they are: the build names each page whose card is out of date, and gives it a plainer one.
+- **Each page has a social card** in `site/social-cards/cards/`, the image a link to it previews with. After adding a page, or changing a title or description, draw the cards again with `vp run docs:cards <bogue-light.ttf>` and commit them. That takes a network connection, for Inter, and the desktop file of Bogue Light, a licensed font that's never committed. Without it, leave the cards as they are: the build names each page whose card is out of date, and gives it a plainer one.
 
 ## Naming and attribution
 
