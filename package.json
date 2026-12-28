@@ -34,6 +34,7 @@
     "prepare": "vp config",
     "knip": "knip",
     "docs:dev": "vp run arbor-site#dev",
+    "docs:cards": "node site/social-cards/draw.ts",
     "docs:build": "vp run arbor-site#build"
   },
   "devDependencies": {

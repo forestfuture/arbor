@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node excerpts.ts && blume dev",
-    "build": "node excerpts.ts && blume build && blume validate --strict",
+    "build": "node excerpts.ts && blume build && node social-cards/place.ts && blume validate --strict",
     "preview": "vp run build && wrangler dev",
     "deploy": "vp run build && wrangler deploy",
     "eval": "node excerpts.ts && blume eval --agent claude"
@@ -15,6 +15,8 @@
     "@forestfuture/arbor": "workspace:*",
     "bcryptjs": "^3.0.3",
     "blume": "2.3.0",
-    "wrangler": "^4.161.0"
+    "takumi-js": "2.17.1",
+    "wrangler": "^4.161.0",
+    "yaml": "2.9.1"
   }
 }

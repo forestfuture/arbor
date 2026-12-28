@@ -310,9 +310,15 @@ importers:
       blume:
         specifier: 2.3.0
         version: 2.3.0(@arethetypeswrong/core@0.18.5)(@emnapi/runtime@2.0.0-beta.3)(@shikijs/themes@4.6.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(@vercel/functions@3.10.3(ws@8.23.2))(@voidzero-dev/vite-plus-core@8.3.8001(@arethetypeswrong/core@0.18.5)(@types/node@22.20.5)(@volar/typescript@2.4.30(typescript@6.0.3))(esbuild@0.28.2)(jiti@2.7.0)(publint@0.3.25)(typescript@6.0.3)(yaml@2.9.1))(@volar/typescript@2.4.30(typescript@6.0.3))(csstype@3.2.3)(esbuild@0.28.2)(prettier@3.9.10)(publint@0.3.25)(supports-color@10.2.2)(ws@8.23.2)(yaml@2.9.1)
+      takumi-js:
+        specifier: 2.17.1
+        version: 2.17.1(csstype@3.2.3)(react@19.3.1)
       wrangler:
         specifier: ^4.161.0
         version: 4.173.1(@types/node@22.20.5)(vitest@5.1.1)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
 
 packages:
 

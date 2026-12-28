@@ -70,6 +70,8 @@ npx wrangler r2 object put forestfuture-fonts/bogue/bogue-light-webfont.woff --r
 
 The files are cached for a year, so a changed font gets a new name rather than replacing the old one. Without the bucket, as in a fork, the headings fall back to a serif. The license limits the guide's monthly page views to the tier on its Fontspring receipt.
 
+The guide's social cards are set in Bogue too (`site/social-cards/`). The web license covers only `@font-face`, so they're drawn under the font's desktop license, which allows static artwork made with it to be distributed. They're drawn on a licensed user's computer and committed as images. CI never draws them, since that license lets only licensed users fetch the font from a server.
+
 ## The feedback database
 
 Each guide page asks "Was this page helpful?" and offers a box for a comment. The page posts each answer to `/api/feedback` on the guide's own host, and the guide's Worker (`site/worker/`) keeps it in the D1 database `arbor-docs-feedback`, one row per answer, in the `feedback` table. A comment is its own row, with the rating it came with, so a plain rating is a row whose `comment` is null. Rows hold the page's path and title, the rating, the comment and when it arrived, and nothing about the reader. They're kept until deleted by hand. Readers can write anything in the box, so treat comments as they might hold personal details.
