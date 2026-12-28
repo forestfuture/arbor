@@ -1,0 +1,425 @@
+{
+  "format": 1,
+  "date": "2026-12-27T20:58:09.583Z",
+  "commit": "75d8bc6a3592a1fb58ee1d5f4e7eab912eb9fcaf",
+  "hasChanges": false,
+  "versions": {
+    "pg": {
+      "pg": "8.23.1"
+    },
+    "arbor": {
+      "@forestfuture/arbor": "0.19.6",
+      "pg": "8.23.1"
+    },
+    "drizzle": {
+      "drizzle-orm": "0.45.4",
+      "pg": "8.23.1"
+    },
+    "prisma-7": {
+      "@prisma/client": "7.10.1",
+      "@prisma/adapter-pg": "7.10.1"
+    }
+  },
+  "node": "v24.24.0",
+  "machine": {
+    "cpu": "AMD EPYC-Milan Processor",
+    "cores": 8,
+    "memoryGb": 31,
+    "system": "linux 6.8.0-155-generic x64"
+  },
+  "postgres": {
+    "version": "17.11 (Debian 17.11-1.pgdg13+2)",
+    "settings": {
+      "effective_cache_size": "4GB",
+      "fsync": "on",
+      "full_page_writes": "on",
+      "jit": "on",
+      "max_parallel_workers_per_gather": "2",
+      "random_page_cost": "4",
+      "shared_buffers": "1GB",
+      "synchronous_commit": "on",
+      "TimeZone": "UTC",
+      "wal_level": "replica",
+      "wal_sync_method": "fdatasync",
+      "work_mem": "4MB"
+    }
+  },
+  "data": {
+    "authors": 10000,
+    "postsPerAuthor": 10,
+    "commentsPerPost": 5
+  },
+  "sampling": {
+    "warmUpRounds": 5,
+    "rounds": 30,
+    "untimed": 5,
+    "samples": {
+      "find-by-key": 100,
+      "filtered-page": 100,
+      "load-1000": 20,
+      "load-two-levels": 10,
+      "insert": 50,
+      "create": 50
+    }
+  },
+  "turnSeed": 764184721,
+  "results": [
+    {
+      "contender": "pg",
+      "operation": "find-by-key",
+      "comparedWith": "find-by-key",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 3000,
+      "p50Ms": 0.29329699999652803,
+      "p95Ms": 0.374058999997942,
+      "cpuMs": 0.14942766666666663,
+      "relative": {
+        "queries": 1,
+        "p50": 1,
+        "p95": 1,
+        "cpu": 1
+      }
+    },
+    {
+      "contender": "arbor",
+      "operation": "find-by-key",
+      "comparedWith": "find-by-key",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 3000,
+      "p50Ms": 0.4484019999981683,
+      "p95Ms": 0.5564369999992778,
+      "cpuMs": 0.3612980000000013,
+      "relative": {
+        "queries": 1,
+        "p50": 1.5288325485888925,
+        "p95": 1.4875647959341685,
+        "cpu": 2.4178788845439247
+      }
+    },
+    {
+      "contender": "drizzle",
+      "operation": "find-by-key",
+      "comparedWith": "find-by-key",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 3000,
+      "p50Ms": 0.4471100000082515,
+      "p95Ms": 0.5425749999994878,
+      "cpuMs": 0.30288233333333375,
+      "relative": {
+        "queries": 1,
+        "p50": 1.5244274575380734,
+        "p95": 1.4505064709109337,
+        "cpu": 2.0269494939580612
+      }
+    },
+    {
+      "contender": "prisma-7",
+      "operation": "find-by-key",
+      "comparedWith": "find-by-key",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 3000,
+      "p50Ms": 0.5717989999975543,
+      "p95Ms": 0.6648129999994126,
+      "cpuMs": 0.49842933333333167,
+      "relative": {
+        "queries": 1,
+        "p50": 1.9495562518686627,
+        "p95": 1.7772944909842303,
+        "cpu": 3.335589348692668
+      }
+    },
+    {
+      "contender": "pg",
+      "operation": "filtered-page",
+      "comparedWith": "filtered-page",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 3000,
+      "p50Ms": 0.4788379999990866,
+      "p95Ms": 0.5557260000059614,
+      "cpuMs": 0.23940033333333288,
+      "relative": {
+        "queries": 1,
+        "p50": 1,
+        "p95": 1,
+        "cpu": 1
+      }
+    },
+    {
+      "contender": "arbor",
+      "operation": "filtered-page",
+      "comparedWith": "filtered-page",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 3000,
+      "p50Ms": 0.6567399999985355,
+      "p95Ms": 0.7683309999993071,
+      "cpuMs": 0.4860389999999984,
+      "relative": {
+        "queries": 1,
+        "p50": 1.3715285754259023,
+        "p95": 1.3825716270087507,
+        "cpu": 2.0302352683997906
+      }
+    },
+    {
+      "contender": "drizzle",
+      "operation": "filtered-page",
+      "comparedWith": "filtered-page",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 3000,
+      "p50Ms": 0.6668250000002445,
+      "p95Ms": 0.7663370000009309,
+      "cpuMs": 0.44050366666666635,
+      "relative": {
+        "queries": 1,
+        "p50": 1.3925899782421538,
+        "p95": 1.378983527840537,
+        "cpu": 1.8400294625042315
+      }
+    },
+    {
+      "contender": "prisma-7",
+      "operation": "filtered-page",
+      "comparedWith": "filtered-page",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 3000,
+      "p50Ms": 0.7277969999995548,
+      "p95Ms": 0.8380149999939022,
+      "cpuMs": 0.5322019999999995,
+      "relative": {
+        "queries": 1,
+        "p50": 1.5199232308232495,
+        "p95": 1.5079643565082659,
+        "cpu": 2.2230629030034788
+      }
+    },
+    {
+      "contender": "pg",
+      "operation": "load-1000",
+      "comparedWith": "load-1000",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 600,
+      "p50Ms": 2.1355100000000675,
+      "p95Ms": 4.530715999993845,
+      "cpuMs": 2.757814999999999,
+      "relative": {
+        "queries": 1,
+        "p50": 1,
+        "p95": 1,
+        "cpu": 1
+      }
+    },
+    {
+      "contender": "arbor",
+      "operation": "load-1000",
+      "comparedWith": "load-1000",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 600,
+      "p50Ms": 3.290098000001308,
+      "p95Ms": 6.341300000000047,
+      "cpuMs": 4.246038333333342,
+      "relative": {
+        "queries": 1,
+        "p50": 1.5406614813328918,
+        "p95": 1.3996242536518866,
+        "cpu": 1.539638566522172
+      }
+    },
+    {
+      "contender": "drizzle",
+      "operation": "load-1000",
+      "comparedWith": "load-1000",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 600,
+      "p50Ms": 3.057133000002068,
+      "p95Ms": 4.104416999998648,
+      "cpuMs": 2.5597650000000005,
+      "relative": {
+        "queries": 1,
+        "p50": 1.4315704445317379,
+        "p95": 0.9059091322440479,
+        "cpu": 0.9281859007946514
+      }
+    },
+    {
+      "contender": "prisma-7",
+      "operation": "load-1000",
+      "comparedWith": "load-1000",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 600,
+      "p50Ms": 3.2904600000038045,
+      "p95Ms": 6.089698999996472,
+      "cpuMs": 4.591699999999995,
+      "relative": {
+        "queries": 1,
+        "p50": 1.5408309958762545,
+        "p95": 1.3440919713362622,
+        "cpu": 1.664977527499124
+      }
+    },
+    {
+      "contender": "pg",
+      "operation": "load-two-levels",
+      "comparedWith": "load-two-levels",
+      "doesMoreWork": false,
+      "queries": 3,
+      "samples": 300,
+      "p50Ms": 5.4629839999997785,
+      "p95Ms": 9.452980000001844,
+      "cpuMs": 5.756060000000004,
+      "relative": {
+        "queries": 1,
+        "p50": 1,
+        "p95": 1,
+        "cpu": 1
+      }
+    },
+    {
+      "contender": "arbor",
+      "operation": "load-two-levels",
+      "comparedWith": "load-two-levels",
+      "doesMoreWork": false,
+      "queries": 3,
+      "samples": 300,
+      "p50Ms": 10.796323000002303,
+      "p95Ms": 16.96816399999807,
+      "cpuMs": 9.885526666666665,
+      "relative": {
+        "queries": 1,
+        "p50": 1.9762684642683817,
+        "p95": 1.7950068655593008,
+        "cpu": 1.717412026050225
+      }
+    },
+    {
+      "contender": "drizzle",
+      "operation": "load-two-levels",
+      "comparedWith": "load-two-levels",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 300,
+      "p50Ms": 13.45346000000427,
+      "p95Ms": 19.112105999998676,
+      "cpuMs": 7.524930000000001,
+      "relative": {
+        "queries": 0.3333333333333333,
+        "p50": 2.4626577709187534,
+        "p95": 2.021807514666798,
+        "cpu": 1.3073056917405301
+      }
+    },
+    {
+      "contender": "prisma-7",
+      "operation": "load-two-levels",
+      "comparedWith": "load-two-levels",
+      "doesMoreWork": false,
+      "queries": 3,
+      "samples": 300,
+      "p50Ms": 9.323679999997694,
+      "p95Ms": 16.28925299999537,
+      "cpuMs": 11.115599999999993,
+      "relative": {
+        "queries": 1,
+        "p50": 1.7067009531783495,
+        "p95": 1.7231870796290896,
+        "cpu": 1.9311126013279891
+      }
+    },
+    {
+      "contender": "pg",
+      "operation": "insert",
+      "comparedWith": "insert",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 1500,
+      "p50Ms": 0.634885999999824,
+      "p95Ms": 0.8548410000003059,
+      "cpuMs": 0.17623200000000028,
+      "relative": {
+        "queries": 1,
+        "p50": 1,
+        "p95": 1,
+        "cpu": 1
+      }
+    },
+    {
+      "contender": "arbor",
+      "operation": "insert",
+      "comparedWith": "insert",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 1500,
+      "p50Ms": 0.9208109999999579,
+      "p95Ms": 1.2567020000024058,
+      "cpuMs": 0.573581333333326,
+      "relative": {
+        "queries": 1,
+        "p50": 1.4503564419442438,
+        "p95": 1.4701002876581213,
+        "cpu": 3.2546945692798417
+      }
+    },
+    {
+      "contender": "drizzle",
+      "operation": "insert",
+      "comparedWith": "insert",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 1500,
+      "p50Ms": 0.731683999998495,
+      "p95Ms": 1.0013939999989816,
+      "cpuMs": 0.33742533333333236,
+      "relative": {
+        "queries": 1,
+        "p50": 1.1524651669728074,
+        "p95": 1.1714388991620936,
+        "cpu": 1.9146655166674147
+      }
+    },
+    {
+      "contender": "prisma-7",
+      "operation": "insert",
+      "comparedWith": "insert",
+      "doesMoreWork": false,
+      "queries": 1,
+      "samples": 1500,
+      "p50Ms": 0.8912470000068424,
+      "p95Ms": 1.0846490000003541,
+      "cpuMs": 0.453763999999998,
+      "relative": {
+        "queries": 1,
+        "p50": 1.4037906017884936,
+        "p95": 1.268831279735022,
+        "cpu": 2.574810477098355
+      }
+    },
+    {
+      "contender": "arbor",
+      "operation": "create",
+      "comparedWith": "insert",
+      "doesMoreWork": true,
+      "queries": 1,
+      "samples": 1500,
+      "p50Ms": 0.9033550000021933,
+      "p95Ms": 1.2377449999985402,
+      "cpuMs": 0.5831333333333326,
+      "relative": {
+        "queries": 1,
+        "p50": 1.422861742111881,
+        "p95": 1.4479242338611475,
+        "cpu": 3.308895849410616
+      }
+    }
+  ]
+}
