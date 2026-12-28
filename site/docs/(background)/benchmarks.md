@@ -13,9 +13,9 @@ It adds more when a query returns thousands of records, because each row becomes
 
 ## When to choose something else
 
-- **Your app mostly loads thousands of rows at a time.** Drizzle added less than Arbor to loading 1,000 records in every run.
-- **Your app mostly loads large trees of associations on Postgres.** Prisma was faster than Arbor in every run.
-- **Your app mostly inserts, one row after another.** Arbor added the most of the three in every run, about 0.2 ms more than Drizzle.
+- **Your app mostly loads thousands of rows at a time.** Drizzle added less than Arbor to loading 1,000 records in all 30 runs below.
+- **Your app mostly loads large trees of associations on Postgres.** Prisma was faster than Arbor in all 30 runs.
+- **Your app mostly inserts, one row after another.** Arbor added the most of the three in all 30 runs, typically 0.1 to 0.2 ms more than Drizzle.
 - **You only need rows, not records.** For one heavy query, write [a raw statement](./raw-statements) and keep your Models for the rest.
 
 ## What the time buys
@@ -44,7 +44,7 @@ Each figure is the time an ORM adds to the raw `pg` driver on Postgres, in milli
 
 ## The same on a faster server
 
-Servers on the same plan differ. Three days earlier, one ran the shortest queries about four times faster, and there the order changed for associations:
+Servers on the same plan differ. Three days earlier, one ran the shortest queries about four times faster. It was steadier too, with each figure within 8% from run to run, where some on the other servers moved by up to 53%. There, the order changed for associations:
 
 | Operation                                            | `pg` alone | Arbor adds | Drizzle adds | Prisma adds |
 | ---------------------------------------------------- | ---------- | ---------- | ------------ | ----------- |
@@ -55,7 +55,7 @@ Servers on the same plan differ. Three days earlier, one ran the shortest querie
 | Insert one record                                    | 0.23 ms    | 0.15       | 0.04         | 0.08        |
 | Create one record, with validations and callbacks    | 0.23 ms    | 0.14       | —            | —           |
 
-Drizzle was the fastest at loading associations in all five runs there, and Arbor the slowest. Drizzle also added almost nothing to loading 1,000 records. These runs used a build of Arbor from just before 0.19.6.
+Drizzle was the fastest at loading associations in all five runs there, and Arbor the slowest. Drizzle also added almost nothing to loading 1,000 records. These runs used a build of Arbor from just before 0.19.6. That day’s other sessions aren’t shown, because they measured older builds.
 
 ## Round trips on D1
 
@@ -82,7 +82,7 @@ These are counts from a local D1 database. We also timed all three on deployed W
 - **Each ORM’s settings:** its documented defaults, so none uses prepared statements. Prisma’s `join` strategy, a preview feature, is off. Its docs say it’s faster in most cases.
 - **How:** five runs on each server, with the ORMs taking turns in a random order. The driver’s time is the median of the 25 runs’ medians, and each ORM’s is the median of what it added in each run.
 
-Your figures will differ with your hardware. The differences between ORMs tell you more than the times themselves.
+Your figures will differ with your hardware. An order that held in every run tells you more than the times themselves.
 
 The raw data of [these runs](https://github.com/forestfuture/arbor/tree/main/tools/benchmarks/published/2026-12-27) and [the faster server’s](https://github.com/forestfuture/arbor/tree/main/tools/benchmarks/published/2026-12-24), with p95 and CPU times, and the [code for each ORM](https://github.com/forestfuture/arbor/tree/main/tools/benchmarks) are in the repository. If an ORM’s code could be faster, [open an issue](https://github.com/forestfuture/arbor/issues).
 
