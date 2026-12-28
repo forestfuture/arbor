@@ -23,9 +23,11 @@ export default defineConfig({
   theme: {
     accent: { light: "#9651e0", dark: "#ad7de3" },
     // No `fonts`: the headings' font, Bogue Light, is licensed for the web but can't be committed,
-    // so theme.css loads it from fonts.forestfuture.dev instead of Blume self-hosting it. That also
-    // keeps it out of the generated Open Graph cards.
+    // so theme.css loads it from fonts.forestfuture.dev instead of Blume self-hosting it.
   },
+  // The guide draws its own social cards, in Bogue, and the build puts them over Blume's
+  // (social-cards/). A page whose card isn't drawn yet keeps Blume's, with the mark on it.
+  seo: { og: { logo: "/icon.svg" } },
   footer: {
     copyright: "Arbor ORM is a ForestFuture project",
     links: [{ label: "ForestFuture", href: "https://forestfuture.dev" }],

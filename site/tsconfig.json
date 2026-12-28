@@ -3,5 +3,12 @@
   // their own (snippets/tsconfig.json).
   "extends": "../tsconfig.json",
   "compilerOptions": { "types": ["node"], "lib": ["es2023", "dom"] },
-  "include": ["blume.config.ts", "components.ts", "components", "excerpts.ts", "docs/**/meta.ts"]
+  "include": [
+    "blume.config.ts",
+    "components.ts",
+    "components",
+    "excerpts.ts",
+    "social-cards/*.ts",
+    "docs/**/meta.ts"
+  ]
 }
