@@ -3,7 +3,7 @@
   "private": true,
   "description": "The one Bun that `vp run test:bun` runs the packed package under, pinned apart from the workspace's dependencies.",
   "devDependencies": {
-    "bun": "1.4.5"
+    "bun": "1.5.0"
   },
   "devEngines": {
     "packageManager": {
