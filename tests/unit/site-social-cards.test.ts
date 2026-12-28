@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
@@ -49,11 +49,46 @@ describe("the social cards the site's build places", () => {
     expect(cardOf(site)).toBe("Blume's card");
   });
 
-  test("fail when Blume generated no card where one belongs", () => {
+  test("leave Blume's, and name the page, when its drawn image is missing", () => {
+    const site = builtSite({ "social-cards/cards.json": JSON.stringify({ scopes }) });
+    expect(placeCards(site)).toEqual(["scopes"]);
+    expect(cardOf(site)).toBe("Blume's card");
+  });
+
+  test("skip a page Blume built no card for, such as a draft", () => {
     const site = builtSite({
-      "docs/moved.md": "---\ntitle: Moved\ndescription: A page.\n---\n",
-      "social-cards/cards.json": "{}",
+      "docs/draft.md": "---\ntitle: Draft\ndescription: Not yet.\ndraft: true\n---\n",
+      "social-cards/cards/scopes.png": "our card",
+      "social-cards/cards.json": JSON.stringify({ scopes }),
     });
-    expect(() => placeCards(site)).toThrow("dist/og/moved.png");
+    expect(placeCards(site)).toEqual([]);
+  });
+
+  test("leave Blume's for a page with no description", () => {
+    const site = builtSite({
+      "docs/bare.md": "---\ntitle: Bare\n---\n",
+      "dist/og/bare.png": "Blume's card",
+      "social-cards/cards/scopes.png": "our card",
+      "social-cards/cards.json": JSON.stringify({ scopes }),
+    });
+    expect(placeCards(site)).toEqual(["bare"]);
+  });
+
+  test("replace the card of a page in a folder", () => {
+    const text = { title: "Nested", description: "A page in a folder." };
+    const site = builtSite({
+      "docs/guides/nested.md": `---\ntitle: ${text.title}\ndescription: ${text.description}\n---\n`,
+      "dist/og/guides/nested.png": "Blume's card",
+      "social-cards/cards/guides/nested.png": "our card",
+      "social-cards/cards.json": JSON.stringify({ "guides/nested": text }),
+    });
+    expect(placeCards(site)).toEqual(["scopes"]);
+    expect(readFileSync(join(site, "dist/og/guides/nested.png"), "utf8")).toBe("our card");
+  });
+
+  test("fail when Blume generated no cards at all", () => {
+    const site = builtSite({ "social-cards/cards.json": "{}" });
+    rmSync(join(site, "dist/og"), { recursive: true });
+    expect(() => placeCards(site)).toThrow("dist/og");
   });
 });
