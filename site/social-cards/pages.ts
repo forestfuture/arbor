@@ -17,7 +17,7 @@ export function pageTexts(site: string): Map<string, PageText> {
   const docs = join(site, "docs");
   const files = readdirSync(docs, { recursive: true, encoding: "utf8" })
     .filter((file) => /\.mdx?$/.test(file) && !file.startsWith("_"))
-    .map((file) => ({ file, name: file.replace(/^\([^)]+\)\//, "").replace(/\.mdx?$/, "") }))
+    .map((file) => ({ file, name: cardName(file) }))
     .sort((a, b) => (a.name < b.name ? -1 : 1));
   const texts = new Map<string, PageText>();
   for (const { file, name } of files) {
@@ -27,8 +27,16 @@ export function pageTexts(site: string): Map<string, PageText> {
   return texts;
 }
 
+/** `(basics)/scopes.mdx` is `scopes`, and a folder's own page, `guides/index.md`, is `guides`. */
+function cardName(file: string): string {
+  return file
+    .replace(/^\([^)]+\)\//, "")
+    .replace(/\.mdx?$/, "")
+    .replace(/\/index$/, "");
+}
+
 function textOf(file: string): PageText | undefined {
   const frontmatter = /^---\n([\s\S]*?)\n---$/m.exec(readFileSync(file, "utf8"))?.[1];
-  const { title, description } = parse(frontmatter ?? "{}") as Partial<PageText>;
+  const { title, description } = (parse(frontmatter ?? "") ?? {}) as Partial<PageText>;
   return title && description ? { title, description } : undefined;
 }
