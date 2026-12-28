@@ -36,7 +36,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const keptFromBlume = placeCards(join(import.meta.dirname, ".."));
   if (keptFromBlume.length > 0) {
     console.warn(
-      `Blume's own social card is kept for ${keptFromBlume.join(", ")}: draw theirs with \`vp run docs:cards <bogue-light.ttf>\`.`,
+      `Blume's own social card is kept for ${keptFromBlume.join(", ")}. Once each has a title and a description, draw theirs: vp run docs:cards <bogue-light.ttf>`,
     );
   }
 }

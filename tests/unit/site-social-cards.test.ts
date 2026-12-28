@@ -74,16 +74,28 @@ describe("the social cards the site's build places", () => {
     expect(placeCards(site)).toEqual(["bare"]);
   });
 
-  test("replace the card of a page in a folder", () => {
-    const text = { title: "Nested", description: "A page in a folder." };
+  test("leave Blume's for a page with empty front matter", () => {
     const site = builtSite({
-      "docs/guides/nested.md": `---\ntitle: ${text.title}\ndescription: ${text.description}\n---\n`,
-      "dist/og/guides/nested.png": "Blume's card",
-      "social-cards/cards/guides/nested.png": "our card",
-      "social-cards/cards.json": JSON.stringify({ "guides/nested": text }),
+      "docs/bare.md": "---\n\n---\n",
+      "dist/og/bare.png": "Blume's card",
+      "social-cards/cards.json": "{}",
+    });
+    expect(placeCards(site)).toEqual(["bare", "scopes"]);
+  });
+
+  test.each([
+    ["a page in a folder", "guides/nested.md", "guides/nested"],
+    ["a folder's own page", "guides/index.md", "guides"],
+  ])("replace the card of %s", (_, file, name) => {
+    const text = { title: "Guides", description: "A page in a folder." };
+    const site = builtSite({
+      [`docs/${file}`]: `---\ntitle: ${text.title}\ndescription: ${text.description}\n---\n`,
+      [`dist/og/${name}.png`]: "Blume's card",
+      [`social-cards/cards/${name}.png`]: "our card",
+      "social-cards/cards.json": JSON.stringify({ [name]: text }),
     });
     expect(placeCards(site)).toEqual(["scopes"]);
-    expect(readFileSync(join(site, "dist/og/guides/nested.png"), "utf8")).toBe("our card");
+    expect(readFileSync(join(site, `dist/og/${name}.png`), "utf8")).toBe("our card");
   });
 
   test("fail when Blume generated no cards at all", () => {
