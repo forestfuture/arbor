@@ -149,7 +149,7 @@ It gives each ORM its place, from the fastest, but none to raw `pg`, which they 
 
 Its headings use Bogue Light where that font is installed, and a serif elsewhere, because its license keeps it out of the page. The page also asks the docs site's font server for it, which refuses a page opened from a folder.
 
-Results aren't published until they've been reviewed.
+Results aren't published until they've been reviewed. Those that have been are in `published/`, in a folder for each day, with a file for each run on each server. The guide's [Benchmarks page](<../../site/docs/(background)/benchmarks.md>) shows the figures, and `tests/unit/docs-benchmarks.test.ts` fails when the two differ. To publish new ones, add a folder, then update the page and the test's folder.
 
 ## Run it on a Hetzner server
 
