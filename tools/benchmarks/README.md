@@ -149,8 +149,6 @@ It gives each ORM its place, from the fastest, but none to raw `pg`, which they 
 
 Its headings use Bogue Light where that font is installed, and a serif elsewhere, because its license keeps it out of the page. The page also asks the docs site's font server for it, which refuses a page opened from a folder.
 
-Results aren't published until they've been reviewed. Those that have been are in `published/`, in a folder for each day, with a file for each run on each server. The guide's [Benchmarks page](<../../site/docs/(background)/benchmarks.md>) shows the figures, and `tests/unit/docs-benchmarks.test.ts` fails when the two differ. To publish new ones, add a folder, then update the page and the test's folder.
-
 ## Run it on a Hetzner server
 
 A laptop is busy with other work, so its figures move. This runs the comparison five times on a Hetzner Cloud server made for it, then deletes the server:
@@ -184,6 +182,17 @@ vp run bench:agreement tools/benchmarks/results/<first>.json tools/benchmarks/re
 Trust which of two contenders is faster only if it's the same one in every run, on two servers or more, and don't trust a gap smaller than the largest difference this prints. The margins for a shared place on the page aren't a tolerance.
 
 How far runs differ depends on the server, even with the same plan and CPU model. On 2026-12-24, five runs on one CCX33 had p50s up to 27% apart, and five on another no more than 6%. The first server was also several times slower at the shortest operations. So if the runs' p50s are more than about 10% apart, the server was a poor one: run it again for another. Of the 15 pairs of ORMs, 12 kept their order in all ten runs. The p95s and CPU times move more.
+
+## Publish results
+
+Results aren't published until they've been reviewed. Those that have been are in `published/`, in a folder named for the day the runs started, with a file for each run on each server. The guide's [Benchmarks page](<../../site/docs/(background)/benchmarks.md>) shows them.
+
+Measure again when Arbor or another ORM has a major release:
+
+1. Run it on two Hetzner servers or more.
+2. Once the figures are reviewed, add their folder to `published/`.
+3. Update the page's tables, versions, date and text. State an order only if it held in every run.
+4. Update `tests/unit/docs-benchmarks.test.ts`, which works the page's tables and main claims out again.
 
 ## Check the contenders
 
