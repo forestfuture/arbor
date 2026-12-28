@@ -103,9 +103,9 @@ describe("the Benchmarks page", () => {
   });
 
   test("says where another ORM was faster than Arbor in every run", () => {
-    expect(page).toContain("Drizzle added less than Arbor to loading 1,000 records in every run");
-    expect(page).toContain("Prisma was faster than Arbor in every run");
-    expect(page).toContain("Arbor added the most of the three in every run");
+    expect(page).toContain("Drizzle added less than Arbor to loading 1,000 records in all 30 runs");
+    expect(page).toContain("Prisma was faster than Arbor in all 30 runs");
+    expect(page).toContain("Arbor added the most of the three in all 30 runs");
     for (const run of [...runs, ...fasterServer]) {
       const bulk = order(run, "load-1000");
       expect(bulk.indexOf("drizzle")).toBeLessThan(bulk.indexOf("arbor"));
