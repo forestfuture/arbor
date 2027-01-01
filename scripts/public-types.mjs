@@ -2,8 +2,8 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getJSDocTags, SyntaxKind as Kind } from "typescript/unstable/ast";
-import { API } from "typescript/unstable/sync";
+import { getJSDocTags, SyntaxKind as Kind } from "typescript/ast";
+import { API } from "typescript/sync";
 
 /** Where a type reference names a signature's part: a parameter, a return type, a property. */
 const signatureKinds = new Set([
@@ -77,7 +77,7 @@ function withSourceFiles(dir, names, read) {
   );
   const api = new API({ cwd: project });
   try {
-    const program = api.updateSnapshot({ openProject: config }).getProjects()[0].program;
+    const program = api.createSnapshot({ openProjects: [config] }).getProjects()[0].program;
     return new Map(names.map((name, i) => [name, read(program.getSourceFile(paths[i]))]));
   } finally {
     api.close();
