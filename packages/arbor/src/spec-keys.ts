@@ -4,6 +4,7 @@
 import { isCustomType } from "./custom-types.ts";
 import { digitsProblem } from "./decimal-values.ts";
 import { isDuration } from "./durations.ts";
+import { isEncryptedOption } from "./encrypted-attributes.ts";
 import { enumProblem, isEnumValues } from "./enum-values.ts";
 import { epochStorages } from "./epoch-storage.ts";
 import type { AttributeDefinition, AttributeType, SpecObject } from "./metadata.ts";
@@ -171,6 +172,12 @@ const rules: { readonly [K in SpecKey]: KeyRule } = {
     describedAs: "readonly",
     isGiven: isGivenUnless(false),
     conflictsWith: ["virtual", "securePassword", "secureToken"],
+  },
+  // Kept as ciphertext in its column (#651).
+  encrypted: {
+    isWellFormed: isEncryptedOption,
+    describedAs: "encrypted",
+    isGiven: isGivenUnless(false),
   },
 };
 
@@ -449,6 +456,7 @@ export function copiedKeys(
     | "securePassword"
     | "secureToken"
     | "readonly"
+    | "encrypted"
   >
 > {
   const copied = entries

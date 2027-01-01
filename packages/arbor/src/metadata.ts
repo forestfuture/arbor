@@ -77,6 +77,11 @@ export interface SpecObject {
    * other than the one it holds throws `ReadonlyAttribute`.
    */
   readonly?: boolean;
+  /**
+   * Kept as ciphertext in its column and read as plain text (#651), under the key the Model's
+   * `encryptionKey` returns. Only an attribute stored as a string is encrypted.
+   */
+  encrypted?: boolean;
 }
 
 /**
@@ -263,6 +268,8 @@ export interface AttributeDefinition {
   secureToken?: true | SecureTokenOptions;
   /** Written on create, and not changed once persisted (#358). */
   readonly?: true;
+  /** Kept as ciphertext in its column (#651). */
+  encrypted?: true;
 }
 
 /**

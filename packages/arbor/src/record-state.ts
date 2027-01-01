@@ -427,7 +427,7 @@ export class RecordState {
       if (this.#lifecycle !== "new") {
         if (this.#isInSnapshot(name)) this.#values[name] = this.#snapshotValue(name);
       } else if (this.#initialValues?.has(name)) {
-        this.#values[name] = attribute.read(this.#initialValues.get(name));
+        this.#values[name] = attribute.readStored(this.#initialValues.get(name));
       } else {
         this.#values[name] = null;
         this.#assigned?.delete(name);
@@ -462,7 +462,7 @@ export class RecordState {
 
   /** The stored primary key as a JavaScript value, e.g. to find the row again. */
   get storedKeyValue(): unknown {
-    return this.#attribute(this.#model.primaryKey).read(this.storedKey);
+    return this.#attribute(this.#model.primaryKey).readStored(this.storedKey);
   }
 
   /**
@@ -591,7 +591,7 @@ export class RecordState {
   /** The value before the unsaved change: as last loaded or saved, or a new record's initial one. */
   #valueBefore(name: string): unknown {
     if (this.#isInSnapshot(name)) return this.#snapshotValue(name);
-    return this.#attribute(name).read(this.#initialOf(name));
+    return this.#attribute(name).readStored(this.#initialOf(name));
   }
 
   /** An attribute's current value in its stored form, for comparing with the Snapshot. */
@@ -658,7 +658,7 @@ export class RecordState {
 
   /** `name`'s value as loaded or saved: a fresh copy, read back from its Snapshot entry. */
   #snapshotValue(name: string): unknown {
-    return this.#attribute(name).read(this.#snapshotOf(name));
+    return this.#attribute(name).readStored(this.#snapshotOf(name));
   }
 
   /** Whether the row the Snapshot was loaded from has a cell for `name`. */

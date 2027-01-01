@@ -1069,6 +1069,18 @@ _Code:_ `arbor/src/secure-passwords.ts`, `arbor/src/password-algorithm.ts`, `arb
   Rails derives its keys from `secret_key_base` and rotates through `message_verifiers`.
 - **`generateSecureToken(length = 24)`**, exported, makes a token the same way (Rails' `generate_unique_secure_token`, which checks nothing for uniqueness either); a length that isn't a positive whole number throws `RangeError`.
 
+## Encrypted attributes
+
+_Portable._
+
+_Guide:_ [security](<../site/docs/(background)/security.md>).
+_Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encryption-cipher.ts`, `arbor/src/encryption-keys.ts`, `arbor/src/base64url.ts`, `arbor/src/attribute.ts`, `arbor/src/record-state.ts`, `arbor/src/record-tokens.ts`, `arbor/src/filtering.ts`.
+
+- **Encrypted attributes (#651)**, as Rails' `encrypts`: `ssn: { encrypted: true }` in `static attributes`, or in `define`, keeps an attribute as ciphertext in its column, and its records hold it as plain text.
+  A value is encrypted with AES-256-GCM as it's bound, and decrypted as its row is read, by Node's crypto, loaded when a value is first encrypted or decrypted.
+  The same value is encrypted differently each time. NULL stays NULL, and an empty string is encrypted.
+  A record compares its changes as plain text, so a save that changes nothing else of it leaves the ciphertext as it is.
+
 ## Change tracking
 
 _Portable._

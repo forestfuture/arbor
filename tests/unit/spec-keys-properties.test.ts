@@ -221,6 +221,7 @@ describe("a spec's keys", () => {
       securePassword: true,
       secureToken: true,
       readonly: true,
+      encrypted: true,
     } satisfies Record<keyof SpecObject, true>;
 
     expect(overridableKeyNames.split(", ")).toEqual(

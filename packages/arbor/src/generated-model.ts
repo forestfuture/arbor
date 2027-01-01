@@ -149,7 +149,7 @@ type AttributeOverride =
  */
 type StringOverride = Pick<
   SpecOverride,
-  "null" | "default" | "generateId" | "secureToken" | "readonly"
+  "null" | "default" | "generateId" | "secureToken" | "readonly" | "encrypted"
 > & {
   storage?: never;
   /** Or `true`: a generated enum's names, with its methods; `false`: none of it (#64). */

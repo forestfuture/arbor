@@ -17,6 +17,7 @@ import {
   writeValue,
 } from "./conversion.ts";
 import { DatetimeCell } from "./datetime-text.ts";
+import { AttributeEncryption } from "./encrypted-attributes.ts";
 import { enumNameIgnoringCase, listedNames } from "./enum-values.ts";
 import { castLinked, storedTypeOf } from "./linked-keys.ts";
 import type { OwnersLink } from "./owned-collection.ts";
@@ -50,6 +51,8 @@ export class Attribute {
   readonly #definition: AttributeDefinition;
   /** Reads a cell with no error to catch, found once, since every loaded cell is read (#971). */
   readonly #safeReader: ((cell: unknown) => unknown) | undefined;
+  /** How its column holds it, when it's encrypted (#651). */
+  readonly #encryption: AttributeEncryption | undefined;
 
   /** @internal Use `attributeFor`. */
   constructor(model: ModelClass, name: string) {
@@ -57,6 +60,7 @@ export class Attribute {
     this.name = name;
     this.#definition = attributeOf(model, name);
     this.#safeReader = safeReaderOf(this.#definition);
+    if (this.#definition.encrypted === true) this.#encryption = new AttributeEncryption(model);
   }
 
   /** Its column; `UnknownAttribute` for a virtual attribute, which has none (#356). */
@@ -225,7 +229,15 @@ export class Attribute {
   }
 
   /**
-   * An already cast value in the form D1 stores. A `json` value changed in place into one JSON
+   * A value in its stored form as its column holds it: an encrypted attribute's as ciphertext
+   * (#651), any other's as it is. Whatever leaves for the database goes through here.
+   */
+  toCell(stored: unknown): unknown {
+    return this.#encryption === undefined ? stored : this.#encryption.encrypt(stored);
+  }
+
+  /**
+   * An already cast value in its stored form. A `json` value changed in place into one JSON
    * can't write throws `TypeError` naming the attribute, as assigning it would (#146).
    */
   write(value: unknown): unknown {
@@ -262,11 +274,20 @@ export class Attribute {
   }
 
   /**
-   * A cell D1 returned as the attribute's value. One that isn't (text in a Unix time column, or
+   * A cell D1 returned as the attribute's value: an encrypted one's decrypted first (#651), then
+   * read as `readStored` reads it.
+   */
+  read(cell: unknown): unknown {
+    return this.readStored(this.#encryption === undefined ? cell : this.#encryption.decrypt(cell));
+  }
+
+  /**
+   * A value in its stored form, as `write` gives it and a record's Snapshot keeps it, as the
+   * attribute's value. One that isn't (text in a Unix time column, or
    * past the range of a `Date`; a json cell that isn't JSON) throws `TypeError` naming the
    * attribute, with the cell hidden if it's filtered, not the parser's own error (#73, #146).
    */
-  read(cell: unknown): unknown {
+  readStored(cell: unknown): unknown {
     if (cell !== null && cell !== undefined && this.#safeReader !== undefined) {
       const read = this.#safeReader(cell);
       if (read === uncastable) throw this.#refusal(cell);
@@ -281,7 +302,7 @@ export class Attribute {
 
   /** A copy of a value: written as D1 stores it, then read back. */
   copy(value: unknown): unknown {
-    return this.read(this.write(value));
+    return this.readStored(this.write(value));
   }
 
   /**
@@ -331,7 +352,7 @@ export class Attribute {
   }
 
   /**
-   * Binds cells (as D1 holds them) as the attribute's, each hidden from `onQuery` listeners when
+   * Binds values in their stored form as the attribute's, each hidden from `onQuery` listeners when
    * the attribute is filtered (#83); D1 still gets the real values. Filtering is asked at the
    * time, since `filterAttributes` is a static a Model may set after this was resolved.
    */
@@ -340,10 +361,11 @@ export class Attribute {
   }
 
   /**
-   * A cell as it's bound: a datetime's text marked, for the executor to send in its database's
+   * A value in its stored form as it's bound: an encrypted one as ciphertext (#651), a datetime's text marked, for the executor to send in its database's
    * form (#697), and hidden from `onQuery` listeners when the attribute is filtered (#83).
    */
-  boundCell(cell: unknown): unknown {
+  boundCell(stored: unknown): unknown {
+    const cell = this.toCell(stored);
     const bound =
       this.storedType === "datetime" && typeof cell === "string" ? new DatetimeCell(cell) : cell;
     return this.isFiltered ? new Filtered(bound) : bound;

@@ -541,7 +541,7 @@ describe("a generated Model's static attributes", () => {
         static override attributes = { sku } as never;
       };
     const message = new InvalidModel(
-      "Strange.sku: an override is a type name, { type, null, default, generateId, storage, precision, scale, enum, prefix, suffix, scopes, instanceMethods, validate, virtual, securePassword, secureToken, readonly }, or false",
+      "Strange.sku: an override is a type name, { type, null, default, generateId, storage, precision, scale, enum, prefix, suffix, scopes, instanceMethods, validate, virtual, securePassword, secureToken, readonly, encrypted }, or false",
     );
 
     for (const sku of [{ column: "code" }, "money", true, { default: "SKU" }, { null: "no" }]) {

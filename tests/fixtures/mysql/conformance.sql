@@ -54,3 +54,5 @@ CREATE TABLE volumes (id BIGINT AUTO_INCREMENT PRIMARY KEY, shelf_id BIGINT, tit
 -- Keys a record holds as an object (#591): a course's tag (JSON), start (a Date) and digest (bytes), each a key its lessons point at.
 CREATE TABLE courses (id BIGINT AUTO_INCREMENT PRIMARY KEY, tag JSON, starts_at DATETIME(6), digest LONGBLOB);
 CREATE TABLE lessons (id BIGINT AUTO_INCREMENT PRIMARY KEY, course_tag JSON, course_starts_at DATETIME(6), course_digest LONGBLOB);
+-- Encrypted attributes (#651): an email found by its value, an SSN never queried, and an address kept as JSON text.
+CREATE TABLE contacts (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255), email VARCHAR(510) UNIQUE, ssn VARCHAR(510), address TEXT, updated_at DATETIME(6));
