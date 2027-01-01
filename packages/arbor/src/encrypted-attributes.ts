@@ -73,15 +73,22 @@ export class AttributeEncryption {
   }
 
   /**
-   * The cells a row holding `stored` may have: its ciphertext under each key, so a condition finds
-   * rows written before and after a rotation, and itself when the column may hold plain text.
+   * `stored`'s ciphertext under each key, so a condition finds the rows written before and after a
+   * rotation.
    */
   cellsHolding(stored: unknown): readonly unknown[] {
     if (stored === null) return [null];
-    const encrypted = encryptionKeysOf(this.#model).map((key) =>
+    return encryptionKeysOf(this.#model).map((key) =>
       encryptText(stored as string, key, this.#mode),
     );
-    return this.#allowsUnencrypted ? [...encrypted, stored] : encrypted;
+  }
+
+  /**
+   * Whether a row may hold `stored` as plain text, to match as it is. Never text that starts as
+   * ciphertext does: it would match another value's cell, so whoever read one could use it as the value.
+   */
+  hasPlainMatch(stored: unknown): boolean {
+    return this.#allowsUnencrypted && typeof stored === "string" && modeOf(stored) === undefined;
   }
 
   /** A cell's text, the attribute's stored form; NULL stays NULL, and `DecryptionFailed` for any other cell no key decrypts. */
