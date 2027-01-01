@@ -69,14 +69,8 @@ export type OrderedName<M> = {
 }[keyof AttributesOf<M>] &
   string;
 
-/**
- * The attributes whose equal values are stored equal: each but one encrypted differently each time (#651).
- * @unnamed
- */
-export type MatchableName<M> = {
-  [K in keyof AttributesOf<M>]: "random" extends EncryptedIn<M, K> ? never : K;
-}[keyof AttributesOf<M>] &
-  string;
+/** A value `V` to find a record by, of an attribute encrypted as `E`. Unencrypted first, so generic code still compiles. */
+type FindableValue<V, E> = [E] extends [never] ? V : E extends "random" ? Extract<V, null> : V;
 
 /**
  * What a method that finds a record by its attributes, or makes one with them, takes: values, and
@@ -84,9 +78,7 @@ export type MatchableName<M> = {
  * @unnamed
  */
 export type FindableAttributes<M> = {
-  [K in keyof AttributesOf<M>]?: "random" extends EncryptedIn<M, K>
-    ? Extract<AttributesOf<M>[K], null>
-    : AttributesOf<M>[K];
+  [K in keyof AttributesOf<M>]?: FindableValue<AttributesOf<M>[K], EncryptedIn<M, K>>;
 };
 
 /**
@@ -151,7 +143,7 @@ export interface InsertOptions<M = unknown> {
  * sets them to (#531).
  */
 export type UpsertOptions<M> = {
-  uniqueBy?: MatchableName<M> | readonly MatchableName<M>[];
+  uniqueBy?: (keyof AttributesOf<M> & string) | readonly (keyof AttributesOf<M> & string)[];
   returning?: Returning<M>;
 } & (
   | {
