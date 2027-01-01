@@ -176,13 +176,21 @@ describe("encrypting a table's rows", () => {
       expect(await contact.encrypt()).toBe(false);
     });
 
-    test("is refused on a new record, a read-only one, and a Model with nothing encrypted", async () => {
+    test("is refused on a new record", async () => {
       await expect(migrating().build({ ssn }).encrypt()).rejects.toThrow(RecordNotSaved);
+    });
+
+    test("is refused on a read-only record", async () => {
       await migrating().create({ ssn });
-      const [readonly] = await migrating().readonly().toArray();
-      await expect(readonly!.encrypt()).rejects.toThrow(ReadonlyRecord);
-      const [stored] = await plain().toArray();
-      await expect((stored as Model).encrypt()).rejects.toThrow(
+      const [contact] = await migrating().readonly().toArray();
+
+      await expect(contact!.encrypt()).rejects.toThrow(ReadonlyRecord);
+    });
+
+    test("is refused on a Model with nothing encrypted", async () => {
+      const contact: Model = await plain().create({ ssn });
+
+      await expect(contact.encrypt()).rejects.toThrow(
         new TypeError("PlainContact has no encrypted attributes, so encrypt has nothing to write"),
       );
     });

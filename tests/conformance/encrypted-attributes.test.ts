@@ -4,90 +4,22 @@
 // Encrypted attributes (#651): kept as ciphertext in their column, and read as plain text.
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import {
-  belongsTo,
   DecryptionFailed,
   type EncryptionEnv,
-  type EncryptionKeys,
   InvalidModel,
   Model,
-  type TableAttributes,
 } from "../../packages/arbor/src/index.ts";
-import { d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
+import {
+  Contact,
+  ContactWithAddress,
+  encryptionKey,
+  PlainContact,
+  Remark,
+  RetiredKeyContact,
+  RotatedContact,
+  StagedContact,
+} from "../support/encrypted-contacts.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
-
-// A generated schema, as `arbor schema` writes it, for Models built on it.
-const contacts = {
-  id: { type: "integer", null: false },
-  name: "string",
-  email: "string",
-  ssn: "string",
-  address: "string",
-  updatedAt: "datetime",
-} as const;
-
-const remarks = {
-  id: { type: "integer", null: false },
-  body: "string",
-  userId: "integer",
-} as const;
-
-const schema = {
-  adapter: d1({ binding: "DB" }),
-  tables: {
-    contacts: { attributes: contacts, primaryKey: "id" },
-    remarks: { attributes: remarks, primaryKey: "id" },
-  },
-  models: {
-    Contact: "contacts",
-    Rotated: "contacts",
-    RotationStaged: "contacts",
-    NewKeyOnly: "contacts",
-    FromEnv: "contacts",
-    PlainContact: "contacts",
-    UniqueContact: "contacts",
-    UniqueRotated: "contacts",
-    Remark: "remarks",
-  },
-} as const;
-
-const key = "an-encryption-key-of-at-least-32-bytes";
-const newKey = "a-newer-encryption-key-of-32-bytes-or-more";
-
-abstract class ApplicationRecord extends Model {
-  static override schema = schema;
-  static override encryptionKey(_env: EncryptionEnv): EncryptionKeys {
-    return key;
-  }
-}
-
-class Contact extends ApplicationRecord {
-  static override attributes = {
-    ssn: { encrypted: true },
-    email: { encrypted: { deterministic: true } },
-  } as const;
-}
-interface Contact extends TableAttributes<typeof contacts, (typeof Contact)["attributes"]> {}
-
-// The key rotated: new values take the newer one, and the older one still decrypts.
-class Rotated extends Contact {
-  static override encryptionKey() {
-    return [newKey, undefined, key];
-  }
-}
-
-// A rotation's first deploy: the newer key is known, and the older one still encrypts.
-class RotationStaged extends Contact {
-  static override encryptionKey() {
-    return [key, newKey];
-  }
-}
-
-// The rotation finished: the older key is gone.
-class NewKeyOnly extends Contact {
-  static override encryptionKey() {
-    return newKey;
-  }
-}
 
 // An email only one contact may have.
 class UniqueContact extends Contact {
@@ -95,17 +27,11 @@ class UniqueContact extends Contact {
     this.validates("email", { uniqueness: true });
   }
 }
-class UniqueRotated extends Rotated {
+class UniqueRotated extends RotatedContact {
   static {
     this.validates("email", { uniqueness: true });
   }
 }
-
-// A remark by a contact, to join its author from.
-class Remark extends ApplicationRecord {
-  author = belongsTo(Contact, { foreignKey: "userId" });
-}
-interface Remark extends TableAttributes<typeof remarks> {}
 
 // The key from the environment, as an app that overrides nothing has it.
 class FromEnv extends Contact {
@@ -113,12 +39,6 @@ class FromEnv extends Contact {
     return Model.encryptionKey(env);
   }
 }
-
-// The same table, read as it's stored.
-class PlainContact extends ApplicationRecord {
-  static override table = "contacts";
-}
-interface PlainContact extends TableAttributes<typeof contacts> {}
 
 describe("an encrypted attribute", () => {
   let harness: Harness;
@@ -179,43 +99,55 @@ describe("an encrypted attribute", () => {
     expect((await storedRow())["ssn"]).toBe(before);
   });
 
-  test("stores null as NULL, and an empty string as ciphertext", async () => {
-    const contact = await db().model(Contact).create({ name: "Jane", ssn: null });
-    expect((await storedRow())["ssn"]).toBeNull();
+  test("stores null as NULL", async () => {
+    await db().model(Contact).create({ name: "Jane", ssn: null });
 
-    await contact.update({ ssn: "" });
+    expect((await storedRow())["ssn"]).toBeNull();
+  });
+
+  test("stores an empty string as ciphertext", async () => {
+    const contact = await db().model(Contact).create({ name: "Jane", ssn: "" });
 
     expect((await storedRow())["ssn"]).not.toBe("");
     expect((await contact.reload()).ssn).toBe("");
+  });
+
+  test("of a custom type is stored as ciphertext, and reads as the type's value", async () => {
+    const contact = await db()
+      .model(ContactWithAddress)
+      .create({ address: { city: "Portland" } });
+
+    expect((await storedRow())["address"]).toMatch(/^arbor1r\./);
+    expect((await contact.reload()).address).toEqual({ city: "Portland" });
   });
 
   describe("whose key is rotated", () => {
     test("decrypts with the older key, and encrypts with the newer", async () => {
       const old = await db().model(Contact).create({ ssn: "123-45-6789" });
 
-      const contact = await db().model(Rotated).find(old.id);
+      const contact = await db().model(RotatedContact).find(old.id);
       expect(contact.ssn).toBe("123-45-6789");
       await contact.update({ ssn: "987-65-4321" });
 
-      expect((await db().model(NewKeyOnly).find(old.id)).ssn).toBe("987-65-4321");
+      expect((await db().model(RetiredKeyContact).find(old.id)).ssn).toBe("987-65-4321");
     });
 
     test("is read by every instance while the newer key is deployed, listed second first", async () => {
-      const staged = await db().model(RotationStaged).create({ ssn: "123-45-6789" });
-      const switched = await db().model(Rotated).create({ ssn: "987-65-4321" });
+      const staged = await db().model(StagedContact).create({ ssn: "123-45-6789" });
+      const switched = await db().model(RotatedContact).create({ ssn: "987-65-4321" });
 
       expect((await db().model(Contact).find(staged.id)).ssn).toBe("123-45-6789");
-      expect((await db().model(RotationStaged).find(switched.id)).ssn).toBe("987-65-4321");
+      expect((await db().model(StagedContact).find(switched.id)).ssn).toBe("987-65-4321");
     });
 
     test("can't be read once the key it was encrypted with is gone", async () => {
       await db().model(Contact).create({ ssn: "123-45-6789" });
 
-      const reading = db().model(NewKeyOnly).first();
+      const reading = db().model(RetiredKeyContact).first();
 
       await expect(reading).rejects.toThrow(DecryptionFailed);
       await expect(reading).rejects.toThrow(
-        'NewKeyOnly: no encryption key decrypts "ssn"; was the key that encrypted it removed from encryptionKey?',
+        'RetiredKeyContact: no encryption key decrypts "ssn"; was the key that encrypted it removed from encryptionKey?',
       );
     });
   });
@@ -247,7 +179,7 @@ describe("an encrypted attribute", () => {
     afterEach(() => vi.unstubAllEnvs());
 
     test("takes ARBOR_ENCRYPTION_KEY", async () => {
-      vi.stubEnv("ARBOR_ENCRYPTION_KEY", key);
+      vi.stubEnv("ARBOR_ENCRYPTION_KEY", encryptionKey);
 
       await db().model(FromEnv).create({ ssn: "123-45-6789" });
 
@@ -327,11 +259,24 @@ describe("an encrypted attribute", () => {
       expect(second.errors.fullMessages()).toEqual(["Email has already been taken"]);
     });
 
+    test("is grouped by, and made distinct", async () => {
+      await db()
+        .model(Contact)
+        .insertAll([{ email: jane }, { email: sam }]);
+      const people = db().model(Contact);
+
+      expect(new Set(await people.distinct().pluck("email"))).toEqual(new Set([jane, sam]));
+      expect(await people.distinct().count("email")).toBe(2);
+      expect(await people.where({ email: jane }).group("email").count()).toEqual(
+        new Map([[jane, 1]]),
+      );
+    });
+
     describe("while its key is rotated", () => {
       test("is found under either key", async () => {
         const old = await db().model(Contact).create({ name: "Jane", email: jane });
-        const current = await db().model(Rotated).create({ name: "Sam", email: sam });
-        const rotated = db().model(Rotated);
+        const current = await db().model(RotatedContact).create({ name: "Sam", email: sam });
+        const rotated = db().model(RotatedContact);
 
         expect((await rotated.findBy({ email: jane }))?.id).toBe(old.id);
         expect((await rotated.findBy({ email: sam }))?.id).toBe(current.id);

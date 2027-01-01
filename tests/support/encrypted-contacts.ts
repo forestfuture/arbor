@@ -2,7 +2,14 @@
    declarations arbor schema generates, which merge from another file: the accessors they
    type are defined when the Model's attributes resolve. */
 // The Models the encrypted attributes' tests share (#651): one table of contacts, read with its key, while that key is rotated, and as it's stored.
-import { belongsTo, Model, type TableAttributes } from "../../packages/arbor/src/index.ts";
+import {
+  belongsTo,
+  defineType,
+  type EncryptionEnv,
+  type EncryptionKeys,
+  Model,
+  type TableAttributes,
+} from "../../packages/arbor/src/index.ts";
 import { d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
 
 // A generated schema, as `arbor schema` writes it, for Models built on it.
@@ -31,19 +38,20 @@ const schema = {
     Contact: "contacts",
     RotatedContact: "contacts",
     PlainContact: "contacts",
+    ContactWithAddress: "contacts",
     MigratingContact: "contacts",
     RetiredKeyContact: "contacts",
     Remark: "remarks",
   },
 } as const;
 
-const key = "an-encryption-key-of-at-least-32-bytes";
+export const encryptionKey = "an-encryption-key-of-at-least-32-bytes";
 const newKey = "a-newer-encryption-key-of-32-bytes-or-more";
 
 abstract class ApplicationRecord extends Model {
   static override schema = schema;
-  static override encryptionKey(): string | string[] {
-    return key;
+  static override encryptionKey(_env: EncryptionEnv): EncryptionKeys {
+    return encryptionKey;
   }
 }
 
@@ -56,10 +64,17 @@ export class Contact extends ApplicationRecord {
 }
 export interface Contact extends TableAttributes<typeof contacts, (typeof Contact)["attributes"]> {}
 
+/** A contact in its rotation's first deploy: the newer key is known, and the older one still encrypts. */
+export class StagedContact extends Contact {
+  static override encryptionKey() {
+    return [encryptionKey, newKey];
+  }
+}
+
 /** A contact once its key is rotated: new values take the newer key, and the older one still decrypts. */
 export class RotatedContact extends Contact {
   static override encryptionKey() {
-    return [newKey, key];
+    return [newKey, undefined, encryptionKey];
   }
 }
 
@@ -81,6 +96,24 @@ export class MigratingContact extends ApplicationRecord {
 export interface MigratingContact extends TableAttributes<
   typeof contacts,
   (typeof MigratingContact)["attributes"]
+> {}
+
+/** An address, kept as JSON text. */
+const address = defineType({
+  storedAs: "string",
+  cast: (input) => input as { city: string },
+  serialize: (value) => JSON.stringify(value),
+  deserialize: (text) => JSON.parse(text) as { city: string },
+});
+
+/** A contact whose address is a custom type, encrypted as its JSON text. */
+export class ContactWithAddress extends ApplicationRecord {
+  static override table = "contacts";
+  static override attributes = { address: { type: address, encrypted: true } } as const;
+}
+export interface ContactWithAddress extends TableAttributes<
+  typeof contacts,
+  (typeof ContactWithAddress)["attributes"]
 > {}
 
 /** The same table's rows, as they're stored. */
