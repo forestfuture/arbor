@@ -60,8 +60,8 @@ export class Attribute {
     this.name = name;
     this.#definition = attributeOf(model, name);
     this.#safeReader = safeReaderOf(this.#definition);
-    if (this.#definition.encrypted === true)
-      this.#encryption = new AttributeEncryption(model, name);
+    const { encrypted } = this.#definition;
+    if (encrypted !== undefined) this.#encryption = new AttributeEncryption(model, name, encrypted);
   }
 
   /** Its column; `UnknownAttribute` for a virtual attribute, which has none (#356). */
@@ -238,6 +238,14 @@ export class Attribute {
   }
 
   /**
+   * The cells a row holding `stored`, a condition's value in its stored form, may have: itself, or
+   * an encrypted attribute's ciphertext under each of its keys (#651).
+   */
+  cellsHolding(stored: unknown): readonly unknown[] {
+    return this.#encryption?.cellsHolding(stored) ?? [stored];
+  }
+
+  /**
    * An already cast value in its stored form. A `json` value changed in place into one JSON
    * can't write throws `TypeError` naming the attribute, as assigning it would (#146).
    */
@@ -366,7 +374,11 @@ export class Attribute {
    * form (#697), and hidden from `onQuery` listeners when the attribute is filtered (#83).
    */
   boundCell(stored: unknown): unknown {
-    const cell = this.toCell(stored);
+    return this.bindable(this.toCell(stored));
+  }
+
+  /** A cell, as its column holds it, as it's bound. */
+  bindable(cell: unknown): unknown {
     const bound =
       this.storedType === "datetime" && typeof cell === "string" ? new DatetimeCell(cell) : cell;
     return this.isFiltered ? new Filtered(bound) : bound;

@@ -91,9 +91,14 @@ export function columnHolds(attribute: Attribute, cell: unknown): Predicate {
   return compare("=", column, conditionParam(attribute, cell));
 }
 
-/** `cell` bound to compare with `attribute`'s column: as JSON, when it's a json attribute's. */
-export function conditionParam(attribute: Attribute, cell: unknown): Param {
-  const bound = param(attribute.boundCell(cell));
+/** `stored` bound to compare with `attribute`'s column: as JSON, when it's a json attribute's. */
+export function conditionParam(attribute: Attribute, stored: unknown): Param {
+  return cellParam(attribute, attribute.toCell(stored));
+}
+
+/** `cell`, as `attribute`'s column holds it, bound to compare with it. */
+function cellParam(attribute: Attribute, cell: unknown): Param {
+  const bound = param(attribute.bindable(cell));
   return attribute.storedType === "json" ? { ...bound, isJson: true } : bound;
 }
 
@@ -106,31 +111,42 @@ function equalityOf(
   value: unknown,
   { foldsCase = false } = {},
 ): Predicate {
-  const side = (expr: Expr): Expr => (foldsCase ? { kind: "lowered", value: expr } : expr);
   if (value === null) return { kind: "isNull", value: column };
-  if (!Array.isArray(value)) {
-    const stored = attribute.conditionCell(value);
-    if (stored === noMatch) return NOTHING;
-    return compare("=", side(column), side(conditionParam(attribute, stored)));
+  const side = (expr: Expr): Expr => (foldsCase ? { kind: "lowered", value: expr } : expr);
+  if (Array.isArray(value)) {
+    const terms = value.includes(null) ? [{ kind: "isNull" as const, value: column }] : [];
+    const cells = cellsMatching(attribute, value);
+    if (cells.length === 0) return terms.length > 0 ? { kind: "or", terms } : NOTHING;
+    const listed = inList({ column: side(column), attribute }, cells, foldsCase);
+    return { kind: "or", terms: [listed, ...terms] };
   }
-  const present = value
-    .filter((item) => item !== null)
-    .map((item) => attribute.conditionCell(item))
-    .filter((item) => item !== noMatch);
-  const terms: Predicate[] = [];
-  if (present.length > 0) {
-    const list = valueListOf(attribute, present);
-    terms.push({
-      kind: "inList",
-      value: side(column),
-      list: foldsCase ? { ...list, foldsCase } : list,
-    });
-  }
-  if (value.includes(null)) terms.push({ kind: "isNull", value: column });
-  return terms.length > 0 ? { kind: "or", terms } : NOTHING;
+  const [cell, ...others] = cellsMatching(attribute, [value]);
+  if (cell === undefined) return NOTHING;
+  // Several for an encrypted attribute whose key is being rotated (#651): any of them matches.
+  if (others.length > 0) return inList({ column, attribute }, [cell, ...others]);
+  return compare("=", side(column), side(cellParam(attribute, cell)));
 }
 
-/** `attribute`'s condition cells, bound as one list, hidden from `onQuery` if it's filtered. */
+/** The cells rows holding any of `values` have: none for `null`, or for one that can't be cast. */
+function cellsMatching(attribute: Attribute, values: readonly unknown[]): readonly unknown[] {
+  return values
+    .filter((value) => value !== null)
+    .map((value) => attribute.conditionCell(value))
+    .filter((stored) => stored !== noMatch)
+    .flatMap((stored) => attribute.cellsHolding(stored));
+}
+
+/** `column` holds one of `cells`, as its attribute's column holds them; `foldsCase` ignores their case. */
+function inList(
+  { column, attribute }: Compared,
+  cells: readonly unknown[],
+  foldsCase = false,
+): Predicate {
+  const list = valueListOf(attribute, cells);
+  return { kind: "inList", value: column, list: foldsCase ? { ...list, foldsCase } : list };
+}
+
+/** Cells as `attribute`'s column holds them, bound as one list, hidden from `onQuery` if it's filtered. */
 export function valueListOf(attribute: Attribute, cells: readonly unknown[]): ValueList {
   const { isBinary, isFiltered, storedType } = attribute;
   return { cells, isBinary, isFiltered, storedType };

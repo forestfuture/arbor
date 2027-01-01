@@ -111,6 +111,7 @@ export type { SecurePasswordOptions } from "./secure-passwords.ts";
 export { generateSecureToken, type SecureTokenOptions } from "./secure-tokens.ts";
 export type { Duration } from "./durations.ts";
 export type { FindSignedOptions, SignedIdOptions } from "./signed-ids.ts";
+export type { EncryptedOptions } from "./encrypted-attributes.ts";
 export type { EncryptionEnv, EncryptionKeys } from "./encryption-keys.ts";
 export type { SigningEnv, SigningSecrets } from "./signing-secret.ts";
 export type { TokenForOptions } from "./tokens-for.ts";
