@@ -28,12 +28,17 @@ afterAll(() => {
   for (const dir of made) rmSync(dir, { recursive: true, force: true });
 });
 
-/** A throwaway project with a Wrangler config: its files, by path. */
+/**
+ * A throwaway project with a Wrangler config: its files, by path. Its tsconfig.json takes the tests'
+ * `paths`, so its Models import `@forestfuture/arbor` by name: tests/tsconfig.json doesn't cover it,
+ * since a wildcard skips dot-folders.
+ */
 function project(files: Record<string, string> = {}): string {
   mkdirSync(scratch, { recursive: true });
   const dir = mkdtempSync(join(scratch, "generate-"));
   made.push(dir);
   const all = {
+    "tsconfig.json": '{ "extends": "../../tsconfig.json", "include": ["."] }',
     "wrangler.jsonc": '{ "d1_databases": [{ "binding": "DB", "database_name": "shop-db" }] }',
     ...files,
   };
@@ -257,7 +262,7 @@ describe("names", () => {
       code: 1,
       output: "foo-bar isn't a Model name; use letters and digits, like LineItem\nWrote nothing",
     });
-    expect(readdirSync(cwd)).toEqual(["arbor.jsonc", "wrangler.jsonc"]);
+    expect(readdirSync(cwd)).toEqual(["arbor.jsonc", "tsconfig.json", "wrangler.jsonc"]);
   });
 });
 
