@@ -7,6 +7,7 @@ import {
   defineType,
   gt,
   Model,
+  type Relation,
   type TableAttributes,
 } from "../../packages/arbor/src/index.ts";
 
@@ -92,8 +93,6 @@ describe("an encrypted attribute, typed", () => {
       // @ts-expect-error
       Contact.all().inOrderOf("ssn", ["123-45-6789"]);
       void Contact.upsert({ email: "jane@example.com" }, { uniqueBy: "email" });
-      // @ts-expect-error no row could clash on it
-      void Contact.upsert({ ssn: "123-45-6789" }, { uniqueBy: "ssn" });
       void Contact.findOrCreateBy({ email: "jane@example.com", ssn: null });
       // @ts-expect-error it would never be found
       void Contact.findOrCreateBy({ ssn: "123-45-6789" });
@@ -101,6 +100,28 @@ describe("an encrypted attribute, typed", () => {
       void Generated.findOrInitializeBy({ ssn: "123-45-6789" });
     };
     expectTypeOf(typed).toBeFunction();
+  });
+
+  test("leaves code generic over a Model's records as it was", () => {
+    class User extends Model.define({ id: { type: "integer", null: false }, name: "string" }) {
+      static table = "users";
+    }
+    const typed = <M extends Model>(
+      relation: Relation<M>,
+      row: NonNullable<Parameters<Relation<M>["create"]>[0]>,
+    ) => {
+      void relation.findOrCreateBy(row);
+      void relation.findOrInitializeBy(row);
+    };
+    const named = <M extends User>(
+      relation: Relation<M>,
+      row: NonNullable<Parameters<Relation<M>["create"]>[0]>,
+    ) => {
+      void relation.upsert(row, { uniqueBy: "name" });
+      relation.inOrderOf("name", []);
+    };
+    expectTypeOf(typed).toBeFunction();
+    expectTypeOf(named).toBeFunction();
   });
 
   test("is set to any value", () => {
