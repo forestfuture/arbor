@@ -133,7 +133,7 @@ describe("an encrypted attribute, outside a record's save", () => {
 
     test("is refused a calculation its two groups can't be joined for", async () => {
       const message = (method: string) =>
-        `${method}() can't join the groups of "email" that are encrypted under different keys; encrypt the records again under the newest key first`;
+        `${method}() can't join the groups of "email" that are encrypted under different keys; encrypt the records again under the first key first`;
 
       await expect(rotated().group("email").maximum("id")).rejects.toThrow(message("maximum"));
       await expect(rotated().distinct().group("email").count("name")).rejects.toThrow(

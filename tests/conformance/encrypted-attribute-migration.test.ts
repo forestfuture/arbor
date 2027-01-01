@@ -1,4 +1,4 @@
-// Encrypting the rows a table already has (#651): reading the ones written as plain text with allowUnencrypted, and encrypting each again under the newest key with record.encrypt().
+// Encrypting the rows a table already has (#651): reading the ones written as plain text with allowUnencrypted, and encrypting each again under the first key with record.encrypt().
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   DecryptionFailed,
@@ -104,7 +104,7 @@ describe("encrypting a table's rows", () => {
       expect(await contact.encrypt()).toBe(false);
     });
 
-    test("encrypts a row under the newest key, so the older one can go", async () => {
+    test("encrypts a row under the first key, so the older one can go", async () => {
       const { id } = await db().model(Contact).create({ email: jane, ssn });
       await expect(db().model(RetiredKeyContact).find(id)).rejects.toThrow(DecryptionFailed);
 

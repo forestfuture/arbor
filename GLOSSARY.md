@@ -93,7 +93,7 @@ A value the database returned for one column of a row: a number, text, bytes, or
 _Avoid_: Raw value, database value, value from D1
 
 **Filtered attribute**:
-An attribute whose values listeners, errors, and a printed record show as `"[FILTERED]"` (passwords, tokens, keys, emails), named by the Model's `filterAttributes`, or a **Secure password**'s or **Secure token**'s, whatever it says. D1 still gets the real values.
+An attribute whose values listeners, errors, and a printed record show as `"[FILTERED]"` (passwords, tokens, keys, emails), named by the Model's `filterAttributes`, or a **Secure password**'s, **Secure token**'s or **Encrypted attribute**'s, whatever it says. D1 still gets the real values.
 _Avoid_: Redacted, masked, sensitive field; and "filter" alone, which means a **Scope**'s conditions
 
 **Attribute alias**:
@@ -125,7 +125,7 @@ An **Attribute** declared with `encrypted`, kept in its column as ciphertext and
 _Avoid_: Secure attribute, secret attribute, hashed attribute
 
 **Encryption key**:
-What a Model's `encryptionKey` returns, `ARBOR_ENCRYPTION_KEY` by default: one, or a list, newest first, where the first encrypts and each decrypts. Apart from the **Signing secret**: losing it loses the data.
+What a Model's `encryptionKey` returns, `ARBOR_ENCRYPTION_KEY` by default: one, or a list, where the first encrypts and each decrypts. Apart from the **Signing secret**: losing it loses the data.
 _Avoid_: Master key, cipher key, encryption secret
 
 **Signing secret**:

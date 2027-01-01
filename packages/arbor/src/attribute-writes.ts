@@ -96,10 +96,11 @@ export abstract class AttributeWrites extends RecordTokens {
   }
 
   /**
-   * Encrypts the row's encrypted attributes again under the newest key (#651), for a rotated key or
+   * Encrypts the row's encrypted attributes again under the first key (#651), for a rotated key or
    * for rows written before an attribute was encrypted, with no validation, callback or
-   * `updatedAt`. Resolves to `false` when they all were already, so a pass over every record that
-   * resolves only to `false` means the older key can be removed. Unsaved changes stay unsaved.
+   * `updatedAt`. Resolves to `false` when they all were already, so once the new key is first, a pass
+   * over every record that resolves only to `false` means the older one can be removed. Unsaved
+   * changes stay unsaved.
    */
   async encrypt<R extends Model>(this: R): Promise<boolean> {
     requireWritableRow(this, "encrypt");

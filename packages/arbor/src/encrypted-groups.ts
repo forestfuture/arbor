@@ -50,7 +50,7 @@ function addedCount(
   const isPlainCount = operation === "count" && (distinct !== true || operand === undefined);
   if (isPlainCount) return Number(counts[0]) + Number(counts[1]);
   throw new IncompatibleRelation(
-    `${operation}() can't join the groups of "${encrypted}" that are encrypted under different keys; encrypt the records again under the newest key first`,
+    `${operation}() can't join the groups of "${encrypted}" that are encrypted under different keys; encrypt the records again under the first key first`,
   );
 }
 
