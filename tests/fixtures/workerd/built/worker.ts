@@ -1,7 +1,16 @@
 // A Worker on the built package, imported by its name as an app's is, for tests/workerd/built-package.test.ts: Wrangler bundles it against the packed tarball and the test runs it in workerd.
-import { withDatabase } from "@forestfuture/arbor";
+import { Model, withDatabase } from "@forestfuture/arbor";
 import { connect } from "@forestfuture/arbor/d1";
 import { Product, Review } from "./models";
+
+/** Encrypted under ARBOR_ENCRYPTION_KEY, which it reads from cloudflare:workers itself. */
+class Contact extends Model.define({
+  id: { type: "integer", null: false },
+  email: { type: "string", encrypted: { deterministic: true } },
+  ssn: { type: "string", encrypted: true },
+}) {
+  static override table = "contacts";
+}
 
 interface Env {
   DB: Parameters<typeof connect>[0];
@@ -21,6 +30,10 @@ async function smoke(env: Env) {
     return (await Review.find(review.id)).body;
   });
 
+  await db.model(Contact).create({ email: "jane@example.com", ssn: "123-45-6789" });
+  const contact = await db.model(Contact).findByOrThrow({ email: "jane@example.com" });
+  const stored = await env.DB.prepare("SELECT email, ssn FROM contacts").all();
+
   const [loaded] = await Product.where({ id: product.id }).includes("reviews").toArray();
   return {
     found: product.title,
@@ -28,6 +41,8 @@ async function smoke(env: Env) {
     heard,
     reviews: loaded!.loaded("reviews").map((review) => review.body),
     className: Product.name,
+    ssn: contact.ssn,
+    storedContact: JSON.stringify(stored.results),
   };
 }
 

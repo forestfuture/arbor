@@ -15,7 +15,10 @@ describe("the built package under Bun", () => {
   beforeAll(() => {
     const app = installPacked(scratch, "bun-package-");
     cpSync(fixture, app, { recursive: true });
-    body = runBunApp(app, "app.ts", { DATABASE_URL: join(app, "app.sqlite3") });
+    body = runBunApp(app, "app.ts", {
+      DATABASE_URL: join(app, "app.sqlite3"),
+      ARBOR_ENCRYPTION_KEY: "an-encryption-key-of-at-least-32-bytes",
+    });
   }, 120_000);
 
   test("runs under the pinned Bun, without an error", () => {
@@ -31,6 +34,12 @@ describe("the built package under Bun", () => {
     expect(body["committed"]).toBe(2);
     expect(body["batchRefused"]).toBe(true);
     expect(body["titles"]).toEqual(["Lamp", "Desk", "Chair"]);
+  });
+
+  test("an encrypted attribute is stored as ciphertext under ARBOR_ENCRYPTION_KEY", () => {
+    expect(body["ssn"]).toBe("123-45-6789");
+    expect(body["storedContact"]).toMatch(/"arbor1d\.[^"]+".*"arbor1r\.[^"]+"/);
+    expect(body["storedContact"]).not.toContain("jane");
   });
 
   test("a create that breaks a unique key throws RecordNotUnique", () => {
