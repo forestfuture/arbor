@@ -1,4 +1,4 @@
-// The keys a Model's attributes are encrypted with (#651): what its `encryptionKey` returns from the Worker's env, or else process.env (`ARBOR_ENCRYPTION_KEY` unless it says otherwise), newest first.
+// The keys a Model's attributes are encrypted with (#651): what its `encryptionKey` returns from the Worker's env, or else process.env (`ARBOR_ENCRYPTION_KEY` unless it says otherwise), the one that encrypts first.
 import { builtinModule } from "./builtin-module.ts";
 import { checkedSecrets, howToSetIn } from "./checked-secrets.ts";
 import { processEnv } from "./workers-env.ts";
@@ -6,7 +6,7 @@ import { processEnv } from "./workers-env.ts";
 /** What a Model's `encryptionKey` reads keys from: the Worker's env, by name. */
 export type EncryptionEnv = Readonly<Record<string, string | undefined>>;
 
-/** What `encryptionKey` returns: a key, or a list of them, newest first; unset ones skipped. */
+/** What `encryptionKey` returns: a key, or a list of them, where the first encrypts and each decrypts; unset ones skipped. */
 export type EncryptionKeys = string | readonly (string | undefined)[] | undefined;
 
 /** A Model, as its encrypted attributes find their keys. */
@@ -30,7 +30,7 @@ function workerEnvNow(): EncryptionEnv | undefined {
   return workerEnv;
 }
 
-/** `model`'s encryption keys, newest first; `InvalidModel` when they're unset or too short. */
+/** `model`'s encryption keys, the one that encrypts first; `InvalidModel` when they're unset or too short. */
 export function encryptionKeysOf(model: EncryptingModel): readonly string[] {
   const fromWorker = workerEnvNow();
   const env = fromWorker ?? ((processEnv() ?? {}) as EncryptionEnv);

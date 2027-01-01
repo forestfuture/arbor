@@ -102,14 +102,14 @@ export class AttributeEncryption {
     );
   }
 
-  /** `cell` encrypted under the newest key, or itself when it is already, in the attribute's mode. */
+  /** `cell` encrypted under the first key, or itself when it is already, in the attribute's mode. */
   renewed(cell: unknown): unknown {
     const text = this.decrypt(cell);
     if (text === null || text === undefined) return cell;
-    const newest = encryptionKeysOf(this.#model)[0]!;
+    const first = encryptionKeysOf(this.#model)[0]!;
     const isRandom = this.#mode === "random" && modeOf(cell as string) === "random";
-    if (isRandom && decryptText(cell as string, [newest]) !== undefined) return cell;
-    return encryptText(text as string, newest, this.#mode);
+    if (isRandom && decryptText(cell as string, [first]) !== undefined) return cell;
+    return encryptText(text as string, first, this.#mode);
   }
 
   /** A cell that isn't ciphertext, as it is, or `DecryptionFailed` unless the column may hold one. */

@@ -266,7 +266,8 @@ export class Model extends LocaleStatics {
    * whose snake_case name holds a string entry, lowercased or read in snake_case (`"apiKey"` as
    * `api_key`), or matches a RegExp. The defaults cover common secret and personal names
    * (`password`, `token`, `email`, …); replace them on the app's base class (#83). A secure
-   * password's attributes and digest, and a secure token, are filtered whatever it says (#355).
+   * password's attributes and digest, a secure token (#355) and an encrypted attribute (#651) are
+   * filtered whatever it says.
    */
   static filterAttributes: readonly FilterAttribute[] = defaultFilterAttributes;
 

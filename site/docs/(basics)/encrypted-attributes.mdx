@@ -2,7 +2,7 @@
 title: Encrypted attributes
 description: "Keep an attribute encrypted in the database and read it as plain text."
 seo:
-  description: "Encrypt Arbor attributes in their columns with AES-256-GCM, query the deterministic ones, set and rotate the encryption key, and encrypt the rows a table already has."
+  description: "Encrypt Arbor attributes with AES-256-GCM, query the deterministic ones, rotate the encryption key, and encrypt a table’s existing rows."
 ---
 
 <DatabasePicker />
@@ -107,7 +107,7 @@ Declare `encrypted: true` in `static attributes`, as `User` does with `ssn`, and
 
 <include>/_excerpts/pages/encrypted-attributes/examples/encrypt.mdx</include>
 
-- **Every write encrypts it,** including `insertAll`, `upsertAll`, and `updateAll`.
+- **Every write encrypts it,** including `insertAll`, `upsertAll`, and `updateAll`. In an `sql` fragment, write `column("ssn").value(ssn)`, since a bare `${ssn}` is stored as plain text.
 - **The same value is encrypted differently each time,** so the table doesn’t show which rows hold equal values.
 - **`null` stays NULL.** An empty string is encrypted.
 - **Logs never show it.** `onQuery` listeners, error messages, and printed records show `[FILTERED]`.
@@ -132,11 +132,15 @@ What each kind can do in a query:
 | `uniqueness`, a UNIQUE index, `group`, `distinct`      | no                | yes                   |
 | comparisons, `contains`, `order`, `minimum`, `maximum` | no                | no                    |
 
-A query it can’t answer is a compile error, and throws `TypeError` rather than finding nothing:
+A query it can’t answer throws `TypeError` rather than finding nothing. Most are compile errors too:
 
 <include>/_excerpts/pages/encrypted-attributes/examples/refused.mdx</include>
 
 Letter case counts when it’s matched, on every database. Lowercase an email with [`normalizes`](./persistence), as `User` does, so it’s found however it’s typed.
+
+:::note
+To make an attribute deterministic once it has rows, declare it, deploy, and [encrypt its rows again](#encrypting-existing-rows). Until then, no value matches the older rows, so `findBy` and `uniqueness` miss them.
+:::
 
 :::warning[Deterministic encryption shows which values are equal]
 Anyone who can read the table can count how often each ciphertext appears. That says a lot about an attribute with few values, such as a country. Use it for values that are mostly unique, and only where you query by them.
@@ -152,7 +156,7 @@ Ciphertext is longer than its value. For a value of `n` bytes, its column needs 
 | 100 characters | 179 characters |
 | 255 characters | 386 characters |
 
-A character outside ASCII takes two to four bytes. `TEXT` holds any length. Make a `VARCHAR(255)` column a `VARCHAR(510)` before you encrypt it.
+A character outside ASCII takes two to four bytes, so 255 of them can need 1,406 characters. `TEXT` holds any length. On MySQL, where a UNIQUE column needs a length, `VARCHAR(510)` holds 255 ASCII characters, such as an email. Change the column before you encrypt it.
 
 ## Rotating the key
 
@@ -174,7 +178,7 @@ Return a list from `encryptionKey` to change the key without losing what the old
    ```
 
 2. **Deploy it first.** Swap the two, so new values are encrypted with the new key: `[env.ARBOR_ENCRYPTION_KEY_2, env.ARBOR_ENCRYPTION_KEY]`.
-3. **Encrypt every row again,** as [below](#encrypting-existing-rows), until a pass finds nothing to do.
+3. **Encrypt every row again,** as [below](#encrypting-existing-rows), until a pass finds nothing to do. Do it for every Model with an encrypted attribute, since they share the key.
 4. **Remove the old key** from the list, deploy, and delete its secret.
 
 :::warning[Don’t skip the first step]
@@ -184,9 +188,9 @@ While a deploy rolls out, instances still running the old code don’t have the 
 Until every row is encrypted again, a deterministic attribute has two ciphertexts for one value:
 
 - **Conditions match both.** `where`, `findBy`, and `uniqueness` look for the value under every key.
-- **A UNIQUE index can’t tell they’re equal,** so it lets in a duplicate that `uniqueness` didn’t catch.
+- **A UNIQUE index can’t tell they’re equal,** so it lets in a duplicate that `uniqueness` didn’t catch. `upsert` and `createOrFindBy` rely on the index, so they can add one. Encrypting the second row then throws `RecordNotUnique`: merge the two or delete one, and run the pass again.
 - **`group` counts them together.** Another calculation throws `IncompatibleRelation` when a group is under two keys. `distinct`, `having`, and a `limit` on groups see the value twice.
-- **A fragment’s `column("email").value(email)`** matches the first key’s ciphertext alone.
+- **A fragment’s `column("email").value(email)`** matches the first key’s ciphertext alone. Use `where({ email })` instead while you rotate.
 
 ## Encrypting existing rows
 
@@ -202,9 +206,17 @@ Run it from a script until it resolves to `0`.
 To encrypt an attribute whose column already holds plain text:
 
 1. Make the column long enough, as [above](#sizing-the-column).
-2. Declare it with `allowUnencrypted: true`, and deploy. New values are encrypted, and the old ones are read and matched as they are.
+2. Declare it with `allowUnencrypted: true`, and deploy. New values are encrypted, and the old ones are read and matched as they are, letter case included.
 3. Run the script until it resolves to `0`.
 4. Remove `allowUnencrypted`, and deploy. Plain text in the column now throws `DecryptionFailed`.
+
+:::warning[Instances on the old code read ciphertext]
+While that first deploy rolls out, instances still running the old code show `arbor1…` as the value, and write plain text. Deploy when few people use the attribute. A UNIQUE index can’t tell plain text from its ciphertext either, so `upsert` can add a duplicate, as during a [rotation](#rotating-the-key).
+:::
+
+:::note
+A value that already starts with `arbor1r.` or `arbor1d.` can’t be told from ciphertext, so reading it throws `DecryptionFailed`. Change any such value before you start.
+:::
 
 :::note
 Plain text stays in your database’s backups and history until they expire.

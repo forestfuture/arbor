@@ -736,7 +736,7 @@ export class Visit extends ApplicationRecord.define({ id: "integer", path: "stri
   A schema with no `models` list (`DatabaseSchema`'s `models` is optional for this alone) checks nothing, which is how `arbor schema` loads the Models.
 - **Overrides** go in the class: `static override attributes = {...} as const`.
   Without `as const` it's a compile error on the class (TS2417), since a widened `string` isn't an attribute type.
-  An override is a type name (`"integer"`), a custom type (`price: money`), or `{ type?, null?, default?, generateId?, storage?, precision?, scale?, enum?, prefix?, suffix?, scopes?, instanceMethods?, validate?, secureToken?, readonly? }` merged into the generated spec; a key left `undefined` changes nothing, the column can't change, and an attribute can't be added.
+  An override is a type name (`"integer"`), a custom type (`price: money`), or `{ type?, null?, default?, generateId?, storage?, precision?, scale?, enum?, prefix?, suffix?, scopes?, instanceMethods?, validate?, secureToken?, encrypted?, readonly? }` merged into the generated spec; a key left `undefined` changes nothing, the column can't change, and an attribute can't be added.
   A key that isn't one of the table's attributes, or anything else that isn't an override, is an `InvalidModel` naming the Model and attribute when its attributes are first read, so plain JavaScript and casts get the same rules, and `arbor schema` reports it.
   An attribute the table doesn't have isn't a compile error: a check that knows the table, from inside the class, would refer to itself.
   The record's TypeScript types follow the merged spec, read from the class's own `static attributes`, so an edit needs no regeneration.
@@ -1083,29 +1083,36 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   A record compares its changes as plain text, so a save that changes nothing else of it leaves the ciphertext as it is.
 - **The encryption key** is what the Model's static `encryptionKey(env)` returns: `env.ARBOR_ENCRYPTION_KEY` unless overridden, where `env` is the Worker's, or else `process.env`, as `signingSecret`'s is.
   It's read synchronously, through `process.getBuiltinModule`, so a Worker that encrypts needs Node.js compatibility (a `compatibility_date` of 2026-08-04 or later, or `nodejs_compat`); without it, encrypting or decrypting throws `ArborError` naming the setting.
-  A list rotates keys, newest first: the first encrypts, and each decrypts; `undefined` entries are skipped.
+  A list rotates keys: the first encrypts, and each decrypts; `undefined` entries are skipped.
+  A rotation deploys the new key second, so every instance can read it, then first, then calls `encrypt()` on every record of every Model that uses it, and only then drops the older key.
   None set, or one that isn't a string of at least 32 bytes, is an `InvalidModel` that says how to set it, never the key.
   The keys used are derived from it with HKDF-SHA256, one for each use.
-- **Conditions on a deterministic attribute** match its value, a list, `null` and `whereNot` as any attribute's do, as do `findBy`, `findOrCreateBy`, joined conditions and `uniqueness`.
+- **Conditions on a deterministic attribute** match its value, a list, `null` and `whereNot` as any attribute's do, letter case always counting, as do `findBy`, `findOrCreateBy`, joined conditions and `uniqueness`.
   Each value is matched under every key `encryptionKey` lists, so a rotation loses no row; Rails doesn't rotate deterministic keys.
-  A unique index compares ciphertext, so it can't see a value written under two keys as a duplicate, and `uniqueBy` doesn't clash with one under an older key.
+  A unique index compares ciphertext, so it can't see a value written under two keys, or as plain text and ciphertext, as a duplicate, and `uniqueBy` doesn't clash with one under an older key or in plain text.
+  `encrypt()` on the second of two such rows throws `RecordNotUnique`, until the app merges or deletes one.
+  Rows encrypted before the attribute was declared deterministic are read, but no value matches them until `encrypt()` is called on each.
   `group` counts one value's rows under every key together, and throws `IncompatibleRelation` for another calculation of them, or a count of distinct values; `having`, a `limit` and `distinct()` see a value once for each key, until its records are encrypted again.
 - **It's always filtered**, whatever `filterAttributes` says: listeners, errors and a printed record show `[FILTERED]`.
-  `toSql()` shows its ciphertext, and `toJSON()`, `attributes()` and `changes()` its plain text; `hiddenAttributes` leaves it out of `toJSON()`.
+  `toSql()` shows its ciphertext (and the value itself with `allowUnencrypted`, which matches both), and `toJSON()`, `attributes()` and `changes()` its plain text; `hiddenAttributes` leaves it out of `toJSON()`.
 - **Ciphertext isn't tied** to its table, column or row, so a cell copied to another decrypts there (ADR-0029).
-- **Every write binds ciphertext**: `create`, `update`, `insertAll`, `upsertAll`, `onDuplicate`, `updateAll`, and a fragment's `column("ssn").value(ssn)`, which is under the newest key alone.
+- **Every write binds ciphertext**: `create`, `update`, `insertAll`, `upsertAll`, `onDuplicate`, `updateAll`, and a fragment's `column("ssn").value(ssn)`, which is under the first key alone.
+  A bare value in a fragment (``sql`${column("ssn")} = ${ssn}` ``) is bound as it's given, as for any attribute, so it's stored as plain text and isn't filtered.
   `typeForAttribute` converts to ciphertext and back.
   An upsert that writes an attribute that isn't deterministic always changes the row, so it sets `updatedAt`.
 - **Rows written before it was encrypted** are read as they are, and matched by a deterministic attribute's conditions, with `{ encrypted: { allowUnencrypted: true } }`; every write is encrypted.
-  Ciphertext no key decrypts still throws.
-- **`record.encrypt()`** encrypts a row's encrypted attributes again under the newest key, from an older key, plain text, or the other mode, and resolves to whether any needed it.
+  Plain text is matched exactly, whatever its column's collation ignores, and a value that starts as ciphertext does matches no row, so a cell read from the database can't be used as the value.
+  Ciphertext no key decrypts still throws, as does plain text that starts as ciphertext does, which can't be told from it.
+- **`record.encrypt()`** encrypts a row's encrypted attributes again under the first key, from an older key, plain text, or the other mode, and resolves to whether any needed it.
   It runs no validation or callback and leaves `updatedAt`, the lock version and the record's unsaved changes alone.
   It uses the cells the record was loaded with, or reads the row when it was saved since or loaded without them.
-  Each is written only over the cell it was read from, compared exactly, so a value written since is kept, and it still resolves to `true`: a pass over every record that resolves only to `false` means the older key can be removed.
-  A new record is `RecordNotSaved`, a read-only one `ReadonlyRecord`, and a Model with no encrypted attribute `TypeError`; a row that's gone resolves to `false`.
-- **What its ciphertext can't answer is refused**, in the types too, with a `TypeError` when the query is written, or when it's run for `distinct()` and a calculation.
+  Each is written only over the cell it was read from, compared exactly in any collation, so a value written since is kept, and it still resolves to `true`: once the new key is first, a pass over every record that resolves only to `false` means the older key can be removed.
+  A new record is `RecordNotSaved`, a read-only one `ReadonlyRecord`, and a Model with no encrypted attribute `TypeError`; a row that's gone resolves to `false` when it's read, and to `true` when its loaded cells needed encrypting.
+- **What its ciphertext can't answer is refused** with a `TypeError` when the query is written, or when it's run for `distinct()` and a calculation.
+  The types refuse it too, but for `distinct()`, a fragment, `createOrFindBy` and `uniqueness`.
+  An app's own fragment is checked only for its `column(…).value(…)`, so one that orders or compares by the column does so by ciphertext.
   An encrypted attribute takes no comparison or text match, can't be ordered by (`inOrderOf` too), and has no minimum or maximum.
-  One that isn't deterministic takes only `null` in a condition, and is refused a value in a condition's fragment, `group`, an upsert's `uniqueBy`, and `distinct()` unless the primary key is among the values.
+  One that isn't deterministic takes only `null` in a condition, and is refused a value in a condition's fragment, `group`, an upsert's `uniqueBy`, and `distinct()` unless its own table's primary key is among the values.
   `updateAll` and the other writes take any value.
 - **Its declaration** is refused, with an `InvalidModel`, for a type that isn't a `"string"` or a custom type stored as one, with an enum, `virtual` or `securePassword`, and for the primary key, an association's key or a polymorphic type.
   `uniqueness` is refused too, by an attribute or a `scope` that isn't deterministic, and with `caseSensitive: false`.
@@ -1855,7 +1862,7 @@ _Code:_ `arbor/src/readonly-records.ts`, `arbor/src/readonly-marks.ts`, `arbor/s
   `or()` throws `IncompatibleRelation` when the two disagree, as for the other parts of a query.
   Records it preloads with `includes` aren't marked, unless an association's `scope` sets it, which marks them as a lazy read does; records it builds or creates aren't marked, as in Rails.
   It's a mark on loaded records, not a condition, so it changes no row a query reads or writes.
-- **What it refuses:** `save`, `saveOrThrow`, `update`, `updateOrThrow` (before assigning), `destroy`, `destroyOrThrow`, `touch`, `updateColumns`, `updateColumn`, `incrementColumn`, `decrementColumn` and `toggleColumn` throw `ReadonlyRecord` (`.record`, `.action`: `"save"`, `"destroy"`, `"touch"` or the column method's name), from `save()` and `destroy()` too, rather than returning `false`.
+- **What it refuses:** `save`, `saveOrThrow`, `update`, `updateOrThrow` (before assigning), `destroy`, `destroyOrThrow`, `touch`, `updateColumns`, `updateColumn`, `incrementColumn`, `decrementColumn`, `toggleColumn` and `encrypt` throw `ReadonlyRecord` (`.record`, `.action`: `"save"`, `"destroy"`, `"touch"` or the column method's name), from `save()` and `destroy()` too, rather than returning `false`.
   It's thrown before validation and every callback, and nothing is sent.
   Rails raises `ReadOnlyRecord` once the save or destroy callbacks (`dependent: :destroy` among them) have run, inside a transaction that rolls them back; here nothing runs.
   Records have no `delete()` to refuse.
@@ -2616,7 +2623,7 @@ _Code:_ `arbor/src/executor.ts`, `arbor/src/adapters/d1/driver.ts`, `arbor/src/f
   A value in an `sql` fragment has no attribute, so it's shown as given, unless it's written as `column(attribute).value(v)` (#142), which is filtered like the attribute's other values.
   A cast error (#81) shows a filtered attribute's value as `[FILTERED]`, and `RecordNotFound` (from `find`, `find([...])` and `reload`) shows a filtered primary key's values as `[FILTERED]`.
   `toJSON()` and `attributes()` are unchanged, as in Rails.
-  A secure password, its confirmation, challenge and digest, and a secure token are filtered whatever `filterAttributes` says (#355).
+  A secure password, its confirmation, challenge and digest, and a secure token are filtered whatever `filterAttributes` says (#355), and so is an encrypted attribute (#651).
 - **A listener never changes a query's outcome:** each is called on its own, and one that throws is logged with `console.error` ("onQuery threw; the query's result is unaffected:"), so the query's result, or D1's (translated) error, reaches the caller as it would have, and the other listener and the other statements of a batch are still reported.
   `event.model` is the Model's class name: `""` for an anonymous class, and renamed by a bundler that renames classes (Wrangler keeps names by default).
 - In a batch, each statement's `durationMs` is the database's own timing for it when it reports one (D1's `meta.duration`), or else the batch's elapsed time.

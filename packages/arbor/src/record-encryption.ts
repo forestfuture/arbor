@@ -1,4 +1,4 @@
-// `record.encrypt()` (#651): encrypting a row's attributes again under the newest key, or for the first time, without changing what the record holds.
+// `record.encrypt()` (#651): encrypting a row's attributes again under the first key, or for the first time, without changing what the record holds.
 import { type Attribute, attributeFor } from "./attribute.ts";
 import { compileSelect, updateByKey } from "./compiler.ts";
 import { cellParam } from "./condition-values.ts";
@@ -6,7 +6,7 @@ import type { Model, ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
 import type { Compare } from "./sql/tree.ts";
 
-/** An attribute's cell as its row holds it, and as it's encrypted under the newest key. */
+/** An attribute's cell as its row holds it, and as it's encrypted under the first key. */
 interface Renewal {
   readonly attribute: Attribute;
   readonly held: unknown;
@@ -14,7 +14,7 @@ interface Renewal {
 }
 
 /**
- * Encrypts `record`'s row again under the newest key, each cell that isn't yet; resolves to
+ * Encrypts `record`'s row again under the first key, each cell that isn't yet; resolves to
  * whether one wasn't. Each is written only over the cell it was read from, so a value written
  * since is never lost: the row is then left as it is, and still counts as one that wasn't.
  */
