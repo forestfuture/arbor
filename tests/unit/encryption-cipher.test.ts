@@ -50,7 +50,7 @@ describe("a cell's ciphertext", () => {
   test("gives nothing for another spelling of the same bytes", () => {
     const cell = encryptText("", key, "deterministic");
     const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    const others = [...alphabet].filter((character) => character !== cell.at(-1));
+    const others = alphabet.split("").filter((character) => character !== cell.at(-1));
     const spellings = [...others.map((last) => cell.slice(0, -1) + last), `${cell}=`, `${cell}\n`];
 
     expect(spellings.filter((each) => decryptText(each, [key]) !== undefined)).toEqual([]);
