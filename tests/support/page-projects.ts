@@ -28,6 +28,7 @@ export const standalonePages = [
   "models",
   "serialization",
   "passwords-and-tokens",
+  "encrypted-attributes",
   "change-tracking",
   "enums",
   "attribute-types",

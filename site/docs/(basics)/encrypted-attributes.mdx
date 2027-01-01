@@ -1,0 +1,223 @@
+---
+title: Encrypted attributes
+description: "Keep an attribute encrypted in the database and read it as plain text."
+seo:
+  description: "Encrypt Arbor attributes in their columns with AES-256-GCM, query the deterministic ones, set and rotate the encryption key, and encrypt the rows a table already has."
+---
+
+<DatabasePicker />
+
+## At a glance
+
+| To                                        | Write                                                                       |
+| ----------------------------------------- | --------------------------------------------------------------------------- |
+| encrypt an attribute                      | `ssn: { encrypted: true }`                                                  |
+| encrypt one you can query                 | `email: { encrypted: { deterministic: true } }`                             |
+| set the key                               | `wrangler secret put ARBOR_ENCRYPTION_KEY`                                  |
+| rotate the key                            | `static encryptionKey(env)`, returning a list of keys, the one in use first |
+| read rows written before it was encrypted | `{ encrypted: { allowUnencrypted: true } }`                                 |
+| encrypt a row again                       | `await user.encrypt()`: `false` when there was nothing to do                |
+
+<TypeTable
+  type={{
+    deterministic: {
+      type: "boolean",
+      default: "false",
+      description:
+        "Encrypts a value the same way each time, so conditions can match it. Anyone who can read the table can then see which rows hold equal values.",
+    },
+    allowUnencrypted: {
+      type: "boolean",
+      default: "false",
+      description:
+        "Reads and matches plain text already in the column, while you encrypt the rows that hold it. Without it, reading plain text throws `DecryptionFailed`.",
+    },
+  }}
+/>
+
+## The Model
+
+The examples use this Model, whose attributes come from its table through the schema `arbor schema` generates:
+
+<CodeGroup>
+
+<include meta="user.ts">/_excerpts/pages/encrypted-attributes/src/models/user.ts</include>
+
+<include meta="application-record.ts">
+  /_excerpts/pages/encrypted-attributes/src/models/application-record.ts
+</include>
+
+<include meta="schema.ts">/_excerpts/pages/encrypted-attributes/src/db/schema.ts</include>
+
+</CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/encrypted-attributes/migrations/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/encrypted-attributes/postgres/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/encrypted-attributes/mysql/0001_create_users.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_users.sql">
+  /_excerpts/pages/encrypted-attributes/migrations/0001_create_users.sql
+</include>
+
+</View>
+
+## Setting the key
+
+Attributes are encrypted with your app’s `ARBOR_ENCRYPTION_KEY`, at least 32 random bytes. In a Worker, set it as a secret:
+
+```sh
+openssl rand -hex 32 | npx wrangler secret put ARBOR_ENCRYPTION_KEY
+```
+
+For local development, put one in `.dev.vars`. On Node.js and Bun, and in tests and scripts, it’s read from `process.env`. Without one, or with one shorter than 32 bytes, reading or writing an encrypted attribute throws `InvalidModel`.
+
+:::warning[Losing the key loses the data]
+Nothing can decrypt an attribute without the key that encrypted it. Keep a copy somewhere safe, apart from your database’s backups.
+:::
+
+:::note
+A Worker that encrypts needs Node.js compatibility, which is on by default for compatibility dates from 2026-08-04. For an earlier date, add `"compatibility_flags": ["nodejs_compat"]`.
+:::
+
+## Encrypting an attribute
+
+Declare `encrypted: true` in `static attributes`, as `User` does with `ssn`, and use the attribute as you would any other:
+
+<include>/_excerpts/pages/encrypted-attributes/examples/encrypt.mdx</include>
+
+- **Every write encrypts it,** including `insertAll`, `upsertAll`, and `updateAll`.
+- **The same value is encrypted differently each time,** so the table doesn’t show which rows hold equal values.
+- **`null` stays NULL.** An empty string is encrypted.
+- **Logs never show it.** `onQuery` listeners, error messages, and printed records show `[FILTERED]`.
+- **`toJSON()` sends it as plain text.** List it in [`hiddenAttributes`](./serialization#hiding-attributes) to leave it out, as `User` does.
+
+:::note
+Only a string is encrypted, or a [custom type](./attribute-types) stored as one. An enum, a virtual attribute, a primary key, or an association’s key throws `InvalidModel`. A default the column has in the database is written as plain text, so give the attribute a `default` instead.
+:::
+
+## Querying an encrypted attribute
+
+Declare `deterministic: true` to match an attribute by its value, as `User` does with `email`:
+
+<include>/_excerpts/pages/encrypted-attributes/examples/query.mdx</include>
+
+What each kind can do in a query:
+
+|                                                        | `encrypted: true` | `deterministic: true` |
+| ------------------------------------------------------ | ----------------- | --------------------- |
+| match `null`                                           | yes               | yes                   |
+| match a value or a list                                | no                | yes                   |
+| `uniqueness`, a UNIQUE index, `group`, `distinct`      | no                | yes                   |
+| comparisons, `contains`, `order`, `minimum`, `maximum` | no                | no                    |
+
+A query it can’t answer is a compile error, and throws `TypeError` rather than finding nothing:
+
+<include>/_excerpts/pages/encrypted-attributes/examples/refused.mdx</include>
+
+Letter case counts when it’s matched, on every database. Lowercase an email with [`normalizes`](./persistence), as `User` does, so it’s found however it’s typed.
+
+:::warning[Deterministic encryption shows which values are equal]
+Anyone who can read the table can count how often each ciphertext appears. That says a lot about an attribute with few values, such as a country. Use it for values that are mostly unique, and only where you query by them.
+:::
+
+## Sizing the column
+
+Ciphertext is longer than its value. For a value of `n` bytes, its column needs about `1.34 × n + 46` characters:
+
+| Value          | Ciphertext     |
+| -------------- | -------------- |
+| 11 characters  | 60 characters  |
+| 100 characters | 179 characters |
+| 255 characters | 386 characters |
+
+A character outside ASCII takes two to four bytes. `TEXT` holds any length. Make a `VARCHAR(255)` column a `VARCHAR(510)` before you encrypt it.
+
+## Rotating the key
+
+Return a list from `encryptionKey` to change the key without losing what the old one encrypted. The first key encrypts, and every key decrypts. Add the new key as a secret of its own, and leave the old secret’s value alone, since rows still need it:
+
+1. **Deploy the new key second.** Every instance can now read what it encrypts, and none encrypts with it yet.
+
+   ```ts
+   import { type EncryptionEnv, Model } from "@forestfuture/arbor";
+   import { schema } from "../db/schema";
+
+   export abstract class ApplicationRecord extends Model {
+     static override schema = schema;
+
+     static override encryptionKey(env: EncryptionEnv) {
+       return [env.ARBOR_ENCRYPTION_KEY, env.ARBOR_ENCRYPTION_KEY_2]; // the first encrypts
+     }
+   }
+   ```
+
+2. **Deploy it first.** Swap the two, so new values are encrypted with the new key: `[env.ARBOR_ENCRYPTION_KEY_2, env.ARBOR_ENCRYPTION_KEY]`.
+3. **Encrypt every row again,** as [below](#encrypting-existing-rows), until a pass finds nothing to do.
+4. **Remove the old key** from the list, deploy, and delete its secret.
+
+:::warning[Don’t skip the first step]
+While a deploy rolls out, instances still running the old code don’t have the new key. They throw `DecryptionFailed` for a row it encrypted, and a condition on a deterministic attribute doesn’t find that row, so `uniqueness` can miss a duplicate. No data is lost: once the key is back in the list, the rows can be read again.
+:::
+
+Until every row is encrypted again, a deterministic attribute has two ciphertexts for one value:
+
+- **Conditions match both.** `where`, `findBy`, and `uniqueness` look for the value under every key.
+- **A UNIQUE index can’t tell they’re equal,** so it lets in a duplicate that `uniqueness` didn’t catch.
+- **`group` counts them together.** Another calculation throws `IncompatibleRelation` when a group is under two keys. `distinct`, `having`, and a `limit` on groups see the value twice.
+- **A fragment’s `column("email").value(email)`** matches the first key’s ciphertext alone.
+
+## Encrypting existing rows
+
+Call `encrypt` on a record to encrypt its row again under the first key. It resolves to `false` when there was nothing to do:
+
+<include>/_excerpts/pages/encrypted-attributes/examples/encrypt-rows.mdx</include>
+
+Run it from a script until it resolves to `0`.
+
+- **It changes nothing else.** It runs no validations or callbacks, and leaves `updatedAt` and the record’s unsaved changes alone.
+- **It’s safe while the app is running.** It writes only over the value it read. If another write changed the row first, it leaves the row as it is and still resolves to `true`, so the next pass checks it again.
+
+To encrypt an attribute whose column already holds plain text:
+
+1. Make the column long enough, as [above](#sizing-the-column).
+2. Declare it with `allowUnencrypted: true`, and deploy. New values are encrypted, and the old ones are read and matched as they are.
+3. Run the script until it resolves to `0`.
+4. Remove `allowUnencrypted`, and deploy. Plain text in the column now throws `DecryptionFailed`.
+
+:::note
+Plain text stays in your database’s backups and history until they expire.
+:::
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+Rails declares these with `encrypts :ssn`, and `deterministic: true` works the same way. Rails reads a primary key, a deterministic key, and a salt from its credentials; here one `ARBOR_ENCRYPTION_KEY` gives a key for each use. Rails encrypts with the last key in its list, and here it’s the first, as `signingSecret`’s is. `support_unencrypted_data` is `allowUnencrypted`, set for each attribute. Rails lets a query that can’t match run and find nothing; here it throws. Rails’ `downcase`, `ignore_case`, and compression aren’t built.
+
+</Callout>
+
+<Callout type="info" title="Beyond Rails" icon="/ruby.svg">
+
+Rails can’t rotate the key of a deterministic attribute. Here it rotates like any other, and conditions match every key until the rows are encrypted again. `encrypt` also says whether it had anything to do, so you know when the old key can go.
+
+</Callout>

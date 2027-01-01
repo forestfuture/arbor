@@ -1,0 +1,8 @@
+{
+  "name": "encrypted-attributes",
+  // Encrypting uses Node's crypto, which dates before 2026-08-04 turn on with this flag.
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "encrypted-attributes", "database_id": "…" },
+  ],
+}

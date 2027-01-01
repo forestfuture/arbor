@@ -86,21 +86,22 @@ Every error Arbor throws extends `ArborError`, so one check separates them from 
 
 A usage error means the code needs to change:
 
-| Error                  | When                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------- |
-| `InvalidModel`         | a Model’s declaration is wrong, detected the first time it’s used               |
-| `UnknownAttribute`     | an attribute that isn’t declared, in `build`, `where`, `update`, …              |
-| `MissingAttribute`     | reading an attribute that `select` didn’t load                                  |
-| `ParameterMissing`     | [`require`](./untrusted-input#requiring-fields) found a field missing           |
-| `UnknownAssociation`   | an association that isn’t declared                                              |
-| `AssociationNotLoaded` | `loaded()` on an association that wasn’t loaded                                 |
-| `UnknownModelName`     | a polymorphic association’s stored type that names none of the Models it lists  |
-| `IncompatibleRelation` | two Relations or writes can’t be used together (below)                          |
-| `IrreversibleOrder`    | `last()` on a Relation ordered by an `sql` fragment                             |
-| `TooManyBoundValues`   | a statement binds more values than its database takes in one, such as D1’s 100  |
-| `DeleteRestriction`    | destroying an owner whose `restrictWithException` association still has records |
-| `NoDatabase`           | using a record made with `new` rather than `build`                              |
-| `NoSession`            | `db.bookmark()` on a Database opened without a session                          |
+| Error                  | When                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `InvalidModel`         | a Model’s declaration is wrong, detected the first time it’s used                                  |
+| `UnknownAttribute`     | an attribute that isn’t declared, in `build`, `where`, `update`, …                                 |
+| `DecryptionFailed`     | reading an [encrypted attribute](./encrypted-attributes) no key decrypts, or that holds plain text |
+| `MissingAttribute`     | reading an attribute that `select` didn’t load                                                     |
+| `ParameterMissing`     | [`require`](./untrusted-input#requiring-fields) found a field missing                              |
+| `UnknownAssociation`   | an association that isn’t declared                                                                 |
+| `AssociationNotLoaded` | `loaded()` on an association that wasn’t loaded                                                    |
+| `UnknownModelName`     | a polymorphic association’s stored type that names none of the Models it lists                     |
+| `IncompatibleRelation` | two Relations or writes can’t be used together (below)                                             |
+| `IrreversibleOrder`    | `last()` on a Relation ordered by an `sql` fragment                                                |
+| `TooManyBoundValues`   | a statement binds more values than its database takes in one, such as D1’s 100                     |
+| `DeleteRestriction`    | destroying an owner whose `restrictWithException` association still has records                    |
+| `NoDatabase`           | using a record made with `new` rather than `build`                                                 |
+| `NoSession`            | `db.bookmark()` on a Database opened without a session                                             |
 
 :::note
 A name from a request, such as `?include=` or a JSON key, only ever matches the Model’s own attributes and associations; `constructor` and `__proto__` are unknown like any other. Return a 400 for these errors.

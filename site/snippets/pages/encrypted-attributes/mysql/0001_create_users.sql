@@ -1,0 +1,8 @@
+CREATE TABLE `users` (
+  `id` CHAR(36) PRIMARY KEY,
+  `name` VARCHAR(255) NOT NULL,
+  `email` VARCHAR(510) NOT NULL UNIQUE,
+  `ssn` VARCHAR(255),
+  `created_at` DATETIME(6) NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL
+) DEFAULT CHARSET=utf8mb4;

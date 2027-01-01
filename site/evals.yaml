@@ -455,6 +455,27 @@ questions:
       - "it's 24 characters of base58, made as the record is built"
       - "await user.regenerateAuthToken() saves a new one"
     routes: /passwords-and-tokens
+  - id: encrypt-attribute
+    question: "How do I keep a user's social security number encrypted in the database?"
+    expected:
+      - "declare ssn: { encrypted: true } in static attributes"
+      - "set ARBOR_ENCRYPTION_KEY, at least 32 random bytes, with wrangler secret put"
+      - "toJSON() still sends it as plain text, so list it in hiddenAttributes"
+    routes: /encrypted-attributes
+  - id: query-encrypted
+    question: "Can I find a user by an encrypted email?"
+    expected:
+      - "yes, when it's declared encrypted: { deterministic: true }"
+      - "anyone who can read the table can then see which rows hold equal values"
+      - "it takes values, lists and null, but no comparison, text match or order"
+    routes: /encrypted-attributes
+  - id: rotate-encryption-key
+    question: "In what order do I rotate the encryption key without any downtime?"
+    expected:
+      - "first deploy encryptionKey returning the old key first and the new one second, then deploy them swapped"
+      - "run encrypt() on every record until it resolves to false for all of them"
+      - "only then remove the old key"
+    routes: /encrypted-attributes
   - id: share-with-some
     question: "How do I give only some of my Models an afterSave callback, without repeating it on each?"
     expected:

@@ -120,6 +120,14 @@ _Avoid_: Encrypted password, password hash column, crypted password
 A string **Attribute** declared with `secureToken`, which a new record gets as a random base58 token, and `regenerate…()` replaces. `toJSON()` leaves it out, and it's always filtered. Nothing checks it's unique; a UNIQUE index does.
 _Avoid_: API key, random id, nonce
 
+**Encrypted attribute**:
+An **Attribute** declared with `encrypted`, kept in its column as ciphertext and held by its records as plain text. It's always a filtered attribute. Encrypted differently each time unless it's _deterministic_, when equal values have equal ciphertext, so conditions can match it.
+_Avoid_: Secure attribute, secret attribute, hashed attribute
+
+**Encryption key**:
+What a Model's `encryptionKey` returns, `ARBOR_ENCRYPTION_KEY` by default: one, or a list, newest first, where the first encrypts and each decrypts. Apart from the **Signing secret**: losing it loses the data.
+_Avoid_: Master key, cipher key, encryption secret
+
 **Signing secret**:
 What a Model's tokens are signed with: what its `signingSecret(env)` returns, `SECRET_KEY_BASE` from the Worker's env, or else `process.env` on Node.js and Bun, unless overridden, at least 32 bytes. A list rotates secrets: the first signs, and every one verifies.
 _Avoid_: Secret key, master key, API secret

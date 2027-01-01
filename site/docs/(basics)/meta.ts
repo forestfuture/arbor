@@ -9,6 +9,7 @@ export default defineMeta({
     "change-tracking",
     "serialization",
     "passwords-and-tokens",
+    "encrypted-attributes",
     "querying",
     "conditions",
     "ordering-and-pagination",
