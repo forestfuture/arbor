@@ -76,6 +76,21 @@ describe("a query an encrypted attribute can't answer", () => {
       expect(await people().select("id", "ssn").distinct().toArray()).toHaveLength(2);
     });
 
+    test("has no distinct values beside another table's primary key", async () => {
+      const jane = await people().create({ name: "Jane", ssn });
+      const remarks = db().model(Remark);
+      await remarks.insertAll([
+        { body: "Hi", userId: jane.id },
+        { body: "Hi", userId: jane.id },
+      ]);
+      const joined = () => remarks.joins("author").distinct();
+
+      await expect(joined().pluck("id", "author.ssn")).rejects.toThrow(
+        `distinct() can't compare "ssn"`,
+      );
+      expect(await joined().pluck("author.id", "author.ssn")).toEqual([[jane.id, ssn]]);
+    });
+
     test("can't be an upsert's uniqueBy", async () => {
       await expect(people().upsert({ ssn }, { uniqueBy: "ssn" as never })).rejects.toThrow(
         unmatchable("upsert"),

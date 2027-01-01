@@ -1,10 +1,9 @@
 // Plucking a joined Model's attributes (#441): a dotted name (`"user.email"`, `"user.profile.bio"`) read from the table its join's path names, beside the Model's own.
 import { associationOf } from "./association-fields.ts";
-import { type Attribute, attributeFor } from "./attribute.ts";
 import { compileSelect } from "./compiler.ts";
 import type { ValueSource } from "./calculations.ts";
 import { columnOf as checkedColumn } from "./metadata.ts";
-import { refuseRandomDistinct } from "./encryption-refusals.ts";
+import { refuseRandomDistinct, type Selected, selectedOf } from "./encryption-refusals.ts";
 import type { AssociationName, AttributesOf, TargetRecord } from "./model.ts";
 import type { QueryDescription } from "./query.ts";
 import { columnOf, sourceAt, tablesOf } from "./query-tables.ts";
@@ -14,12 +13,6 @@ import { joinAt, rootLevel } from "./where-conditions.ts";
 /** Whether `name` names a joined Model's attribute: an association's path, then its attribute. */
 export function isJoinedName(name: string): boolean {
   return name.includes(".");
-}
-
-/** One plucked value: its attribute, and the path of the join whose table holds it ("" for own). */
-interface Plucked {
-  readonly attribute: Attribute;
-  readonly path: string;
 }
 
 /**
@@ -32,10 +25,7 @@ export async function joinedValues(
   method: string,
 ): Promise<unknown[][]> {
   const plucked = names.map((name) => pluckedOf(query, name, method));
-  refuseRandomDistinct(
-    query,
-    plucked.map(({ attribute }) => attribute),
-  );
+  refuseRandomDistinct(query, plucked);
   const rows = await runner.rows(() =>
     compileSelect(writer(), query, projectionOf(query, plucked)),
   );
@@ -49,7 +39,7 @@ export async function joinedValues(
  * must be declared (`UnknownAssociation`) and joined (`IncompatibleRelation`), and the attribute
  * have a column (`UnknownAttribute`).
  */
-function pluckedOf(query: QueryDescription, name: string, method: string): Plucked {
+function pluckedOf(query: QueryDescription, name: string, method: string): Selected {
   const associations = name.split(".");
   const given = associations.pop() ?? name;
   const caller = { root: query.model, method };
@@ -58,11 +48,11 @@ function pluckedOf(query: QueryDescription, name: string, method: string): Pluck
     return joinAt(parent, association, caller);
   }, rootLevel(query));
   checkedColumn(level.model, given);
-  return { attribute: attributeFor(level.model, given), path: level.path };
+  return selectedOf(level.model, given, level.path);
 }
 
 /** The SELECT list of `plucked`: each column, from its table, under a name of its own. */
-function projectionOf(query: QueryDescription, plucked: readonly Plucked[]): SelectItem[] {
+function projectionOf(query: QueryDescription, plucked: readonly Selected[]): SelectItem[] {
   const tables = tablesOf(query);
   return plucked.map(({ attribute, path }, index) => ({
     value: columnOf(path === "" ? tables.own : sourceAt(tables, path), attribute.name),
