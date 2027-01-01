@@ -115,9 +115,9 @@ describe("an encrypted attribute's declaration", () => {
         ssn: { encrypted: true },
       };
     }
-    const refusal = (model: string, name: string) =>
+    const refusal = (model: string, name: string, declaredOn = model) =>
       new InvalidModel(
-        `${model} declares "${name}" encrypted in static attributes, where it has no effect: a subclass has its parent's attributes, and Model.define the ones it's given; declare it there`,
+        `${declaredOn}'s static attributes declare "${name}" encrypted, but ${model} doesn't read them: a subclass has its parent's attributes, Model.define the ones it's given, and a Model's own replace its base class's; declare it there`,
       );
 
     test("is refused on a subclass of a generated Model", () => {
@@ -127,7 +127,7 @@ describe("an encrypted attribute's declaration", () => {
       class SuperAdmin extends Admin {}
 
       expect(() => db.model(Admin)).toThrow(refusal("Admin", "pin"));
-      expect(() => db.model(SuperAdmin)).toThrow(refusal("SuperAdmin", "pin"));
+      expect(() => db.model(SuperAdmin)).toThrow(refusal("SuperAdmin", "pin", "Admin"));
     });
 
     test("is refused when a subclass would encrypt it another way", () => {
@@ -145,6 +145,23 @@ describe("an encrypted attribute's declaration", () => {
       }
 
       expect(() => db.model(Person)).toThrow(refusal("Person", "ssn"));
+    });
+
+    test("is refused on a base class whose Model replaces its attributes", () => {
+      abstract class Base extends ApplicationRecord {
+        static override abstract = true;
+        static override attributes: Record<string, object> = { ssn: { encrypted: true } };
+      }
+      const contactWith = (attributes: Record<string, object>) => {
+        class Contact extends Base {
+          static override attributes = attributes;
+        }
+        return () => db.model(Contact);
+      };
+
+      expect(contactWith({ pin: { null: true } })).toThrow(refusal("Contact", "ssn", "Base"));
+      expect(contactWith({ ssn: { encrypted: false } })).not.toThrow();
+      expect(contactWith(Base.attributes)).not.toThrow();
     });
 
     test("is taken from the parent, repeated or not", () => {
