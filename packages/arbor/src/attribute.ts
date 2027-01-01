@@ -60,7 +60,8 @@ export class Attribute {
     this.name = name;
     this.#definition = attributeOf(model, name);
     this.#safeReader = safeReaderOf(this.#definition);
-    if (this.#definition.encrypted === true) this.#encryption = new AttributeEncryption(model);
+    if (this.#definition.encrypted === true)
+      this.#encryption = new AttributeEncryption(model, name);
   }
 
   /** Its column; `UnknownAttribute` for a virtual attribute, which has none (#356). */

@@ -77,7 +77,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [connecting](<../site/docs/(basics)/connecting.mdx>), [query-databases](<../site/docs/(background)/query-databases.md>), [several-databases](<../site/docs/(how-to)/several-databases.mdx>), [read-your-own-writes](<../site/docs/(how-to)/read-your-own-writes.mdx>), [d1](<../site/docs/(adapters)/d1.mdx>), [postgresql](<../site/docs/(adapters)/postgresql.mdx>), [sqlite](<../site/docs/(adapters)/sqlite.mdx>), [mysql](<../site/docs/(adapters)/mysql.mdx>).
-_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapters/sqlite/`, `arbor/src/adapters/mysql/`, `arbor/src/datetime-text.ts`, `arbor/src/json-cells.ts`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/database-lookup.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`, `arbor/src/collected-reads.ts`.
+_Code:_ `arbor/src/database.ts`, `arbor/src/current-database.ts`, `arbor/src/executor.ts`, `arbor/src/adapters/d1/`, `arbor/src/adapters/postgresql/`, `arbor/src/adapters/sqlite/`, `arbor/src/adapters/mysql/`, `arbor/src/datetime-text.ts`, `arbor/src/json-cells.ts`, `arbor/src/adapter.ts`, `arbor/src/driver.ts`, `arbor/src/sql/`, `arbor/src/workers-env.ts`, `arbor/src/async-storage.ts`, `arbor/src/builtin-module.ts`, `arbor/src/database-lookup.ts`, `arbor/src/request-store.ts`, `arbor/src/request-cache.ts`, `arbor/src/collected-reads.ts`.
 
 A query finds its database one of three ways (#77):
 
@@ -1074,12 +1074,19 @@ _Code:_ `arbor/src/secure-passwords.ts`, `arbor/src/password-algorithm.ts`, `arb
 _Portable._
 
 _Guide:_ [security](<../site/docs/(background)/security.md>).
-_Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encryption-cipher.ts`, `arbor/src/encryption-keys.ts`, `arbor/src/base64url.ts`, `arbor/src/attribute.ts`, `arbor/src/record-state.ts`, `arbor/src/record-tokens.ts`, `arbor/src/filtering.ts`.
+_Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encryption-cipher.ts`, `arbor/src/encryption-keys.ts`, `arbor/src/checked-secrets.ts`, `arbor/src/base64url.ts`, `arbor/src/attribute.ts`, `arbor/src/record-state.ts`, `arbor/src/record-tokens.ts`, `arbor/src/filtering.ts`.
 
 - **Encrypted attributes (#651)**, as Rails' `encrypts`: `ssn: { encrypted: true }` in `static attributes`, or in `define`, keeps an attribute as ciphertext in its column, and its records hold it as plain text.
   A value is encrypted with AES-256-GCM as it's bound, and decrypted as its row is read, by Node's crypto, loaded when a value is first encrypted or decrypted.
-  The same value is encrypted differently each time. NULL stays NULL, and an empty string is encrypted.
+  The same value is encrypted differently each time.
+  NULL stays NULL, and an empty string is encrypted.
   A record compares its changes as plain text, so a save that changes nothing else of it leaves the ciphertext as it is.
+- **The encryption key** is what the Model's static `encryptionKey(env)` returns: `env.ARBOR_ENCRYPTION_KEY` unless overridden, where `env` is the Worker's, or else `process.env`, as `signingSecret`'s is.
+  It's read synchronously, through `process.getBuiltinModule`, so a Worker that encrypts needs Node.js compatibility (a `compatibility_date` of 2026-08-04 or later, or `nodejs_compat`); without it, encrypting or decrypting throws `ArborError` naming the setting.
+  A list rotates keys, newest first: the first encrypts, and each decrypts; `undefined` entries are skipped.
+  None set, or one that isn't a string of at least 32 bytes, is an `InvalidModel` that says how to set it, never the key.
+  The keys used are derived from it with HKDF-SHA256, one for each use.
+- A cell that no key decrypts, one that was changed, and plain text each throw `DecryptionFailed`, which names the Model and attribute and never shows the value.
 
 ## Change tracking
 
