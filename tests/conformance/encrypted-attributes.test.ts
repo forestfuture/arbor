@@ -18,6 +18,7 @@ import {
   RetiredKeyContact,
   RotatedContact,
   StagedContact,
+  UnsetKeyContact,
 } from "../support/encrypted-contacts.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
@@ -130,6 +131,15 @@ describe("an encrypted attribute", () => {
       await contact.update({ ssn: "987-65-4321" });
 
       expect((await db().model(RetiredKeyContact).find(old.id)).ssn).toBe("987-65-4321");
+    });
+
+    test("is refused when the newer key, listed first, isn't set", async () => {
+      await db().model(Contact).create({ ssn: "123-45-6789" });
+      const message =
+        "UnsetKeyContact's first encryption key isn't set, and it's the one that encrypts; set it, or list the key in use first";
+
+      await expect(db().model(UnsetKeyContact).first()).rejects.toThrow(new InvalidModel(message));
+      await expect(db().model(UnsetKeyContact).create({ ssn: "1" })).rejects.toThrow(message);
     });
 
     test("is read by every instance while the newer key is deployed, listed second first", async () => {

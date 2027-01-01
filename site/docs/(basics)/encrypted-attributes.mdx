@@ -177,7 +177,7 @@ Return a list from `encryptionKey` to change the key without losing what the old
    }
    ```
 
-2. **Deploy it first.** Swap the two, so new values are encrypted with the new key: `[env.ARBOR_ENCRYPTION_KEY_2, env.ARBOR_ENCRYPTION_KEY]`.
+2. **Deploy it first.** Swap the two, so new values are encrypted with the new key: `[env.ARBOR_ENCRYPTION_KEY_2, env.ARBOR_ENCRYPTION_KEY]`. If the first key isn’t set, reading or writing an encrypted attribute throws `InvalidModel`, so set it everywhere the app runs.
 3. **Encrypt every row again,** as [below](#encrypting-existing-rows), until a pass finds nothing to do. Do it for every Model with an encrypted attribute, since they share the key.
 4. **Remove the old key** from the list, deploy, and delete its secret.
 
