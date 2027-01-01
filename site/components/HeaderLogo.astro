@@ -11,14 +11,12 @@ const { site } = Astro.props;
 const home = Astro.url.pathname === "/";
 ---
 
-{
-  !home && (
-    <a
-      class="inline-flex min-w-0 items-center gap-2 font-display font-light text-lg text-foreground"
-      href="/"
-    >
-      <Mark size={20} />
-      <span class="relative top-px truncate">{site.title}</span>
-    </a>
-  )
-}
+{!home && (
+  <a
+    class="inline-flex min-w-0 items-center gap-2 font-display font-light text-lg text-foreground"
+    href="/"
+  >
+    <Mark size={20} />
+    <span class="relative top-px truncate">{site.title}</span>
+  </a>
+)}

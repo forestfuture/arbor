@@ -48,8 +48,8 @@ blume-view-switcher select {
   const syncKeys = (): Set<string> =>
     new Set(
       [...document.querySelectorAll<HTMLElement>("arbor-database-picker")].map(
-        (element) => element.dataset.syncKey ?? ""
-      )
+        (element) => element.dataset.syncKey ?? "",
+      ),
     );
 
   const currentView = (): string | undefined => document.body.dataset.blumeView;

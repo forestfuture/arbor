@@ -28,7 +28,9 @@ const choose = `(() => {
     data-arbor-database-choice
     style={`background-image: url("${chevron}"); background-repeat: no-repeat; background-position: right 0.625rem center; background-size: 1rem;`}
   >
-    {databases.map((database) => <option value={database}>{database}</option>)}
+    {databases.map((database) => (
+      <option value={database}>{database}</option>
+    ))}
   </select>
 </label>
 <script is:inline set:html={choose}></script>
