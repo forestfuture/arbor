@@ -235,7 +235,8 @@ export type ReadonlyAction =
   | "updateColumn"
   | "incrementColumn"
   | "decrementColumn"
-  | "toggleColumn";
+  | "toggleColumn"
+  | "encrypt";
 
 /**
  * A write of a read-only record (#358): one marked by `markReadonly()`, or loaded through a
@@ -263,6 +264,7 @@ const verbs: Record<ReadonlyAction, string> = {
   incrementColumn: "be written by incrementColumn",
   decrementColumn: "be written by decrementColumn",
   toggleColumn: "be written by toggleColumn",
+  encrypt: "be written by encrypt",
 };
 
 /**

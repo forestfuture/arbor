@@ -102,7 +102,7 @@ describe("an encrypted attribute, typed", () => {
       Model.define({ plan: { type: "string", enum: ["free"], encrypted: true } });
       // @ts-expect-error not one without a column
       Model.define({ code: { type: "string", virtual: true, encrypted: true } });
-      // @ts-expect-error `deterministic` is its only option
+      // @ts-expect-error its options are `deterministic` and `allowUnencrypted`
       Model.define({ ssn: { type: "string", encrypted: { key: "x" } } });
     };
     expectTypeOf(typed).toBeFunction();

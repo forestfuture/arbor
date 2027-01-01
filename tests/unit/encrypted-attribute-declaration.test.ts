@@ -65,7 +65,9 @@ describe("an encrypted attribute's declaration", () => {
 
   test("refuses an option it doesn't know", () => {
     expect(problemOf({ ssn: { type: "string", encrypted: { key: "x" } } })).toThrow(
-      new InvalidModel('Contact.ssn has encrypted {"key":"x"}; use true, or { deterministic? }'),
+      new InvalidModel(
+        'Contact.ssn has encrypted {"key":"x"}; use true, or { deterministic?, allowUnencrypted? }',
+      ),
     );
   });
 

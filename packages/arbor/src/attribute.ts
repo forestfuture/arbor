@@ -65,7 +65,7 @@ export class Attribute {
     this.#safeReader = safeReaderOf(this.#definition);
     this.encryptionMode = encryptionModeOf(this.#definition.encrypted);
     if (this.encryptionMode !== undefined) {
-      this.#encryption = new AttributeEncryption(model, name, this.encryptionMode);
+      this.#encryption = new AttributeEncryption(model, name, this.#definition.encrypted!);
     }
   }
 
@@ -240,6 +240,11 @@ export class Attribute {
    */
   toCell(stored: unknown): unknown {
     return this.#encryption === undefined ? stored : this.#encryption.encrypt(stored);
+  }
+
+  /** A row's cell as it's encrypted under the newest key: `cell` itself when it already is (#651). */
+  renewed(cell: unknown): unknown {
+    return this.#encryption === undefined ? cell : this.#encryption.renewed(cell);
   }
 
   /**

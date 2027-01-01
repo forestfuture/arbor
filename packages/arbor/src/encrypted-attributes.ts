@@ -10,14 +10,23 @@ export interface EncryptedOptions {
    * which rows hold equal values. Without it, each time differs, and only `null` can be matched.
    */
   readonly deterministic?: boolean;
+  /**
+   * Reads plain text in the column as it is, and matches it, while the rows written before the
+   * attribute was encrypted are (`record.encrypt()`). Without it, plain text throws
+   * `DecryptionFailed`. Writes are always encrypted.
+   */
+  readonly allowUnencrypted?: boolean;
 }
+
+/** The options `encrypted` takes, each a boolean. */
+const optionNames: readonly string[] = ["deterministic", "allowUnencrypted"];
 
 /** Whether an attribute's `encrypted` is well formed: `true`, `false`, or its options. */
 export function isEncryptedOption(value: unknown): boolean {
   if (typeof value === "boolean") return true;
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   return Object.entries(value).every(
-    ([key, each]) => key === "deterministic" && (each === undefined || typeof each === "boolean"),
+    ([key, each]) => optionNames.includes(key) && (each === undefined || typeof each === "boolean"),
   );
 }
 
@@ -48,11 +57,13 @@ export class AttributeEncryption {
   readonly #model: EncryptingModel;
   readonly #name: string;
   readonly #mode: EncryptionMode;
+  readonly #allowsUnencrypted: boolean;
 
-  constructor(model: EncryptingModel, name: string, mode: EncryptionMode) {
+  constructor(model: EncryptingModel, name: string, encrypted: true | EncryptedOptions) {
     this.#model = model;
     this.#name = name;
-    this.#mode = mode;
+    this.#mode = encryptionModeOf(encrypted)!;
+    this.#allowsUnencrypted = encrypted !== true && encrypted.allowUnencrypted === true;
   }
 
   /** `stored`, the attribute's stored form, as its column holds it; NULL stays NULL. */
@@ -63,19 +74,20 @@ export class AttributeEncryption {
 
   /**
    * The cells a row holding `stored` may have: its ciphertext under each key, so a condition finds
-   * rows written before and after a rotation.
+   * rows written before and after a rotation, and itself when the column may hold plain text.
    */
   cellsHolding(stored: unknown): readonly unknown[] {
     if (stored === null) return [null];
-    return encryptionKeysOf(this.#model).map((key) =>
+    const encrypted = encryptionKeysOf(this.#model).map((key) =>
       encryptText(stored as string, key, this.#mode),
     );
+    return this.#allowsUnencrypted ? [...encrypted, stored] : encrypted;
   }
 
   /** A cell's text, the attribute's stored form; NULL stays NULL, and `DecryptionFailed` for any other cell no key decrypts. */
   decrypt(cell: unknown): unknown {
     if (cell === null || cell === undefined) return cell;
-    if (typeof cell !== "string" || modeOf(cell) === undefined) throw this.#notEncrypted();
+    if (typeof cell !== "string" || modeOf(cell) === undefined) return this.#unencrypted(cell);
     const text = decryptText(cell, encryptionKeysOf(this.#model));
     if (text !== undefined) return text;
     throw new DecryptionFailed(
@@ -83,8 +95,20 @@ export class AttributeEncryption {
     );
   }
 
-  #notEncrypted(): DecryptionFailed {
-    return new DecryptionFailed(
+  /** `cell` encrypted under the newest key, or itself when it is already, in the attribute's mode. */
+  renewed(cell: unknown): unknown {
+    const text = this.decrypt(cell);
+    if (text === null || text === undefined) return cell;
+    const newest = encryptionKeysOf(this.#model)[0]!;
+    const isRandom = this.#mode === "random" && modeOf(cell as string) === "random";
+    if (isRandom && decryptText(cell as string, [newest]) !== undefined) return cell;
+    return encryptText(text as string, newest, this.#mode);
+  }
+
+  /** A cell that isn't ciphertext, as it is, or `DecryptionFailed` unless the column may hold one. */
+  #unencrypted(cell: unknown): unknown {
+    if (this.#allowsUnencrypted) return cell;
+    throw new DecryptionFailed(
       `${this.#model.name}: "${this.#name}" holds a value that isn't encrypted; encrypt the rows written before it was, with allowUnencrypted until they are`,
     );
   }

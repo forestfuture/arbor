@@ -97,7 +97,7 @@ export function conditionParam(attribute: Attribute, stored: unknown): Param {
 }
 
 /** `cell`, as `attribute`'s column holds it, bound to compare with it. */
-function cellParam(attribute: Attribute, cell: unknown): Param {
+export function cellParam(attribute: Attribute, cell: unknown): Param {
   const bound = param(attribute.bindable(cell));
   return attribute.storedType === "json" ? { ...bound, isJson: true } : bound;
 }
