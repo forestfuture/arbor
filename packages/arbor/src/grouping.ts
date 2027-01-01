@@ -1,6 +1,7 @@
 // `group` (#345): a Relation grouped by attributes or `sql` fragments, whose calculations resolve to a Map from each group's key to its result.
 import { attributeFor } from "./attribute.ts";
 import type { EncryptedAs } from "./encrypted-attributes.ts";
+import { groupResults } from "./encrypted-groups.ts";
 import { refuseEncryptedValues, refuseRandomGroup } from "./encryption-refusals.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import { columnOf } from "./metadata.ts";
@@ -228,7 +229,8 @@ export class GroupedRelation<M extends Model, G extends readonly GroupTerm<M>[]>
     const rows = await runner.rows(() =>
       compileGrouped(writer(), query, this.#grouping, calculation),
     );
-    return new Map(rows.map((row) => [keyOf(row), read(row[alias] ?? null)]));
+    const groups = rows.map((row) => ({ row, key: keyOf(row), result: read(row[alias] ?? null) }));
+    return groupResults(query, this.#grouping, calculation, groups);
   }
 }
 

@@ -183,6 +183,7 @@ export const allowedDifferences: readonly AllowedDifference[] = [
       "an attribute alias > in a write > doesn't return a clashing row when uniqueBy names it and nothing else is given",
       "an attribute alias > in a write > doesn't return a clashing row when uniqueBy names it, nothing else is given, and the Model has timestamps",
       "statements > insertAll, and skipping or updating duplicates > uniqueBy names another unique index to match on",
+      "an encrypted attribute, outside a record's save > is matched by an upsert's uniqueBy when it's deterministic",
       "statements > insertAll, and skipping or updating duplicates > upsert only updates the attributes it was given, never filled-in defaults or the key",
       "an upsert matching on another index keeps a clashing row's primary key (#533) > updates the other attributes it gives, and returns the row's own primary key",
       "an upsert matching on another index keeps a clashing row's primary key (#533) > leaves the row alone, uncounted and unreturned, when the primary key is all it would update",

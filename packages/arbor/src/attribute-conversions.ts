@@ -19,7 +19,8 @@ export interface AttributeConversions<T> {
   /**
    * `input`, cast and normalized, as D1 stores it: an ISO string, an integer for a `storage` attribute (seconds
    * are floored), `0` or `1`, JSON text, bytes for a `binary` attribute, or a custom type's value
-   * as its stored type keeps it (#20). The value `column(attribute).value(input)` binds inside
+   * as its stored type keeps it (#20), and an encrypted attribute's ciphertext (#651), under its
+   * newest key. The value `column(attribute).value(input)` binds inside
    * an `sql` fragment; `undefined` throws as assigning it does.
    */
   readonly serialize: (input: unknown) => string | number | Uint8Array | null;
@@ -38,7 +39,7 @@ export function conversionsFor<T>(model: ModelClass, attribute: string): Attribu
   return Object.freeze({
     cast: (input: unknown) => resolved.assigned(input) as T,
     serialize: (input: unknown) =>
-      resolved.storeNormalized(input) as string | number | Uint8Array | null,
+      resolved.toCell(resolved.storeNormalized(input)) as string | number | Uint8Array | null,
     deserialize: (stored: unknown) => resolved.read(stored) as T,
   });
 }

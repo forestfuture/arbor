@@ -292,7 +292,12 @@ export class Attribute {
    * read as `readStored` reads it.
    */
   read(cell: unknown): unknown {
-    return this.readStored(this.#encryption === undefined ? cell : this.#encryption.decrypt(cell));
+    return this.readStored(this.decrypted(cell));
+  }
+
+  /** A cell in the attribute's stored form: an encrypted one's text, and any other as it is. */
+  decrypted(cell: unknown): unknown {
+    return this.#encryption === undefined ? cell : this.#encryption.decrypt(cell);
   }
 
   /**
@@ -375,8 +380,9 @@ export class Attribute {
   }
 
   /**
-   * A value in its stored form as it's bound: an encrypted one as ciphertext (#651), a datetime's text marked, for the executor to send in its database's
-   * form (#697), and hidden from `onQuery` listeners when the attribute is filtered (#83).
+   * A value in its stored form as it's bound: an encrypted one as ciphertext (#651), a datetime's
+   * text marked, for the executor to send in its database's form (#697), and hidden from
+   * `onQuery` listeners when the attribute is filtered (#83).
    */
   boundCell(stored: unknown): unknown {
     return this.bindable(this.toCell(stored));

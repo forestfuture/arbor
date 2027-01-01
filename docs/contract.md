@@ -1074,7 +1074,7 @@ _Code:_ `arbor/src/secure-passwords.ts`, `arbor/src/password-algorithm.ts`, `arb
 _Portable._
 
 _Guide:_ [security](<../site/docs/(background)/security.md>).
-_Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encryption-refusals.ts`, `arbor/src/encryption-cipher.ts`, `arbor/src/encryption-keys.ts`, `arbor/src/checked-secrets.ts`, `arbor/src/base64url.ts`, `arbor/src/attribute.ts`, `arbor/src/record-state.ts`, `arbor/src/record-tokens.ts`, `arbor/src/filtering.ts`.
+_Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `arbor/src/encryption-refusals.ts`, `arbor/src/encryption-cipher.ts`, `arbor/src/encryption-keys.ts`, `arbor/src/checked-secrets.ts`, `arbor/src/base64url.ts`, `arbor/src/attribute.ts`, `arbor/src/record-state.ts`, `arbor/src/record-tokens.ts`, `arbor/src/filtering.ts`.
 
 - **Encrypted attributes (#651)**, as Rails' `encrypts`: `ssn: { encrypted: true }` in `static attributes`, or in `define`, keeps an attribute as ciphertext in its column, and its records hold it as plain text.
   A value is encrypted with AES-256-GCM as it's bound, and decrypted as its row is read, by Node's crypto, loaded when a value is first encrypted or decrypted.
@@ -1088,7 +1088,11 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encryption-refusals.ts`,
   The keys used are derived from it with HKDF-SHA256, one for each use.
 - **Conditions on a deterministic attribute** match its value, a list, `null` and `whereNot` as any attribute's do, as do `findBy`, `findOrCreateBy`, joined conditions and `uniqueness`.
   Each value is matched under every key `encryptionKey` lists, so a rotation loses no row; Rails doesn't rotate deterministic keys.
-  A unique index compares ciphertext, so it can't see a value written under two keys as a duplicate.
+  A unique index compares ciphertext, so it can't see a value written under two keys as a duplicate, and `uniqueBy` doesn't clash with one under an older key.
+  `group` counts one value's rows under every key together, and throws `IncompatibleRelation` for another calculation of them, or a count of distinct values; `having`, a `limit` and `distinct()` see a value once for each key, until its records are encrypted again.
+- **Every write binds ciphertext**: `create`, `update`, `insertAll`, `upsertAll`, `onDuplicate`, `updateAll`, and a fragment's `column("ssn").value(ssn)`, which is under the newest key alone.
+  `typeForAttribute` converts to ciphertext and back.
+  An upsert that writes an attribute that isn't deterministic always changes the row, so it sets `updatedAt`.
 - **What its ciphertext can't answer is refused**, in the types too, with a `TypeError` when the query is written, or when it's run for `distinct()` and a calculation.
   An encrypted attribute takes no comparison or text match, can't be ordered by (`inOrderOf` too), and has no minimum or maximum.
   One that isn't deterministic takes only `null` in a condition, and is refused a value in a condition's fragment, `group`, an upsert's `uniqueBy`, and `distinct()` unless the primary key is among the values.
