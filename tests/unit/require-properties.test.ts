@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { ParameterMissing } from "../../packages/arbor/src/index.ts";
 import { User } from "../fixtures/models/user.ts";
@@ -33,8 +33,8 @@ function outcome(run: () => unknown): { result: unknown } | { missing: unknown }
 }
 
 describe("Model.require, for any request body", () => {
-  test("names exactly the missing attributes, in order, and otherwise gives what permit does", () => {
-    fc.assert(
+  test("names exactly the missing attributes, in order, and otherwise gives what permit does", async () => {
+    await fc.assert(
       fc.property(bodies, named, (body, names) => {
         const missing = names.filter((name) => isMissing(body, name));
         const required = outcome(() => User.require(body, ...names));

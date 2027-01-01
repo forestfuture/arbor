@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Post } from "../fixtures/models/post.ts";
 import { openHarness, providedAdapter, type Harness } from "../support/harness.ts";
@@ -82,7 +82,7 @@ describe("count(attribute), for any Relation", { timeout: SLOW_TIMEOUT }, () => 
 
   test("is how many non-null values pluck(attribute) returns", async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         relations,
         async ({ attribute, select, distinct, where, order, limit, offset }) => {
           let relation = posts();

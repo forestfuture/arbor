@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { PURE_RUNS } from "../support/properties.ts";
@@ -31,8 +31,8 @@ function scaledBy(text: string, places: number): bigint {
 // A scale rounds assigned text half away from zero, as Postgres's numeric does (#398). Checked
 // against BigInt arithmetic, apart from the library's string rounding.
 describe("rounding a decimal to its scale", () => {
-  test("keeps at most the scale's places, nearest the value, a half away from zero", () => {
-    fc.assert(
+  test("keeps at most the scale's places, nearest the value, a half away from zero", async () => {
+    await fc.assert(
       fc.property(decimalText, fc.integer({ min: 0, max: 6 }), (text, scale) => {
         const rounded = scaled[scale]!.build({ n: text }).n!;
         const places = 18;
@@ -48,8 +48,8 @@ describe("rounding a decimal to its scale", () => {
     );
   });
 
-  test("a rounded value rounds to itself", () => {
-    fc.assert(
+  test("a rounded value rounds to itself", async () => {
+    await fc.assert(
       fc.property(decimalText, fc.integer({ min: 0, max: 6 }), (text, scale) => {
         const Sample = scaled[scale]!;
         const rounded = Sample.build({ n: text }).n!;

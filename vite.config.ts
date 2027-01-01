@@ -332,6 +332,8 @@ export default defineConfig({
       "arbor/predicate-name": "error",
       // A doc comment sits directly above what it documents, not above another doc comment (#534).
       "arbor/no-orphan-doc-comment": "error",
+      // fc.assert returns a promise, so a property test that doesn't await it passes unchecked.
+      "typescript/no-floating-promises": "error",
       // `void` makes a statement of an expression the type tests only name, under @ts-expect-error,
       // and drops what an awaited call returns.
       "typescript/no-meaningless-void-operator": "off",

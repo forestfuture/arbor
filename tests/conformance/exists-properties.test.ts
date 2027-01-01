@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Post } from "../fixtures/models/post.ts";
 import { openHarness, providedAdapter, type Harness } from "../support/harness.ts";
@@ -70,7 +70,7 @@ describe("exists(), for any Relation", { timeout: SLOW_TIMEOUT }, () => {
 
   test("is whether toArray() returns any record", async () => {
     await fc.assert(
-      fc.asyncProperty(relations, async ({ select, distinct, where, order, limit, offset }) => {
+      fc.property(relations, async ({ select, distinct, where, order, limit, offset }) => {
         let relation = posts();
         if (select !== undefined) relation = relation.select(...select);
         if (distinct) relation = relation.distinct();

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { column, Model, sql } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
@@ -37,8 +37,8 @@ function compiled(attribute: string, value: unknown) {
 }
 
 describe("a typed value of any shape in a fragment", () => {
-  test("is one bound parameter, or a TypeError that names the attribute", () => {
-    fc.assert(
+  test("is one bound parameter, or a TypeError that names the attribute", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...attributes), values, (attribute, value) => {
         const outcome = compiled(attribute, value);
 
@@ -56,8 +56,8 @@ describe("a typed value of any shape in a fragment", () => {
     );
   });
 
-  test("never changes the SQL text", () => {
-    fc.assert(
+  test("never changes the SQL text", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...attributes), values, (attribute, value) => {
         const outcome = compiled(attribute, value);
         const fixed = compiled(attribute, null);

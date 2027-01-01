@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { withEntries } from "../../packages/arbor/cli/init/insert.ts";
 import { parseJsonc } from "../../packages/arbor/cli/project/config-file.ts";
@@ -45,7 +45,7 @@ describe("adding entries to arbor.jsonc's text", () => {
   });
 
   // A binding comes from another tool's config, so any name is written as a key and read back.
-  test("any binding and value read back as written, beside the entries already there", () => {
+  test("any binding and value read back as written, beside the entries already there", async () => {
     const text = '{\n  // ours\n  "databases": {\n    "DB": { "adapter": "d1" },\n  },\n}\n';
     const strings = fc.string();
     const entries = fc.uniqueArray(
@@ -56,7 +56,7 @@ describe("adding entries to arbor.jsonc's text", () => {
       { minLength: 1, maxLength: 4, selector: ([key]) => key },
     );
 
-    fc.assert(
+    await fc.assert(
       fc.property(entries, (added) => {
         const read = parseJsonc(withEntries(text, added)!) as { databases: object };
         expect(read).toEqual({

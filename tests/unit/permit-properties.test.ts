@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 import { User } from "../fixtures/models/user.ts";
@@ -39,8 +39,8 @@ function permitted(body: object, names: Name[]): Record<string, unknown> | "refu
 }
 
 describe("Model.permit, for any request body", () => {
-  test("is refused exactly when assigning one of the named values it has would be", () => {
-    fc.assert(
+  test("is refused exactly when assigning one of the named values it has would be", async () => {
+    await fc.assert(
       fc.property(bodies, named, (body, names) => {
         const own = names.filter((name) => Object.hasOwn(body, name));
         const wouldRefuse = own.some((name) => assigned(name, body[name]) === "refused");
@@ -51,8 +51,8 @@ describe("Model.permit, for any request body", () => {
     );
   });
 
-  test("returns exactly the named attributes the body has as its own keys, cast as assigned", () => {
-    fc.assert(
+  test("returns exactly the named attributes the body has as its own keys, cast as assigned", async () => {
+    await fc.assert(
       fc.property(bodies, named, (body, names) => {
         const result = permitted(body, names);
         fc.pre(result !== "refused");
@@ -69,8 +69,8 @@ describe("Model.permit, for any request body", () => {
     );
   });
 
-  test("returns a plain object, whatever the body's keys", () => {
-    fc.assert(
+  test("returns a plain object, whatever the body's keys", async () => {
+    await fc.assert(
       fc.property(bodies, named, (body, names) => {
         const result = permitted(body, names);
         fc.pre(result !== "refused");
@@ -99,10 +99,10 @@ describe("Model.permit, for any request body", () => {
     }
   });
 
-  test("takes a form's or query string's keys, a repeated key taking its last value", () => {
+  test("takes a form's or query string's keys, a repeated key taking its last value", async () => {
     const pairs = fc.array(fc.tuple(keys, fc.string({ maxLength: 12 })), { maxLength: 8 });
 
-    fc.assert(
+    await fc.assert(
       fc.property(pairs, named, (entries, names) => {
         const query = new URLSearchParams(entries);
         let permitted: Record<string, unknown>;
@@ -122,7 +122,7 @@ describe("Model.permit, for any request body", () => {
     );
   });
 
-  test("refuses input that isn't a plain object, FormData or URLSearchParams", () => {
+  test("refuses input that isn't a plain object, FormData or URLSearchParams", async () => {
     // Class instances, arrays, maps, dates and objects with another prototype: their keys, and
     // the ones their prototypes carry, are never read.
     const notPlain = fc.oneof(
@@ -136,7 +136,7 @@ describe("Model.permit, for any request body", () => {
       input !== null &&
       [Object.prototype, null].includes(Object.getPrototypeOf(input));
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         notPlain.filter((input) => !isPlain(input)),
         named,

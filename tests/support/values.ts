@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 /** Values of every shape a request can carry, and a few that only code can: BigInt, `Symbol`, … */
 export const values = fc.oneof(

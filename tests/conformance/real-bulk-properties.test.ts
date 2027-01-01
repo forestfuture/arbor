@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -49,7 +49,7 @@ describe(
 
     test("is read back, and found, by its number", async () => {
       await fc.assert(
-        fc.asyncProperty(realLists, writes, async (numbers, write) => {
+        fc.property(realLists, writes, async (numbers, write) => {
           const { rows, listed, unlisted, inList } = await written(numbers, write);
 
           const read = await samples().order({ id: "asc" }).pluck("ratio");
@@ -74,7 +74,7 @@ describe(
 
     test("is deleted by a list holding its number", async () => {
       await fc.assert(
-        fc.asyncProperty(realLists, writes, async (numbers, write) => {
+        fc.property(realLists, writes, async (numbers, write) => {
           const { unlisted, inList } = await written(numbers, write);
 
           await samples().where({ ratio: inList }).deleteAll();

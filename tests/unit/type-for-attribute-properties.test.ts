@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 import { attempt, Sample, sampleAttributes } from "../support/attribute-samples.ts";
@@ -23,8 +23,8 @@ function boundBy(query: Compiled): unknown[] {
 }
 
 describe("an attribute's conversions, for a value of any shape", () => {
-  test("cast and serialize refuse the same values, with the same TypeError", () => {
-    fc.assert(
+  test("cast and serialize refuse the same values, with the same TypeError", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...attributes), values, (attribute, value) => {
         const type = Sample.typeForAttribute(attribute);
         const cast = attempt(() => type.cast(value));
@@ -40,8 +40,8 @@ describe("an attribute's conversions, for a value of any shape", () => {
     );
   });
 
-  test("serialize is what an insert binds, and an insert refuses what serialize does", () => {
-    fc.assert(
+  test("serialize is what an insert binds, and an insert refuses what serialize does", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...attributes), values, (attribute, value) => {
         const serialized = attempt(() => Sample.typeForAttribute(attribute).serialize(value));
         const inserted = attempt(() =>
@@ -62,8 +62,8 @@ describe("an attribute's conversions, for a value of any shape", () => {
     );
   });
 
-  test("deserialize reads a serialized value back as cast gave it, to the stored unit", () => {
-    fc.assert(
+  test("deserialize reads a serialized value back as cast gave it, to the stored unit", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...attributes), values, (attribute, value) => {
         const type = Sample.typeForAttribute(attribute);
         const cast = attempt(() => type.cast(value));

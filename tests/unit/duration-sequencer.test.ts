@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vite-plus/test";
@@ -62,8 +62,8 @@ describe("balanceShards (#614)", () => {
   );
   const counts = fc.integer({ min: 1, max: 8 });
 
-  test("puts every file in exactly one shard", () => {
-    fc.assert(
+  test("puts every file in exactly one shard", async () => {
+    await fc.assert(
       fc.property(files, counts, (given, count) => {
         const shards = balanceShards(given, count);
 
@@ -75,11 +75,11 @@ describe("balanceShards (#614)", () => {
   });
 
   // Each shard computes the split for itself, so the order Vitest lists the files in can't change it.
-  test("splits the same files the same way, in any order", () => {
+  test("splits the same files the same way, in any order", async () => {
     const shuffled = files.chain((given) =>
       fc.tuple(fc.constant(given), fc.shuffledSubarray(given, { minLength: given.length })),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(shuffled, counts, ([given, reordered], count) => {
         expect(keysOf(balanceShards(reordered, count))).toEqual(
           keysOf(balanceShards(given, count)),
@@ -91,9 +91,9 @@ describe("balanceShards (#614)", () => {
 
   // Longest first, into the least-loaded shard: a shard passes the even share only by the file
   // that took it there, which is no longer than the longest.
-  test("keeps each shard within its even share plus the longest file", () => {
+  test("keeps each shard within its even share plus the longest file", async () => {
     const recorded = fc.array(fc.double({ min: 0, max: 600, noNaN: true }), { maxLength: 40 });
-    fc.assert(
+    await fc.assert(
       fc.property(recorded, counts, (seconds, count) => {
         const given = seconds.map((time, index) => ({ key: String(index), seconds: time }));
         const total = seconds.reduce((sum, time) => sum + time, 0);

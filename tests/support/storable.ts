@@ -1,5 +1,5 @@
 // Generated values the conformance suite's adapter can store: none holding a NUL on one whose text can't (nul-in-text), no time outside the years one keeps (datetime-range), and no JSON number but a safe integer where its JSON parser rounds one (json-double-parsing).
-import type fc from "fast-check";
+import type * as fc from "fast-check";
 import { isAllowed } from "../conformance/allowed-differences.ts";
 import { providedAdapter } from "./harness.ts";
 

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { UnknownAssociation, UnknownAttribute } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
@@ -53,8 +53,8 @@ const attributeCalls: [string, (name: string) => unknown][] = [
 ];
 
 describe("a name that isn't the Model's own, of any kind", () => {
-  test.each(associationCalls)("%s is UnknownAssociation", (_label, call) => {
-    fc.assert(
+  test.each(associationCalls)("%s is UnknownAssociation", async (_label, call) => {
+    await fc.assert(
       fc.property(names, (name) => {
         expect(() => call(name)).toThrow(UnknownAssociation);
       }),
@@ -62,8 +62,8 @@ describe("a name that isn't the Model's own, of any kind", () => {
     );
   });
 
-  test.each(attributeCalls)("%s is UnknownAttribute", (_label, call) => {
-    fc.assert(
+  test.each(attributeCalls)("%s is UnknownAttribute", async (_label, call) => {
+    await fc.assert(
       fc.property(names, (name) => {
         expect(() => call(name)).toThrow(UnknownAttribute);
       }),

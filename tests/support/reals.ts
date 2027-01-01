@@ -1,5 +1,5 @@
 // The numbers the real-attribute properties write (#775, #784), and how they compare once read back.
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 /** Any finite double: a real attribute refuses NaN and Infinity. */
 const doubles = fc.double({ noNaN: true, noDefaultInfinity: true });

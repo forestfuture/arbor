@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, providedAdapter, type Harness } from "../support/harness.ts";
@@ -28,7 +28,7 @@ describe("a JSON attribute, saved and read back through the database", () => {
 
   test("is the value that was saved, key for key", { timeout: SLOW_TIMEOUT }, async () => {
     await fc.assert(
-      fc.asyncProperty(storableJson(jsonValues), async (value) => {
+      fc.property(storableJson(jsonValues), async (value) => {
         const created = await samples().create({ settings: value as never });
         const reloaded = await samples().find(created.id);
 
