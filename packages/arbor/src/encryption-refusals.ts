@@ -10,7 +10,7 @@ import { TextMatch } from "./text-matches.ts";
 import type { UniquenessOptions } from "./validations.ts";
 
 const DIFFERENT_EACH_TIME =
-  "which is encrypted differently each time; declare it encrypted: { deterministic: true }";
+  "which is encrypted differently each time; declare it encrypted: { deterministic: true }, and call encrypt() on the rows it has";
 
 /** Refuses a condition an encrypted attribute's ciphertext can't answer: all but a value, a list or null. */
 export function refuseEncryptedCondition(
@@ -120,9 +120,7 @@ export function refuseEncryptedUniqueness(
 }
 
 function unmatchable(method: string, name: string): TypeError {
-  return new TypeError(
-    `${method}() can't match "${name}", ${DIFFERENT_EACH_TIME} to query it, or match null`,
-  );
+  return new TypeError(`${method}() can't match "${name}", ${DIFFERENT_EACH_TIME}, or match null`);
 }
 
 function unordered(method: string, verb: string, name: string): TypeError {

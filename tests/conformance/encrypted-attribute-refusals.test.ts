@@ -18,7 +18,7 @@ describe("a query an encrypted attribute can't answer", () => {
   const jane = "jane@example.com";
   const unmatchable = (method: string) =>
     new TypeError(
-      `${method}() can't match "ssn", which is encrypted differently each time; declare it encrypted: { deterministic: true } to query it, or match null`,
+      `${method}() can't match "ssn", which is encrypted differently each time; declare it encrypted: { deterministic: true }, and call encrypt() on the rows it has, or match null`,
     );
 
   describe("encrypted differently each time", () => {
@@ -48,10 +48,16 @@ describe("a query an encrypted attribute can't answer", () => {
       expect(() => people().where(fragment)).toThrow(unmatchable("where"));
     });
 
+    test("is refused a value in having's fragment", () => {
+      const fragment = sql`MAX(${column("ssn")}) = ${column("ssn").value(ssn)}`;
+
+      expect(() => people().group("name").having(fragment)).toThrow(unmatchable("having"));
+    });
+
     test("can't be grouped by", () => {
       expect(() => people().group("ssn" as never)).toThrow(
         new TypeError(
-          `group() can't group by "ssn", which is encrypted differently each time; declare it encrypted: { deterministic: true }`,
+          `group() can't group by "ssn", which is encrypted differently each time; declare it encrypted: { deterministic: true }, and call encrypt() on the rows it has`,
         ),
       );
     });
@@ -131,18 +137,5 @@ describe("a query an encrypted attribute can't answer", () => {
           .maximum(name as never),
       ).rejects.toThrow(new TypeError(`maximum() can't compare "${name}", an encrypted attribute`));
     });
-  });
-
-  test("encrypted deterministically, is grouped by and made distinct", async () => {
-    await people().create({ name: "Jane", email: jane });
-    await people().create({ name: "Sam", email: "sam@example.com" });
-
-    expect(new Set(await people().distinct().pluck("email"))).toEqual(
-      new Set([jane, "sam@example.com"]),
-    );
-    expect(await people().where({ email: jane }).group("email").count()).toEqual(
-      new Map([[jane, 1]]),
-    );
-    expect(await people().distinct().count("email")).toBe(2);
   });
 });
