@@ -1,7 +1,7 @@
 // Turns a QueryDescription, or a record's key, into a select's, an update's or a delete's SQL tree, which its database's writer writes; and what a compiled statement is: SQL, or a tree its database's writer writes (ADR-0026).
 import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
-import { refuseRandomDistinct } from "./encryption-refusals.ts";
+import { refuseRandomDistinct, selectedOf } from "./encryption-refusals.ts";
 import type { Model, ModelClass } from "./model.ts";
 import {
   attributeConditionOf,
@@ -160,8 +160,10 @@ function selectOf(
 
 /** Refuses `distinct()` over the values of `names`, when one is encrypted differently each time (#651). */
 function refuseIndistinct(query: QueryDescription, names: readonly string[] = []): void {
-  const selected = names.map((name) => attributeFor(query.model, name));
-  refuseRandomDistinct(query, selected);
+  refuseRandomDistinct(
+    query,
+    names.map((name) => selectedOf(query.model, name)),
+  );
 }
 
 /** Each joined table's `INNER JOIN` or `LEFT OUTER JOIN`, on its link and its scope's conditions. */

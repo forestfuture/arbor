@@ -62,16 +62,32 @@ export function refuseRandomGroup(model: ModelClass, name: string): void {
   throw new TypeError(`group() can't group by "${name}", ${DIFFERENT_EACH_TIME}`);
 }
 
+/** A value a query lists: its attribute, and the path of the join whose table holds it ("" for own). */
+export interface Selected {
+  readonly attribute: Attribute;
+  readonly path: string;
+  readonly isPrimaryKey: boolean;
+}
+
+/** `model`'s attribute `name`, listed from the table at `path`. */
+export function selectedOf(model: ModelClass, name: string, path = ""): Selected {
+  const attribute = attributeFor(model, name);
+  return { attribute, path, isPrimaryKey: attribute.name === model.primaryKey };
+}
+
 /**
- * Refuses `distinct()` over `selected`, each value it lists, when one is encrypted differently
- * each time. With the primary key among them each row is distinct already, so there's nothing to tell apart.
+ * Refuses `distinct()` over `selected`, when one is encrypted differently each time. Beside its
+ * own table's primary key it's allowed: equal keys mean the same row, and so the same ciphertext.
  */
 export function refuseRandomDistinct(
-  { model, distinct }: QueryDescription,
-  selected: readonly Attribute[],
+  { distinct }: QueryDescription,
+  selected: readonly Selected[],
 ): void {
-  if (distinct !== true || selected.includes(attributeFor(model, model.primaryKey))) return;
-  const random = selected.find(({ encryptionMode }) => encryptionMode === "random");
+  if (distinct !== true) return;
+  const keyed = selected.filter(({ isPrimaryKey }) => isPrimaryKey).map(({ path }) => path);
+  const random = selected.find(
+    ({ attribute, path }) => attribute.encryptionMode === "random" && !keyed.includes(path),
+  )?.attribute;
   if (random === undefined) return;
   throw new TypeError(`distinct() can't compare "${random.name}", ${DIFFERENT_EACH_TIME}`);
 }
