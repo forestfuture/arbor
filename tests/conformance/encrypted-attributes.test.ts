@@ -40,6 +40,7 @@ const schema = {
   models: {
     Contact: "contacts",
     Rotated: "contacts",
+    RotationStaged: "contacts",
     NewKeyOnly: "contacts",
     FromEnv: "contacts",
     PlainContact: "contacts",
@@ -71,6 +72,13 @@ interface Contact extends TableAttributes<typeof contacts, (typeof Contact)["att
 class Rotated extends Contact {
   static override encryptionKey() {
     return [newKey, undefined, key];
+  }
+}
+
+// A rotation's first deploy: the newer key is known, and the older one still encrypts.
+class RotationStaged extends Contact {
+  static override encryptionKey() {
+    return [key, newKey];
   }
 }
 
@@ -190,6 +198,14 @@ describe("an encrypted attribute", () => {
       await contact.update({ ssn: "987-65-4321" });
 
       expect((await db().model(NewKeyOnly).find(old.id)).ssn).toBe("987-65-4321");
+    });
+
+    test("is read by every instance while the newer key is deployed, listed second first", async () => {
+      const staged = await db().model(RotationStaged).create({ ssn: "123-45-6789" });
+      const switched = await db().model(Rotated).create({ ssn: "987-65-4321" });
+
+      expect((await db().model(Contact).find(staged.id)).ssn).toBe("123-45-6789");
+      expect((await db().model(RotationStaged).find(switched.id)).ssn).toBe("987-65-4321");
     });
 
     test("can't be read once the key it was encrypted with is gone", async () => {
