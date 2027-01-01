@@ -15,10 +15,21 @@ class Product extends ApplicationRecord.define({
   static override table = "products";
 }
 
+/** Encrypted under ARBOR_ENCRYPTION_KEY, from process.env. */
+class Contact extends ApplicationRecord.define({
+  id: { type: "integer", null: false },
+  email: { type: "string", encrypted: { deterministic: true } },
+  ssn: { type: "string", encrypted: true },
+}) {
+  static override table = "contacts";
+}
+
 /** What a create, a find, two batches and a unique key's failure did. */
 async function smoke() {
   const own = new DatabaseSync(process.env["DATABASE_URL"]!);
   own.exec("CREATE TABLE products (id INTEGER PRIMARY KEY, title TEXT NOT NULL UNIQUE)");
+
+  own.exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, email TEXT, ssn TEXT)");
 
   const lamp = await Product.create({ title: "Lamp" });
   const found = (await Product.find(lamp.id)).title;
@@ -33,12 +44,17 @@ async function smoke() {
   );
   const createRefused = await isRefusedAsNotUnique(() => Product.create({ title: "Lamp" }));
 
+  await Contact.create({ email: "jane@example.com", ssn: "123-45-6789" });
+  const contact = await Contact.findByOrThrow({ email: "jane@example.com" });
+
   return {
     bun: process.versions["bun"],
     found,
     committed: committed.length,
     batchRefused,
     createRefused,
+    ssn: contact.ssn,
+    storedContact: JSON.stringify(own.prepare("SELECT email, ssn FROM contacts").all()),
     titles: (await Product.order({ id: "asc" }).toArray()).map((product) => product.title),
   };
 }
