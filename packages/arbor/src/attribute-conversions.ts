@@ -20,7 +20,7 @@ export interface AttributeConversions<T> {
    * `input`, cast and normalized, as D1 stores it: an ISO string, an integer for a `storage` attribute (seconds
    * are floored), `0` or `1`, JSON text, bytes for a `binary` attribute, or a custom type's value
    * as its stored type keeps it (#20), and an encrypted attribute's ciphertext (#651), under its
-   * newest key. The value `column(attribute).value(input)` binds inside
+   * first key. The value `column(attribute).value(input)` binds inside
    * an `sql` fragment; `undefined` throws as assigning it does.
    */
   readonly serialize: (input: unknown) => string | number | Uint8Array | null;

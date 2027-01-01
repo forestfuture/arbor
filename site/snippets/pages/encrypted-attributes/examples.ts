@@ -28,7 +28,7 @@ export function refused() {
 }
 
 // #region encrypt-rows
-/** Encrypts every user again under the newest key, and resolves to how many needed it. */
+/** Encrypts every user again under the first key, and resolves to how many needed it. */
 export async function encryptUsers(): Promise<number> {
   let encrypted = 0;
   for await (const user of User.unscoped().findEach()) {
