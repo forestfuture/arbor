@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 // The repository the runs belong to, named so a fork's clone can't pick its own runs.
 const repo = "forestfuture/arbor";
+const reporter = join(import.meta.dirname, "../tests/support/durations-reporter.ts");
 const run = process.argv[2];
 if (!/^\d+$/.test(run ?? "")) {
   console.error(
@@ -58,17 +59,13 @@ try {
   }
   // DATABASE_URL names the Postgres projects in the config, as on CI, so their results merge.
   // Merging runs no tests, so nothing connects to it.
-  execFileSync(
-    "vp",
-    ["test", `--merge-reports=${merged}`, "--reporter=./tests/support/durations-reporter.ts"],
-    {
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        DATABASE_URL: process.env.DATABASE_URL ?? "postgres://localhost/unused",
-      },
+  execFileSync("vp", ["test", `--merge-reports=${merged}`, `--reporter=${reporter}`], {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      DATABASE_URL: process.env.DATABASE_URL ?? "postgres://localhost/unused",
     },
-  );
+  });
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
