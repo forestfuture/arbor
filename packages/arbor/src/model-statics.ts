@@ -40,6 +40,7 @@ import { amount, type CounterOptions, type Counters } from "./counters.ts";
 import type { NumberAttributeKey } from "./attribute-writes.ts";
 import type { InOrderOfOptions } from "./list-order.ts";
 import type { Relation } from "./relation.ts";
+import type { OrderedName } from "./relation-checks.ts";
 import type { Scoped } from "./relation-scopes.ts";
 
 /**
@@ -195,7 +196,7 @@ interface OverloadedStatics {
   };
   paginate: PaginateStatic;
   /** The class's Relation ordered by `attribute`'s place in `values` (#350). */
-  inOrderOf: <C extends QueryableClass, K extends keyof AttributesOf<InstanceType<C>> & string>(
+  inOrderOf: <C extends QueryableClass, K extends OrderedName<InstanceType<C>>>(
     this: C,
     attribute: K,
     values: readonly AttributesOf<InstanceType<C>>[K][],

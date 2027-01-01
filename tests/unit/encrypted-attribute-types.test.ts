@@ -84,6 +84,25 @@ describe("an encrypted attribute, typed", () => {
     expectTypeOf(typed).toBeFunction();
   });
 
+  test("is listed, or found and made, only where its ciphertext can be compared", () => {
+    const typed = () => {
+      Contact.inOrderOf("name", ["Jane"]);
+      // @ts-expect-error ciphertext has no order
+      Contact.inOrderOf("email", ["jane@example.com"]);
+      // @ts-expect-error
+      Contact.all().inOrderOf("ssn", ["123-45-6789"]);
+      void Contact.upsert({ email: "jane@example.com" }, { uniqueBy: "email" });
+      // @ts-expect-error no row could clash on it
+      void Contact.upsert({ ssn: "123-45-6789" }, { uniqueBy: "ssn" });
+      void Contact.findOrCreateBy({ email: "jane@example.com", ssn: null });
+      // @ts-expect-error it would never be found
+      void Contact.findOrCreateBy({ ssn: "123-45-6789" });
+      // @ts-expect-error
+      void Generated.findOrInitializeBy({ ssn: "123-45-6789" });
+    };
+    expectTypeOf(typed).toBeFunction();
+  });
+
   test("is set to any value", () => {
     const typed = () => {
       void Contact.updateAll({ ssn: "123-45-6789", email: "jane@example.com" });

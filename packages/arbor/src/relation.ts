@@ -53,8 +53,10 @@ import {
   scopeResultError,
   orderTerms,
   type Conditions,
+  type FindableAttributes,
   type WhereConditions,
   type InsertOptions,
+  type OrderedName,
   type OrderSpec,
   writableQuery,
   type Returning,
@@ -222,7 +224,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
    * `inOrderOf("status", ["open", "paid"])`. Keeps only the records with one of them, unless
    * `filter: false`, which keeps the rest after them.
    */
-  inOrderOf<K extends keyof AttributesOf<M> & string>(
+  inOrderOf<K extends OrderedName<M>>(
     attribute: K,
     values: readonly AttributesOf<M>[K][],
     { filter = true }: InOrderOfOptions = {},
@@ -513,12 +515,12 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
    * handed to `init` before it's saved), as `create` does: check `isPersisted()`. Two requests at
    * once can both create one; `createOrFindBy` is safe from that.
    */
-  async findOrCreateBy(attributes: Partial<AttributesOf<M>>, init?: Init<M>): Promise<M> {
+  async findOrCreateBy(attributes: FindableAttributes<M>, init?: Init<M>): Promise<M> {
     return findOrCreate(this.#call("findOrCreateBy"), attributes, { init, orThrow: false });
   }
 
   /** Like `findOrCreateBy`, but throws if the record it creates can't be saved. */
-  async findOrCreateByOrThrow(attributes: Partial<AttributesOf<M>>, init?: Init<M>): Promise<M> {
+  async findOrCreateByOrThrow(attributes: FindableAttributes<M>, init?: Init<M>): Promise<M> {
     return findOrCreate(this.#call("findOrCreateByOrThrow"), attributes, { init, orThrow: true });
   }
 
@@ -526,7 +528,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
    * The first record with these attributes or, when none has them, a new one built with them and
    * handed to `init`, which is awaited. Saves nothing.
    */
-  async findOrInitializeBy(attributes: Partial<AttributesOf<M>>, init?: Init<M>): Promise<M> {
+  async findOrInitializeBy(attributes: FindableAttributes<M>, init?: Init<M>): Promise<M> {
     return findOrInitialize(this.#call("findOrInitializeBy"), attributes, init);
   }
 
