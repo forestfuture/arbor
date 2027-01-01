@@ -36,8 +36,8 @@ export async function encryptRow(record: Model): Promise<boolean> {
     value: cellParam(attribute, renewed),
   }));
   const { tree } = updateByKey(model, sets, recordState.storedKey);
-  const conditions = [...tree.target.conditions, ...renewals.map(stillHeld)] as const;
-  const guarded = { ...tree, target: { kind: "matching", conditions } } as typeof tree;
+  const conditions = [tree.target.conditions[0], ...renewals.map(stillHeld)] as const;
+  const guarded: typeof tree = { ...tree, target: { kind: "matching", conditions } };
   const [result] = await recordState.executor.write([{ tree: guarded, model }]);
   if (result?.rowsAffected === 1) {
     for (const { attribute, renewed } of renewals) recordState.replaceCell(attribute, renewed);

@@ -1,7 +1,6 @@
 // Encrypting an attribute's text and decrypting it (#651): AES-256-GCM under keys HKDF-SHA256 derives from the app's encryption key, run synchronously by Node's crypto, and the form a cell holds.
-import { NODE_COMPATIBILITY } from "./async-storage.ts";
 import { decode, encode } from "./base64url.ts";
-import { builtinModule } from "./builtin-module.ts";
+import { builtinModule, NODE_COMPATIBILITY } from "./builtin-module.ts";
 import { ArborError } from "./errors.ts";
 
 /** The part of Node's crypto this module calls, typed here, since Workers' types have no Node. */

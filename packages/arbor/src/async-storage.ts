@@ -7,10 +7,6 @@ export interface Storage<T> {
   run<R>(store: T, fn: () => R): R;
 }
 
-/** The Wrangler settings that give a Worker Node.js compatibility, for the errors that need it. */
-export const NODE_COMPATIBILITY =
-  "a compatibility_date of 2026-08-04 or later, or the nodejs_compat flag, in your Wrangler config";
-
 /** A new AsyncLocalStorage, or `undefined` without Node.js compatibility. */
 export function newAsyncStorage<T>(): Storage<T> | undefined {
   const hooks = builtinModule<{ AsyncLocalStorage: new () => Storage<T> }>("node:async_hooks");

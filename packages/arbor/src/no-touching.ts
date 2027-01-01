@@ -1,5 +1,6 @@
 // `noTouching` (#496): the Models whose records aren't touched inside a block, held in an AsyncLocalStorage of its own (ADR-0012), and asking whether a block covers a record's Model.
-import { newAsyncStorage, NODE_COMPATIBILITY, type Storage } from "./async-storage.ts";
+import { newAsyncStorage, type Storage } from "./async-storage.ts";
+import { NODE_COMPATIBILITY } from "./builtin-module.ts";
 import { ArborError } from "./errors.ts";
 import type { AbstractModelClass } from "./model.ts";
 

@@ -1,5 +1,6 @@
 // `withLocale` (#211): the locale error messages read in for the code it runs, held in an AsyncLocalStorage of its own (ADR-0012).
-import { newAsyncStorage, NODE_COMPATIBILITY, type Storage } from "./async-storage.ts";
+import { newAsyncStorage, type Storage } from "./async-storage.ts";
+import { NODE_COMPATIBILITY } from "./builtin-module.ts";
 import { ArborError } from "./errors.ts";
 import { canonicalLocale, hasPluralRules, unknownLocale } from "./locales.ts";
 

@@ -1,6 +1,6 @@
-// The record methods that make a signed token (#517), and the secret they're signed with:
-// `signedId()`, `generateTokenFor()` and the statics `signingSecret` and `generatesTokenFor`, between Model and its statics, so model.ts stays
-// the record class's own.
+// The record methods that make a signed token (#517), and the app's secrets: `signedId()`,
+// `generateTokenFor()` and the statics `generatesTokenFor`, `signingSecret` and `encryptionKey`
+// (#651), between Model and its statics, so model.ts stays the record class's own.
 import { ModelStatics } from "./model-statics.ts";
 import type { AbstractModelClass, Model } from "./model.ts";
 import { signedIdOf, type SignedIdOptions } from "./signed-ids.ts";

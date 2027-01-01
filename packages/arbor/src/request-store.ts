@@ -3,7 +3,8 @@ import type { AnyDatabase } from "./database.ts";
 import { NoDatabase } from "./errors.ts";
 import type { DatabaseExecutor } from "./executor.ts";
 import type { RequestCache } from "./request-cache.ts";
-import { newAsyncStorage, NODE_COMPATIBILITY, type Storage } from "./async-storage.ts";
+import { newAsyncStorage, type Storage } from "./async-storage.ts";
+import { NODE_COMPATIBILITY } from "./builtin-module.ts";
 
 /** A database's scope in one `withDatabase` call (a Database scope). */
 export interface DatabaseScope {
