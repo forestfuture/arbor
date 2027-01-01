@@ -1073,7 +1073,7 @@ _Code:_ `arbor/src/secure-passwords.ts`, `arbor/src/password-algorithm.ts`, `arb
 
 _Portable._
 
-_Guide:_ [security](<../site/docs/(background)/security.md>).
+_Guide:_ [encrypted-attributes](<../site/docs/(basics)/encrypted-attributes.mdx>), [security](<../site/docs/(background)/security.md>).
 _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `arbor/src/encryption-refusals.ts`, `arbor/src/record-encryption.ts`, `arbor/src/encryption-cipher.ts`, `arbor/src/encryption-keys.ts`, `arbor/src/checked-secrets.ts`, `arbor/src/base64url.ts`, `arbor/src/attribute.ts`, `arbor/src/record-state.ts`, `arbor/src/record-tokens.ts`, `arbor/src/filtering.ts`.
 
 - **Encrypted attributes (#651)**, as Rails' `encrypts`: `ssn: { encrypted: true }` in `static attributes`, or in `define`, keeps an attribute as ciphertext in its column, and its records hold it as plain text.
@@ -1090,6 +1090,9 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   Each value is matched under every key `encryptionKey` lists, so a rotation loses no row; Rails doesn't rotate deterministic keys.
   A unique index compares ciphertext, so it can't see a value written under two keys as a duplicate, and `uniqueBy` doesn't clash with one under an older key.
   `group` counts one value's rows under every key together, and throws `IncompatibleRelation` for another calculation of them, or a count of distinct values; `having`, a `limit` and `distinct()` see a value once for each key, until its records are encrypted again.
+- **It's always filtered**, whatever `filterAttributes` says: listeners, errors and a printed record show `[FILTERED]`.
+  `toSql()` shows its ciphertext, and `toJSON()`, `attributes()` and `changes()` its plain text; `hiddenAttributes` leaves it out of `toJSON()`.
+- **Ciphertext isn't tied** to its table, column or row, so a cell copied to another decrypts there (ADR-0029).
 - **Every write binds ciphertext**: `create`, `update`, `insertAll`, `upsertAll`, `onDuplicate`, `updateAll`, and a fragment's `column("ssn").value(ssn)`, which is under the newest key alone.
   `typeForAttribute` converts to ciphertext and back.
   An upsert that writes an attribute that isn't deterministic always changes the row, so it sets `updatedAt`.

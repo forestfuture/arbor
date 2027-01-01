@@ -29,6 +29,7 @@ interface Hmac {
 /**
  * How a value is encrypted: `random` makes a different ciphertext each time, and `deterministic`
  * the same one for the same text, so a condition can match it.
+ * @unnamed
  */
 export type EncryptionMode = "random" | "deterministic";
 
