@@ -29,6 +29,8 @@ function jsonObject(pairs: readonly string[]): string {
 
 /** Writes Postgres's SQL. */
 export class PostgresWriter extends SqlWriter {
+  readonly exactCollation = '"C"';
+
   /** Placeholders are numbered: `$1`, `$2`. */
   placeholder(index: number): string {
     return `$${index}`;

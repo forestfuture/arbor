@@ -67,4 +67,4 @@ CREATE TABLE volumes (id INTEGER PRIMARY KEY, shelf_id INTEGER REFERENCES shelve
 CREATE TABLE courses (id INTEGER PRIMARY KEY, tag TEXT, starts_at TEXT, digest BLOB);
 CREATE TABLE lessons (id INTEGER PRIMARY KEY, course_tag TEXT, course_starts_at TEXT, course_digest BLOB);
 -- Encrypted attributes (#651): an email found by its value, an SSN never queried, and an address kept as JSON text.
-CREATE TABLE contacts (id INTEGER PRIMARY KEY, name TEXT, email TEXT UNIQUE, ssn TEXT, address TEXT, updated_at TEXT);
+CREATE TABLE contacts (id INTEGER PRIMARY KEY, name TEXT, email TEXT COLLATE NOCASE UNIQUE, ssn TEXT COLLATE NOCASE, address TEXT, updated_at TEXT);

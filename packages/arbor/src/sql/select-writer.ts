@@ -4,6 +4,7 @@ import type {
   Aggregate,
   Aggregation,
   AsText,
+  ExactText,
   GroupBy,
   Join,
   LinkedKey,
@@ -62,12 +63,14 @@ const AGGREGATES = { count: "COUNT", sum: "SUM", average: "AVG", minimum: "MIN",
  */
 export function writeReadValue(
   writer: SqlWriter,
-  value: AsText | LinkedKey | PlaceInList | Aggregate | Literal | Subquery,
+  value: AsText | ExactText | LinkedKey | PlaceInList | Aggregate | Literal | Subquery,
   out: Out,
 ): string {
   switch (value.kind) {
     case "asText":
       return writer.asText(value, out);
+    case "exactText":
+      return writer.exactText(value, out);
     case "linkedKey":
       return writer.linkedKey(value, out);
     case "placeInList":
