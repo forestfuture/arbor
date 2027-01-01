@@ -1,4 +1,5 @@
 // Association types and options, and readying a Model: its associations checked and installed.
+import { refuseEncryptedKey } from "./encryption-refusals.ts";
 import { InvalidModel } from "./errors.ts";
 import { attributeFor } from "./attribute.ts";
 import { isLinkable } from "./linked-keys.ts";
@@ -342,8 +343,15 @@ function checkKeys(
       : ["check primaryKey", keyHint(definition)];
   requireAttribute(label, model, ownerAttribute, ownerHint);
   requireAttribute(label, target, targetAttribute, targetHint);
+  refuseEncryptedLink(label, model, ownerAttribute);
+  refuseEncryptedLink(label, target, targetAttribute);
   const isOwnersForeignKey = definition.kind === "belongsTo";
   refuseUnlinkable(label, [model, ownerAttribute], [target, targetAttribute], isOwnersForeignKey);
+}
+
+/** Neither of its keys is encrypted (#651): the database compares them as they're stored. */
+function refuseEncryptedLink(label: string, model: ModelClass, name: string): void {
+  refuseEncryptedKey(model, name, `${label} links by ${model.name}.${name}, which`);
 }
 
 /**

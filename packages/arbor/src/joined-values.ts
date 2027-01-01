@@ -4,6 +4,7 @@ import { type Attribute, attributeFor } from "./attribute.ts";
 import { compileSelect } from "./compiler.ts";
 import type { ValueSource } from "./calculations.ts";
 import { columnOf as checkedColumn } from "./metadata.ts";
+import { refuseRandomDistinct } from "./encryption-refusals.ts";
 import type { AssociationName, AttributesOf, TargetRecord } from "./model.ts";
 import type { QueryDescription } from "./query.ts";
 import { columnOf, sourceAt, tablesOf } from "./query-tables.ts";
@@ -31,6 +32,10 @@ export async function joinedValues(
   method: string,
 ): Promise<unknown[][]> {
   const plucked = names.map((name) => pluckedOf(query, name, method));
+  refuseRandomDistinct(
+    query,
+    plucked.map(({ attribute }) => attribute),
+  );
   const rows = await runner.rows(() =>
     compileSelect(writer(), query, projectionOf(query, plucked)),
   );

@@ -1,6 +1,7 @@
 // Turns a QueryDescription, or a record's key, into a select's, an update's or a delete's SQL tree, which its database's writer writes; and what a compiled statement is: SQL, or a tree its database's writer writes (ADR-0026).
 import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
+import { refuseRandomDistinct } from "./encryption-refusals.ts";
 import type { Model, ModelClass } from "./model.ts";
 import {
   attributeConditionOf,
@@ -142,6 +143,7 @@ function selectOf(
 ): Select {
   const tables = tablesOf(query);
   const context: Context = { tables, source: tables.own };
+  if ("attributes" in projection) refuseIndistinct(query, projection.attributes);
   return {
     kind: "select",
     distinct: query.distinct === true,
@@ -154,6 +156,12 @@ function selectOf(
     ...(query.limit !== undefined && { limit: param(query.limit) }),
     ...(query.offset !== undefined && { offset: param(query.offset) }),
   };
+}
+
+/** Refuses `distinct()` over the values of `names`, when one is encrypted differently each time (#651). */
+function refuseIndistinct(query: QueryDescription, names: readonly string[] = []): void {
+  const selected = names.map((name) => attributeFor(query.model, name));
+  refuseRandomDistinct(query, selected);
 }
 
 /** Each joined table's `INNER JOIN` or `LEFT OUTER JOIN`, on its link and its scope's conditions. */
@@ -451,6 +459,7 @@ export function countOf(query: QueryDescription, attribute?: string): Aggregatio
   });
   if (attribute === undefined) return counted(selectOf(toCount), aggregateOf("count"));
   const column = columnOf(unqualifiedSource(query.model), attribute);
+  refuseIndistinct(query, [attribute]);
   if (query.distinct && hasLimitOrOffset(query)) {
     // The limit and offset pick from the distinct values, the ones
     // `pluck(attr)` returns, and the non-null ones are counted (#250). A `DISTINCT` on the
@@ -556,6 +565,7 @@ export function compileGrouped(
   // After distinct(), each distinct value counts once; extremes don't change.
   const distinct = query.distinct === true && operand !== undefined && !isExtreme(operation);
   const aggregated = operand === undefined ? undefined : operandOf(own, operand);
+  if (distinct && typeof operand === "string") refuseIndistinct(query, [operand]);
   const value = aggregateOf(operation, aggregated, distinct);
   const projection = [...keys, { value, alias: valuesAlias(query.model) }];
   const ungrouped = { ...query, select: undefined, distinct: false };

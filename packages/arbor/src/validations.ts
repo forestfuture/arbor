@@ -6,6 +6,7 @@ import {
 } from "./comparison-validation.ts";
 import { isBlank } from "./blank.ts";
 import { addFailure, fullMessageOf, type Errors, type Failure } from "./errors-collection.ts";
+import { refuseEncryptedUniqueness } from "./encryption-refusals.ts";
 import { InvalidModel, StrictValidationFailed } from "./errors.ts";
 import { humanAttributeName } from "./error-messages.ts";
 import { attributeOf, columnOf } from "./metadata.ts";
@@ -354,9 +355,10 @@ export function checkValidatedNames(
     checkConfirmation(model, attribute);
   }
   const { uniqueness } = options;
-  if (uniqueness !== undefined && uniqueness !== false) columnOf(model, attribute);
-  if (typeof uniqueness === "object") {
-    for (const name of uniqueness.scope ?? []) columnOf(model, name);
+  if (uniqueness !== undefined && uniqueness !== false) {
+    const rule = uniqueness === true ? {} : uniqueness;
+    for (const name of [attribute, ...(rule.scope ?? [])]) columnOf(model, name);
+    refuseEncryptedUniqueness(model as ModelClass, attribute, rule);
   }
 }
 

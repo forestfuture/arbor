@@ -5,6 +5,8 @@ import { compileCalculation, compileCount, compileSelect, type Calculation } fro
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import type { QueryRunner } from "./load.ts";
 import type { CustomType } from "./custom-types.ts";
+import type { EncryptedAs } from "./encrypted-attributes.ts";
+import { refuseEncryptedOrder } from "./encryption-refusals.ts";
 import type { EnumValues } from "./enum-values.ts";
 import type { AttributesOf, Model, SpecsOf } from "./model.ts";
 import type { QueryDescription } from "./query.ts";
@@ -176,6 +178,7 @@ function readAs(
     requireNumber(definition, attribute, calculation);
   } else {
     requireOrdered(definition, attribute, calculation);
+    refuseEncryptedOrder(query.model, attribute, calculation, "compare");
   }
   // A decimal reads its text; an integer's sum on Postgres needs its number (a custom type's too).
   const isNumber = definition.type === "integer" || definition.type === "real";
@@ -251,9 +254,13 @@ export type NumberAttribute<M> = {
   keyof AttributesOf<M> &
   string;
 
-/** The attributes of record type `M` with a minimum and maximum: not booleans, json or bytes. */
+/** The attributes of record type `M` with a minimum and maximum: not booleans, json, bytes, or encrypted. */
 export type OrderedAttribute<M> = {
-  [K in keyof SpecsOf<M>]: StoredTypeOf<SpecsOf<M>[K]> extends UnorderedType ? never : K;
+  [K in keyof SpecsOf<M>]: StoredTypeOf<SpecsOf<M>[K]> extends UnorderedType
+    ? never
+    : [EncryptedAs<SpecsOf<M>[K]>] extends [never]
+      ? K
+      : never;
 }[keyof SpecsOf<M>] &
   keyof AttributesOf<M> &
   string;

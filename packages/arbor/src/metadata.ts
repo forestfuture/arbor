@@ -113,6 +113,14 @@ export type NoDigits = { precision?: never; scale?: never };
 /** An attribute that isn't a string: only a string has a secure token or a secure password (#355). */
 export type NoSecret = { secureToken?: never; securePassword?: never };
 
+/** An attribute that's never encrypted: only one stored as a string is (#651). */
+export type NoEncryption = { encrypted?: false };
+
+/** A string's secret: an enum's few names aren't one, and a password is kept as its digest. */
+type EncryptedOrNot =
+  | { encrypted?: false; enum?: TextEnum; securePassword?: true | SecurePasswordOptions }
+  | { encrypted: true | EncryptedOptions; enum?: never; securePassword?: never };
+
 /** A string's secure token, which `regenerate…()` changes, so it's never read-only (#358). */
 type TokenOrReadonly =
   | { secureToken?: boolean | SecureTokenOptions; readonly?: false }
@@ -127,32 +135,36 @@ type PerTypeKeys =
   | "precision"
   | "scale"
   | "secureToken"
-  | "securePassword";
+  | "securePassword"
+  | "encrypted";
 
 export type AttributeSpec = AttributeType | AnyCustomType | (SpecObjectByType & Placement);
 
 /** A column, or a virtual attribute, which has none (#356). */
-type Placement = { virtual?: false } | { virtual: true; column?: never; readonly?: never };
+type Placement =
+  | { virtual?: false }
+  | { virtual: true; column?: never; readonly?: never; encrypted?: false };
 
 /** A spec written out, by its type: the keys each type may have. */
 type SpecObjectByType =
   | (Omit<SpecObject, "default" | PerTypeKeys> & {
       type: "string";
       storage?: never;
-      enum?: TextEnum;
-      securePassword?: true | SecurePasswordOptions;
     } & TokenOrReadonly &
+      EncryptedOrNot &
       ValueSource &
       NoDigits)
   | (Omit<SpecObject, "default" | PerTypeKeys> &
       NoEnum &
       NoDigits &
+      NoEncryption &
       NoSecret & {
         type: "uuid";
         storage?: never;
       } & ValueSource)
   | (Omit<SpecObject, PerTypeKeys> &
       NoDigits &
+      NoEncryption &
       NoSecret & {
         type: "integer";
         generateId?: false;
@@ -162,6 +174,7 @@ type SpecObjectByType =
   | (Omit<SpecObject, PerTypeKeys> &
       NoEnum &
       NoDigits &
+      NoEncryption &
       NoSecret & {
         type: Exclude<AttributeType, "string" | "uuid" | "integer" | "datetime" | "decimal">;
         generateId?: false;
@@ -169,6 +182,7 @@ type SpecObjectByType =
       })
   | (Omit<SpecObject, PerTypeKeys> &
       NoEnum &
+      NoEncryption &
       NoSecret & {
         type: "decimal";
         generateId?: false;
@@ -179,6 +193,7 @@ type SpecObjectByType =
   | (Omit<SpecObject, Exclude<PerTypeKeys, "storage">> &
       NoEnum &
       NoDigits &
+      NoEncryption &
       NoSecret & {
         type: "datetime";
         generateId?: false;
@@ -190,6 +205,7 @@ type SpecObjectByType =
         type: AnyCustomType;
         generateId?: false;
         storage?: never;
+        encrypted?: boolean | EncryptedOptions;
       });
 
 export type AttributeSpecs = Record<string, AttributeSpec>;

@@ -7,6 +7,7 @@ import { associationsOf, declarationIn, probeOf } from "./association-fields.ts"
 import { attributesNamedInMessages, rejectUnknownLocale } from "./error-messages.ts";
 import { hasNoAttributes, rejectBadLocaleFiles } from "./locale-file-checks.ts";
 import { declared, seal } from "./declarations.ts";
+import { refuseEncryptedKey } from "./encryption-refusals.ts";
 import { InvalidModel } from "./errors.ts";
 import { Model, type ModelClass } from "./model.ts";
 import { enumNameProblem } from "./enum-methods.ts";
@@ -72,6 +73,7 @@ function requirePrimaryKeyAttribute(model: ModelClass): void {
         "declare it in Model.define({...}) or set `static primaryKey`",
     );
   }
+  refuseEncryptedKey(model, model.primaryKey, `${model.name}'s primaryKey "${model.primaryKey}"`);
 }
 
 function rejectReservedAttributeNames(model: ModelClass): void {

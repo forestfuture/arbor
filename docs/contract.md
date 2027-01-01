@@ -1074,7 +1074,7 @@ _Code:_ `arbor/src/secure-passwords.ts`, `arbor/src/password-algorithm.ts`, `arb
 _Portable._
 
 _Guide:_ [security](<../site/docs/(background)/security.md>).
-_Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encryption-cipher.ts`, `arbor/src/encryption-keys.ts`, `arbor/src/checked-secrets.ts`, `arbor/src/base64url.ts`, `arbor/src/attribute.ts`, `arbor/src/record-state.ts`, `arbor/src/record-tokens.ts`, `arbor/src/filtering.ts`.
+_Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encryption-refusals.ts`, `arbor/src/encryption-cipher.ts`, `arbor/src/encryption-keys.ts`, `arbor/src/checked-secrets.ts`, `arbor/src/base64url.ts`, `arbor/src/attribute.ts`, `arbor/src/record-state.ts`, `arbor/src/record-tokens.ts`, `arbor/src/filtering.ts`.
 
 - **Encrypted attributes (#651)**, as Rails' `encrypts`: `ssn: { encrypted: true }` in `static attributes`, or in `define`, keeps an attribute as ciphertext in its column, and its records hold it as plain text.
   A value is encrypted with AES-256-GCM as it's bound, and decrypted as its row is read, by Node's crypto, loaded when a value is first encrypted or decrypted.
@@ -1089,6 +1089,12 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encryption-cipher.ts`, `
 - **Conditions on a deterministic attribute** match its value, a list, `null` and `whereNot` as any attribute's do, as do `findBy`, `findOrCreateBy`, joined conditions and `uniqueness`.
   Each value is matched under every key `encryptionKey` lists, so a rotation loses no row; Rails doesn't rotate deterministic keys.
   A unique index compares ciphertext, so it can't see a value written under two keys as a duplicate.
+- **What its ciphertext can't answer is refused**, in the types too, with a `TypeError` when the query is written, or when it's run for `distinct()` and a calculation.
+  An encrypted attribute takes no comparison or text match, can't be ordered by (`inOrderOf` too), and has no minimum or maximum.
+  One that isn't deterministic takes only `null` in a condition, and is refused a value in a condition's fragment, `group`, an upsert's `uniqueBy`, and `distinct()` unless the primary key is among the values.
+  `updateAll` and the other writes take any value.
+- **Its declaration** is refused, with an `InvalidModel`, for a type that isn't a `"string"` or a custom type stored as one, with an enum, `virtual` or `securePassword`, and for the primary key, an association's key or a polymorphic type.
+  `uniqueness` is refused too, by an attribute or a `scope` that isn't deterministic, and with `caseSensitive: false`.
 - A cell that no key decrypts, one that was changed, and plain text each throw `DecryptionFailed`, which names the Model and attribute and never shows the value.
 
 ## Change tracking

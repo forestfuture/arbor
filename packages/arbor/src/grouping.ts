@@ -1,5 +1,7 @@
 // `group` (#345): a Relation grouped by attributes or `sql` fragments, whose calculations resolve to a Map from each group's key to its result.
 import { attributeFor } from "./attribute.ts";
+import type { EncryptedAs } from "./encrypted-attributes.ts";
+import { refuseEncryptedValues, refuseRandomGroup } from "./encryption-refusals.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import { columnOf } from "./metadata.ts";
 import {
@@ -36,9 +38,13 @@ export type GroupTerms<M> = readonly [GroupTerm<M>, ...GroupTerm<M>[]];
 /** What `group` takes for records `M`: an attribute but a json one, or an `sql` fragment. */
 export type GroupTerm<M> = GroupableAttribute<M> | SafeSql;
 
-/** The attributes of `M` that can be grouped: not json, which Postgres can't compare. */
+/** The attributes of `M` that can be grouped: not json, which Postgres can't compare, nor one encrypted differently each time. */
 type GroupableAttribute<M> = {
-  [K in keyof SpecsOf<M>]: StoredTypeOf<SpecsOf<M>[K]> extends "json" ? never : K;
+  [K in keyof SpecsOf<M>]: StoredTypeOf<SpecsOf<M>[K]> extends "json"
+    ? never
+    : "random" extends EncryptedAs<SpecsOf<M>[K]>
+      ? never
+      : K;
 }[keyof SpecsOf<M>] &
   keyof AttributesOf<M> &
   string;
@@ -148,7 +154,9 @@ export class GroupedRelation<M extends Model, G extends readonly GroupTerm<M>[]>
     if (!(condition instanceof SafeSql)) {
       throw new TypeError("having() takes an sql`…` fragment; plain strings are not accepted");
     }
-    checkFragment(this.#sourceOf(this.#relation).query.model, condition);
+    const { model } = this.#sourceOf(this.#relation).query;
+    checkFragment(model, condition);
+    refuseEncryptedValues(model, condition, "having");
     const having = [...this.#grouping.having, condition];
     return this.#with(this.#relation, { ...this.#grouping, having });
   }
@@ -308,7 +316,7 @@ function checkTerms(model: ModelClass<Model>, { terms }: Grouping): void {
     if (term instanceof SafeSql) checkFragment(model, term);
     else if (columnOf(model, term).type === "json") {
       throw new TypeError(`group() can't group by "${term}", a json attribute`);
-    }
+    } else refuseRandomGroup(model, term);
   }
 }
 
