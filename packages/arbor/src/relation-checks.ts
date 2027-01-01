@@ -57,6 +57,38 @@ type ConditionOf<V, S> = [EncryptedAs<S>] extends [never]
     ? Extract<V, null> | readonly Extract<V, null>[]
     : V | readonly V[];
 
+/** How attribute `K` of records `M` is encrypted, or `never` when it isn't. */
+type EncryptedIn<M, K> = EncryptedAs<K extends keyof SpecsOf<M> ? SpecsOf<M>[K] : never>;
+
+/**
+ * The attributes whose column has an order: each but an encrypted one (#651).
+ * @unnamed
+ */
+export type OrderedName<M> = {
+  [K in keyof AttributesOf<M>]: [EncryptedIn<M, K>] extends [never] ? K : never;
+}[keyof AttributesOf<M>] &
+  string;
+
+/**
+ * The attributes whose equal values are stored equal: each but one encrypted differently each time (#651).
+ * @unnamed
+ */
+export type MatchableName<M> = {
+  [K in keyof AttributesOf<M>]: "random" extends EncryptedIn<M, K> ? never : K;
+}[keyof AttributesOf<M>] &
+  string;
+
+/**
+ * What a method that finds a record by its attributes, or makes one with them, takes: values, and
+ * only `null` for an attribute encrypted differently each time (#651).
+ * @unnamed
+ */
+export type FindableAttributes<M> = {
+  [K in keyof AttributesOf<M>]?: "random" extends EncryptedIn<M, K>
+    ? Extract<AttributesOf<M>[K], null>
+    : AttributesOf<M>[K];
+};
+
 /**
  * What `where`, `whereNot` and the finders by conditions take: the Model's attribute conditions,
  * and under each association's name, the same of its records, for a query that joins it (#438):
@@ -119,7 +151,7 @@ export interface InsertOptions<M = unknown> {
  * sets them to (#531).
  */
 export type UpsertOptions<M> = {
-  uniqueBy?: (keyof AttributesOf<M> & string) | readonly (keyof AttributesOf<M> & string)[];
+  uniqueBy?: MatchableName<M> | readonly MatchableName<M>[];
   returning?: Returning<M>;
 } & (
   | {
@@ -142,9 +174,7 @@ export type UpsertMethod = "upsert" | "upsertAll";
 
 /** `{ attribute: "asc" | "desc" }`; key order sets precedence. An encrypted attribute has no order. */
 export type OrderSpec<M> = {
-  [K in keyof AttributesOf<M>]?: [
-    EncryptedAs<K extends keyof SpecsOf<M> ? SpecsOf<M>[K] : never>,
-  ] extends [never]
+  [K in keyof AttributesOf<M>]?: [EncryptedIn<M, K>] extends [never]
     ? OrderDirection | { direction: OrderDirection; nulls?: NullsPlacement }
     : never;
 };
