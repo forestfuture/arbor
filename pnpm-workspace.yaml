@@ -8,12 +8,12 @@ hoistPattern:
   - "*"
   - "!@forestfuture/*"
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
   # The Vitest vite-plus bundles, and its coverage provider at the same version (vp refuses any
   # other). The root names vitest itself for the provider's peer; the override keeps one copy.
-  vitest: 5.1.1
-  "@vitest/coverage-v8": 5.1.1
+  vitest: 5.1.2
+  "@vitest/coverage-v8": 5.1.2
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
@@ -41,13 +41,13 @@ allowBuilds:
 # the catalog's versions.
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  - "@voidzero-dev/vite-plus-core@8.3.8001"
-  - "@voidzero-dev/vite-plus-darwin-arm64@1.8.0"
-  - "@voidzero-dev/vite-plus-darwin-x64@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.8.0"
-  - "@voidzero-dev/vite-plus-linux-x64-musl@1.8.0"
-  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.8.0"
-  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.8.0"
-  - vite-plus@1.8.0
+  - "@voidzero-dev/vite-plus-core@8.4.5000"
+  - "@voidzero-dev/vite-plus-darwin-arm64@1.12.0"
+  - "@voidzero-dev/vite-plus-darwin-x64@1.12.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-gnu@1.12.0"
+  - "@voidzero-dev/vite-plus-linux-arm64-musl@1.12.0"
+  - "@voidzero-dev/vite-plus-linux-x64-gnu@1.12.0"
+  - "@voidzero-dev/vite-plus-linux-x64-musl@1.12.0"
+  - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.12.0"
+  - "@voidzero-dev/vite-plus-win32-x64-msvc@1.12.0"
+  - vite-plus@1.12.0
