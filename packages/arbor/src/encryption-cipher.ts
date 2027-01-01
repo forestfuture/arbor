@@ -108,8 +108,11 @@ export function encryptText(text: string, key: string, mode: EncryptionMode): st
 export function decryptText(cell: string, keys: readonly string[]): string | undefined {
   const mode = modeOf(cell);
   if (mode === undefined) return undefined;
-  const bytes = decode(cell.slice(prefixes[mode].length));
+  const written = cell.slice(prefixes[mode].length);
+  const bytes = decode(written);
   if (bytes === undefined || bytes.length < NONCE_BYTES + TAG_BYTES) return undefined;
+  // Bytes have several spellings in base64url, and a condition finds only the one it was written in.
+  if (encode(bytes) !== written) return undefined;
   for (const key of keys) {
     const plain = decrypted(bytes, keysFrom(key)[mode]);
     if (plain !== undefined) return new TextDecoder("utf-8", { ignoreBOM: true }).decode(plain);
