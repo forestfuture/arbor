@@ -55,6 +55,30 @@ describe("encrypting a table's rows", () => {
       expect(await migrating().whereNot({ email: jane }).pluck("name")).toEqual(["Sam"]);
     });
 
+    test("never matches ciphertext given as the value, whatever its case", async () => {
+      await migrating().create({ name: "Jane", email: jane });
+      const [stolen] = await plain().pluck("email");
+      const given = [stolen!, stolen!.replace("arbor1d.", "ARBOR1D.")];
+
+      expect(await migrating().where({ email: given }).count()).toBe(0);
+      expect(await Promise.all(given.map((email) => migrating().findBy({ email })))).toEqual([
+        null,
+        null,
+      ]);
+    });
+
+    test("matches plain text's letter case exactly, as ciphertext's is", async () => {
+      await plain().create({ name: "Jane", email: jane });
+
+      expect(await migrating().findBy({ email: "Jane@example.com" })).toBeNull();
+      expect(await migrating().whereNot({ email: "Jane@example.com" }).count()).toBe(1);
+      expect(
+        await migrating()
+          .where({ email: [null, jane] })
+          .pluck("name"),
+      ).toEqual(["Jane"]);
+    });
+
     test("encrypts what it writes", async () => {
       await migrating().create({ email: jane, ssn });
 

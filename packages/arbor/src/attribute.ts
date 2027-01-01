@@ -255,6 +255,11 @@ export class Attribute {
     return this.#encryption?.cellsHolding(stored) ?? [stored];
   }
 
+  /** Whether an encrypted attribute's row may hold `stored` as plain text (`allowUnencrypted`). */
+  hasPlainMatch(stored: unknown): boolean {
+    return this.#encryption?.hasPlainMatch(stored) ?? false;
+  }
+
   /**
    * An already cast value in its stored form. A `json` value changed in place into one JSON
    * can't write throws `TypeError` naming the attribute, as assigning it would (#146).

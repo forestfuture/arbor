@@ -102,14 +102,38 @@ export function cellParam(attribute: Attribute, cell: unknown): Param {
   return attribute.storedType === "json" ? { ...bound, isJson: true } : bound;
 }
 
+/** `attr = value`, and for an encrypted attribute whose rows may hold plain text, either way. */
+function equalityOf(compared: Compared, value: unknown, options?: EqualityOptions): Predicate {
+  const held = cellEquality(compared, value, options);
+  const plain = storedValues(compared.attribute, Array.isArray(value) ? value : [value]).filter(
+    (stored) => compared.attribute.hasPlainMatch(stored),
+  );
+  return plain.length === 0 ? held : { kind: "or", terms: [held, holdsPlain(compared, plain)] };
+}
+
+/**
+ * The column holds one of `plain` as it is, its letter case included, as a match by ciphertext is
+ * (#651). It's compared in its own collation too, so its index serves the query.
+ */
+function holdsPlain({ column, attribute }: Compared, plain: readonly unknown[]): Predicate {
+  const exact: Expr = { kind: "exactText", value: column };
+  const terms = [column, exact].map((side) => inList({ column: side, attribute }, plain));
+  return { kind: "and", terms };
+}
+
+/** Whether an equality ignores case. */
+interface EqualityOptions {
+  readonly foldsCase?: boolean;
+}
+
 /**
  * `attr = value`, with NULL and arrays (IN) handled the way the contract specifies; with
  * `foldsCase`, both sides lowercased, a list's cells too.
  */
-function equalityOf(
+function cellEquality(
   { column, attribute }: Compared,
   value: unknown,
-  { foldsCase = false } = {},
+  { foldsCase = false }: EqualityOptions = {},
 ): Predicate {
   if (value === null) return { kind: "isNull", value: column };
   const side = (expr: Expr): Expr => (foldsCase ? { kind: "lowered", value: expr } : expr);
@@ -129,11 +153,15 @@ function equalityOf(
 
 /** The cells rows holding any of `values` have: none for `null`, or for one that can't be cast. */
 function cellsMatching(attribute: Attribute, values: readonly unknown[]): readonly unknown[] {
+  return storedValues(attribute, values).flatMap((stored) => attribute.cellsHolding(stored));
+}
+
+/** `values` in their stored form, but for `null` and any that can't be cast. */
+function storedValues(attribute: Attribute, values: readonly unknown[]): readonly unknown[] {
   return values
     .filter((value) => value !== null)
     .map((value) => attribute.conditionCell(value))
-    .filter((stored) => stored !== noMatch)
-    .flatMap((stored) => attribute.cellsHolding(stored));
+    .filter((stored) => stored !== noMatch);
 }
 
 /** `column` holds one of `cells`, as its attribute's column holds them; `foldsCase` ignores their case. */
