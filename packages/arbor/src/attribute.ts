@@ -249,15 +249,15 @@ export class Attribute {
 
   /**
    * The cells a row holding `stored`, a condition's value in its stored form, may have: itself, or
-   * an encrypted attribute's ciphertext under each of its keys (#651).
+   * an encrypted attribute's ciphertext under each of its keys, and as plain text where it may be (#651).
    */
   cellsHolding(stored: unknown): readonly unknown[] {
     return this.#encryption?.cellsHolding(stored) ?? [stored];
   }
 
-  /** Whether an encrypted attribute's row may hold `stored` as plain text (`allowUnencrypted`). */
-  hasPlainMatch(stored: unknown): boolean {
-    return this.#encryption?.hasPlainMatch(stored) ?? false;
+  /** Whether it's encrypted, and its column may still hold plain text (`allowUnencrypted`). */
+  get isMaybePlain(): boolean {
+    return this.#encryption?.allowsUnencrypted ?? false;
   }
 
   /**

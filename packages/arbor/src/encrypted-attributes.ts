@@ -57,13 +57,14 @@ export class AttributeEncryption {
   readonly #model: EncryptingModel;
   readonly #name: string;
   readonly #mode: EncryptionMode;
-  readonly #allowsUnencrypted: boolean;
+  /** Whether the column may still hold plain text. */
+  readonly allowsUnencrypted: boolean;
 
   constructor(model: EncryptingModel, name: string, encrypted: true | EncryptedOptions) {
     this.#model = model;
     this.#name = name;
     this.#mode = encryptionModeOf(encrypted)!;
-    this.#allowsUnencrypted = encrypted !== true && encrypted.allowUnencrypted === true;
+    this.allowsUnencrypted = encrypted !== true && encrypted.allowUnencrypted === true;
   }
 
   /** `stored`, the attribute's stored form, as its column holds it; NULL stays NULL. */
@@ -73,22 +74,17 @@ export class AttributeEncryption {
   }
 
   /**
-   * `stored`'s ciphertext under each key, so a condition finds the rows written before and after a
-   * rotation.
+   * The cells a row holding `stored` may have: its ciphertext under each key, so a condition finds
+   * the rows written before and after a rotation, and itself when the column may hold plain text.
+   * Never itself when it starts as ciphertext does: it would match another value's cell, so
+   * whoever read one could use it as the value.
    */
   cellsHolding(stored: unknown): readonly unknown[] {
-    if (stored === null) return [null];
-    return encryptionKeysOf(this.#model).map((key) =>
-      encryptText(stored as string, key, this.#mode),
+    const text = stored as string;
+    const encrypted = encryptionKeysOf(this.#model).map((key) =>
+      encryptText(text, key, this.#mode),
     );
-  }
-
-  /**
-   * Whether a row may hold `stored` as plain text, to match as it is. Never text that starts as
-   * ciphertext does: it would match another value's cell, so whoever read one could use it as the value.
-   */
-  hasPlainMatch(stored: unknown): boolean {
-    return this.#allowsUnencrypted && typeof stored === "string" && modeOf(stored) === undefined;
+    return this.allowsUnencrypted && modeOf(text) === undefined ? [...encrypted, text] : encrypted;
   }
 
   /** A cell's text, the attribute's stored form; NULL stays NULL, and `DecryptionFailed` for any other cell no key decrypts. */
@@ -114,7 +110,7 @@ export class AttributeEncryption {
 
   /** A cell that isn't ciphertext, as it is, or `DecryptionFailed` unless the column may hold one. */
   #unencrypted(cell: unknown): unknown {
-    if (this.#allowsUnencrypted) return cell;
+    if (this.allowsUnencrypted) return cell;
     throw new DecryptionFailed(
       `${this.#model.name}: "${this.#name}" holds a value that isn't encrypted; encrypt the rows written before it was, with allowUnencrypted until they are`,
     );
