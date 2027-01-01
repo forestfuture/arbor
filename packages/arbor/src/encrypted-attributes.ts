@@ -21,17 +21,38 @@ export function isEncryptedOption(value: unknown): boolean {
   );
 }
 
+/**
+ * How a spec's attribute is encrypted: `"random"`, `"deterministic"`, or `never` when it isn't.
+ * @unnamed
+ */
+export type EncryptedAs<S> = S extends { encrypted: infer E }
+  ? E extends true
+    ? "random"
+    : E extends { deterministic: true }
+      ? "deterministic"
+      : E extends object
+        ? "random"
+        : never
+  : never;
+
+/** How an attribute declared `encrypted` is encrypted, or undefined when it isn't. */
+export function encryptionModeOf(
+  encrypted: boolean | EncryptedOptions | undefined,
+): EncryptionMode | undefined {
+  if (encrypted === undefined || encrypted === false) return undefined;
+  return encrypted !== true && encrypted.deterministic === true ? "deterministic" : "random";
+}
+
 /** One encrypted attribute's cells: its text encrypted as its column holds it, and decrypted. */
 export class AttributeEncryption {
   readonly #model: EncryptingModel;
   readonly #name: string;
   readonly #mode: EncryptionMode;
 
-  constructor(model: EncryptingModel, name: string, encrypted: true | EncryptedOptions) {
+  constructor(model: EncryptingModel, name: string, mode: EncryptionMode) {
     this.#model = model;
     this.#name = name;
-    const isDeterministic = encrypted !== true && encrypted.deterministic === true;
-    this.#mode = isDeterministic ? "deterministic" : "random";
+    this.#mode = mode;
   }
 
   /** `stored`, the attribute's stored form, as its column holds it; NULL stays NULL. */

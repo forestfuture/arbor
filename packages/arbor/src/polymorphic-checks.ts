@@ -1,6 +1,7 @@
 // Checking a polymorphic association's declaration (#60): the Models it lists, the attribute holding its type, what it can't take, and the other side's `as`.
 import { associationsOf } from "./association-fields.ts";
 import type { AssociationDefinition } from "./associations.ts";
+import { refuseEncryptedKey } from "./encryption-refusals.ts";
 import { InvalidModel } from "./errors.ts";
 import type { ModelClass } from "./model.ts";
 import { tableOwnerModelName } from "./table-names.ts";
@@ -84,7 +85,14 @@ function checkTypeAttribute(
   model: ModelClass,
   { foreignType, typeInferredFrom, as }: AssociationDefinition,
 ): void {
-  if (model.attributeDefinitions.has(foreignType!)) return;
+  if (model.attributeDefinitions.has(foreignType!)) {
+    refuseEncryptedKey(
+      model,
+      foreignType!,
+      `${label} links by ${model.name}.${foreignType}, which`,
+    );
+    return;
+  }
   const source = as === undefined ? `the association name ${typeInferredFrom}` : `as: "${as}"`;
   const hint =
     typeInferredFrom === undefined

@@ -5,6 +5,13 @@ import { Comparison, comparisonParts } from "./comparisons.ts";
 import { TextMatch, textMatchParts } from "./text-matches.ts";
 import { attributeName, withAttributeNames } from "./attribute-aliases.ts";
 import { attributeFor } from "./attribute.ts";
+import type { EncryptedAs } from "./encrypted-attributes.ts";
+import {
+  refuseEncryptedCondition,
+  refuseEncryptedOrder,
+  refuseEncryptedValues,
+  refuseRandomMatch,
+} from "./encryption-refusals.ts";
 import { refuseBareDates } from "./fragment-guard.ts";
 import { type AttributeType, columnOf } from "./metadata.ts";
 import type { AssociationName, AttributesOf, ModelClass, SpecsOf, TargetRecord } from "./model.ts";
@@ -34,12 +41,21 @@ import { refuseNestedReference } from "./json-values.ts";
  * attributes.
  */
 export type Conditions<M> = {
-  [K in keyof AttributesOf<M>]?:
-    | AttributesOf<M>[K]
-    | readonly AttributesOf<M>[K][]
-    | ComparisonOf<NonNullable<AttributesOf<M>[K]>>
-    | TextMatchOf<K extends keyof SpecsOf<M> ? SpecsOf<M>[K] : never>;
+  [K in keyof AttributesOf<M>]?: ConditionOf<
+    AttributesOf<M>[K],
+    K extends keyof SpecsOf<M> ? SpecsOf<M>[K] : never
+  >;
 };
+
+/**
+ * A condition on an attribute of value `V` and spec `S`. An encrypted one is matched only by
+ * value, and only by `null` when it's encrypted differently each time (#651).
+ */
+type ConditionOf<V, S> = [EncryptedAs<S>] extends [never]
+  ? V | readonly V[] | ComparisonOf<NonNullable<V>> | TextMatchOf<S>
+  : EncryptedAs<S> extends "random"
+    ? Extract<V, null> | readonly Extract<V, null>[]
+    : V | readonly V[];
 
 /**
  * What `where`, `whereNot` and the finders by conditions take: the Model's attribute conditions,
@@ -124,11 +140,13 @@ export type OnDuplicate<M> = {
 /** The bulk writes that update a row that clashes. */
 export type UpsertMethod = "upsert" | "upsertAll";
 
-/** `{ attribute: "asc" | "desc" }`; key order sets precedence. */
+/** `{ attribute: "asc" | "desc" }`; key order sets precedence. An encrypted attribute has no order. */
 export type OrderSpec<M> = {
-  [K in keyof AttributesOf<M>]?:
-    | OrderDirection
-    | { direction: OrderDirection; nulls?: NullsPlacement };
+  [K in keyof AttributesOf<M>]?: [
+    EncryptedAs<K extends keyof SpecsOf<M> ? SpecsOf<M>[K] : never>,
+  ] extends [never]
+    ? OrderDirection | { direction: OrderDirection; nulls?: NullsPlacement }
+    : never;
 };
 
 function requireObjectOrFragment(conditions: unknown, method: string): void {
@@ -227,6 +245,15 @@ export function isEmptyConditions(conditions: object): boolean {
  * unknown attributes, and undefined values (which would otherwise silently match nothing).
  */
 export function checkConditions(model: ModelClass, conditions: object, method: string): void {
+  checkValues(model, conditions, method);
+  if (conditions instanceof SafeSql) return refuseEncryptedValues(model, conditions, method);
+  for (const [name, value] of Object.entries(conditions)) {
+    refuseEncryptedCondition(model, name, value, method);
+  }
+}
+
+/** Checks each attribute's value, which a condition compares or `updateAll` sets, or a fragment. */
+function checkValues(model: ModelClass, conditions: object, method: string): void {
   requireObjectOrFragment(conditions, method);
   if (conditions instanceof SafeSql) {
     checkFragment(model, conditions);
@@ -261,7 +288,7 @@ function conditionValues(value: unknown): readonly unknown[] {
 
 /** Attribute changes for `updateAll`, checked like conditions: declared, and not undefined. */
 export function checkChanges(model: ModelClass, changes: object): Assignment[] | SafeSql {
-  checkConditions(model, changes, "updateAll");
+  checkValues(model, changes, "updateAll");
   if (changes instanceof SafeSql) return changes;
   // An alias's value is its attribute's, so each column is set once (#509).
   const assignments = Object.entries(withAttributeNames(model, changes as Record<string, unknown>));
@@ -276,10 +303,12 @@ export function orderTerms(model: ModelClass, spec: object, method: string): Ord
   requireObjectOrFragment(spec, method);
   if (spec instanceof SafeSql) {
     checkFragment(model, spec);
+    refuseEncryptedValues(model, spec, method);
     return [spec];
   }
   return Object.entries(spec).map(([attribute, value]) => {
     columnOf(model, attribute);
+    refuseEncryptedOrder(model, attribute, method);
     return attributeOrder(attribute, value, method);
   });
 }
@@ -318,7 +347,7 @@ export function updateOn<M>(
   { ownedBy, method }: { ownedBy: readonly string[]; method: UpsertMethod },
 ): Conflict {
   const given = [options.uniqueBy ?? model.primaryKey].flat() as string[];
-  for (const name of given) columnOf(model, name);
+  for (const name of given) refuseRandomMatch(model, name, method);
   const uniqueBy = given.map((name) => attributeName(model, name));
   if (options.onDuplicate !== undefined) {
     if (options.updateOnly !== undefined) {

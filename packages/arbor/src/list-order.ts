@@ -1,5 +1,6 @@
 // `inOrderOf` (#350): ordering by an attribute's place in a list of values.
 import { attributeFor } from "./attribute.ts";
+import { refuseEncryptedOrder } from "./encryption-refusals.ts";
 import { normalizedConditions } from "./normalized-values.ts";
 import { columnOf } from "./metadata.ts";
 import type { ModelClass } from "./model.ts";
@@ -36,6 +37,7 @@ export function listOrdered(
  */
 function listOrder(model: ModelClass, attribute: string, values: unknown): AttributeOrder {
   const { type } = columnOf(model, attribute);
+  refuseEncryptedOrder(model, attribute, "inOrderOf");
   if (!Array.isArray(values)) {
     throw new TypeError(`inOrderOf() takes a list of "${attribute}" values`);
   }

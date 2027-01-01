@@ -54,7 +54,12 @@ interface KeyRule {
   /** The only values it may hold, named in the message for any other. */
   allowedValues?: readonly string[];
   /** The only types that may have it, and why. */
-  onlyFor?: { types: readonly AttributeType[]; because: string };
+  onlyFor?: {
+    types: readonly AttributeType[];
+    /** Whether a custom type stored as one of them may have it too. */
+    orStoredAs?: true;
+    because: string;
+  };
   /**
    * What's wrong with a value for an attribute of `type`, past the types, as the words after the
    * attribute's name, or undefined: checked once its type may have the key.
@@ -179,6 +184,12 @@ const rules: { readonly [K in SpecKey]: KeyRule } = {
     describedAs: "encrypted",
     wellFormedAs: "use true, or { deterministic? }",
     isGiven: isGivenUnless(false),
+    onlyFor: {
+      types: ["string"],
+      orStoredAs: true,
+      because: "only an attribute stored as a string is encrypted",
+    },
+    conflictsWith: ["enum", "virtual", "securePassword"],
   },
 };
 
@@ -369,6 +380,15 @@ function shapeProblem(
   return undefined;
 }
 
+/** Whether an attribute of `type` may have a key that's only for some types. */
+function isTypeFor(
+  { types, orStoredAs }: NonNullable<KeyRule["onlyFor"]>,
+  type: SpecObject["type"],
+): boolean {
+  if (isAttributeType(type)) return types.includes(type);
+  return orStoredAs === true && types.includes(type.storedAs);
+}
+
 /** The problem with a given key's value, or with its attribute's type. */
 function valueProblem(
   where: string,
@@ -382,7 +402,7 @@ function valueProblem(
     return `${where} has ${key} ${shown(value)}; use ${names}`;
   }
   const { type } = spec;
-  if (onlyFor !== undefined && !(isAttributeType(type) && onlyFor.types.includes(type))) {
+  if (onlyFor !== undefined && !isTypeFor(onlyFor, type)) {
     return `${where} is ${typeNamed(type)}, so it can't have ${readsAs(key)}: ${onlyFor.because}`;
   }
   // A key with no onlyFor goes with any type, so its problemFor reads only a built-in one.

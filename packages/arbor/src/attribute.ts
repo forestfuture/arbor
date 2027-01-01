@@ -17,7 +17,8 @@ import {
   writeValue,
 } from "./conversion.ts";
 import { DatetimeCell } from "./datetime-text.ts";
-import { AttributeEncryption } from "./encrypted-attributes.ts";
+import { AttributeEncryption, encryptionModeOf } from "./encrypted-attributes.ts";
+import type { EncryptionMode } from "./encryption-cipher.ts";
 import { enumNameIgnoringCase, listedNames } from "./enum-values.ts";
 import { castLinked, storedTypeOf } from "./linked-keys.ts";
 import type { OwnersLink } from "./owned-collection.ts";
@@ -51,7 +52,9 @@ export class Attribute {
   readonly #definition: AttributeDefinition;
   /** Reads a cell with no error to catch, found once, since every loaded cell is read (#971). */
   readonly #safeReader: ((cell: unknown) => unknown) | undefined;
-  /** How its column holds it, when it's encrypted (#651). */
+  /** How it's encrypted, or undefined when it isn't (#651): what a query can do with it. */
+  readonly encryptionMode: EncryptionMode | undefined;
+  /** How its column holds it, when it's encrypted. */
   readonly #encryption: AttributeEncryption | undefined;
 
   /** @internal Use `attributeFor`. */
@@ -60,8 +63,10 @@ export class Attribute {
     this.name = name;
     this.#definition = attributeOf(model, name);
     this.#safeReader = safeReaderOf(this.#definition);
-    const { encrypted } = this.#definition;
-    if (encrypted !== undefined) this.#encryption = new AttributeEncryption(model, name, encrypted);
+    this.encryptionMode = encryptionModeOf(this.#definition.encrypted);
+    if (this.encryptionMode !== undefined) {
+      this.#encryption = new AttributeEncryption(model, name, this.encryptionMode);
+    }
   }
 
   /** Its column; `UnknownAttribute` for a virtual attribute, which has none (#356). */

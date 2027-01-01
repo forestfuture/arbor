@@ -24,6 +24,7 @@ import {
   type AttributeType,
   type DefaultValue,
   type NoDigits,
+  type NoEncryption,
   type NoSecret,
   virtualNullProblem,
 } from "./metadata.ts";
@@ -130,7 +131,7 @@ type AttributeOverride =
       virtual?: boolean;
     } & NoDigits &
       NoSecret)
-  | (Pick<SpecOverride, "null" | "default" | "readonly"> & {
+  | (Pick<SpecOverride, "null" | "default" | "readonly" | "encrypted"> & {
       type: AnyCustomType;
       generateId?: false;
       storage?: never;
@@ -208,7 +209,7 @@ type Overridden<S, O> = O extends AttributeType | AnyCustomType
         null: O extends { null: infer N extends boolean } ? N : NullOf<S>;
       } & KeptEnumKeys<S, O> &
         GivenEnumKeys<O> &
-        Pick<O, "secureToken" & keyof O>
+        Pick<O, ("secureToken" | "encrypted") & keyof O>
     : S;
 
 /**
@@ -234,14 +235,20 @@ export type CheckedOverrides<A, O> = {
 /**
  * The keys refused beside others an override gives (#824): a default beside `generateId: true`,
  * which makes the value itself (#99), `readonly` beside a secure token, which is regenerated
- * (#358), and a column's keys beside `virtual: true`.
+ * (#358), an enum beside `encrypted` (#651), and a column's keys beside `virtual: true`.
  */
 type CombinationRefusals<O> = (O extends { generateId: true } ? { default?: never } : {}) &
   (O extends { secureToken: true | object } ? { readonly?: false } : {}) &
+  (O extends { encrypted: true | object } ? { enum?: false } : {}) &
   (O extends { virtual: true } ? VirtualRefusals : {});
 
 /** What only a column has, refused beside `virtual: true` (#356): it's never stored or written. */
-type VirtualRefusals = { generateId?: false; storage?: never; enum?: never; readonly?: false };
+type VirtualRefusals = {
+  generateId?: false;
+  storage?: never;
+  enum?: never;
+  readonly?: false;
+} & NoEncryption;
 
 /** Every key an override may hold: a spec's keys other than `column`, and an alias's `aliasOf` (#509). */
 type OverrideKey = keyof SpecOverride | "aliasOf";
@@ -258,7 +265,9 @@ type TypedOverrideDefault<S, O> = O extends { default: unknown }
  */
 type KeysTypeRefuses<S, O> =
   TypeOf<Overridden<S, O>> extends infer T
-    ? (T extends "decimal" ? {} : NoDigits) & (T extends "string" ? {} : NoSecret)
+    ? (T extends "decimal" ? {} : NoDigits) &
+        (T extends "string" ? {} : NoSecret) &
+        (T extends "string" | AnyCustomType ? {} : NoEncryption)
     : never;
 
 /**
