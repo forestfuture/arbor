@@ -61,6 +61,7 @@ describe("an encrypted attribute's declaration", () => {
     expect(problemOf({ code: { ...string, virtual: true } })).toThrow(
       new InvalidModel("Contact.code has both encrypted and virtual; keep one"),
     );
+    expect(problemOf({ password: { ...string, securePassword: true } })).toThrow(InvalidModel);
   });
 
   test("refuses an option it doesn't know", () => {
@@ -97,9 +98,29 @@ describe("an encrypted attribute's declaration", () => {
     );
   });
 
+  test("refuses a polymorphic association's type", () => {
+    class Post extends Model.define({ id }) {
+      static table = "posts";
+    }
+    class Comment extends Model.define({
+      id,
+      subjectId: "integer",
+      subjectType: { type: "string", encrypted: { deterministic: true } },
+    }) {
+      static table = "comments";
+      subject = belongsTo([Post]);
+    }
+
+    expect(() => db.model(Comment).includes("subject")).toThrow(
+      new InvalidModel(
+        'Comment association "subject" links by Comment.subjectType, which is encrypted, and a key can\'t be',
+      ),
+    );
+  });
+
   test("refuses uniqueness by a value encrypted differently each time, or scoped by one", () => {
     const because =
-      "which is encrypted differently each time; declare it encrypted: { deterministic: true }";
+      "which is encrypted differently each time; declare it encrypted: { deterministic: true }, and call encrypt() on the rows it has";
     class Contact extends Model.define({
       id,
       name: "string",
