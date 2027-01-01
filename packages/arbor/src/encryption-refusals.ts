@@ -1,7 +1,9 @@
 // What can't be done with an encrypted attribute (#651), refused rather than left to match nothing: ciphertext has no order and no text to match, and, encrypted differently each time, no equal values.
+import { ancestors } from "./ancestors.ts";
 import { type Attribute, attributeFor } from "./attribute.ts";
 import { Comparison } from "./comparisons.ts";
-import { encryptionModeOf } from "./encrypted-attributes.ts";
+import { type EncryptedOptions, encryptionModeOf } from "./encrypted-attributes.ts";
+import type { EncryptionMode } from "./encryption-cipher.ts";
 import { InvalidModel } from "./errors.ts";
 import { columnOf } from "./metadata.ts";
 import type { ModelClass } from "./model.ts";
@@ -94,18 +96,47 @@ export function refuseRandomDistinct(
 }
 
 /**
- * Refuses `encrypted` in a `static attributes` that isn't read, a subclass's or one beside
- * `Model.define`, which would otherwise leave the attribute stored as plain text.
+ * Refuses `encrypted` in a `static attributes` the Model doesn't read: a subclass's, one beside
+ * `Model.define`, or a base class's that the Model's own replaces without saying
+ * `encrypted: false`. Ignored, it would leave the attribute stored as plain text.
  */
 export function refuseIgnoredEncryption(model: ModelClass): void {
-  for (const [name, override] of Object.entries(model.attributes ?? {})) {
-    if (typeof override !== "object" || !("encrypted" in override)) continue;
-    const mode = encryptionModeOf(override.encrypted);
-    if (mode === undefined || mode === attributeFor(model, name).encryptionMode) continue;
-    throw new InvalidModel(
-      `${model.name} declares "${name}" encrypted in static attributes, where it has no effect: a subclass has its parent's attributes, and Model.define the ones it's given; declare it there`,
-    );
+  for (const each of ancestors(model) as ModelClass[]) {
+    if (!Object.hasOwn(each, "attributes")) continue;
+    for (const [name, override] of Object.entries(each.attributes ?? {})) {
+      if (!isIgnored(model, { name, override })) continue;
+      throw new InvalidModel(
+        `${each.name}'s static attributes declare "${name}" encrypted, but ${model.name} doesn't read them: a subclass has its parent's attributes, Model.define the ones it's given, and a Model's own replace its base class's; declare it there`,
+      );
+    }
   }
+}
+
+/** Whether `override` declares `model`'s attribute encrypted in a way it isn't. */
+function isIgnored(
+  model: ModelClass,
+  { name, override }: { name: string; override: unknown },
+): boolean {
+  const declared = declaredMode(override);
+  const definition = model.attributeDefinitions.get(name);
+  if (declared === undefined || definition === undefined) return false;
+  const mode = encryptionModeOf(definition.encrypted);
+  if (mode === declared) return false;
+  const nearest = model.attributes?.[name];
+  // Nearer attributes may encrypt it another way, or say it isn't encrypted.
+  return nearest === override || (mode === undefined && !isEncryptionNamed(nearest));
+}
+
+/** How an override declares its attribute encrypted, or undefined when it doesn't. */
+function declaredMode(override: unknown): EncryptionMode | undefined {
+  return isEncryptionNamed(override) ? encryptionModeOf(override.encrypted) : undefined;
+}
+
+/** Whether an override says whether its attribute is encrypted. */
+function isEncryptionNamed(
+  override: unknown,
+): override is { encrypted: boolean | EncryptedOptions | undefined } {
+  return typeof override === "object" && override !== null && "encrypted" in override;
 }
 
 /** Refuses an encrypted attribute as a key: one links or finds rows by its stored value. */
