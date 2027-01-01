@@ -1,6 +1,7 @@
 // Signing a token's message (#517): `<payload>.<signature>`, base64url, its payload `[id, expiresAt?,
 // fingerprint?]`, signed with HMAC-SHA256 over its purpose and payload, under keys HKDF-SHA256
 // derives from the signing secrets for one feature, through WebCrypto.
+import { decode, encode } from "./base64url.ts";
 
 /** What a token is for, so a key made for one never verifies another's. */
 export type SigningFeature = "signed id" | "token for";
@@ -223,22 +224,6 @@ function parsedPayload(payload: string): unknown[] | undefined {
       new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes),
     );
     return Array.isArray(values) ? values : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function encode(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
-
-/** base64url's bytes, or undefined for text that isn't base64url. */
-function decode(text: string): Uint8Array | undefined {
-  try {
-    const binary = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-    return Uint8Array.from(binary, (character) => character.charCodeAt(0));
   } catch {
     return undefined;
   }

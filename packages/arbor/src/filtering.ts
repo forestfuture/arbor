@@ -35,8 +35,8 @@ export const defaultFilterAttributes: readonly FilterAttribute[] = [
 ];
 
 /**
- * Whether an attribute's values are hidden from listeners: a secure password's or a secure
- * token's always (#355); any other when its snake_case name, or an alias's,
+ * Whether an attribute's values are hidden from listeners: a secure password's, a secure token's
+ * (#355) or an encrypted attribute's (#651) always; any other when its snake_case name, or an alias's,
  * holds a string entry lowercased, or read in snake_case (`"apiKey"` as `api_key`, #397), or a
  * RegExp entry matches the name or its snake_case form.
  */
@@ -79,7 +79,9 @@ function answersFor(model: ModelClass): Map<string, boolean> {
 
 function hasFilteredName(model: ModelClass, given: string): boolean {
   const attribute = attributeName(model, given);
-  if (secretAttributeNames(model.attributeDefinitions).has(attribute)) return true;
+  const { attributeDefinitions } = model;
+  if (secretAttributeNames(attributeDefinitions).has(attribute)) return true;
+  if (attributeDefinitions.get(attribute)?.encrypted !== undefined) return true;
   const names = [
     attribute,
     ...[...model.attributeAliases].filter(([, name]) => name === attribute).map(([alias]) => alias),

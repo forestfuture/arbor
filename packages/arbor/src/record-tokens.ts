@@ -4,6 +4,7 @@
 import { ModelStatics } from "./model-statics.ts";
 import type { AbstractModelClass, Model } from "./model.ts";
 import { signedIdOf, type SignedIdOptions } from "./signed-ids.ts";
+import type { EncryptionEnv, EncryptionKeys } from "./encryption-keys.ts";
 import type { SigningEnv, SigningSecrets } from "./signing-secret.ts";
 import { declareTokenFor, tokenFor, type TokenForOptions } from "./tokens-for.ts";
 
@@ -19,6 +20,16 @@ export abstract class RecordTokens extends ModelStatics {
    */
   static signingSecret(env: SigningEnv): SigningSecrets {
     return env.SECRET_KEY_BASE;
+  }
+
+  /**
+   * The key this Model's encrypted attributes are encrypted with (#651), from the Worker's env (or
+   * `process.env` outside a Worker): `ARBOR_ENCRYPTION_KEY` unless overridden, on the app's base
+   * class. A list rotates keys: the first encrypts, and every one decrypts. Each is at least 32
+   * bytes. Losing it loses what it encrypted.
+   */
+  static encryptionKey(env: EncryptionEnv): EncryptionKeys {
+    return env.ARBOR_ENCRYPTION_KEY;
   }
 
   /**

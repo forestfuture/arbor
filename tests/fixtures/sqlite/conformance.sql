@@ -66,3 +66,5 @@ CREATE TABLE volumes (id INTEGER PRIMARY KEY, shelf_id INTEGER REFERENCES shelve
 -- Keys a record holds as an object (#591): a course's tag (JSON), start (a Date) and digest (bytes), each a key its lessons point at.
 CREATE TABLE courses (id INTEGER PRIMARY KEY, tag TEXT, starts_at TEXT, digest BLOB);
 CREATE TABLE lessons (id INTEGER PRIMARY KEY, course_tag TEXT, course_starts_at TEXT, course_digest BLOB);
+-- Encrypted attributes (#651): an email found by its value, an SSN never queried, and an address kept as JSON text.
+CREATE TABLE contacts (id INTEGER PRIMARY KEY, name TEXT, email TEXT UNIQUE, ssn TEXT, address TEXT, updated_at TEXT);
