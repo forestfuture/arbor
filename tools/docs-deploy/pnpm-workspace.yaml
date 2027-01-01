@@ -4,5 +4,8 @@
 # outside .github/, where Dependabot couldn't open pull requests for it (#554).
 packages:
   - .
+# An advisory in ws, which miniflare pins exactly.
+overrides:
+  "ws@>=8 <8.23.4": ^8.23.4
 # New releases wait a week (in minutes), as in the root's pnpm-workspace.yaml (#424).
 minimumReleaseAge: 10080
