@@ -1110,14 +1110,14 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   Each is written only over the cell it was read from, compared exactly in any collation, so a value written since is kept, and it still resolves to `true`: once the new key is first, a pass over every record that resolves only to `false` means the older key can be removed.
   A new record is `RecordNotSaved`, a read-only one `ReadonlyRecord`, and a Model with no encrypted attribute `TypeError`; a row that's gone resolves to `false` when it's read, and to `true` when its loaded cells needed encrypting.
 - **What its ciphertext can't answer is refused** with a `TypeError` when the query is written, or when it's run for `distinct()` and a calculation.
-  The types refuse it too, but for `distinct()`, a fragment, `createOrFindBy` and `uniqueness`.
+  The types refuse it too, but for `distinct()`, a fragment, `uniqueBy`, `createOrFindBy`, `authenticateBy` and `uniqueness`.
   An app's own fragment is checked only for its `column(…).value(…)`, so one that orders or compares by the column does so by ciphertext.
   An encrypted attribute takes no comparison or text match, can't be ordered by (`inOrderOf` too), and has no minimum or maximum.
   One that isn't deterministic takes only `null` in a condition, and is refused a value in a condition's fragment, `group`, an upsert's `uniqueBy`, and `distinct()` unless its own table's primary key is among the values.
   `updateAll` and the other writes take any value.
 - **Its declaration** is refused, with an `InvalidModel`, for a type that isn't a `"string"` or a custom type stored as one, with an enum, `virtual` or `securePassword`, and for the primary key, an association's key or a polymorphic type.
   `uniqueness` is refused too, by an attribute or a `scope` that isn't deterministic, and with `caseSensitive: false`.
-  So is `encrypted` in a `static attributes` that isn't read, a subclass's or one beside `Model.define`, unless the attribute is encrypted that way already.
+  So is `encrypted` in a `static attributes` that isn't read, a subclass's, one beside `Model.define`, or a base class's that the Model's own replaces without `encrypted: false`, unless the attribute is encrypted that way already.
 - A cell that no key decrypts, one that was changed, and plain text each throw `DecryptionFailed`, which names the Model and attribute and never shows the value.
 
 ## Change tracking
