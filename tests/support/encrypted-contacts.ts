@@ -1,0 +1,74 @@
+/* oxlint-disable typescript/no-unsafe-declaration-merging -- each interface stands in for the
+   declarations arbor schema generates, which merge from another file: the accessors they
+   type are defined when the Model's attributes resolve. */
+// The Models the encrypted attributes' tests share (#651): one table of contacts, read with its key, while that key is rotated, and as it's stored.
+import { belongsTo, Model, type TableAttributes } from "../../packages/arbor/src/index.ts";
+import { d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
+
+// A generated schema, as `arbor schema` writes it, for Models built on it.
+const contacts = {
+  id: { type: "integer", null: false },
+  name: "string",
+  email: "string",
+  ssn: "string",
+  address: "string",
+  updatedAt: "datetime",
+} as const;
+
+const remarks = {
+  id: { type: "integer", null: false },
+  body: "string",
+  userId: "integer",
+} as const;
+
+const schema = {
+  adapter: d1({ binding: "DB" }),
+  tables: {
+    contacts: { attributes: contacts, primaryKey: "id" },
+    remarks: { attributes: remarks, primaryKey: "id" },
+  },
+  models: {
+    Contact: "contacts",
+    RotatedContact: "contacts",
+    PlainContact: "contacts",
+    Remark: "remarks",
+  },
+} as const;
+
+const key = "an-encryption-key-of-at-least-32-bytes";
+const newKey = "a-newer-encryption-key-of-32-bytes-or-more";
+
+abstract class ApplicationRecord extends Model {
+  static override schema = schema;
+  static override encryptionKey(): string | string[] {
+    return key;
+  }
+}
+
+/** A contact whose `ssn` is encrypted differently each time, and its `email` the same way. */
+export class Contact extends ApplicationRecord {
+  static override attributes = {
+    ssn: { encrypted: true },
+    email: { encrypted: { deterministic: true } },
+  } as const;
+}
+export interface Contact extends TableAttributes<typeof contacts, (typeof Contact)["attributes"]> {}
+
+/** A contact once its key is rotated: new values take the newer key, and the older one still decrypts. */
+export class RotatedContact extends Contact {
+  static override encryptionKey() {
+    return [newKey, key];
+  }
+}
+
+/** The same table's rows, as they're stored. */
+export class PlainContact extends ApplicationRecord {
+  static override table = "contacts";
+}
+export interface PlainContact extends TableAttributes<typeof contacts> {}
+
+/** A remark by a contact, to join its author from. */
+export class Remark extends ApplicationRecord {
+  author = belongsTo(Contact, { foreignKey: "userId" });
+}
+export interface Remark extends TableAttributes<typeof remarks> {}

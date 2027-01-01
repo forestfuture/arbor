@@ -1,65 +1,8 @@
-/* oxlint-disable typescript/no-unsafe-declaration-merging -- each interface stands in for the
-   declarations arbor schema generates, which merge from another file: the accessors they
-   type are defined when the Model's attributes resolve. */
 // Queries an encrypted attribute can't answer (#651), refused rather than left to match nothing: ciphertext has no order and no text to match, and, encrypted differently each time, no equal values. The compiler refuses most too, so arguments are cast past it here.
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import {
-  belongsTo,
-  column,
-  contains,
-  eq,
-  gt,
-  Model,
-  sql,
-  type TableAttributes,
-} from "../../packages/arbor/src/index.ts";
-import { d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
+import { column, contains, eq, gt, sql } from "../../packages/arbor/src/index.ts";
+import { Contact, Remark } from "../support/encrypted-contacts.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
-
-// A generated schema, as `arbor schema` writes it, for Models built on it.
-const contacts = {
-  id: { type: "integer", null: false },
-  name: "string",
-  email: "string",
-  ssn: "string",
-  address: "string",
-  updatedAt: "datetime",
-} as const;
-
-const remarks = {
-  id: { type: "integer", null: false },
-  body: "string",
-  userId: "integer",
-} as const;
-
-const schema = {
-  adapter: d1({ binding: "DB" }),
-  tables: {
-    contacts: { attributes: contacts, primaryKey: "id" },
-    remarks: { attributes: remarks, primaryKey: "id" },
-  },
-  models: { Contact: "contacts", Remark: "remarks" },
-} as const;
-
-abstract class ApplicationRecord extends Model {
-  static override schema = schema;
-  static override encryptionKey() {
-    return "an-encryption-key-of-at-least-32-bytes";
-  }
-}
-
-class Contact extends ApplicationRecord {
-  static override attributes = {
-    ssn: { encrypted: true },
-    email: { encrypted: { deterministic: true } },
-  } as const;
-}
-interface Contact extends TableAttributes<typeof contacts, (typeof Contact)["attributes"]> {}
-
-class Remark extends ApplicationRecord {
-  author = belongsTo(Contact, { foreignKey: "userId" });
-}
-interface Remark extends TableAttributes<typeof remarks> {}
 
 describe("a query an encrypted attribute can't answer", () => {
   let harness: Harness;

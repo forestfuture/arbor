@@ -78,7 +78,7 @@ function jsonRowOf(model: ModelClass, names: readonly string[], forms: CellForms
   return (values: readonly unknown[]): JsonRow => {
     const stored = values.map((value, index) => {
       const attribute = attributes[index]!;
-      return cellInJson(attribute.storedType, attribute.store(value), forms);
+      return cellInJson(attribute.storedType, attribute.toCell(attribute.store(value)), forms);
     });
     const text = JSON.stringify(stored);
     if (!hiding) return { values, text, shown: text };
