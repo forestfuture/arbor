@@ -34,6 +34,15 @@ export class InvalidToken extends ArborError {
   override name = "InvalidToken";
 }
 
+/**
+ * An encrypted attribute's stored value couldn't be decrypted (#651): no key the Model's
+ * `encryptionKey` gives encrypted it, it was changed, or it's plain text. It names the Model and
+ * attribute, and never shows the value.
+ */
+export class DecryptionFailed extends ArborError {
+  override name = "DecryptionFailed";
+}
+
 /** `sole()` or `findSoleBy()` matched more than one record. */
 export class SoleRecordExceeded extends ArborError {
   override name = "SoleRecordExceeded";

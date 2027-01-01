@@ -1,6 +1,7 @@
 // Encrypting an attribute's text and decrypting it (#651): AES-256-GCM under keys HKDF-SHA256 derives from the app's encryption key, run synchronously by Node's crypto, and the form a cell holds.
 import { NODE_COMPATIBILITY } from "./async-storage.ts";
 import { decode, encode } from "./base64url.ts";
+import { builtinModule } from "./builtin-module.ts";
 import { ArborError } from "./errors.ts";
 
 /** The part of Node's crypto this module calls, typed here, since Workers' types have no Node. */
@@ -50,10 +51,7 @@ let loaded: NodeCrypto | undefined;
 
 /** Node's crypto, loaded when a value is first encrypted or decrypted, so other apps never need it. */
 function nodeCrypto(): NodeCrypto {
-  if (loaded === undefined) {
-    const { process } = globalThis as { process?: { getBuiltinModule?(id: string): unknown } };
-    loaded = process?.getBuiltinModule?.("node:crypto") as NodeCrypto | undefined;
-  }
+  loaded ??= builtinModule<NodeCrypto>("node:crypto");
   if (loaded === undefined) {
     throw new ArborError(`Encrypted attributes need Node.js compatibility: ${NODE_COMPATIBILITY}`);
   }
@@ -119,7 +117,7 @@ export function decryptText(cell: string, keys: readonly string[]): string | und
 }
 
 /** How `cell` was encrypted, by what it starts with, or undefined for text that isn't ciphertext. */
-function modeOf(cell: string): EncryptionMode | undefined {
+export function modeOf(cell: string): EncryptionMode | undefined {
   if (cell.startsWith(prefixes.random)) return "random";
   return cell.startsWith(prefixes.deterministic) ? "deterministic" : undefined;
 }
