@@ -29,6 +29,7 @@ export const actions = new Set([
   "destroyAll",
   "destroyBy",
   "destroyOrThrow",
+  "encrypt",
   "findOrCreateBy",
   "findOrCreateByOrThrow",
   "incrementColumn",

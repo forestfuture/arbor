@@ -1074,7 +1074,7 @@ _Code:_ `arbor/src/secure-passwords.ts`, `arbor/src/password-algorithm.ts`, `arb
 _Portable._
 
 _Guide:_ [security](<../site/docs/(background)/security.md>).
-_Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `arbor/src/encryption-refusals.ts`, `arbor/src/encryption-cipher.ts`, `arbor/src/encryption-keys.ts`, `arbor/src/checked-secrets.ts`, `arbor/src/base64url.ts`, `arbor/src/attribute.ts`, `arbor/src/record-state.ts`, `arbor/src/record-tokens.ts`, `arbor/src/filtering.ts`.
+_Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `arbor/src/encryption-refusals.ts`, `arbor/src/record-encryption.ts`, `arbor/src/encryption-cipher.ts`, `arbor/src/encryption-keys.ts`, `arbor/src/checked-secrets.ts`, `arbor/src/base64url.ts`, `arbor/src/attribute.ts`, `arbor/src/record-state.ts`, `arbor/src/record-tokens.ts`, `arbor/src/filtering.ts`.
 
 - **Encrypted attributes (#651)**, as Rails' `encrypts`: `ssn: { encrypted: true }` in `static attributes`, or in `define`, keeps an attribute as ciphertext in its column, and its records hold it as plain text.
   A value is encrypted with AES-256-GCM as it's bound, and decrypted as its row is read, by Node's crypto, loaded when a value is first encrypted or decrypted.
@@ -1093,6 +1093,13 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
 - **Every write binds ciphertext**: `create`, `update`, `insertAll`, `upsertAll`, `onDuplicate`, `updateAll`, and a fragment's `column("ssn").value(ssn)`, which is under the newest key alone.
   `typeForAttribute` converts to ciphertext and back.
   An upsert that writes an attribute that isn't deterministic always changes the row, so it sets `updatedAt`.
+- **Rows written before it was encrypted** are read as they are, and matched by a deterministic attribute's conditions, with `{ encrypted: { allowUnencrypted: true } }`; every write is encrypted.
+  Ciphertext no key decrypts still throws.
+- **`record.encrypt()`** encrypts a row's encrypted attributes again under the newest key, from an older key, plain text, or the other mode, and resolves to whether any needed it.
+  It runs no validation or callback and leaves `updatedAt`, the lock version and the record's unsaved changes alone.
+  It uses the cells the record was loaded with, or reads the row when it was saved since or loaded without them.
+  Each is written only over the cell it was read from, compared exactly, so a value written since is kept, and it still resolves to `true`: a pass over every record that resolves only to `false` means the older key can be removed.
+  A new record is `RecordNotSaved`, a read-only one `ReadonlyRecord`, and a Model with no encrypted attribute `TypeError`; a row that's gone resolves to `false`.
 - **What its ciphertext can't answer is refused**, in the types too, with a `TypeError` when the query is written, or when it's run for `distinct()` and a calculation.
   An encrypted attribute takes no comparison or text match, can't be ordered by (`inOrderOf` too), and has no minimum or maximum.
   One that isn't deterministic takes only `null` in a condition, and is refused a value in a condition's fragment, `group`, an upsert's `uniqueBy`, and `distinct()` unless the primary key is among the values.

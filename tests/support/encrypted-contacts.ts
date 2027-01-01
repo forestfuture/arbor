@@ -31,6 +31,8 @@ const schema = {
     Contact: "contacts",
     RotatedContact: "contacts",
     PlainContact: "contacts",
+    MigratingContact: "contacts",
+    RetiredKeyContact: "contacts",
     Remark: "remarks",
   },
 } as const;
@@ -60,6 +62,26 @@ export class RotatedContact extends Contact {
     return [newKey, key];
   }
 }
+
+/** A contact once its rotation is finished, and the older key is gone. */
+export class RetiredKeyContact extends Contact {
+  static override encryptionKey() {
+    return newKey;
+  }
+}
+
+/** A contact whose older rows were written before it was encrypted. */
+export class MigratingContact extends ApplicationRecord {
+  static override table = "contacts";
+  static override attributes = {
+    ssn: { encrypted: { allowUnencrypted: true } },
+    email: { encrypted: { deterministic: true, allowUnencrypted: true } },
+  } as const;
+}
+export interface MigratingContact extends TableAttributes<
+  typeof contacts,
+  (typeof MigratingContact)["attributes"]
+> {}
 
 /** The same table's rows, as they're stored. */
 export class PlainContact extends ApplicationRecord {

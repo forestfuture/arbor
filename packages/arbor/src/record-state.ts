@@ -524,6 +524,22 @@ export class RecordState {
   }
 
   /**
+   * The row's cells for `attributes` as it was loaded, or undefined when one wasn't loaded or may
+   * have been written since (#651).
+   */
+  loadedCells(attributes: readonly Attribute[]): Record<string, unknown> | undefined {
+    const isLoaded = attributes.every(
+      ({ name }) => !this.#snapshot?.has(name) && this.#isInRow(name),
+    );
+    return isLoaded ? this.#snapshotRow : undefined;
+  }
+
+  /** After `attribute`'s cell was encrypted again (#651): the loaded row holds it, its value unchanged. */
+  replaceCell({ name, column }: Attribute, cell: unknown): void {
+    if (this.#isInRow(name)) this.#snapshotRow = { ...this.#snapshotRow, [column]: cell };
+  }
+
+  /**
    * After a touch (#50): as `commitColumns`, and `savedChanges` holds only the touched
    * attributes' changes. The record's other changes stay unsaved.
    */

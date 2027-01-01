@@ -1,4 +1,4 @@
-// Changing one attribute (#351): `increment`, `decrement` and `toggle` in memory, and `updateColumns`, `incrementColumn` and `toggleColumn`, straight to the row, and `touch` (#50); the record methods every Model's records inherit from Model.
+// Changing one attribute (#351): `increment`, `decrement` and `toggle` in memory, and `updateColumns`, `incrementColumn` and `toggleColumn`, straight to the row, `touch` (#50) and `encrypt` (#651); the record methods every Model's records inherit from Model.
 import { compileUpdate } from "./compiler.ts";
 import {
   amount,
@@ -11,6 +11,7 @@ import { withAttributeNames } from "./attribute-aliases.ts";
 import { RecordNotSaved, type ReadonlyAction } from "./errors.ts";
 import { requireWritable, requireWritableColumns } from "./readonly-records.ts";
 import type { AttributesOf, Model, ModelClass, SpecsOf } from "./model.ts";
+import { encryptRow } from "./record-encryption.ts";
 import { RecordTokens } from "./record-tokens.ts";
 import { state } from "./record-state.ts";
 import { touchRecord, type TouchArguments } from "./touch.ts";
@@ -92,6 +93,17 @@ export abstract class AttributeWrites extends RecordTokens {
     attributes: Partial<AttributesOf<R>>,
   ): Promise<boolean> {
     return writeColumns(this, attributes, "updateColumns");
+  }
+
+  /**
+   * Encrypts the row's encrypted attributes again under the newest key (#651), for a rotated key or
+   * for rows written before an attribute was encrypted, with no validation, callback or
+   * `updatedAt`. Resolves to `false` when they all were already, so a pass over every record that
+   * resolves only to `false` means the older key can be removed. Unsaved changes stay unsaved.
+   */
+  async encrypt<R extends Model>(this: R): Promise<boolean> {
+    requireWritableRow(this, "encrypt");
+    return encryptRow(this);
   }
 
   /** `updateColumns` for one attribute. */
