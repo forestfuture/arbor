@@ -78,6 +78,13 @@ export class RotatedContact extends Contact {
   }
 }
 
+/** A contact whose newer key is listed first, but was never set. */
+export class UnsetKeyContact extends Contact {
+  static override encryptionKey() {
+    return [undefined, encryptionKey];
+  }
+}
+
 /** A contact once its rotation is finished, and the older key is gone. */
 export class RetiredKeyContact extends Contact {
   static override encryptionKey() {
