@@ -68,13 +68,13 @@ async function storedCells(
   return row;
 }
 
-/** That the row still holds the cell its renewal was read from, compared exactly, its case included. */
+/** That the row still holds the cell its renewal was read from, whatever its column's collation ignores. */
 function stillHeld({ attribute, held }: Renewal): Compare {
   const value = { kind: "column", column: attribute.column } as const;
   return {
     kind: "compare",
     operator: "=",
-    left: { kind: "asText", value },
+    left: { kind: "exactText", value },
     right: cellParam(attribute, held),
   };
 }

@@ -21,6 +21,8 @@ function listCell({ isBinary, foldsCase }: ValueList): string {
 
 /** Writes SQLite's SQL. */
 export class SqliteWriter extends SqlWriter {
+  readonly exactCollation = "BINARY";
+
   /** Every placeholder is `?`, bound in order. */
   placeholder(): string {
     return "?";

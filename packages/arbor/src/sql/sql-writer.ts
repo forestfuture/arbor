@@ -10,6 +10,7 @@ import { writeDelete, writeUpdate, writeCounterValue } from "./update-writer.ts"
 import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
 import type {
   AsText,
+  ExactText,
   CountedRemoval,
   Expr,
   GuardedWrite,
@@ -103,6 +104,9 @@ export abstract class SqlWriter {
     rows: JsonRows,
     out: Out,
   ): RowsSource;
+
+  /** The collation that tells every character apart, as SQL names it. */
+  abstract readonly exactCollation: string;
 
   /**
    * The value is one of the list's cells: the list bound as one value, which its database reads
@@ -236,6 +240,11 @@ export abstract class SqlWriter {
   /** A value as text, for a mixed-type link (#596). */
   asText({ value }: AsText, out: Out): string {
     return `CAST(${this.expr(value, out)} AS TEXT)`;
+  }
+
+  /** A value as text, compared exactly: in the collation that tells every character apart. */
+  exactText({ value }: ExactText, out: Out): string {
+    return `CAST(${this.expr(value, out)} AS TEXT) COLLATE ${this.exactCollation}`;
   }
 
   /**

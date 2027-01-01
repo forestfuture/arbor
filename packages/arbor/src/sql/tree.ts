@@ -30,6 +30,7 @@ export type Expr =
   | Raw
   | AllColumns
   | AsText
+  | ExactText
   | LinkedKey
   | PlaceInList
   | Aggregate
@@ -92,6 +93,16 @@ export interface AllColumns {
  */
 export interface AsText {
   readonly kind: "asText";
+  readonly value: Expr;
+}
+
+/**
+ * `value` as text that equals only the same characters, whatever its column's collation ignores:
+ * how an encrypted attribute's cell is compared where ciphertext and plain text meet (#651).
+ * @unnamed
+ */
+export interface ExactText {
+  readonly kind: "exactText";
   readonly value: Expr;
 }
 

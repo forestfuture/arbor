@@ -5,6 +5,7 @@ import type { RealsInJson } from "../../json-cells.ts";
 import type { AttributeType } from "../../metadata.ts";
 import type {
   AsText,
+  ExactText,
   Expr,
   GuardedWrite,
   InList,
@@ -170,6 +171,11 @@ export class MysqlWriter extends SqlWriter {
   /** A value as text in the exact collation, for a mixed-type link (#596). */
   override asText({ value }: AsText, out: Out): string {
     return `CAST(${this.expr(value, out)} AS CHAR) COLLATE ${this.exactCollation}`;
+  }
+
+  /** A link's text is compared in the exact collation already. */
+  override exactText({ value }: ExactText, out: Out): string {
+    return this.asText({ kind: "asText", value }, out);
   }
 
   /** A number key of another type than the column it links to compares as a `DOUBLE` (#625). */
