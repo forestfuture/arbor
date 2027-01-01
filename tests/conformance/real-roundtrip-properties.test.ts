@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -22,7 +22,7 @@ describe("a real attribute, saved and read back through the database", () => {
 
   test("is the number that was saved", { timeout: SLOW_TIMEOUT }, async () => {
     await fc.assert(
-      fc.asyncProperty(realLists, async (numbers) => {
+      fc.property(realLists, async (numbers) => {
         await harness.reset("samples");
         for (const [index, ratio] of numbers.entries()) {
           await samples().create({ id: index + 1, ratio });

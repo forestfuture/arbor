@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model, UnknownAttribute } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
@@ -110,7 +110,7 @@ describe("find-or-create, for attributes of any shape", { timeout: SLOW_TIMEOUT 
     async (method) => {
       let found = 0;
       await fc.assert(
-        fc.asyncProperty(attributes, async (given) => {
+        fc.property(attributes, async (given) => {
           events.length = 0;
           let record: Sample;
           try {

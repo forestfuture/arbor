@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -55,7 +55,7 @@ describe("where, for a value of any shape", { timeout: SLOW_TIMEOUT }, () => {
 
   test("is a TypeError only for undefined, which it names", async () => {
     await fc.assert(
-      fc.asyncProperty(anyAttribute, values, async (attribute, value) => {
+      fc.property(anyAttribute, values, async (attribute, value) => {
         try {
           await samples()
             .where({ [attribute]: value as never })
@@ -75,7 +75,7 @@ describe("where, for a value of any shape", { timeout: SLOW_TIMEOUT }, () => {
     const single = values.filter((value) => !Array.isArray(value) && value !== undefined);
 
     await fc.assert(
-      fc.asyncProperty(anyAttribute, single, async (attribute, value) => {
+      fc.property(anyAttribute, single, async (attribute, value) => {
         // A finite number is also matched against a text attribute as its digits.
         fc.pre(!(attribute === "label" && typeof value === "number" && Number.isFinite(value)));
         fc.pre(assigned(attribute, value) === "refused");
@@ -94,7 +94,7 @@ describe("where, for a value of any shape", { timeout: SLOW_TIMEOUT }, () => {
     const single = values.filter((value) => !Array.isArray(value) && value !== undefined);
 
     await fc.assert(
-      fc.asyncProperty(anyAttribute, single, async (attribute, value) => {
+      fc.property(anyAttribute, single, async (attribute, value) => {
         const cast = assigned(attribute, value);
         fc.pre(cast !== "refused" && cast.value !== null);
 

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { define, type SpecObject } from "../../packages/arbor/src/metadata.ts";
 import {
@@ -51,8 +51,8 @@ function isJson(value: unknown): boolean {
 }
 
 describe("applying a change to a spec", () => {
-  test("gives every key the change gives, and keeps the column", () => {
-    fc.assert(
+  test("gives every key the change gives, and keeps the column", async () => {
+    await fc.assert(
       fc.property(spec, change, (base, given) => {
         const applied = applyOverride(base, given);
 
@@ -65,8 +65,8 @@ describe("applying a change to a spec", () => {
     );
   });
 
-  test("on a new type keeps nullability, and drops what was written for the old type", () => {
-    fc.assert(
+  test("on a new type keeps nullability, and drops what was written for the old type", async () => {
+    await fc.assert(
       fc.property(spec, change, (base, given) => {
         fc.pre(given.type !== undefined && given.type !== base.type);
 
@@ -81,8 +81,8 @@ describe("applying a change to a spec", () => {
     );
   });
 
-  test("on the same type leaves untouched what the change doesn't mention", () => {
-    fc.assert(
+  test("on the same type leaves untouched what the change doesn't mention", async () => {
+    await fc.assert(
       fc.property(spec, (base) => {
         expect(applyOverride(base, {})).toEqual(base);
         expect(applyOverride(base, { type: base.type })).toEqual(base);
@@ -115,8 +115,8 @@ describe("applying a change to a spec", () => {
 });
 
 describe("a spec's problems", () => {
-  test("refuses a generated id on a non-string, a storage on a non-datetime, and both a default and a generated id", () => {
-    fc.assert(
+  test("refuses a generated id on a non-string, a storage on a non-datetime, and both a default and a generated id", async () => {
+    await fc.assert(
       fc.property(spec, (given) => {
         const problem = specProblem("T.a", given);
 
@@ -130,8 +130,8 @@ describe("a spec's problems", () => {
     );
   });
 
-  test("refuses a storage that isn't an epoch unit, naming the units", () => {
-    fc.assert(
+  test("refuses a storage that isn't an epoch unit, naming the units", async () => {
+    await fc.assert(
       fc.property(
         values.filter((value) => value !== undefined && value !== "unixSeconds"),
         fc.constantFrom("datetime", "string"),
@@ -176,8 +176,8 @@ describe("an override's shape", () => {
     "validate",
   );
 
-  test("refuses anything that isn't an object, and any key that isn't a spec key but the column", () => {
-    fc.assert(
+  test("refuses anything that isn't an object, and any key that isn't a spec key but the column", async () => {
+    await fc.assert(
       fc.property(values, (value) => {
         if (isSpecOverride(value)) expect(typeof value === "object" && value !== null).toBe(true);
       }),
@@ -189,8 +189,8 @@ describe("an override's shape", () => {
     expect(isSpecOverride(JSON.parse('{"__proto__": 1}'))).toBe(false);
   });
 
-  test("refuses a key holding the wrong kind of value, and accepts it left undefined", () => {
-    fc.assert(
+  test("refuses a key holding the wrong kind of value, and accepts it left undefined", async () => {
+    await fc.assert(
       fc.property(keyed, (key) => {
         expect(isSpecOverride({ [key]: undefined })).toBe(true);
         expect(isSpecOverride({ [key]: Symbol("nope") })).toBe(false);
@@ -228,8 +228,8 @@ describe("a spec's keys", () => {
     );
   });
 
-  test("a definition carries the keys a spec gives, and the column's default", () => {
-    fc.assert(
+  test("a definition carries the keys a spec gives, and the column's default", async () => {
+    await fc.assert(
       fc.property(spec, (given) => {
         const { column: _column, ...rest } = given;
         const definition = define("fooBar", rest as never);

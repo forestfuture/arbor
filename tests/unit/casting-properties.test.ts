@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
 import {
@@ -24,8 +24,8 @@ const runs = PURE_RUNS;
 const SHOWN_LENGTH = 60;
 
 describe("assigning a value of any shape to an attribute", () => {
-  test("gives the attribute's type or is refused with a TypeError that names it", () => {
-    fc.assert(
+  test("gives the attribute's type or is refused with a TypeError that names it", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...attributes), values, (attribute, value) => {
         let built: Sample;
         try {
@@ -42,8 +42,8 @@ describe("assigning a value of any shape to an attribute", () => {
     );
   });
 
-  test("shows at most 60 characters of the value in the error", () => {
-    fc.assert(
+  test("shows at most 60 characters of the value in the error", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...attributes), values, (attribute, value) => {
         try {
           samples.build({ [attribute]: value as never });

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 // JSON values for properties (#122): every JSON shape a few levels deep, with the object keys that
 // mean something to an object among the keys, and any characters in strings. No -0, which JSON

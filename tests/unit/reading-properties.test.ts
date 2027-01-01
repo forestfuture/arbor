@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import {
   attempt,
@@ -46,8 +46,8 @@ const read = (attribute: keyof typeof declared, cell: unknown) =>
   attempt(() => Sample.typeForAttribute(attribute).deserialize(cell));
 
 describe("reading a cell of any shape as an attribute", () => {
-  test("gives the attribute's type or is refused with a TypeError that names it", () => {
-    fc.assert(
+  test("gives the attribute's type or is refused with a TypeError that names it", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...sampleAttributes), cells, (attribute, cell) => {
         const result = read(attribute, cell);
 
@@ -66,8 +66,8 @@ describe("reading a cell of any shape as an attribute", () => {
     );
   });
 
-  test("reads a boolean only from 0 or 1, and an integer as the number it is", () => {
-    fc.assert(
+  test("reads a boolean only from 0 or 1, and an integer as the number it is", async () => {
+    await fc.assert(
       fc.property(cells, (cell) => {
         const boolean = read("enabled", cell);
         const integer = read("quantity", cell);
@@ -82,8 +82,8 @@ describe("reading a cell of any shape as an attribute", () => {
     );
   });
 
-  test("reads only text as an ISO datetime", () => {
-    fc.assert(
+  test("reads only text as an ISO datetime", async () => {
+    await fc.assert(
       fc.property(cells, (cell) => {
         if (typeof cell !== "string") expect(read("stamp", cell).ok).toBe(cell == null);
       }),
@@ -91,8 +91,8 @@ describe("reading a cell of any shape as an attribute", () => {
     );
   });
 
-  test("reads only a number as a Unix time", () => {
-    fc.assert(
+  test("reads only a number as a Unix time", async () => {
+    await fc.assert(
       fc.property(cells, fc.constantFrom("seconds", "milliseconds"), (cell, attribute) => {
         if (typeof cell !== "number") expect(read(attribute, cell).ok).toBe(cell == null);
       }),
@@ -125,8 +125,8 @@ describe("reading a cell of any shape as an attribute", () => {
     });
   });
 
-  test("reads a far year only in the exact form toISOString writes", () => {
-    fc.assert(
+  test("reads a far year only in the exact form toISOString writes", async () => {
+    await fc.assert(
       fc.property(
         fc.date({ noInvalidDate: true, min: new Date(-8.64e15), max: new Date(8.64e15) }),
         (date) => {

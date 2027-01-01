@@ -1,5 +1,5 @@
 // Any JSON as a locale file (#856): checked as InvalidModel or nothing at first use, and once accepted, read without throwing.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { InvalidModel, Model, withLocale } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
@@ -54,7 +54,7 @@ function modelWith(locales: unknown) {
 describe("any JSON as a locale file", () => {
   test("is InvalidModel at first use or accepted, and once accepted, reads without throwing", async () => {
     await fc.assert(
-      fc.asyncProperty(anyLocales, async (locales) => {
+      fc.property(anyLocales, async (locales) => {
         const model = modelWith(locales);
         let product;
         try {

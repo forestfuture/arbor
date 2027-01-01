@@ -1,5 +1,5 @@
 // Any Accept-Language header (#857): `localeFor` gives one of the app's locales, and never throws.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { Model } from "../../packages/arbor/src/index.ts";
 import { PURE_RUNS } from "../support/properties.ts";
@@ -55,8 +55,8 @@ const anyHeader = fc.oneof(
 );
 
 describe("any Accept-Language header", () => {
-  test("gives one of the app's locales, without throwing", () => {
-    fc.assert(
+  test("gives one of the app's locales, without throwing", async () => {
+    await fc.assert(
       fc.property(anyHeader, (header) => {
         expect(appLocales).toContain(ApplicationRecord.localeFor(header));
       }),

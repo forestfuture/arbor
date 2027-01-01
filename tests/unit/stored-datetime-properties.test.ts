@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { attempt, Sample } from "../support/attribute-samples.ts";
 import { PURE_RUNS } from "../support/properties.ts";
@@ -58,8 +58,8 @@ const writtenText = fc.oneof(
 );
 
 describe("reading a datetime cell in the stored form", () => {
-  test("gives the instant the text names when toISOString writes it back", () => {
-    fc.assert(
+  test("gives the instant the text names when toISOString writes it back", async () => {
+    await fc.assert(
       fc.property(writtenText, (text) => {
         fc.pre(isRoundTrip(text));
 
@@ -69,8 +69,8 @@ describe("reading a datetime cell in the stored form", () => {
     );
   });
 
-  test("gives what casting gives when toISOString writes other text", () => {
-    fc.assert(
+  test("gives what casting gives when toISOString writes other text", async () => {
+    await fc.assert(
       fc.property(storedText, (text) => {
         fc.pre(!isRoundTrip(text));
         const read = attempt(() => stamp.deserialize(text));

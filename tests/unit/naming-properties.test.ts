@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, test } from "vite-plus/test";
 import { camelize, underscore } from "../../packages/arbor/src/naming.ts";
 import { originalUnderscore } from "../support/naming-oracle.ts";
@@ -17,22 +17,22 @@ const names = fc.oneof(ruleCharacters, anyCharacters);
 const runs = PURE_RUNS;
 
 describe("underscore, for any name", () => {
-  test("gives the names the original two-rule definition gives", () => {
-    fc.assert(
+  test("gives the names the original two-rule definition gives", async () => {
+    await fc.assert(
       fc.property(names, (name) => underscore(name) === originalUnderscore(name)),
       runs,
     );
   });
 
-  test("gives lowercase", () => {
-    fc.assert(
+  test("gives lowercase", async () => {
+    await fc.assert(
       fc.property(names, (name) => underscore(name) === underscore(name).toLowerCase()),
       runs,
     );
   });
 
-  test("leaves a name it has already converted as it is", () => {
-    fc.assert(
+  test("leaves a name it has already converted as it is", async () => {
+    await fc.assert(
       fc.property(names, (name) => {
         const column = underscore(name);
         return underscore(column) === column;
@@ -43,14 +43,14 @@ describe("underscore, for any name", () => {
 
   // Names the 60-character ones don't reach: a long run of one kind of character is what made the
   // old rule quadratic (#116). The original rule is slow on it, so fewer and shorter than 100,000.
-  test("gives what the original rule gives, for names of up to 2,000 characters", () => {
+  test("gives what the original rule gives, for names of up to 2,000 characters", async () => {
     const longNames = fc.string({
       unit: fc.constantFrom("a", "A", "B", "0", "_"),
       minLength: 200,
       maxLength: 2000,
     });
 
-    fc.assert(
+    await fc.assert(
       fc.property(longNames, (name) => underscore(name) === originalUnderscore(name)),
       SLOW_RUNS,
     );
@@ -73,15 +73,15 @@ function camelizedByHand(name: string): string {
 }
 
 describe("camelize, for any name", () => {
-  test("drops each underscore that comes before a lowercase letter or digit, and no other", () => {
-    fc.assert(
+  test("drops each underscore that comes before a lowercase letter or digit, and no other", async () => {
+    await fc.assert(
       fc.property(names, (name) => camelize(name) === camelizedByHand(name)),
       runs,
     );
   });
 
-  test("never makes the name longer", () => {
-    fc.assert(
+  test("never makes the name longer", async () => {
+    await fc.assert(
       fc.property(names, (name) => camelize(name).length <= name.length),
       runs,
     );

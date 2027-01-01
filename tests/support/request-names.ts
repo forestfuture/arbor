@@ -1,5 +1,5 @@
 // The User attributes the permit and require properties name, as a controller would (#82, #634).
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 export type Name = "email" | "role" | "isActive" | "age";
 export const attributeNames: Name[] = ["email", "role", "isActive", "age"];

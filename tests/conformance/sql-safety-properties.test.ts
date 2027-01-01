@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, test } from "vite-plus/test";
 import { Model, sql } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
@@ -140,7 +140,7 @@ describe("a text value of any content, in a query", { timeout: SLOW_TIMEOUT }, (
     );
 
     await fc.assert(
-      fc.asyncProperty(scenarios, async ({ labels, needle }) => {
+      fc.property(scenarios, async ({ labels, needle }) => {
         const found = await connection.runAgainst(labels, (s) =>
           s.where({ label: needle }).toArray(),
         );
@@ -159,7 +159,7 @@ describe("a text value of any content, in a query", { timeout: SLOW_TIMEOUT }, (
     );
 
     await fc.assert(
-      fc.asyncProperty(scenarios, async ({ labels, needle }) => {
+      fc.property(scenarios, async ({ labels, needle }) => {
         const found = await connection.runAgainst(labels, (s) =>
           s.where(sql`label = ${needle}`).toArray(),
         );
@@ -180,7 +180,7 @@ describe("a text value of any content, in a query", { timeout: SLOW_TIMEOUT }, (
     );
 
     await fc.assert(
-      fc.asyncProperty(scenarios, texts, async ({ labels, needle }, other) => {
+      fc.property(scenarios, texts, async ({ labels, needle }, other) => {
         const found = await connection.runAgainst(labels, (s) =>
           s.where({ label: [needle, other] }).toArray(),
         );
@@ -196,7 +196,7 @@ describe("a text value of any content, in a query", { timeout: SLOW_TIMEOUT }, (
   test("is stored and read back as it was", async ({ signal }) => {
     const connection = testConnection(signal);
     await fc.assert(
-      fc.asyncProperty(texts, async (label) => {
+      fc.property(texts, async (label) => {
         const created = await connection.samples().create({ label });
 
         expect((await connection.samples().find(created.id)).label).toBe(label);
@@ -211,7 +211,7 @@ describe("a text value of any content, in a query", { timeout: SLOW_TIMEOUT }, (
     const plain = connection.inserts();
 
     await fc.assert(
-      fc.asyncProperty(texts, async (label) => {
+      fc.property(texts, async (label) => {
         connection.clear();
         await connection.samples().create({ label });
 

@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { readValue, writeValue } from "../../packages/arbor/src/conversion.ts";
 import { PURE_RUNS } from "../support/properties.ts";
@@ -11,8 +11,8 @@ const seconds = { type: "datetime", storage: "unixSeconds" } as const;
 const milliseconds = { type: "datetime", storage: "unixMilliseconds" } as const;
 
 describe("a datetime stored as an epoch", () => {
-  test("milliseconds keep the instant exactly, as an integer", () => {
-    fc.assert(
+  test("milliseconds keep the instant exactly, as an integer", async () => {
+    await fc.assert(
       fc.property(dates, (date) => {
         const stored = writeValue(milliseconds, date);
 
@@ -23,8 +23,8 @@ describe("a datetime stored as an epoch", () => {
     );
   });
 
-  test("seconds keep the instant to the second, never later than it", () => {
-    fc.assert(
+  test("seconds keep the instant to the second, never later than it", async () => {
+    await fc.assert(
       fc.property(dates, (date) => {
         const stored = writeValue(seconds, date);
         const back = (readValue(seconds, stored) as Date).getTime();

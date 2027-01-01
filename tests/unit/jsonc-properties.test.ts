@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { parseJsonc } from "../../packages/arbor/cli/project/config-file.ts";
 import { PURE_RUNS } from "../support/properties.ts";
@@ -65,8 +65,8 @@ function asJsoncFile(value: unknown, g: fc.GeneratorValue): string {
 
 // Whatever a person writes in arbor.jsonc reads as JSON.parse reads it without comments (#308).
 describe("JSON with comments and trailing commas, for any value", () => {
-  test("any JSON, with comments and trailing commas added, reads as JSON.parse reads it", () => {
-    fc.assert(
+  test("any JSON, with comments and trailing commas added, reads as JSON.parse reads it", async () => {
+    await fc.assert(
       fc.property(anyJson, fc.gen(), (value, g) => {
         expect(parseJsonc(asJsoncFile(value, g))).toEqual(JSON.parse(JSON.stringify(value)));
       }),

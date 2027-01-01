@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, test } from "vite-plus/test";
 import { column, Model } from "../../packages/arbor/src/index.ts";
 import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
@@ -48,8 +48,8 @@ const anyValue = fc.oneof(
 );
 
 describe("the bare date guard, for a value of any shape", () => {
-  test("refuses exactly a Date or an ISO datetime string beside an integer-stored column", () => {
-    fc.assert(
+  test("refuses exactly a Date or an ISO datetime string beside an integer-stored column", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...operators), anyValue, (operator, value) => {
         const refused = (() => {
           try {
@@ -66,8 +66,8 @@ describe("the bare date guard, for a value of any shape", () => {
     );
   });
 
-  test("never refuses a value beside an attribute that isn't integer-stored", () => {
-    fc.assert(
+  test("never refuses a value beside an attribute that isn't integer-stored", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...operators), values, (operator, value) => {
         expect(() => stamps.where(comparing("iso", operator, value))).not.toThrow();
       }),

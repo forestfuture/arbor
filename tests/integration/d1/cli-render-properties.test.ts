@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { runInThisContext } from "node:vm";
 import { describe, expect, test } from "vite-plus/test";
 import { renderSchema } from "../../../packages/arbor/cli/schema/render.ts";
@@ -46,7 +46,7 @@ describe("a JSON column's default, in the generated schema", () => {
     "is the value the migration declared, key for key",
     async () => {
       await fc.assert(
-        fc.asyncProperty(jsonValues, async (value) => {
+        fc.property(jsonValues, async (value) => {
           // JSON text compares key order and every own key; `toEqual` would forgive a prototype.
           expect(JSON.stringify(await defaultOf(value))).toBe(JSON.stringify(value));
         }),
