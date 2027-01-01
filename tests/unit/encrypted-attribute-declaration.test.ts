@@ -2,13 +2,14 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
   belongsTo,
+  defineSchema,
   defineType,
   hasMany,
   InvalidModel,
   Model,
   type ModelClass,
 } from "../../packages/arbor/src/index.ts";
-import { connect } from "../../packages/arbor/src/adapters/d1/index.ts";
+import { connect, d1 } from "../../packages/arbor/src/adapters/d1/index.ts";
 
 const db = connect({} as never);
 const id = { type: "integer", null: false } as const;
@@ -96,6 +97,65 @@ describe("an encrypted attribute's declaration", () => {
         'Account association "owner" links by Account.ownerId, which is encrypted, and a key can\'t be',
       ),
     );
+  });
+
+  describe("where it has no effect", () => {
+    const tables = {
+      contacts: { attributes: { id, ssn: "string", pin: "string" }, primaryKey: "id" },
+    } as const;
+    abstract class ApplicationRecord extends Model {
+      static override schema = defineSchema({
+        adapter: d1({ binding: "DB" }),
+        tables,
+        models: { Contact: "contacts" },
+      });
+    }
+    class Contact extends ApplicationRecord {
+      static override attributes: Record<string, { encrypted: true | { deterministic: true } }> = {
+        ssn: { encrypted: true },
+      };
+    }
+    const refusal = (model: string, name: string) =>
+      new InvalidModel(
+        `${model} declares "${name}" encrypted in static attributes, where it has no effect: a subclass has its parent's attributes, and Model.define the ones it's given; declare it there`,
+      );
+
+    test("is refused on a subclass of a generated Model", () => {
+      class Admin extends Contact {
+        static override attributes = { pin: { encrypted: true } } as const;
+      }
+      class SuperAdmin extends Admin {}
+
+      expect(() => db.model(Admin)).toThrow(refusal("Admin", "pin"));
+      expect(() => db.model(SuperAdmin)).toThrow(refusal("SuperAdmin", "pin"));
+    });
+
+    test("is refused when a subclass would encrypt it another way", () => {
+      class Admin extends Contact {
+        static override attributes = { ssn: { encrypted: { deterministic: true } } } as const;
+      }
+
+      expect(() => db.model(Admin)).toThrow(refusal("Admin", "ssn"));
+    });
+
+    test("is refused beside define's own attributes", () => {
+      class Person extends Model.define({ id, ssn: "string" }) {
+        static table = "people";
+        static override attributes = { ssn: { encrypted: true } } as const;
+      }
+
+      expect(() => db.model(Person)).toThrow(refusal("Person", "ssn"));
+    });
+
+    test("is taken from the parent, repeated or not", () => {
+      class Admin extends Contact {}
+      class Owner extends Contact {
+        static override attributes = { ssn: { encrypted: true } } as const;
+      }
+
+      expect(() => db.model(Admin)).not.toThrow();
+      expect(() => db.model(Owner)).not.toThrow();
+    });
   });
 
   test("refuses a polymorphic association's type", () => {
