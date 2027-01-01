@@ -1,6 +1,7 @@
 // What can't be done with an encrypted attribute (#651), refused rather than left to match nothing: ciphertext has no order and no text to match, and, encrypted differently each time, no equal values.
 import { type Attribute, attributeFor } from "./attribute.ts";
 import { Comparison } from "./comparisons.ts";
+import { encryptionModeOf } from "./encrypted-attributes.ts";
 import { InvalidModel } from "./errors.ts";
 import { columnOf } from "./metadata.ts";
 import type { ModelClass } from "./model.ts";
@@ -90,6 +91,21 @@ export function refuseRandomDistinct(
   )?.attribute;
   if (random === undefined) return;
   throw new TypeError(`distinct() can't compare "${random.name}", ${DIFFERENT_EACH_TIME}`);
+}
+
+/**
+ * Refuses `encrypted` in a `static attributes` that isn't read, a subclass's or one beside
+ * `Model.define`, which would otherwise leave the attribute stored as plain text.
+ */
+export function refuseIgnoredEncryption(model: ModelClass): void {
+  for (const [name, override] of Object.entries(model.attributes ?? {})) {
+    if (typeof override !== "object" || !("encrypted" in override)) continue;
+    const mode = encryptionModeOf(override.encrypted);
+    if (mode === undefined || mode === attributeFor(model, name).encryptionMode) continue;
+    throw new InvalidModel(
+      `${model.name} declares "${name}" encrypted in static attributes, where it has no effect: a subclass has its parent's attributes, and Model.define the ones it's given; declare it there`,
+    );
+  }
 }
 
 /** Refuses an encrypted attribute as a key: one links or finds rows by its stored value. */

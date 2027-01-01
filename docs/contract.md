@@ -1083,7 +1083,8 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   A record compares its changes as plain text, so a save that changes nothing else of it leaves the ciphertext as it is.
 - **The encryption key** is what the Model's static `encryptionKey(env)` returns: `env.ARBOR_ENCRYPTION_KEY` unless overridden, where `env` is the Worker's, or else `process.env`, as `signingSecret`'s is.
   It's read synchronously, through `process.getBuiltinModule`, so a Worker that encrypts needs Node.js compatibility (a `compatibility_date` of 2026-08-04 or later, or `nodejs_compat`); without it, encrypting or decrypting throws `ArborError` naming the setting.
-  A list rotates keys: the first encrypts, and each decrypts; `undefined` entries are skipped.
+  A list rotates keys: the first encrypts, and each decrypts.
+  An `undefined` first one is an `InvalidModel`, since going on with the older key would look like a finished rotation; others are skipped.
   A rotation deploys the new key second, so every instance can read it, then first, then calls `encrypt()` on every record of every Model that uses it, and only then drops the older key.
   None set, or one that isn't a string of at least 32 bytes, is an `InvalidModel` that says how to set it, never the key.
   The keys used are derived from it with HKDF-SHA256, one for each use.
@@ -1116,6 +1117,7 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   `updateAll` and the other writes take any value.
 - **Its declaration** is refused, with an `InvalidModel`, for a type that isn't a `"string"` or a custom type stored as one, with an enum, `virtual` or `securePassword`, and for the primary key, an association's key or a polymorphic type.
   `uniqueness` is refused too, by an attribute or a `scope` that isn't deterministic, and with `caseSensitive: false`.
+  So is `encrypted` in a `static attributes` that isn't read, a subclass's or one beside `Model.define`, unless the attribute is encrypted that way already.
 - A cell that no key decrypts, one that was changed, and plain text each throw `DecryptionFailed`, which names the Model and attribute and never shows the value.
 
 ## Change tracking

@@ -7,7 +7,7 @@ import { associationsOf, declarationIn, probeOf } from "./association-fields.ts"
 import { attributesNamedInMessages, rejectUnknownLocale } from "./error-messages.ts";
 import { hasNoAttributes, rejectBadLocaleFiles } from "./locale-file-checks.ts";
 import { declared, seal } from "./declarations.ts";
-import { refuseEncryptedKey } from "./encryption-refusals.ts";
+import { refuseEncryptedKey, refuseIgnoredEncryption } from "./encryption-refusals.ts";
 import { InvalidModel } from "./errors.ts";
 import { Model, type ModelClass } from "./model.ts";
 import { enumNameProblem } from "./enum-methods.ts";
@@ -33,6 +33,7 @@ export function verifyModel(model: ModelClass): void {
   requirePrimaryKeyAttribute(model);
   rejectReservedAttributeNames(model);
   rejectBadSpecs(model);
+  refuseIgnoredEncryption(model);
   rejectEnumNameClashes(model);
   for (const validation of declared(model, "validations")) checkValidatedNames(model, validation);
   for (const { attribute } of declared(model, "normalizations")) {
