@@ -3,26 +3,52 @@ import { decryptText, type EncryptionMode, encryptText, modeOf } from "./encrypt
 import { type EncryptingModel, encryptionKeysOf } from "./encryption-keys.ts";
 import { DecryptionFailed } from "./errors.ts";
 
-/** Whether an attribute's `encrypted` is well formed: a boolean. */
+/** `encrypted`'s options. */
+export interface EncryptedOptions {
+  /**
+   * Encrypts a value the same way each time, so conditions can match it, at the cost of showing
+   * which rows hold equal values. Without it, each time differs, and only `null` can be matched.
+   */
+  readonly deterministic?: boolean;
+}
+
+/** Whether an attribute's `encrypted` is well formed: `true`, `false`, or its options. */
 export function isEncryptedOption(value: unknown): boolean {
-  return typeof value === "boolean";
+  if (typeof value === "boolean") return true;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return Object.entries(value).every(
+    ([key, each]) => key === "deterministic" && (each === undefined || typeof each === "boolean"),
+  );
 }
 
 /** One encrypted attribute's cells: its text encrypted as its column holds it, and decrypted. */
 export class AttributeEncryption {
   readonly #model: EncryptingModel;
   readonly #name: string;
-  readonly #mode: EncryptionMode = "random";
+  readonly #mode: EncryptionMode;
 
-  constructor(model: EncryptingModel, name: string) {
+  constructor(model: EncryptingModel, name: string, encrypted: true | EncryptedOptions) {
     this.#model = model;
     this.#name = name;
+    const isDeterministic = encrypted !== true && encrypted.deterministic === true;
+    this.#mode = isDeterministic ? "deterministic" : "random";
   }
 
   /** `stored`, the attribute's stored form, as its column holds it; NULL stays NULL. */
   encrypt(stored: unknown): unknown {
     if (stored === null) return null;
     return encryptText(stored as string, encryptionKeysOf(this.#model)[0]!, this.#mode);
+  }
+
+  /**
+   * The cells a row holding `stored` may have: its ciphertext under each key, so a condition finds
+   * rows written before and after a rotation.
+   */
+  cellsHolding(stored: unknown): readonly unknown[] {
+    if (stored === null) return [null];
+    return encryptionKeysOf(this.#model).map((key) =>
+      encryptText(stored as string, key, this.#mode),
+    );
   }
 
   /** A cell's text, the attribute's stored form; NULL stays NULL, and `DecryptionFailed` for any other cell no key decrypts. */

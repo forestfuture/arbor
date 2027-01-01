@@ -4,6 +4,7 @@
 // Encrypted attributes (#651): kept as ciphertext in their column, and read as plain text.
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import {
+  belongsTo,
   DecryptionFailed,
   type EncryptionEnv,
   type EncryptionKeys,
@@ -24,15 +25,27 @@ const contacts = {
   updatedAt: "datetime",
 } as const;
 
+const remarks = {
+  id: { type: "integer", null: false },
+  body: "string",
+  userId: "integer",
+} as const;
+
 const schema = {
   adapter: d1({ binding: "DB" }),
-  tables: { contacts: { attributes: contacts, primaryKey: "id" } },
+  tables: {
+    contacts: { attributes: contacts, primaryKey: "id" },
+    remarks: { attributes: remarks, primaryKey: "id" },
+  },
   models: {
     Contact: "contacts",
     Rotated: "contacts",
     NewKeyOnly: "contacts",
     FromEnv: "contacts",
     PlainContact: "contacts",
+    UniqueContact: "contacts",
+    UniqueRotated: "contacts",
+    Remark: "remarks",
   },
 } as const;
 
@@ -47,7 +60,10 @@ abstract class ApplicationRecord extends Model {
 }
 
 class Contact extends ApplicationRecord {
-  static override attributes = { ssn: { encrypted: true } } as const;
+  static override attributes = {
+    ssn: { encrypted: true },
+    email: { encrypted: { deterministic: true } },
+  } as const;
 }
 interface Contact extends TableAttributes<typeof contacts, (typeof Contact)["attributes"]> {}
 
@@ -64,6 +80,24 @@ class NewKeyOnly extends Contact {
     return newKey;
   }
 }
+
+// An email only one contact may have.
+class UniqueContact extends Contact {
+  static {
+    this.validates("email", { uniqueness: true });
+  }
+}
+class UniqueRotated extends Rotated {
+  static {
+    this.validates("email", { uniqueness: true });
+  }
+}
+
+// A remark by a contact, to join its author from.
+class Remark extends ApplicationRecord {
+  author = belongsTo(Contact, { foreignKey: "userId" });
+}
+interface Remark extends TableAttributes<typeof remarks> {}
 
 // The key from the environment, as an app that overrides nothing has it.
 class FromEnv extends Contact {
@@ -85,7 +119,7 @@ describe("an encrypted attribute", () => {
     harness = await openHarness();
     return () => harness.dispose();
   });
-  beforeEach(() => harness.reset("contacts"));
+  beforeEach(() => harness.reset("remarks", "contacts"));
 
   const db = () => harness.connect();
   /** The one contact's row, as its table holds it. */
@@ -221,6 +255,79 @@ describe("an encrypted attribute", () => {
       await expect(db().model(FromEnv).create({ ssn: "123-45-6789" })).rejects.toThrow(
         "FromEnv's encryption key must be a string of at least 32 bytes, such as openssl rand -hex 32 makes",
       );
+    });
+  });
+
+  describe("encrypted deterministically", () => {
+    const jane = "jane@example.com";
+    const sam = "sam@example.com";
+
+    test("is found by its value", async () => {
+      const contact = await db().model(Contact).create({ name: "Jane", email: jane });
+      await db().model(Contact).create({ name: "Sam", email: sam });
+
+      expect((await storedRow())["email"]).not.toContain(jane);
+      expect((await db().model(Contact).findBy({ email: jane }))?.id).toBe(contact.id);
+      expect(await db().model(Contact).findBy({ email: "kim@example.com" })).toBeNull();
+    });
+
+    test("matches a list, null and whereNot as any attribute does", async () => {
+      await db().model(Contact).create({ name: "Jane", email: jane });
+      await db().model(Contact).create({ name: "Sam", email: sam });
+      await db().model(Contact).create({ name: "Kim", email: null });
+
+      const people = db().model(Contact).order({ name: "asc" });
+
+      expect(await people.where({ email: [jane, sam] }).pluck("name")).toEqual(["Jane", "Sam"]);
+      expect(await people.where({ email: [jane, null] }).pluck("name")).toEqual(["Jane", "Kim"]);
+      expect(await people.where({ email: null }).pluck("name")).toEqual(["Kim"]);
+      expect(await people.whereNot({ email: jane }).pluck("name")).toEqual(["Sam"]);
+    });
+
+    test("is matched through a join", async () => {
+      const contact = await db().model(Contact).create({ name: "Jane", email: jane });
+      await db().model(Remark).create({ body: "Hello", userId: contact.id });
+
+      const found = db().model(Remark).joins("author");
+
+      expect(await found.where({ author: { email: jane } }).count()).toBe(1);
+      expect(await found.where({ author: { email: sam } }).count()).toBe(0);
+    });
+
+    test("gives a record built from a condition its plain text", async () => {
+      const contact = await db().model(Contact).findOrCreateBy({ email: jane });
+      const again = await db().model(Contact).findOrCreateBy({ email: jane });
+
+      expect(contact.email).toBe(jane);
+      expect(again.id).toBe(contact.id);
+    });
+
+    test("can be validated as unique", async () => {
+      await db().model(UniqueContact).create({ email: jane });
+
+      const second = db().model(UniqueContact).build({ email: jane });
+
+      expect(await second.save()).toBe(false);
+      expect(second.errors.fullMessages()).toEqual(["Email has already been taken"]);
+    });
+
+    describe("while its key is rotated", () => {
+      test("is found under either key", async () => {
+        const old = await db().model(Contact).create({ name: "Jane", email: jane });
+        const current = await db().model(Rotated).create({ name: "Sam", email: sam });
+        const rotated = db().model(Rotated);
+
+        expect((await rotated.findBy({ email: jane }))?.id).toBe(old.id);
+        expect((await rotated.findBy({ email: sam }))?.id).toBe(current.id);
+        expect(await rotated.where({ email: [jane, sam] }).count()).toBe(2);
+        expect(await rotated.whereNot({ email: jane }).pluck("name")).toEqual(["Sam"]);
+      });
+
+      test("is validated as unique across both keys", async () => {
+        await db().model(Contact).create({ email: jane });
+
+        expect(await db().model(UniqueRotated).build({ email: jane }).save()).toBe(false);
+      });
     });
   });
 });

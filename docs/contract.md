@@ -1078,7 +1078,7 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encryption-cipher.ts`, `
 
 - **Encrypted attributes (#651)**, as Rails' `encrypts`: `ssn: { encrypted: true }` in `static attributes`, or in `define`, keeps an attribute as ciphertext in its column, and its records hold it as plain text.
   A value is encrypted with AES-256-GCM as it's bound, and decrypted as its row is read, by Node's crypto, loaded when a value is first encrypted or decrypted.
-  The same value is encrypted differently each time.
+  The same value is encrypted differently each time, unless it's declared `{ encrypted: { deterministic: true } }`, whose nonce is an HMAC-SHA256 of the value under a key of its own, so equal values have equal ciphertext.
   NULL stays NULL, and an empty string is encrypted.
   A record compares its changes as plain text, so a save that changes nothing else of it leaves the ciphertext as it is.
 - **The encryption key** is what the Model's static `encryptionKey(env)` returns: `env.ARBOR_ENCRYPTION_KEY` unless overridden, where `env` is the Worker's, or else `process.env`, as `signingSecret`'s is.
@@ -1086,6 +1086,9 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encryption-cipher.ts`, `
   A list rotates keys, newest first: the first encrypts, and each decrypts; `undefined` entries are skipped.
   None set, or one that isn't a string of at least 32 bytes, is an `InvalidModel` that says how to set it, never the key.
   The keys used are derived from it with HKDF-SHA256, one for each use.
+- **Conditions on a deterministic attribute** match its value, a list, `null` and `whereNot` as any attribute's do, as do `findBy`, `findOrCreateBy`, joined conditions and `uniqueness`.
+  Each value is matched under every key `encryptionKey` lists, so a rotation loses no row; Rails doesn't rotate deterministic keys.
+  A unique index compares ciphertext, so it can't see a value written under two keys as a duplicate.
 - A cell that no key decrypts, one that was changed, and plain text each throw `DecryptionFailed`, which names the Model and attribute and never shows the value.
 
 ## Change tracking

@@ -2,6 +2,7 @@
 import { attributeName, type AttributeAlias } from "./attribute-aliases.ts";
 import { type AnyCustomType, type CustomType, isCustomType } from "./custom-types.ts";
 import { copiedKeys } from "./spec-keys.ts";
+import type { EncryptedOptions } from "./encrypted-attributes.ts";
 import type { EnumNames, EnumValues, IntegerEnum, TextEnum } from "./enum-values.ts";
 import type { EpochStorage } from "./epoch-storage.ts";
 import { InvalidModel, UnknownAttribute } from "./errors.ts";
@@ -79,9 +80,10 @@ export interface SpecObject {
   readonly?: boolean;
   /**
    * Kept as ciphertext in its column and read as plain text (#651), under the key the Model's
-   * `encryptionKey` returns. Only an attribute stored as a string is encrypted.
+   * `encryptionKey` returns: `true`, or its options. Only an attribute stored as a string is
+   * encrypted.
    */
-  encrypted?: boolean;
+  encrypted?: boolean | EncryptedOptions;
 }
 
 /**
@@ -269,7 +271,7 @@ export interface AttributeDefinition {
   /** Written on create, and not changed once persisted (#358). */
   readonly?: true;
   /** Kept as ciphertext in its column (#651). */
-  encrypted?: true;
+  encrypted?: true | EncryptedOptions;
 }
 
 /**

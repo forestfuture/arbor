@@ -177,6 +177,7 @@ const rules: { readonly [K in SpecKey]: KeyRule } = {
   encrypted: {
     isWellFormed: isEncryptedOption,
     describedAs: "encrypted",
+    wellFormedAs: "use true, or { deterministic? }",
     isGiven: isGivenUnless(false),
   },
 };
