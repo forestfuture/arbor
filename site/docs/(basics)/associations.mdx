@@ -106,14 +106,14 @@ Use `belongsTo` on the Model whose table holds the foreign key, as an article be
 - **`record.author.build(attrs)`** builds a record to point at. It’s validated with the record, and saved before it, so the foreign key can be filled in.
 - **`record.author.create(attrs)`** and **`createOrThrow(attrs)`** save a new record at once, and point at it. The record itself isn’t saved.
 
-| Option       | Does                                                                                                                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `foreignKey` | The attribute on this record that holds the link. Defaults to the association’s name + `Id`. Takes a list to [link by several columns](./composite-primary-keys#linking-by-several-columns) |
-| `primaryKey` | The attribute on the target it points at. Defaults to the target’s primary key. Takes a list, in the order of `foreignKey`’s                                                                |
-| `scope`      | Narrows the target, `(q) => q.where(…)`. See [Scoping associations](#scoping-associations)                                                                                                  |
-| `optional`   | Lets the record point at nothing. See [Requiring the record](#requiring-the-record)                                                                                                         |
-| `autosave`   | `true` saves the record’s changes with this record. See [Saving changed records](./autosaving#saving-changed-records)                                                                       |
-| `inverseOf`  | The target’s `hasOne` that points back, or `false`. See [Inverse associations](#using-inverse-associations)                                                                                 |
+| Option       | Does                                                                                                                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `foreignKey` | The attribute on this record that holds the link. Defaults to the association’s name + `Id`. Takes a list to [link by several columns](./composite-primary-keys#linking-by-several-columns)             |
+| `primaryKey` | The attribute on the target it points at. Defaults to the target’s primary key. If that’s [composite](./composite-primary-keys#linking-by-several-columns), it’s required unless `foreignKey` is a list |
+| `scope`      | Narrows the target, `(q) => q.where(…)`. See [Scoping associations](#scoping-associations)                                                                                                              |
+| `optional`   | Lets the record point at nothing. See [Requiring the record](#requiring-the-record)                                                                                                                     |
+| `autosave`   | `true` saves the record’s changes with this record. See [Saving changed records](./autosaving#saving-changed-records)                                                                                   |
+| `inverseOf`  | The target’s `hasOne` that points back, or `false`. See [Inverse associations](#using-inverse-associations)                                                                                             |
 
 ## Requiring the record
 
@@ -138,14 +138,14 @@ Use `hasMany` on the Model the other table’s foreign key points at, as an auth
 - **`record.articles().clear()`** removes every record, as `deleteAll()` does.
 - **`record.articles().destroyAll()`** destroys every record with its callbacks, whatever the strategy, and leaves the association empty.
 
-| Option       | Does                                                                                                                                                                                                  |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `foreignKey` | The attribute on the target’s records that holds the link. Defaults to this Model’s class name + `Id`. Takes a list to [link by several columns](./composite-primary-keys#linking-by-several-columns) |
-| `primaryKey` | The attribute on this record the foreign key points at. Defaults to the primary key. Takes a list, in the order of `foreignKey`’s                                                                     |
-| `scope`      | Narrows or orders the records, `(q) => q.order(…)`. See [Scoping associations](#scoping-associations)                                                                                                 |
-| `dependent`  | What destroying the owner does to the records. See [Destroying dependent records](#destroying-dependent-records)                                                                                      |
-| `autosave`   | `true` saves the records’ changes with the owner. See [Saving changed records](./autosaving#saving-changed-records)                                                                                   |
-| `inverseOf`  | The target’s `belongsTo` that points back, or `false`. See [Inverse associations](#using-inverse-associations)                                                                                        |
+| Option       | Does                                                                                                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `foreignKey` | The attribute on the target’s records that holds the link. Defaults to this Model’s class name + `Id`. Takes a list to [link by several columns](./composite-primary-keys#linking-by-several-columns)        |
+| `primaryKey` | The attribute on this record the foreign key points at. Defaults to the primary key. If that’s [composite](./composite-primary-keys#linking-by-several-columns), it’s required unless `foreignKey` is a list |
+| `scope`      | Narrows or orders the records, `(q) => q.order(…)`. See [Scoping associations](#scoping-associations)                                                                                                        |
+| `dependent`  | What destroying the owner does to the records. See [Destroying dependent records](#destroying-dependent-records)                                                                                             |
+| `autosave`   | `true` saves the records’ changes with the owner. See [Saving changed records](./autosaving#saving-changed-records)                                                                                          |
+| `inverseOf`  | The target’s `belongsTo` that points back, or `false`. See [Inverse associations](#using-inverse-associations)                                                                                               |
 
 ## Using `hasOne`
 
