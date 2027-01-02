@@ -57,6 +57,10 @@ D1 lets a composite key’s columns hold `NULL`, and then keeps the same key twi
   /_excerpts/pages/composite-primary-keys/postgres/0001_create_tables.sql
 </include>
 
+:::warning[Keep a datetime in a key to milliseconds]
+A JavaScript `Date` holds no more, so a record whose key has microseconds can’t be saved, and batches can repeat or miss it ([#1012](https://github.com/forestfuture/arbor/issues/1012)). Declare the column as `TIMESTAMPTZ(3)`.
+:::
+
 </View>
 
 <View title="MySQL">
@@ -64,6 +68,10 @@ D1 lets a composite key’s columns hold `NULL`, and then keeps the same key twi
 <include meta="migrations/0001_create_tables.sql">
   /_excerpts/pages/composite-primary-keys/mysql/0001_create_tables.sql
 </include>
+
+:::warning[Keep a datetime in a key to milliseconds]
+A JavaScript `Date` holds no more, so a record whose key has microseconds can’t be saved, and batches can repeat or miss it ([#1012](https://github.com/forestfuture/arbor/issues/1012)). Declare the column as `DATETIME(3)`.
+:::
 
 </View>
 
