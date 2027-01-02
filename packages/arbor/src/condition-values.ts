@@ -182,7 +182,7 @@ export function amongRowsOf(
   if (cells.length === 0) return NOTHING;
   return {
     kind: "inRows",
-    values: compared.map(({ column }) => column),
+    value: { kind: "row", values: compared.map(({ column }) => column) },
     table: compared[0]!.attribute.table,
     columns: compared.map(({ attribute }) => attribute),
     rows: cells.map((row) => row.map((cell, index) => compared[index]!.attribute.toCell(cell))),

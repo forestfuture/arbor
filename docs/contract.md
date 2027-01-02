@@ -224,7 +224,7 @@ _Portable._
 A bullet or sentence marked (D1) is the D1 adapter's alone.
 
 _Guide:_ [models](<../site/docs/(basics)/models.mdx>), [untrusted-input](<../site/docs/(how-to)/untrusted-input.mdx>), [querying](<../site/docs/(basics)/querying.mdx>), [adopt-a-database](<../site/docs/(how-to)/adopt-a-database.mdx>), [migrate-from-drizzle](<../site/docs/(how-to)/migrate-from-drizzle.mdx>), [migrate-from-prisma](<../site/docs/(how-to)/migrate-from-prisma.mdx>), [custom-types](<../site/docs/(how-to)/custom-types.mdx>).
-_Code:_ `arbor/src/model.ts`, `arbor/src/model-statics.ts`, `arbor/src/new-records.ts`, `arbor/src/generated-model.ts`, `arbor/src/metadata.ts`, `arbor/src/spec-keys.ts`, `arbor/src/table-names.ts`, `arbor/src/verify-model.ts`, `arbor/src/permit.ts`, `arbor/src/attribute.ts`, `arbor/src/conversion.ts`, `arbor/src/decimal-values.ts`, `arbor/src/calendar-values.ts`, `arbor/src/uuid-values.ts`, `arbor/src/attribute-conversions.ts`, `arbor/src/enum-values.ts`, `arbor/src/enum-methods.ts`, `arbor/src/enum-switch.ts`, `arbor/src/define-schema.ts`, `arbor/src/binary-values.ts`, `arbor/src/custom-types.ts`, `arbor/src/defined-model.ts`, `arbor/src/epoch-storage.ts`, `arbor/src/schema-datetime-storage.ts`, `arbor/src/json-values.ts`, `arbor/src/naming.ts`, `arbor/src/inflections.ts`, `arbor/src/identifiers.ts`, `arbor/src/normalization.ts`, `arbor/src/normalized-values.ts`, `arbor/src/timestamps.ts`.
+_Code:_ `arbor/src/model.ts`, `arbor/src/model-statics.ts`, `arbor/src/static-methods.ts`, `arbor/src/new-records.ts`, `arbor/src/generated-model.ts`, `arbor/src/metadata.ts`, `arbor/src/spec-keys.ts`, `arbor/src/table-names.ts`, `arbor/src/verify-model.ts`, `arbor/src/permit.ts`, `arbor/src/attribute.ts`, `arbor/src/conversion.ts`, `arbor/src/decimal-values.ts`, `arbor/src/calendar-values.ts`, `arbor/src/uuid-values.ts`, `arbor/src/attribute-conversions.ts`, `arbor/src/enum-values.ts`, `arbor/src/enum-methods.ts`, `arbor/src/enum-switch.ts`, `arbor/src/define-schema.ts`, `arbor/src/binary-values.ts`, `arbor/src/custom-types.ts`, `arbor/src/defined-model.ts`, `arbor/src/epoch-storage.ts`, `arbor/src/schema-datetime-storage.ts`, `arbor/src/json-values.ts`, `arbor/src/naming.ts`, `arbor/src/inflections.ts`, `arbor/src/identifiers.ts`, `arbor/src/normalization.ts`, `arbor/src/normalized-values.ts`, `arbor/src/timestamps.ts`.
 
 A Model extends the app's base class (`ApplicationRecord`).
 A **generated Model**'s attributes are its table's in the generated schema (see The generated schema): `class Post extends ApplicationRecord {}`.
@@ -1582,7 +1582,7 @@ Operational D1 errors always propagate.
 _Portable._
 
 _Guide:_ [persistence](<../site/docs/(basics)/persistence.mdx#changing-one-attribute>).
-_Code:_ `arbor/src/attribute-writes.ts`, `arbor/src/counters.ts`, `arbor/src/sql/`, `arbor/src/model-statics.ts`.
+_Code:_ `arbor/src/attribute-writes.ts`, `arbor/src/counters.ts`, `arbor/src/sql/`, `arbor/src/model-statics.ts`, `arbor/src/keyed-write-statics.ts`.
 
 - `increment(name, by = 1)`, `decrement(name, by = 1)` and `toggle(name)` change the record in memory and return it, as Rails' do: a `null` number counts as zero, and `toggle` makes `null` `true`.
   Nothing is saved.
@@ -2021,7 +2021,7 @@ _Code:_ `arbor/src/record-state.ts`, `arbor/src/lifecycle.ts`.
 _Portable._
 
 _Guide:_ [persistence](<../site/docs/(basics)/persistence.mdx>).
-_Code:_ `arbor/src/relation.ts`, `arbor/src/records-together.ts`, `arbor/src/model-statics.ts`.
+_Code:_ `arbor/src/relation.ts`, `arbor/src/records-together.ts`, `arbor/src/model-statics.ts`, `arbor/src/keyed-write-statics.ts`.
 
 - `destroyAll()` on a Relation (#348) loads its records, as `toArray()` does, and destroys them together, as one write: each record's `beforeDestroy` and `dependent:` strategies run before anything is written, as for a single destroy, the DELETEs on one database go in one atomic batch, and the after- and commit callbacks run once it's written.
   If one refuses (an `abort()`, or `restrictWithError`), it throws `RecordNotDestroyed` and nothing is written.

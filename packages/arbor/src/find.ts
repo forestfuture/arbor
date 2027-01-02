@@ -1,20 +1,11 @@
 // `find` by primary key: one id or several, in order, keeping a Relation's conditions; `RecordNotFound` when any is missing.
-import { attributeFor } from "./attribute.ts";
 import { RecordNotFound } from "./errors.ts";
 import { normalizedConditions } from "./normalized-values.ts";
 import { shownKey, shownNamedKey } from "./filtering.ts";
 import type { QueryRunner, RunnableQuery } from "./load.ts";
 import { primaryKeyOf, type Model, type ModelClass } from "./model.ts";
-import { amongKeys } from "./key-conditions.ts";
-import {
-  givenTuples,
-  isComposite,
-  keyConditions,
-  keyFrom,
-  keyIdentity,
-  keyNames,
-  keyValues,
-} from "./primary-key.ts";
+import { amongKeys, normalizedKeys } from "./key-conditions.ts";
+import { givenTuples, isComposite, keyConditions, keyIdentity, keyNames } from "./primary-key.ts";
 import { refuseReferenceValue } from "./sql.ts";
 import type { Condition, QueryDescription } from "./query.ts";
 
@@ -93,12 +84,7 @@ async function findSome<M extends Model>(
  * and is reported missing.
  */
 function keysToFind(model: ModelClass, ids: readonly unknown[]): unknown[] {
-  const normalized = (id: unknown) => {
-    const values = keyValues(model, id);
-    const given = new Map(keyNames(model).map((name, index) => [name, values[index]]));
-    return keyFrom(model, (name) => attributeFor(model, name).normalizedCondition(given.get(name)));
-  };
-  const keys = ids.map(normalized);
+  const keys = normalizedKeys(model, ids);
   return [...new Map(keys.map((key) => [keyIdentity(key), key])).values()];
 }
 

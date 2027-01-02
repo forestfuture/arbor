@@ -3,23 +3,24 @@ import { type Out, type RowsSource, SqlWriter, type Written } from "../sql-write
 import type { DatetimeText } from "../../datetime-text.ts";
 import type { RealsInJson } from "../../json-cells.ts";
 import type { AttributeType } from "../../metadata.ts";
-import type {
-  AsText,
-  ExactText,
-  Expr,
-  GuardedWrite,
-  InList,
-  Insert,
-  JsonRows,
-  Limited,
-  LinkedKey,
-  Ordered,
-  Picked,
-  PlaceInList,
-  Select,
-  SqlTree,
-  StoredColumn,
-  UpsertSet,
+import {
+  keyOf,
+  type AsText,
+  type ExactText,
+  type Expr,
+  type GuardedWrite,
+  type InList,
+  type Insert,
+  type JsonRows,
+  type Limited,
+  type LinkedKey,
+  type Ordered,
+  type Picked,
+  type PlaceInList,
+  type Select,
+  type SqlTree,
+  type StoredColumn,
+  type UpsertSet,
 } from "../tree.ts";
 import { cellValue, jsonColumn, listCells, listColumn } from "./json-table.ts";
 import { incomingRow, writeMysqlInsert } from "./mysql-insert.ts";
@@ -199,8 +200,8 @@ export class MysqlWriter extends SqlWriter {
    * The rows a select picks, from a derived table, which MySQL materializes: it refuses a
    * subquery of the table a statement writes, and a limit in an `IN` subquery.
    */
-  override picked({ key, select }: Picked, out: Out): string {
-    return `${this.quote(key)} IN (${this.subquery({ kind: "limited", select }, out)})`;
+  override picked({ keys, select }: Picked, out: Out): string {
+    return `${this.expr(keyOf(keys), out)} IN (${this.subquery({ kind: "limited", select }, out)})`;
   }
 
   /** An offset alone is written after the most rows a limit takes. */

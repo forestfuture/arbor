@@ -15,6 +15,7 @@ import {
 import { refuseBareDates } from "./fragment-guard.ts";
 import { type AttributeType, columnOf } from "./metadata.ts";
 import type { AssociationName, AttributesOf, ModelClass, SpecsOf, TargetRecord } from "./model.ts";
+import { isComposite, keyNames } from "./primary-key.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import {
   JoinedOrder,
@@ -354,7 +355,7 @@ export function returnedNames(
     throw new TypeError("returning must be a list of attributes, or false");
   }
   const names =
-    returning === undefined ? [model.primaryKey] : returning === false ? [] : [...returning];
+    returning === undefined ? [...keyNames(model)] : returning === false ? [] : [...returning];
   return names;
 }
 
@@ -479,7 +480,9 @@ export function clashKeeps(
 ): string | undefined {
   if (columnOf(model, name).readonly === true) return "which is read-only";
   if (matched.has(name)) return "which uniqueBy matches on";
-  if (name === model.primaryKey) return "which is the primary key";
+  if (keyNames(model).includes(name)) {
+    return isComposite(model) ? "which is in the primary key" : "which is the primary key";
+  }
   if (name === "createdAt") return "which an update keeps";
   return undefined;
 }

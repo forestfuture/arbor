@@ -1,4 +1,4 @@
-// The statics every Model gets from Model: its Relation methods (`Product.where(…)`), `destroy`, `delete` and the counters (`updateCounters`, `incrementCounter`, `decrementCounter`, `resetCounters`) by primary key, the finders by a reset token (`findByPasswordResetToken`), and callbacks (`this.beforeSave(…)`), typed and defined from their lists.
+// The statics every Model gets from Model: its Relation methods (`Product.where(…)`), the finders by a reset token (`findByPasswordResetToken`), and callbacks (`this.beforeSave(…)`), typed and defined from their lists; those that write by primary key are in keyed-write-statics.ts.
 import {
   declare,
   type AroundCallback,
@@ -10,7 +10,6 @@ import {
 import type {
   AbstractModelClass,
   AttributesOf,
-  CollectionName,
   Callback,
   Model,
   ModelClass,
@@ -18,11 +17,8 @@ import type {
   ScopesOf,
   SpecsOf,
 } from "./model.ts";
-import { singleKeyOf } from "./primary-key.ts";
 import { resetPurposeOf, type PasswordResetTokenArgument } from "./secure-passwords.ts";
 import type { PaginateStatic } from "./pagination.ts";
-import { destroyTogether } from "./records-together.ts";
-import { resetCounters } from "./owners-counter.ts";
 import type { GroupedRelation, GroupTerms } from "./grouping.ts";
 import {
   inContext,
@@ -37,10 +33,10 @@ import type {
   OrderedAttribute,
 } from "./calculations.ts";
 import type { SafeSql } from "./sql.ts";
-import { amount, type CounterOptions, type Counters } from "./counters.ts";
-import type { NumberAttributeKey } from "./attribute-writes.ts";
 import type { InOrderOfOptions } from "./list-order.ts";
-import type { CompositeKeyOf, SingleKeyed } from "./key-types.ts";
+import type { CompositeKeyFor, SingleKeyedClass } from "./key-types.ts";
+import { defineKeyedWrites, type KeyedWriteStatics } from "./keyed-write-statics.ts";
+import { defineStatic } from "./static-methods.ts";
 import type { Relation } from "./relation.ts";
 import type { OrderedName } from "./relation-checks.ts";
 import type { Scoped } from "./relation-scopes.ts";
@@ -50,18 +46,6 @@ import type { Scoped } from "./relation-scopes.ts";
  * @unnamed
  */
 type RelationOf<C extends ModelClass> = Scoped<InstanceType<C>, ScopesOf<C>>;
-
-/**
- * A Model class's composite primary key (#650), as its finders and writes by key take it.
- * @unnamed
- */
-type CompositeKeyFor<C extends ModelClass> = CompositeKeyOf<InstanceType<C>, ScopesOf<C>>;
-
-/**
- * A Model class whose key is one attribute.
- * @unnamed
- */
-type SingleKeyedClass = QueryableClass<SingleKeyed>;
 
 /** The Relation methods every Model has as statics (besides the overloaded ones). */
 const relationMethods = [
@@ -265,74 +249,6 @@ interface OverloadedStatics {
     ): Promise<{ -readonly [I in keyof K]: AttributesOf<InstanceType<C>>[K[I]] } | null>;
   };
 }
-
-/**
- * A primary key, or several, as `find` takes them.
- * @unnamed
- */
-type Keys = string | number | readonly (string | number)[];
-
-/**
- * Writes by primary key, statics only: a hasMany's `destroy` and `delete` take records instead.
- * @unnamed
- */
-interface KeyedWriteStatics {
-  /**
-   * Finds the records with these primary keys, as `find` does (`RecordNotFound` if one is
-   * missing, before anything is destroyed), and destroys them together, callbacks and dependents
-   * included: if one refuses, it throws `RecordNotDestroyed` and nothing is destroyed. Resolves
-   * to the record, or the records in the order given.
-   */
-  destroy: {
-    <C extends QueryableClass>(this: C, id: string | number): Promise<InstanceType<C>>;
-    <C extends QueryableClass>(
-      this: C,
-      ids: readonly (string | number)[],
-    ): Promise<InstanceType<C>[]>;
-  };
-  /**
-   * Deletes the rows with these primary keys, as `deleteBy` does: no callbacks, and no error for
-   * a key with no row. Resolves to the number of rows deleted.
-   */
-  delete: <C extends QueryableClass>(this: C, ids: Keys) => Promise<number>;
-  /**
-   * Adds to number attributes in the rows with these primary keys, as a Relation's
-   * `updateCounters` does, whatever the default scope: `Post.updateCounters(id, { viewCount: 1 })`.
-   * Resolves to the number of rows.
-   */
-  updateCounters: <C extends QueryableClass>(
-    this: C,
-    ids: Keys,
-    counters: Counters<InstanceType<C>>,
-    options?: CounterOptions<InstanceType<C>>,
-  ) => Promise<number>;
-  /** `updateCounters` for one attribute, adding `by` (one by default): `{ by: 5, touch }`. */
-  incrementCounter: CounterStatic;
-  /** `updateCounters` for one attribute, taking `by` (one by default) away: `{ by: 5, touch }`. */
-  decrementCounter: CounterStatic;
-  /**
-   * Sets the counter caches of the record with this primary key (#61) to how many records each
-   * named hasMany has, counted in the same write: `Topic.resetCounters(id, "replies")`, or a
-   * list of names, and `{ touch }`. A missing record is `RecordNotFound`, as `find`'s.
-   */
-  resetCounters: <C extends QueryableClass>(
-    this: C,
-    id: string | number,
-    names: CollectionName<InstanceType<C>> | readonly CollectionName<InstanceType<C>>[],
-    options?: CounterOptions<InstanceType<C>>,
-  ) => Promise<void>;
-}
-
-/**
- * `Post.incrementCounter("viewCount", id, { by })`, typed for the class it's called on.
- * @unnamed
- */
-type CounterStatic = <C extends QueryableClass>(
-  this: C,
-  name: NumberAttributeKey<InstanceType<C>>,
-  ids: Keys,
-  options?: { by?: number } & CounterOptions<InstanceType<C>>,
-) => Promise<number>;
 
 /**
  * A callback static, typed for the class it's declared on: `this.beforeSave((record) => …)`.
@@ -591,67 +507,6 @@ export function defineStatics(base: typeof Model): void {
   defineResetTokenFinders(base);
 }
 
-/** `Model.destroy(ids)`, `Model.delete(ids)`, and the counter statics, on the current database. */
-function defineKeyedWrites(base: typeof Model): void {
-  defineStatic(base, "destroy", async function (this: QueryableClass, ids: Keys) {
-    const found: Model | Model[] = await this.all().find(ids as never);
-    await destroyTogether(Array.isArray(found) ? found : [found], "destroy() needs its records");
-    return found;
-  });
-  defineStatic(base, "delete", async function (this: QueryableClass, ids: Keys) {
-    // oxlint-disable-next-line arbor/stored-key-lookup -- the caller's ids, normalized as find's are
-    return this.all().deleteBy({ [singleKeyOf(this, "a write by key")]: ids } as never);
-  });
-  defineStatic(
-    base,
-    "updateCounters",
-    async function (
-      this: QueryableClass,
-      ids: Keys,
-      counters: Counters<Model>,
-      options?: CounterOptions<Model>,
-    ) {
-      return (
-        this.unscoped()
-          // oxlint-disable-next-line arbor/stored-key-lookup -- the caller's ids, normalized as find's are
-          .where({ [singleKeyOf(this, "a write by key")]: ids } as never)
-          .updateCounters(counters, options)
-      );
-    },
-  );
-  defineStatic(
-    base,
-    "resetCounters",
-    async function (
-      this: QueryableClass,
-      id: string | number,
-      names: string | readonly string[],
-      { touch }: CounterOptions<Model> = {},
-    ) {
-      return resetCounters(this, id, names, touch);
-    },
-  );
-  for (const [name, sign] of [
-    ["incrementCounter", 1],
-    ["decrementCounter", -1],
-  ] as const) {
-    defineStatic(
-      base,
-      name,
-      async function (
-        this: QueryableClass,
-        attribute: string,
-        ids: Keys,
-        options: { by?: unknown } & CounterOptions<Model> = {},
-      ) {
-        const { by = 1, touch } = options;
-        const counters = { [attribute]: sign * amount(by, name) } as never;
-        return this.updateCounters(ids, counters, { touch });
-      },
-    );
-  }
-}
-
 /** The finders by `password`'s reset token (#517): `findByTokenFor("passwordReset", token)`. */
 function defineResetTokenFinders(base: typeof Model): void {
   defineStatic(base, "findByPasswordResetToken", function (this: QueryableClass, token: unknown) {
@@ -669,10 +524,4 @@ function defineResetTokenFinders(base: typeof Model): void {
 /** Whether a callback kind takes `on`, to run only in some validation contexts (#51). */
 function isValidationKind(kind: CallbackKind): boolean {
   return (VALIDATION_CALLBACK_KINDS as readonly CallbackKind[]).includes(kind);
-}
-
-/** `method` as the static `name` of `base`, named and described as a class's own static is. */
-function defineStatic(base: object, name: string, method: (...args: never) => unknown): void {
-  Object.defineProperty(method, "name", { value: name });
-  Object.defineProperty(base, name, { value: method, writable: true, configurable: true });
 }

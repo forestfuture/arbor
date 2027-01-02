@@ -24,6 +24,7 @@ export interface CountedRemoval {
  * @unnamed
  */
 export type Expr =
+  | Row
   | Param
   | ColumnRef
   | Incoming
@@ -50,6 +51,15 @@ export interface Param {
   readonly kind: "param";
   readonly value: unknown;
   readonly isJson?: boolean;
+}
+
+/**
+ * Several values compared together, in parentheses: a composite key's columns (#650).
+ * @unnamed
+ */
+export interface Row {
+  readonly kind: "row";
+  readonly values: readonly Expr[];
 }
 
 /** `value` lowercased by the database's `lower()`: a side of an equality ignoring case (#745). */
@@ -349,14 +359,14 @@ export interface Matching {
 }
 
 /**
- * The rows whose `key` column is among the values `select` lists: the rows its limit, offset or
+ * The rows whose `keys` columns are among the values `select` lists: the rows its limit, offset or
  * joins pick, which an update's or a delete's own conditions can't say. A database that refuses
  * a limited subquery, or one of the table it writes, writes it as a derived table.
  * @unnamed
  */
 export interface Picked {
   readonly kind: "picked";
-  readonly key: string;
+  readonly keys: readonly string[];
   readonly select: Select;
 }
 
@@ -445,13 +455,13 @@ export interface InList {
 }
 
 /**
- * `values`, columns of `table`, hold one of `rows`, each a cell for each of them (#650): bound as
+ * `value`, a row of `table`'s `columns`, is one of `rows`, each a cell for each of them (#650): bound as
  * one value, read back as a bulk insert's rows are, and hidden from `onQuery` when `isFiltered`.
  * @unnamed
  */
 export interface InRows {
   readonly kind: "inRows";
-  readonly values: readonly Expr[];
+  readonly value: Row;
   readonly table: string;
   readonly columns: readonly RowColumn[];
   readonly rows: readonly (readonly unknown[])[];
@@ -588,6 +598,12 @@ export interface Join {
   readonly table: string;
   readonly alias?: string;
   readonly on: readonly Predicate[];
+}
+
+/** A table's primary key as one value: its column, or a row of a composite key's. */
+export function keyOf(columns: readonly string[]): Expr {
+  const values = columns.map((column) => ({ kind: "column" as const, column }));
+  return values.length === 1 ? values[0]! : { kind: "row", values };
 }
 
 /** A bound value's node. */
