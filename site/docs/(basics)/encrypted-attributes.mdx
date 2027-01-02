@@ -91,16 +91,24 @@ The examples use this Model, whose attributes come from its table through the sc
 
 ## Setting the key
 
-Attributes are encrypted with your app’s `ARBOR_ENCRYPTION_KEY`, at least 32 random bytes. In a Worker, set it as a secret:
+Attributes are encrypted with your app’s `ARBOR_ENCRYPTION_KEY`, at least 32 random bytes.
 
-```sh
-openssl rand -hex 32 | npx wrangler secret put ARBOR_ENCRYPTION_KEY
-```
+1. **Make a key,** and save it somewhere safe, such as a password manager:
 
-For local development, put one in `.dev.vars`. On Node.js and Bun, and in tests and scripts, it’s read from `process.env`. Without one, or with one shorter than 32 bytes, reading or writing an encrypted attribute throws `InvalidModel`.
+   ```sh
+   openssl rand -hex 32
+   ```
+
+2. **Set it as your Worker’s secret,** pasting the key when you’re asked for it:
+
+   ```sh
+   npx wrangler secret put ARBOR_ENCRYPTION_KEY
+   ```
+
+For local development, put a different one in `.dev.vars`. On Node.js and Bun, and in tests and scripts, it’s read from `process.env`. Without one, or with one shorter than 32 bytes, reading or writing an encrypted attribute throws `InvalidModel`.
 
 :::warning[Losing the key loses the data]
-Nothing can decrypt an attribute without the key that encrypted it. Keep a copy somewhere safe, apart from your database’s backups.
+Nothing can decrypt an attribute without the key that encrypted it, and Cloudflare never shows you a secret again once it’s set. Save the key before you set it, apart from your database’s backups.
 :::
 
 :::note
@@ -196,7 +204,7 @@ A character outside ASCII takes two to four bytes, so 255 of them can need 1,406
 
 Rotate a key before it has encrypted about 4 billion (2³²) values, the safe limit for AES-256-GCM. Each write counts as one.
 
-Return a list from `encryptionKey` to change the key without losing what the old one encrypted. The first key encrypts, and every key decrypts. Add the new key as a secret of its own, and leave the old secret’s value alone, since rows still need it:
+Return a list from `encryptionKey` to change the key without losing what the old one encrypted. The first key encrypts, and every key decrypts. Make and save the new key as you did the [first](#setting-the-key). Add it as a secret of its own, and leave the old secret’s value alone, since rows still need it:
 
 1. **Deploy the new key second.** Every instance can now read what it encrypts, and none encrypts with it yet.
 
@@ -234,7 +242,7 @@ Call `encrypt` on a record to encrypt its row again under the first key. It reso
 
 <include>/_excerpts/pages/encrypted-attributes/examples/encrypt-rows.mdx</include>
 
-Run it from a script until it resolves to `0`.
+Run it from a script until it resolves to `0`. A script that runs outside your Worker needs the same keys in its environment, from the copies you saved.
 
 - **It changes nothing else.** It runs no validations or callbacks, and leaves `updatedAt` and the record’s unsaved changes alone.
 - **It’s safe while the app is running.** It writes only over the value it read. If another write changed the row first, it leaves the row as it is and still resolves to `true`, so the next pass checks it again.
