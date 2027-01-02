@@ -1,4 +1,5 @@
 // What an adapter's plugin gives the `arbor` command (#278): its project config, schema reader, migrations and console database.
+import type { PrimaryKey } from "../src/primary-key.ts";
 import type { EpochStorage } from "../src/epoch-storage.ts";
 import type { AttributeType } from "../src/metadata.ts";
 import type { ColumnArg } from "./generate/columns.ts";
@@ -82,7 +83,8 @@ export interface GeneratedTable {
   name: string;
   /** The `const` it's exported as in the generated file. */
   exportName: string;
-  primaryKey: string;
+  /** Its primary key's attribute, or a composite key's, in order (#650). */
+  primaryKey: PrimaryKey;
   attributes: Record<string, Spec>;
   /** Its key column's type, as the database declares it (`uuid`), when the adapter reads one. */
   keyType?: string;
@@ -152,9 +154,15 @@ export interface MigrationChange {
   /**
    * `--id integer`, and `--no-timestamps` as `timestamps: false`. `textId` gives a new table a
    * text key made elsewhere and compared with regard to case, such as Better Auth's IDs; `arbor
-   * g`'s syntax gives none.
+   * g`'s syntax gives none. `primaryKey` is the columns `--primary-key` names, in order, each
+   * one of `columns`, in place of an `id` (#650).
    */
-  options: { integerId?: boolean; textId?: boolean; timestamps?: boolean };
+  options: {
+    integerId?: boolean;
+    textId?: boolean;
+    timestamps?: boolean;
+    primaryKey?: readonly string[];
+  };
   /**
    * How the database keeps its datetimes, from its entry's `datetimeStorage` (#915): a datetime
    * column and the timestamps are written as that Unix time's type. ISO text when absent.

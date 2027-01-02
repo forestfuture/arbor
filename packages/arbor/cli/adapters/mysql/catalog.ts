@@ -19,7 +19,8 @@ export interface Column {
   /** A decimal's digits in all and after the point; null for any other type. */
   precision: number | null;
   scale: number | null;
-  primaryKey: boolean;
+  /** Its place in the primary key, from 1, as the key lists its columns; null outside it. */
+  keyPosition: number | null;
   /**
    * Its collation, where it isn't the one a column of a new utf8mb4 table gets on this server
    * (`utf8mb4_bin`, from its own or its table's); else null.
@@ -40,7 +41,7 @@ SELECT c.TABLE_NAME AS \`table\`, c.COLUMN_NAME AS \`name\`, LOWER(c.DATA_TYPE) 
   c.EXTRA AS extra,
   CASE WHEN c.DATA_TYPE IN ('decimal', 'numeric') THEN c.NUMERIC_PRECISION END AS \`precision\`,
   CASE WHEN c.DATA_TYPE IN ('decimal', 'numeric') THEN c.NUMERIC_SCALE END AS scale,
-  k.COLUMN_NAME IS NOT NULL AS primaryKey,
+  k.ORDINAL_POSITION AS keyPosition,
   CASE WHEN c.COLLATION_NAME <> COLLATION(CONVERT('' USING utf8mb4)) THEN c.COLLATION_NAME END
     AS collation
 FROM information_schema.TABLES t
@@ -85,7 +86,7 @@ interface ColumnRow {
   extra: string | null;
   precision: number | string | null;
   scale: number | string | null;
-  primaryKey: number;
+  keyPosition: number | string | null;
   collation: string | null;
 }
 
@@ -98,7 +99,7 @@ function columnOf(row: ColumnRow, checks: TableChecks | undefined): Column {
     extra: row.extra ?? "",
     precision: digits(row.precision),
     scale: digits(row.scale),
-    primaryKey: Number(row.primaryKey) === 1,
+    keyPosition: digits(row.keyPosition),
     restrictedTo: checks?.lists.get(row.name),
     checkedJson: checks?.json.has(row.name) ?? false,
   };

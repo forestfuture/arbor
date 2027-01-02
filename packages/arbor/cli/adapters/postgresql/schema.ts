@@ -41,7 +41,7 @@ export async function schemaOn(query: Query, table: string): Promise<SchemaResul
     .map(([name, columns]) => ({
       name,
       columns,
-      keyType: columns.find((column) => column.primaryKey)?.declared,
+      keyType: columns.find((column) => column.keyPosition === 1)?.declared,
       indexes: indexes.get(name) ?? [],
     }));
   const applied = await appliedVersions(query, table);

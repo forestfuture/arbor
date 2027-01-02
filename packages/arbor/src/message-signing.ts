@@ -204,10 +204,11 @@ function hasExpired(expiry: unknown): boolean {
   return expiry * 1000 <= Date.now();
 }
 
-/** Whether a payload's id is a key: text or a safe integer, or a list of them. */
+/** Whether a payload's id is a key: text or a safe integer, or a list of them and booleans. */
 function isSignedKey(id: unknown): id is SignedKey {
   const isValue = (each: unknown) => typeof each === "string" || Number.isSafeInteger(each);
-  return Array.isArray(id) ? id.length > 0 && id.every(isValue) : isValue(id);
+  if (!Array.isArray(id)) return isValue(id);
+  return id.length > 0 && id.every((each) => isValue(each) || typeof each === "boolean");
 }
 
 /** The message in a signed payload, unless it's expired or isn't one this module made. */

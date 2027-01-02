@@ -1,18 +1,21 @@
 // A database's tables as the generated schema declares them, from columns an adapter's reader has converted: keys, attribute names and export names checked; and each table's key type, for the references a migration adds.
 import type { GeneratedTable, Spec, TableIndex, TablesResult } from "../adapter.ts";
 import { byName } from "../project/migrations.ts";
-import { exportName } from "../project/names.ts";
+import { attributeName, exportName } from "../project/names.ts";
+import { underscore } from "../../src/naming.ts";
+import { keyNames } from "../../src/primary-key.ts";
 
 /** What a column became, or why it can't be one, plus a note when its type was guessed. */
 export type Converted =
   | { ok: true; attribute: string; spec: Spec; note?: string; textDate?: true }
   | { ok: false; error: string };
 
-/** The least a reader knows of a column: its table, its name, and whether it's in the key. */
+/** The least a reader knows of a column: its table, its name, and its place in the key. */
 export interface ReadColumn {
   table: string;
   name: string;
-  primaryKey: boolean;
+  /** Its place in the table's primary key, from 1, as the key lists its columns; null outside it. */
+  keyPosition: number | null;
 }
 
 /** A table an adapter read: its columns in order. */
@@ -30,6 +33,8 @@ export interface Reading<C extends ReadColumn> {
   convert: (column: C) => Converted;
   /** The error for a table with no primary key, saying what to give it. */
   missingKey: (table: string) => string;
+  /** What to say of a composite key's columns, if anything (#650). */
+  compositeKeyNote?: (table: string, columns: readonly C[]) => string | undefined;
 }
 
 /**
@@ -86,18 +91,42 @@ function tableSchema<C extends ReadColumn>(
   reading: Reading<C>,
 ): { table?: GeneratedTable } & Findings {
   const { name, columns, keyType } = table;
-  const keys = columns.filter((column) => column.primaryKey).map((column) => column.name);
-  if (keys.length !== 1) {
-    const error =
-      keys.length === 0
-        ? reading.missingKey(name)
-        : `${name}: a composite primary key (${keys.join(", ")}) isn't supported; give the table a single key`;
-    return { ...noFindings(), errors: [error] };
-  }
-  const { attributes, ...found } = attributesOf(columns, reading.convert);
-  const generated = { name, exportName: exportName(name), primaryKey: keys[0]! };
-  const withKeyType = keyType === undefined ? {} : { keyType };
-  return { table: { ...generated, attributes, ...withKeyType }, ...found };
+  const key = keyColumnsOf(columns);
+  if (key.length === 0) return { ...noFindings(), errors: [reading.missingKey(name)] };
+  const { attributes: read, ...found } = attributesOf(columns, reading.convert);
+  const keyAttributes = key.map((column) => attributeName(column.name));
+  const isComposite = key.length > 1;
+  const note = isComposite ? reading.compositeKeyNote?.(name, key) : undefined;
+  if (note !== undefined) found.notes.push(note);
+  const primaryKey = isComposite ? keyAttributes : keyAttributes[0]!;
+  const attributes = isComposite ? withGeneratedIdOnly(read, keyAttributes) : read;
+  const withKeyType = keyType === undefined || isComposite ? {} : { keyType };
+  const generated = { name, exportName: exportName(name), primaryKey, attributes };
+  return { table: { ...generated, ...withKeyType }, ...found };
+}
+
+/** A table's primary key's columns, in the key's order. */
+function keyColumnsOf<C extends ReadColumn>(columns: readonly C[]): C[] {
+  return columns
+    .filter((column) => column.keyPosition !== null)
+    .sort((a, b) => a.keyPosition! - b.keyPosition!);
+}
+
+/**
+ * A composite key's attributes as a Model takes them: only its `id` is made in code (#650). The
+ * others say whose it is, as a shop's `shopId` does, so a record without one must not get one.
+ */
+function withGeneratedIdOnly(
+  attributes: Record<string, Spec>,
+  key: readonly string[],
+): Record<string, Spec> {
+  const given = new Set(key.filter((name) => name !== "id"));
+  return Object.fromEntries(
+    Object.entries(attributes).map(([name, { generateId, ...spec }]) => [
+      name,
+      generateId === undefined || given.has(name) ? spec : { ...spec, generateId },
+    ]),
+  );
 }
 
 /** Tables whose names become the same export (`line_items`, `line-items` → `lineItems`). */
@@ -140,13 +169,19 @@ export function generatedSchema<C extends ReadColumn>(
 
 /**
  * Each table's key column's type, for the columns that reference it: as the adapter read it, or
- * else by its attribute's type.
+ * else by its attribute's type. Not a composite key's, which one column can't reference.
  */
 export function keyTypesOf(tables: readonly GeneratedTable[]): Map<string, string> {
   return new Map(
-    tables.map((table) => {
-      const spec = table.attributes[table.primaryKey]!;
-      return [table.name, table.keyType ?? (spec.type === "integer" ? "INTEGER" : "TEXT")];
+    tables.flatMap(({ name, primaryKey, attributes, keyType }): [string, string][] => {
+      if (typeof primaryKey !== "string") return [];
+      const { type } = attributes[primaryKey]!;
+      return [[name, keyType ?? (type === "integer" ? "INTEGER" : "TEXT")]];
     }),
   );
+}
+
+/** A composite key's columns, in order, as the database names them (#650). */
+export function compositeKeyColumns({ primaryKey, attributes }: GeneratedTable): string[] {
+  return keyNames({ primaryKey }).map((name) => attributes[name]!.column ?? underscore(name));
 }

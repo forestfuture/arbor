@@ -99,6 +99,22 @@ export const schema = defineSchema({
 `);
   });
 
+  test("gives a composite key's attributes to the schema, and to its Models' types (#650)", async () => {
+    const tables = await tablesOf(
+      "CREATE TABLE orders (id INTEGER NOT NULL, shop_id INTEGER NOT NULL, PRIMARY KEY (shop_id, id));",
+    );
+    const models = [{ className: "Order", table: "orders", module: "../models/order" }];
+
+    const source = renderSchema(schemaFor(tables, models), "migrations/");
+
+    expect(source).toContain('    orders: { attributes: orders, primaryKey: ["shopId", "id"] },\n');
+    expect(source).toContain(`declare module "../models/order" {
+  interface Order
+    extends TableAttributes<typeof orders, (typeof Order)["attributes"], ["shopId", "id"]> {}
+}
+`);
+  });
+
   test("lists each Model's enum scopes, so they're statics from the start, and types them (#340)", async () => {
     const tables = await tablesOf(`CREATE TABLE posts (id INTEGER PRIMARY KEY, status TEXT);
       CREATE TABLE users (id INTEGER PRIMARY KEY);`);
