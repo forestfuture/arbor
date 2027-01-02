@@ -1,5 +1,11 @@
 // Encrypted attributes (#651): `ssn: { encrypted: true }`, kept as ciphertext in its column and read as plain text.
-import { decryptText, type EncryptionMode, encryptText, modeOf } from "./encryption-cipher.ts";
+import {
+  decryptText,
+  type EncryptionMode,
+  encryptText,
+  isLikeCiphertext,
+  modeOf,
+} from "./encryption-cipher.ts";
 import { type EncryptingModel, encryptionKeysOf } from "./encryption-keys.ts";
 import { DecryptionFailed } from "./errors.ts";
 
@@ -84,17 +90,19 @@ export class AttributeEncryption {
     const encrypted = encryptionKeysOf(this.#model).map((key) =>
       encryptText(text, key, this.#mode),
     );
-    return this.allowsUnencrypted && modeOf(text) === undefined ? [...encrypted, text] : encrypted;
+    return this.allowsUnencrypted && !isLikeCiphertext(text) ? [...encrypted, text] : encrypted;
   }
 
   /** A cell's text, the attribute's stored form; NULL stays NULL, and `DecryptionFailed` for any other cell no key decrypts. */
   decrypt(cell: unknown): unknown {
     if (cell === null || cell === undefined) return cell;
-    if (typeof cell !== "string" || modeOf(cell) === undefined) return this.#unencrypted(cell);
+    if (typeof cell !== "string" || !isLikeCiphertext(cell)) return this.#unencrypted(cell);
     const text = decryptText(cell, encryptionKeysOf(this.#model));
     if (text !== undefined) return text;
     throw new DecryptionFailed(
-      `${this.#model.name}: no encryption key decrypts "${this.#name}"; was the key that encrypted it removed from encryptionKey?`,
+      modeOf(cell) === undefined
+        ? `${this.#model.name}: "${this.#name}" starts as ciphertext does, in a form this version of Arbor can't read; did a later version write it?`
+        : `${this.#model.name}: no encryption key decrypts "${this.#name}"; was the key that encrypted it removed from encryptionKey?`,
     );
   }
 
