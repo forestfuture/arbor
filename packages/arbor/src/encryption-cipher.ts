@@ -38,6 +38,13 @@ const prefixes: Record<EncryptionMode, string> = {
   deterministic: "arbor1d.",
 };
 
+/**
+ * What any form's cells start with, a later version's included: `arbor`, its version, letters for
+ * its kind, and a dot. Reserved from the first release, so this one never takes a later form's
+ * cell for plain text, while a deploy rolls out or after it's rolled back.
+ */
+const anyForm = /^arbor\d+[a-z]*\./;
+
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 const KEY_BYTES = 32;
@@ -93,7 +100,7 @@ export function encryptText(text: string, key: string, mode: EncryptionMode): st
   const node = nodeCrypto();
   const keys = keysFrom(key);
   const plain = new TextEncoder().encode(text);
-  // A deterministic nonce comes from the text, under a key of its own, so two texts never share one.
+  // A deterministic nonce comes from the text, under a key of its own, so two texts sharing one is as unlikely as for random ones.
   const nonce =
     mode === "random"
       ? crypto.getRandomValues(new Uint8Array(NONCE_BYTES))
@@ -119,7 +126,12 @@ export function decryptText(cell: string, keys: readonly string[]): string | und
   return undefined;
 }
 
-/** How `cell` was encrypted, by what it starts with, or undefined for text that isn't ciphertext. */
+/** Whether `text` starts as ciphertext does, in this form or a later one. */
+export function isLikeCiphertext(text: string): boolean {
+  return anyForm.test(text);
+}
+
+/** How `cell` was encrypted, by what it starts with, or undefined when it isn't in this form. */
 export function modeOf(cell: string): EncryptionMode | undefined {
   if (cell.startsWith(prefixes.random)) return "random";
   return cell.startsWith(prefixes.deterministic) ? "deterministic" : undefined;

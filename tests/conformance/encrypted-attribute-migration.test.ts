@@ -90,6 +90,20 @@ describe("encrypting a table's rows", () => {
 
       await expect(migrating().first()).rejects.toThrow(DecryptionFailed);
     });
+
+    test("never takes a later form of ciphertext for plain text", async () => {
+      const later = "arbor2d.AAECAwQFBgc";
+      await plain().create({ name: "Jane", email: later });
+      const newer = new DecryptionFailed(
+        'MigratingContact: "email" starts as ciphertext does, in a form this version of Arbor can\'t read; did a later version write it?',
+      );
+
+      await expect(migrating().first()).rejects.toThrow(newer);
+      expect(await migrating().where({ email: later }).count()).toBe(0);
+      const [partial] = await migrating().select("name").toArray();
+      await expect(partial!.encrypt()).rejects.toThrow(newer);
+      expect(await plain().pluck("email")).toEqual([later]);
+    });
   });
 
   describe("record.encrypt()", () => {

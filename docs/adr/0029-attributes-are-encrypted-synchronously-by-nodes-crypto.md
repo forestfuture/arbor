@@ -12,7 +12,8 @@ A value is encrypted with AES-256-GCM, under a key HKDF-SHA256 derives for its u
 
 ## Consequences
 
-- **The form is permanent.** Rows depend on it, so a later form takes a new prefix, and this one is read for good. A test pins a ciphertext of each kind.
-- **Ciphertext isn't tied to its table, column or row.** Whoever can write to the database can copy one cell's over another's. Tying it to its row would need the primary key before an insert makes one, and would break a renamed table or column.
+- **The form is permanent.** Rows depend on it, so a later form takes a new prefix, and this one is read for good. A test pins a ciphertext of each kind. Every `arbor<number><letters>.` prefix is reserved from the first release, so an older version throws for a later form's cell rather than taking it for plain text.
+- **A later form needs keys of its own**, from new HKDF `info` strings. Adding associated data to the deterministic form under today's keys would use one nonce for two messages, which gives away GCM's authentication key.
+- **Ciphertext isn't tied to its table, column or row.** Whoever can write to the database can copy one cell's over another's, so if the app shows people any encrypted attribute, they can read every other one under its key. Ciphertext saved as plain text, before its column is encrypted, decrypts afterwards too. A later form that is tied helps only once an app can refuse this one. Tying it to its row would need the primary key before an insert makes one, and would break a renamed table or column.
 - **Key services that answer asynchronously don't fit `encryptionKey`.** An app can fetch a key before its queries run (#1001).
 - **Each value costs CPU time.** About 0.02 ms on a laptop, so a page of records is well within a Worker's limits, and a load of many thousands of encrypted values isn't free.
