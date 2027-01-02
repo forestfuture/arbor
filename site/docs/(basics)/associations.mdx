@@ -138,14 +138,14 @@ Use `hasMany` on the Model the other table’s foreign key points at, as an auth
 - **`record.articles().clear()`** removes every record, as `deleteAll()` does.
 - **`record.articles().destroyAll()`** destroys every record with its callbacks, whatever the strategy, and leaves the association empty.
 
-| Option       | Does                                                                                                                |
-| ------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `foreignKey` | The attribute on the target’s records that holds the link. Defaults to this Model’s class name + `Id`               |
-| `primaryKey` | The attribute on this record the foreign key points at. Defaults to the primary key                                 |
-| `scope`      | Narrows or orders the records, `(q) => q.order(…)`. See [Scoping associations](#scoping-associations)               |
-| `dependent`  | What destroying the owner does to the records. See [Destroying dependent records](#destroying-dependent-records)    |
-| `autosave`   | `true` saves the records’ changes with the owner. See [Saving changed records](./autosaving#saving-changed-records) |
-| `inverseOf`  | The target’s `belongsTo` that points back, or `false`. See [Inverse associations](#using-inverse-associations)      |
+| Option       | Does                                                                                                                                                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `foreignKey` | The attribute on the target’s records that holds the link. Defaults to this Model’s class name + `Id`                                                                |
+| `primaryKey` | The attribute on this record the foreign key points at. Defaults to the primary key, and is required if that’s [composite](./composite-primary-keys#linking-records) |
+| `scope`      | Narrows or orders the records, `(q) => q.order(…)`. See [Scoping associations](#scoping-associations)                                                                |
+| `dependent`  | What destroying the owner does to the records. See [Destroying dependent records](#destroying-dependent-records)                                                     |
+| `autosave`   | `true` saves the records’ changes with the owner. See [Saving changed records](./autosaving#saving-changed-records)                                                  |
+| `inverseOf`  | The target’s `belongsTo` that points back, or `false`. See [Inverse associations](#using-inverse-associations)                                                       |
 
 ## Using `hasOne`
 

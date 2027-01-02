@@ -291,7 +291,7 @@ To refuse input that leaves out a field you need, use `require` instead. It take
 
 ## Generating ids
 
-A `TEXT` or `UUID` primary key gets its value from the Model’s `generateId` when you don’t give one. By default, that’s a UUID:
+A `TEXT` or `UUID` primary key gets its value from the Model’s `generateId` when you don’t give one. In a [composite primary key](./composite-primary-keys#creating-records), only an `id` column does. By default, it’s a UUID:
 
 - To use another kind of id across your app, override it on your app’s base class: `static override generateId = () => uuidv7()`. It gets the attribute’s name, so it can prefix ids: `` `${attribute}_${uuidv7()}` ``.
 - To generate another string attribute the same way, turn it on with an override, as `Product` does with `publicId: { generateId: true }`.

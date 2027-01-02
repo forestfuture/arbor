@@ -63,3 +63,12 @@ export async function linking() {
   // #endregion link
   return tagging;
 }
+
+export async function signing() {
+  // #region sign
+  const order = await Order.find([1, 42]);
+  const signedId = await order.signedId();
+  const found = await Order.findSigned(signedId); // shop 1's order 42, or null
+  // #endregion sign
+  return found;
+}
