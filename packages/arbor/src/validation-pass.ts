@@ -2,6 +2,7 @@
 import { validation, type Validity } from "./lifecycle.ts";
 import type { Claimed } from "./write-plans.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
+import { keyIdentity } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import { customContextOf, type ValidationContexts } from "./validation-context.ts";
 
@@ -93,7 +94,7 @@ function rowOf(record: Model): { model: ModelClass; key: unknown } | undefined {
   const recordState = record[state];
   const key = recordState.isNew ? undefined : recordState.storedKeyValue;
   if (key === undefined || key === null || record.isChanged()) return undefined;
-  return { model: modelOf(record), key };
+  return { model: modelOf(record), key: keyIdentity(key) };
 }
 
 function rowsOf(pass: ValidationPass, model: ModelClass): Set<unknown> {
