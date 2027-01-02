@@ -60,6 +60,14 @@ describe("across a link of several attributes", () => {
       ]);
     });
 
+    test("points each record back at its owner", async () => {
+      const order = await db().model(Order).includes("lineItems").find([1, 1]);
+
+      const [item] = order.loaded("lineItems");
+
+      expect(item?.loaded("order")).toBe(order);
+    });
+
     test("gives a page of owners their records", async () => {
       const orders = await inOrder().offset(2).limit(1).includes("lineItems").toArray();
 
@@ -173,9 +181,14 @@ describe("across a link of several attributes", () => {
       expect(await lineItemRows(harness)).toEqual(["Loose 1:none", "Pen 2:1"]);
     });
 
-    test("reads and sets a hasOne's record", async () => {
+    test("reads a hasOne's record", async () => {
       const order = await db().model(Order).find([1, 1]);
+
       expect((await order.firstProduct())?.title).toBe("Ink 1");
+    });
+
+    test("sets a hasOne's record", async () => {
+      const order = await db().model(Order).find([1, 1]);
 
       await order.firstProduct.set(await db().model(Product).find([1, "b"]));
 
