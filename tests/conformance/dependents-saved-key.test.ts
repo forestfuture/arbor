@@ -32,6 +32,7 @@ const authorAttributes = {
 } as const;
 
 const byAuthor = { foreignKey: "authorId" } as const;
+const bySlug = { foreignKey: "authorSlug", primaryKey: "slug" } as const;
 
 class DestroyingAuthor extends Model.define(authorAttributes) {
   static table = "authors";
@@ -61,7 +62,7 @@ class OnePostAuthor extends Model.define(authorAttributes) {
 /** Its posts hold its slug, not its primary key. */
 class SluggedAuthor extends Model.define(authorAttributes) {
   static table = "authors";
-  posts = hasMany(Post, { foreignKey: "authorSlug", primaryKey: "slug", dependent: "destroy" });
+  posts = hasMany(Post, { ...bySlug, dependent: "destroy" });
 }
 
 /** Its posts are the join records to its tags. */
@@ -71,7 +72,29 @@ class TaggingAuthor extends Model.define(authorAttributes) {
   tags = hasMany(Tag, { through: "posts", dependent: "deleteAll" });
 }
 
-describe("destroying an owner whose key has an unsaved change", () => {
+/** The strategies above, by its slug, which may be null. */
+class SlugDeletingAuthor extends Model.define(authorAttributes) {
+  static table = "authors";
+  posts = hasMany(Post, { ...bySlug, dependent: "deleteAll" });
+}
+
+class SlugRestrictingAuthor extends Model.define(authorAttributes) {
+  static table = "authors";
+  posts = hasMany(Post, { ...bySlug, dependent: "restrictWithException" });
+}
+
+class SlugOnePostAuthor extends Model.define(authorAttributes) {
+  static table = "authors";
+  post = hasOne(Post, { ...bySlug, dependent: "delete" });
+}
+
+class SlugTaggingAuthor extends Model.define(authorAttributes) {
+  static table = "authors";
+  posts = hasMany(Post, bySlug);
+  tags = hasMany(Tag, { through: "posts", dependent: "deleteAll" });
+}
+
+describe("destroying an owner by its saved key", () => {
   let harness: Harness;
   const db = () => harness.connect();
   /** Each post's row as `id:author`, read past the library. */
@@ -173,6 +196,17 @@ describe("destroying an owner whose key has an unsaved change", () => {
     expect(await posts()).toEqual(["20:2"]);
   });
 
+  test("leaves records without an owner when its saved key is null", async () => {
+    await harness.exec("UPDATE authors SET slug = NULL WHERE id = 1");
+    await harness.exec("UPDATE posts SET author_slug = NULL WHERE id = 10");
+    const author = await db().model(SluggedAuthor).find(1);
+    author.slug = "sam";
+
+    await author.destroyOrThrow();
+
+    expect(await posts()).toEqual(["10:1", "20:2"]);
+  });
+
   test("uses a key its beforeDestroy saved", async () => {
     class RenumberedAuthor extends DestroyingAuthor {
       static {
@@ -188,5 +222,22 @@ describe("destroying an owner whose key has an unsaved change", () => {
 
     expect(await authors()).toEqual([2]);
     expect(await posts()).toEqual(["20:2"]);
+  });
+
+  test.each([
+    ["dependent: destroy", SluggedAuthor],
+    ["dependent: deleteAll", SlugDeletingAuthor],
+    ["dependent: restrictWithException", SlugRestrictingAuthor],
+    ["a hasOne's dependent: delete", SlugOnePostAuthor],
+    ["a join Model's dependent: deleteAll", SlugTaggingAuthor],
+  ] as const)("with no key, leaves records that have no owner, with %s", async (_, model) => {
+    await harness.exec("UPDATE authors SET slug = NULL WHERE id = 1");
+    await harness.exec("UPDATE posts SET author_slug = NULL WHERE id = 10");
+    const author = await db().model<typeof Model>(model).find(1);
+
+    await author.destroyOrThrow();
+
+    expect(await authors()).toEqual([2]);
+    expect(await posts()).toEqual(["10:1", "20:2"]);
   });
 });

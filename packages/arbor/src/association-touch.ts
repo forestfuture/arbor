@@ -239,13 +239,11 @@ async function touchedOne(
   claimed: ReadonlySet<Model>,
 ): Promise<Model[]> {
   const association = resolveAssociation(modelOf(record), name);
-  const { executor, isNew } = record[state];
-  const isRekeyed =
-    !isNew && association.ownerAttributes.some((each) => record[state].isAttributeChanged(each));
-  const current =
-    cause === "destroy" && isRekeyed
-      ? await association.firstLinkedTo(executor, association.savedKeyOf(record))
-      : await readAssociation(record, name);
+  // Otherwise read as the app reads it, which takes a loaded record with no query.
+  const isBySavedKey = cause === "destroy" && isAnyChanged(record, association.ownerAttributes);
+  const current = isBySavedKey
+    ? await association.inOrder(association.linkedToSaved(record)).first()
+    : await readAssociation(record, name);
   const isAutosaved = current instanceof Model && sessionOf(claimed).autosaved.has(current);
   return isTouchable(current, claimed) && !isAutosaved ? [current] : [];
 }
@@ -268,9 +266,13 @@ async function touchedOwners(
 
 /** Whether a saved record's belongsTo points elsewhere than its row does. */
 function isMoved(record: Model, definition: AssociationDefinition): boolean {
+  return isAnyChanged(record, belongsToKeys(definition));
+}
+
+/** Whether a saved record has an unsaved change to one of `names`. */
+function isAnyChanged(record: Model, names: readonly string[]): boolean {
   const recordState = record[state];
-  if (recordState.isNew) return false;
-  return belongsToKeys(definition).some((key) => recordState.isAttributeChanged(key));
+  return !recordState.isNew && names.some((name) => recordState.isAttributeChanged(name));
 }
 
 /**

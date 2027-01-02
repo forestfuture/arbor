@@ -486,11 +486,19 @@ export class ResolvedAssociation {
   }
 
   /**
-   * `keyOf` as the owner's row holds it, before any unsaved change, for a hasMany or hasOne: what
-   * destroying the owner follows, since its DELETE is by the saved key too (#1020).
+   * The target's records linked to `owner`'s saved key, which its row holds before any unsaved
+   * change: what destroying the owner acts on, as its DELETE is by its saved key too (#1020). With
+   * no saved key it has no records: never those that have no owner.
    */
-  savedKeyOf(owner: Model): unknown {
-    if (this.hops !== undefined) return this.hops.via.savedKeyOf(owner);
+  linkedToSaved(owner: Model): Scoped<Model> {
+    const key = this.#savedKeyOf(owner);
+    const relation = this.linkedTo(owner[state].executor, key);
+    return key === null ? relation.none() : relation;
+  }
+
+  /** `keyOf` as the owner's row holds it: a through association's is that of its first hop. */
+  #savedKeyOf(owner: Model): unknown {
+    if (this.hops !== undefined) return this.hops.via.#savedKeyOf(owner);
     const recordState = owner[state];
     if (recordState.isNew) return null;
     return linkKey(this.ownerAttributes.map((name) => recordState.valueInDatabase(name)));
