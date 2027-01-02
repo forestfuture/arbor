@@ -2,7 +2,8 @@
 import type { StatementResult } from "../driver.ts";
 import { Filtered } from "../filtering.ts";
 import type { DatetimeText } from "../datetime-text.ts";
-import type { RealsInJson } from "../json-cells.ts";
+import { cellInJson, type RealsInJson } from "../json-cells.ts";
+import type { AttributeType } from "../metadata.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { quoteIdentifier } from "./quote.ts";
 import { likeEscape, likePattern } from "./text-patterns.ts";
@@ -10,11 +11,13 @@ import { writeDelete, writeUpdate, writeCounterValue } from "./update-writer.ts"
 import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
 import type {
   AsText,
+  CellType,
   ExactText,
   CountedRemoval,
   Expr,
   GuardedWrite,
   InList,
+  InRows,
   JsonRows,
   Limited,
   LinkedKey,
@@ -69,6 +72,11 @@ export interface Out {
 export interface RowsSource {
   select: string;
   from: string;
+}
+
+/** What a writer reading a cell of `storedType` from JSON needs to know of it. */
+function cellTypeOf(storedType: AttributeType): CellType {
+  return storedType === "binary" || storedType === "json" ? storedType : "plain";
 }
 
 /**
@@ -266,6 +274,32 @@ export abstract class SqlWriter {
    */
   picked({ key, select }: Picked, out: Out): string {
     return `${this.quote(key)} IN (${writeSelect(this, select, out)})`;
+  }
+
+  /**
+   * The columns hold one of the rows (#650): the rows bound as one JSON value, read back as a
+   * bulk insert's are (`jsonRows`).
+   */
+  inRows({ values, table, columns, rows, isFiltered }: InRows, out: Out): string {
+    const json = JSON.stringify(
+      rows.map((row) =>
+        row.map((cell, index) => cellInJson(columns[index]!.storedType, cell, this)),
+      ),
+    );
+    const written = values.map((value) => this.expr(value, out)).join(", ");
+    const { select, from } = this.jsonRows(
+      this.quote(table),
+      columns.map(({ column }) => column),
+      {
+        kind: "jsonRows",
+        json: { kind: "param", value: isFiltered ? new Filtered(json) : json },
+        cells: columns.map(({ storedType }) => cellTypeOf(storedType)),
+        storedTypes: columns.map(({ storedType }) => storedType),
+        count: rows.length,
+      },
+      out,
+    );
+    return `(${written}) IN (SELECT ${select} FROM ${from})`;
   }
 
   /** ` RETURNING` the whole row, or these columns, or nothing. */

@@ -3,7 +3,7 @@ import { eachRecord, recordBatches, type IterationOptions } from "./batch-iterat
 import { ids, type ValueSource } from "./calculations.ts";
 import { CountQuestions } from "./count-questions.ts";
 import { findByIds, type GivenKey } from "./find.ts";
-import type { CompositeKeyOf, RelationOfSingleKeyed } from "./key-types.ts";
+import type { CompositeKeyOf, IdOf, RelationOfSingleKeyed } from "./key-types.ts";
 import type { RunnableQuery } from "./load.ts";
 import type { Model } from "./model.ts";
 
@@ -45,16 +45,17 @@ export abstract class KeyMethods<M extends Model, S> extends CountQuestions<M> {
     second: string | number,
     ...rest: (string | number)[]
   ): Promise<M[]>;
-  async find(...args: GivenKey[]): Promise<M | M[]> {
-    return findByIds(this[runnable](), args);
+  async find(...args: unknown[]): Promise<M | M[]> {
+    return findByIds(this[runnable](), args as GivenKey[]);
   }
 
   /**
    * Each record's primary key, in this Relation's order: `pluck` of the primary key, so a loaded
-   * association's built records are left out.
+   * association's built records are left out. A composite key is a list of its values, as `find`
+   * takes it (#650).
    */
-  async ids(): Promise<(string | number)[]> {
-    return ids(this[valueSource]());
+  async ids(): Promise<IdOf<M, S>[]> {
+    return (await ids(this[valueSource]())) as IdOf<M, S>[];
   }
 
   /**

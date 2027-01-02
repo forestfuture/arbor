@@ -142,6 +142,7 @@ const predicateWriters: PredicateWriters = {
   isNull: (writer, { value }, out) => `${writer.expr(value, out)} IS NULL`,
   nothing: () => "1 = 0",
   inList: (writer, inList, out) => writer.inList(inList, out),
+  inRows: (writer, inRows, out) => writer.inRows(inRows, out),
   in: (writer, { value, subquery }, out) =>
     `(${writer.expr(value, out)} IN (${writer.subquery(subquery, out)}))`,
   exists: (writer, { select }, out) => `EXISTS (${writeSelect(writer, select, out)})`,

@@ -42,3 +42,47 @@ describe("a composite key with a column MySQL generates", () => {
     expect(await orders().count()).toBe(0);
   });
 });
+
+class Label extends Model.define({
+  locale: { type: "string", null: false },
+  name: { type: "string", null: false },
+}) {
+  static table = "labels";
+  static primaryKey = ["locale", "name"] as const;
+}
+
+// Keys are listed in a JSON_TABLE, whose columns have the connection's collation (#650).
+describe("a composite key whose columns have collations of their own", () => {
+  let database: MysqlDatabase;
+
+  beforeAll(async () => {
+    database = await openMysqlDatabase([]);
+    await database.pool.query(
+      "CREATE TABLE labels (locale VARCHAR(5) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, " +
+        "name VARCHAR(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL, PRIMARY KEY (locale, name))",
+    );
+    await database.pool.query(
+      "INSERT INTO labels VALUES ('en', 'Été'), ('EN', 'Été'), ('en', 'Hat')",
+    );
+  });
+  afterAll(() => database.dispose());
+
+  const labels = () => connect(database.url).model(Label);
+
+  test("is found among several in its columns' collations", async () => {
+    const found = await labels().find(["en", "Hat"], ["en", "Été"]);
+
+    expect(found.map(({ locale, name }) => `${locale} ${name}`)).toEqual(["en Hat", "en Été"]);
+  });
+
+  test("is left out of the others in its columns' collations", async () => {
+    const left = await labels().find(["en", "Été"]);
+
+    const others = await labels().excluding(left).order({ name: "asc" }).ids();
+
+    expect(others).toEqual([
+      ["EN", "Été"],
+      ["en", "Hat"],
+    ]);
+  });
+});

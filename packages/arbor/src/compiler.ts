@@ -5,7 +5,9 @@ import { refuseRandomDistinct, selectedOf } from "./encryption-refusals.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { keyNames, keyValues, singleKeyOf } from "./primary-key.ts";
 import {
+  amongRowsOf,
   attributeConditionOf,
+  type Compared,
   columnHolds,
   conditionParam,
   storedParam,
@@ -13,6 +15,7 @@ import {
 } from "./condition-values.ts";
 import {
   Either,
+  AmongRows,
   LinkedTo,
   isJoining,
   JoinedOrder,
@@ -250,6 +253,9 @@ function conditionOf(context: Context, condition: Condition): Predicate {
   if (condition instanceof Conjunction) return allOf(context, condition.conditions);
   if (condition instanceof SafeSql) return fragmentOf(condition, source);
   if (condition instanceof LinkedTo) return linkedToOf(context, condition);
+  if (condition instanceof AmongRows) {
+    return amongRowsOf(comparedOf(source, condition.attributes), condition.rows);
+  }
   if (condition instanceof JoinedConditions) {
     return allOf(
       { ...context, source: sourceAt(context.tables, condition.path) },
@@ -264,6 +270,14 @@ function conditionOf(context: Context, condition: Condition): Predicate {
     return attributeConditionOf(compared, value);
   });
   return { kind: "and", terms };
+}
+
+/** Each of `names`' columns in `source`, and its attribute. */
+function comparedOf(source: Source, names: readonly string[]): Compared[] {
+  return names.map((name) => ({
+    column: columnOf(source, name),
+    attribute: attributeFor(source.model, name),
+  }));
 }
 
 /**

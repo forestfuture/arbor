@@ -383,6 +383,7 @@ export type Predicate =
   | IsNull
   | Nothing
   | InList
+  | InRows
   | In
   | Exists
   | TextPattern
@@ -441,6 +442,29 @@ export interface InList {
   readonly kind: "inList";
   readonly value: Expr;
   readonly list: ValueList;
+}
+
+/**
+ * `values`, columns of `table`, hold one of `rows`, each a cell for each of them (#650): bound as
+ * one value, read back as a bulk insert's rows are, and hidden from `onQuery` when `isFiltered`.
+ * @unnamed
+ */
+export interface InRows {
+  readonly kind: "inRows";
+  readonly values: readonly Expr[];
+  readonly table: string;
+  readonly columns: readonly RowColumn[];
+  readonly rows: readonly (readonly unknown[])[];
+  readonly isFiltered: boolean;
+}
+
+/**
+ * A column of `InRows`, as a writer reading its cells from JSON needs to know it.
+ * @unnamed
+ */
+export interface RowColumn {
+  readonly column: string;
+  readonly storedType: AttributeType;
 }
 
 /**

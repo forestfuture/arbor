@@ -1,5 +1,5 @@
 // The types of a primary key's values as `find` and the writes by key take them: a string or a number, or for a composite key (#650), a list with one for each of its attributes.
-import type { Model } from "./model.ts";
+import type { AttributesOf, Model } from "./model.ts";
 
 /** Type-only key carrying the attributes of a composite primary key, in order; never set at runtime. */
 declare const compositeKey: unique symbol;
@@ -36,26 +36,43 @@ export interface RelationOfSingleKeyed {
   toArray(): Promise<SingleKeyed[]>;
 }
 
-/** One of a primary key's values. */
-type KeyValue = string | number;
-
 /**
- * A composite primary key as `find` takes it, for records `M` with scopes `S`: a list of its
- * values, in the order the Model lists its attributes. `never` for a key of one attribute.
+ * The attributes of a composite key, for records `M` with scopes `S`; `never` for a key of one.
  * @unnamed
  */
-export type CompositeKeyOf<M, S = {}> = M extends {
-  readonly [compositeKey]: infer K extends readonly string[];
-}
-  ? { readonly [I in keyof K]: KeyValue }
+type KeyNames<M, S> = M extends { readonly [compositeKey]: infer K extends readonly string[] }
+  ? K
   : S extends { readonly [compositeKey]: infer K extends readonly string[] }
-    ? { readonly [I in keyof K]: KeyValue }
+    ? K
     : never;
 
+/** The type of records `M`'s attribute `K`, without the `null` a primary key never holds. */
+type KeyAttribute<M, K> = K extends keyof AttributesOf<M> ? NonNullable<AttributesOf<M>[K]> : never;
+
+/** Each of the key attributes `K`'s values as `find` takes it: its own type, or what's cast to it. */
+type GivenValues<M, K extends readonly string[]> = {
+  readonly [I in keyof K]: KeyAttribute<M, K[I]> | string | number;
+};
+
+/** Each of the key attributes `K`'s values. */
+type KeyValues<M, K extends readonly string[]> = {
+  -readonly [I in keyof K]: KeyAttribute<M, K[I]>;
+};
+
 /**
- * Each record's primary key, as `ids()` gives it.
+ * A composite primary key as `find` takes it, for records `M` with scopes `S`: a list with each
+ * attribute's value, or a string or a number cast to it, in the order the Model lists them.
+ * `never` for a key of one attribute.
  * @unnamed
  */
-export type IdOf<M, S = {}> = [CompositeKeyOf<M, S>] extends [never]
-  ? KeyValue
-  : CompositeKeyOf<M, S>;
+export type CompositeKeyOf<M, S = {}> = [KeyNames<M, S>] extends [never]
+  ? never
+  : GivenValues<M, KeyNames<M, S>>;
+
+/**
+ * A record's primary key as `ids()` gives it: a list of its attributes' values for a composite key.
+ * @unnamed
+ */
+export type IdOf<M, S = {}> = [KeyNames<M, S>] extends [never]
+  ? string | number
+  : KeyValues<M, KeyNames<M, S>>;

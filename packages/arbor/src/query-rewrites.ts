@@ -9,6 +9,7 @@ import {
 import { withWhere } from "./where-conditions.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import {
+  AmongRows,
   Either,
   Conjunction,
   JoinedConditions,
@@ -23,7 +24,8 @@ import {
 import { isPlainObject } from "./permit.ts";
 import { requireAttributeConditions } from "./relation-checks.ts";
 import { Model, primaryKeyOf, type ModelClass } from "./model.ts";
-import { singleKeyOf } from "./primary-key.ts";
+import { amongKeys } from "./key-conditions.ts";
+import { keyValues } from "./primary-key.ts";
 
 /** A part of a query `unscope` drops by name: `unscope("order")`. */
 export type QueryPart = Exclude<UnscopedPart, object>;
@@ -170,6 +172,8 @@ function attributesNamed(condition: Condition, path: string): Set<string> | unde
     return new Set(Object.keys(condition).map((name) => pathOf(path, name)));
   if (condition instanceof Negated) return attributesNamed(condition.condition, path);
   if (condition instanceof LinkedTo) return new Set([pathOf(path, condition.attribute)]);
+  if (condition instanceof AmongRows)
+    return new Set(condition.attributes.map((name) => pathOf(path, name)));
   if (condition instanceof Either) return namedByAll([...condition.left, ...condition.right], path);
   if (condition instanceof Conjunction) return namedByAll(condition.conditions, path);
   if (condition instanceof JoinedConditions)
@@ -259,13 +263,13 @@ export function withoutRecords(
 ): QueryDescription {
   const keys = excludedKeys(query.model, records);
   if (keys.length === 0) return query;
-  const left = new Negated({ [singleKeyOf(query.model, "excluding()")]: keys });
+  const left = new Negated(amongKeys(query.model, keys));
   return { ...query, conditions: [...query.conditions, left] };
 }
 
 /**
  * The primary keys of the records `excluding` leaves out, each a record of `model` (or a class
- * extending it); a record without a key yet has no row to leave out.
+ * extending it); a record without its whole key yet has no row to leave out.
  */
 function excludedKeys(model: ModelClass, records: readonly unknown[]): unknown[] {
   return records.flat().flatMap((record) => {
@@ -275,7 +279,8 @@ function excludedKeys(model: ModelClass, records: readonly unknown[]): unknown[]
       );
     }
     const key = primaryKeyOf(record);
-    return key === null || key === undefined ? [] : [key];
+    const isWhole = keyValues(model, key).every((value) => value !== null && value !== undefined);
+    return isWhole ? [key] : [];
   });
 }
 
