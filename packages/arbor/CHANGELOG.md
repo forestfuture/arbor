@@ -1,5 +1,13 @@
 # @forestfuture/arbor
 
+## 0.21.1
+
+### Patch Changes
+
+- [#1024](https://github.com/forestfuture/arbor/pull/1024) [`a1c2579`](https://github.com/forestfuture/arbor/commit/a1c25794981aac7b6f31e419d9dfb71c45e33db0) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Link records by several columns. `foreignKey` and `primaryKey` each take a list, paired in order with the other side’s key: `order = belongsTo(Order, { foreignKey: ["shopId", "orderId"] })`. Every column counts wherever the association is read, preloaded, joined, written, counted, or touched. Clearing one sets to `NULL` only the columns that allow it and aren’t in the record’s own primary key, so a line item leaves its order and keeps its shop. Writing through a join Model whose two links share a column, as a line item’s order and product share its shop, throws `RecordNotSaved` for a record from another shop.
+
+- [#1024](https://github.com/forestfuture/arbor/pull/1024) [`1f17eff`](https://github.com/forestfuture/arbor/commit/1f17eff4609fa41c6b80d0edcd55356abc3681e1) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Keep a counter cache on the records’ own table on MySQL and MariaDB, as a tree’s nodes keep how many children each has. Destroying a child, or giving it another parent, no longer throws “You can’t specify target table for update in FROM clause”.
+
 ## 0.21.0
 
 ### Minor Changes
