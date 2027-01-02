@@ -179,13 +179,13 @@ function checkCounterValue(label: string, counterCache: unknown, targets: readon
 export interface CounterCache {
   /** The belongsTo's name. */
   name: string;
-  /** The attributes of the owner's foreign key. */
-  foreignKeys: readonly string[];
+  /** The owner's attributes of its foreign key. */
+  foreignKeyNames: readonly string[];
   target: ModelClass;
   /** The target's attribute holding the count. */
   attribute: string;
-  /** The target's attributes the foreign key's point at, each the one in its place. */
-  targetKeys: readonly string[];
+  /** The target's attributes of the key it points at, in the order of `foreignKeyNames`. */
+  targetKeyNames: readonly string[];
   /** A polymorphic belongsTo's type attribute, and the name it holds for this target. */
   type: { attribute: string; value: string } | undefined;
   /** Whether `size` reads it: not while it's declared `active: false`. */
@@ -202,10 +202,10 @@ export function countersOf(owner: ModelClass): CounterCache[] {
     const { isActive } = counterCacheOf(definition);
     return resolveAssociation(owner, name).branches.map((link) => ({
       name,
-      foreignKeys: link.ownerAttributes,
+      foreignKeyNames: link.ownerAttributes,
       target: link.target,
       attribute,
-      targetKeys: link.targetAttributes,
+      targetKeyNames: link.targetAttributes,
       type: link.type,
       isActive,
       link,

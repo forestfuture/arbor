@@ -1,4 +1,4 @@
-// A Model's primary key: one attribute, or several that tell its rows apart together (#650). The value a record or a row has for it, and the conditions that find a row by it.
+// A Model's primary key: one attribute, or several that tell its rows apart together (#650). The value a record or a row has for it, the conditions that find a row by it, and the names and value of a link's key (#1011).
 import { isRangeOrText } from "./query.ts";
 
 /**

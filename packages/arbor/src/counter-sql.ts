@@ -12,10 +12,12 @@ export interface CounterChange {
   by: Expr;
 }
 
-/** A target's key, each value of it bound as the counter's target key it's in the place of. */
-export function keyed({ targetKeys, target }: CounterCache, key: unknown): Expr[] {
-  const values = targetKeys.length === 1 ? [key] : (key as readonly unknown[]);
-  return targetKeys.map((name, index) => storedParam(attributeFor(target, name), values[index]));
+/** A target's key, each of its values bound as the target's attribute for it is stored. */
+export function keyed({ targetKeyNames, target }: CounterCache, key: unknown): Expr[] {
+  const values = targetKeyNames.length === 1 ? [key] : (key as readonly unknown[]);
+  return targetKeyNames.map((name, index) =>
+    storedParam(attributeFor(target, name), values[index]),
+  );
 }
 
 /** Up by `by`, bound as the counter's value: hidden from `onQuery` if it's filtered. */
@@ -43,12 +45,12 @@ export function compileCountersChange(
   key: readonly Expr[],
   { asTextKeys = [], rowExists }: TargetMatch = {},
 ): CompiledTree<Update> {
-  const { target, targetKeys } = counters[0]!;
+  const { target, targetKeyNames } = counters[0]!;
   const sets = counters.map(({ attribute }) => {
     const { column } = attributeFor(target, attribute);
     return { column, value: { kind: "counter", column, change, by } } as const;
   });
-  const keyMatches = targetKeys.map((name, index): Compare => {
+  const keyMatches = targetKeyNames.map((name, index): Compare => {
     const attribute = attributeFor(target, name);
     const column = { kind: "column", column: attribute.column } as const;
     const left = asTextKeys.includes(name) ? textOf({ column, attribute }) : column;
