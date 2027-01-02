@@ -160,8 +160,50 @@ describe("an encrypted attribute's declaration", () => {
       };
 
       expect(contactWith({ pin: { null: true } })).toThrow(refusal("Contact", "ssn", "Base"));
+      expect(contactWith({ ssn: { encrypted: undefined } })).toThrow(
+        refusal("Contact", "ssn", "Base"),
+      );
       expect(contactWith({ ssn: { encrypted: false } })).not.toThrow();
       expect(contactWith(Base.attributes)).not.toThrow();
+    });
+
+    test("is refused from a getter, and for a name that isn't an attribute", () => {
+      class Admin extends Contact {
+        static override get attributes() {
+          return { pin: { encrypted: true } } as never;
+        }
+      }
+      class Owner extends Contact {
+        static override attributes = { social: { encrypted: true } } as const;
+      }
+
+      expect(() => db.model(Admin)).toThrow(refusal("Admin", "pin"));
+      expect(() => db.model(Owner)).toThrow(refusal("Owner", "social"));
+    });
+
+    test("is refused when a subclass would allow plain text its parent doesn't", () => {
+      class Admin extends Contact {
+        static override attributes: Record<string, { encrypted: any }> = {
+          ssn: { encrypted: { allowUnencrypted: true } },
+        };
+      }
+
+      expect(() => db.model(Admin)).toThrow(refusal("Admin", "ssn"));
+    });
+
+    test("is allowed once the attributes the Model reads say it isn't encrypted", () => {
+      abstract class Base extends ApplicationRecord {
+        static override abstract = true;
+        static override attributes: Record<string, object> = { ssn: { encrypted: true } };
+      }
+      class Contact extends Base {
+        static override attributes = { ssn: { encrypted: false } };
+      }
+      class Admin extends Contact {
+        static override attributes = { pin: { null: true } } as never;
+      }
+
+      expect(() => db.model(Admin)).not.toThrow();
     });
 
     test("is taken from the parent, repeated or not", () => {

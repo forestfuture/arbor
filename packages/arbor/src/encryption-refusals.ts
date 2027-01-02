@@ -3,13 +3,14 @@ import { ancestors } from "./ancestors.ts";
 import { type Attribute, attributeFor } from "./attribute.ts";
 import { Comparison } from "./comparisons.ts";
 import { type EncryptedOptions, encryptionModeOf } from "./encrypted-attributes.ts";
-import type { EncryptionMode } from "./encryption-cipher.ts";
 import { InvalidModel } from "./errors.ts";
+import { attributeOwnerOf } from "./generated-model.ts";
 import { columnOf } from "./metadata.ts";
 import type { ModelClass } from "./model.ts";
 import type { QueryDescription } from "./query.ts";
 import { ColumnValue, type SafeSql } from "./sql.ts";
 import { TextMatch } from "./text-matches.ts";
+import type { SpecOverride } from "./spec-keys.ts";
 import type { UniquenessOptions } from "./validations.ts";
 
 const DIFFERENT_EACH_TIME =
@@ -101,10 +102,13 @@ export function refuseRandomDistinct(
  * `encrypted: false`. Ignored, it would leave the attribute stored as plain text.
  */
 export function refuseIgnoredEncryption(model: ModelClass): void {
-  for (const each of ancestors(model) as ModelClass[]) {
+  const chain = ancestors(model) as ModelClass[];
+  const owner = attributeOwnerOf(model) as ModelClass;
+  for (const [index, each] of chain.entries()) {
     if (!Object.hasOwn(each, "attributes")) continue;
     for (const [name, override] of Object.entries(each.attributes ?? {})) {
-      if (!isIgnored(model, { name, override })) continue;
+      const isBelowOwner = index < chain.indexOf(owner);
+      if (!isIgnored(owner, { name, override, isBelowOwner })) continue;
       throw new InvalidModel(
         `${each.name}'s static attributes declare "${name}" encrypted, but ${model.name} doesn't read them: a subclass has its parent's attributes, Model.define the ones it's given, and a Model's own replace its base class's; declare it there`,
       );
@@ -112,31 +116,41 @@ export function refuseIgnoredEncryption(model: ModelClass): void {
   }
 }
 
-/** Whether `override` declares `model`'s attribute encrypted in a way it isn't. */
-function isIgnored(
-  model: ModelClass,
-  { name, override }: { name: string; override: unknown },
+/** One of a class's `static attributes`, and whether that class is below the one whose are read. */
+interface DeclaredOverride {
+  readonly name: string;
+  readonly override: unknown;
+  readonly isBelowOwner: boolean;
+}
+
+/** Whether an override declares an attribute encrypted in a way it isn't on `owner`, whose are read. */
+function isIgnored(owner: ModelClass, { name, override, isBelowOwner }: DeclaredOverride): boolean {
+  const asked = encryptedOf(override);
+  if (asked === undefined) return false;
+  const definition = owner.attributeDefinitions.get(name);
+  if (isBelowOwner) return !isSameEncryption(asked, definition?.encrypted);
+  // The owner's replace a base class's, and may encrypt it another way, or say it isn't.
+  if (definition === undefined || definition.encrypted !== undefined) return false;
+  return (owner.attributes?.[name] as SpecOverride | undefined)?.encrypted !== false;
+}
+
+/** The `encrypted` an override asks for, or undefined when it doesn't ask for any. */
+function encryptedOf(override: unknown): true | EncryptedOptions | undefined {
+  if (typeof override !== "object" || override === null) return undefined;
+  const { encrypted } = override as { encrypted?: boolean | EncryptedOptions | null };
+  return encrypted === false || encrypted === null ? undefined : encrypted;
+}
+
+/** Whether two declarations encrypt an attribute the same way, and read plain text alike. */
+function isSameEncryption(
+  one: true | EncryptedOptions,
+  other: boolean | EncryptedOptions | undefined,
 ): boolean {
-  const declared = declaredMode(override);
-  const definition = model.attributeDefinitions.get(name);
-  if (declared === undefined || definition === undefined) return false;
-  const mode = encryptionModeOf(definition.encrypted);
-  if (mode === declared) return false;
-  const nearest = model.attributes?.[name];
-  // Nearer attributes may encrypt it another way, or say it isn't encrypted.
-  return nearest === override || (mode === undefined && !isEncryptionNamed(nearest));
-}
-
-/** How an override declares its attribute encrypted, or undefined when it doesn't. */
-function declaredMode(override: unknown): EncryptionMode | undefined {
-  return isEncryptionNamed(override) ? encryptionModeOf(override.encrypted) : undefined;
-}
-
-/** Whether an override says whether its attribute is encrypted. */
-function isEncryptionNamed(
-  override: unknown,
-): override is { encrypted: boolean | EncryptedOptions | undefined } {
-  return typeof override === "object" && override !== null && "encrypted" in override;
+  const isMaybePlain = (each: typeof other) =>
+    typeof each === "object" && each.allowUnencrypted === true;
+  return (
+    encryptionModeOf(one) === encryptionModeOf(other) && isMaybePlain(one) === isMaybePlain(other)
+  );
 }
 
 /** Refuses an encrypted attribute as a key: one links or finds rows by its stored value. */

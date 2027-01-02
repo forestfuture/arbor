@@ -493,6 +493,12 @@ export function hasSettledAttributes(model: object): boolean {
   return settled.has(model) || tableOwnerOf(model) === undefined;
 }
 
+/** The class whose attributes `model` has: a generated Model's table owner, or what `define` made. */
+export function attributeOwnerOf(model: object): object | undefined {
+  const hasOwnAttributes = (each: object) => Object.hasOwn(each, "attributeDefinitions");
+  return tableOwnerOf(model)?.owner ?? ancestors(model).find(hasOwnAttributes);
+}
+
 /** Whether a class is a generated Model: built on a base holding a generated schema. */
 export function isGenerated(model: object): boolean {
   return generated(model) !== undefined;
