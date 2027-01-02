@@ -15,19 +15,21 @@ In a monorepo, run it from the workspace root with `--recursive`.
 
 ## Upgrading from 0.19 to 0.20
 
-In 0.20, signed ids and tokens are signed with `ARBOR_SIGNING_SECRET`, and `SECRET_KEY_BASE` is no longer read. If your app makes either, upgrade in one step. An app that overrides `signingSecret` has nothing to change.
+In 0.20, signed ids and tokens are signed with `ARBOR_SIGNING_SECRET`, and `SECRET_KEY_BASE` is no longer read. If your app makes either, set the new secret, or keep the old name. If `ApplicationRecord` overrides `signingSecret` to return variables of your own, there’s nothing to change.
 
 ### Renaming `SECRET_KEY_BASE` to `ARBOR_SIGNING_SECRET`
 
-Set `ARBOR_SIGNING_SECRET` to the value `SECRET_KEY_BASE` has, before you deploy 0.20. The links and tokens you’ve sent still work, because the secret is the same. In a Worker, paste the value when you’re asked for it:
+Before you deploy 0.20, set `ARBOR_SIGNING_SECRET` to the value `SECRET_KEY_BASE` has. The links and tokens you’ve sent still work, because the secret is the same. In a Worker, paste the value when you’re asked for it:
 
 ```sh
 npx wrangler secret put ARBOR_SIGNING_SECRET
 ```
 
-Change the name in `.dev.vars` and your tests’ environment too. Until you do, making or checking a token throws `InvalidModel`, which says what to set.
+Change the name in `.dev.vars` and your tests’ environment too. Until you do, making or checking a token throws `InvalidModel`, which says what to set. Once every instance runs 0.20, delete `SECRET_KEY_BASE`, unless something else uses it.
 
-Cloudflare never shows you a secret again once it’s set. If you didn’t keep a copy, set `ARBOR_SIGNING_SECRET` to a new value, and list both on `ApplicationRecord`:
+### Keeping `SECRET_KEY_BASE`
+
+Cloudflare never shows you a secret again once it’s set. If you didn’t save its value, keep the old name, by overriding `signingSecret` on `ApplicationRecord`:
 
 ```ts
 import { Model, type SigningEnv } from "@forestfuture/arbor";
@@ -37,12 +39,12 @@ export abstract class ApplicationRecord extends Model {
   static override schema = schema;
 
   static override signingSecret(env: SigningEnv) {
-    return [env.ARBOR_SIGNING_SECRET, env.SECRET_KEY_BASE]; // the first signs, and both verify
+    return env.SECRET_KEY_BASE;
   }
 }
 ```
 
-Once the tokens the old secret signed have expired, remove the override and the old secret.
+Every link and token still works, and you can leave it that way. To move to a new value later, [change the secret](./passwords-and-tokens#setting-the-signing-secret).
 
 ## Upgrading from 0.18 to 0.19
 

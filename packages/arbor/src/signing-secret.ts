@@ -50,9 +50,9 @@ function secretsOf(model: SigningModel, source: SecretsSource): string[] {
   });
 }
 
-/** How to set the secret, for an app that set it under its name before 0.20 too (#1007). */
+/** How to set the secret, for an app that set only its name before 0.20 too (#1007). */
 function howToSet({ env, readFrom }: SecretsSource): string {
   const set = howToSetIn(readFrom, "ARBOR_SIGNING_SECRET");
-  if (env.SECRET_KEY_BASE === undefined) return set;
+  if (env.SECRET_KEY_BASE === undefined || env.ARBOR_SIGNING_SECRET !== undefined) return set;
   return `SECRET_KEY_BASE is no longer read, so ${set}, to the same value so tokens already sent still work`;
 }
