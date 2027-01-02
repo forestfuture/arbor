@@ -88,8 +88,7 @@ function linkedThrough(model: ModelClass, name: string, record: Model): Linked {
  */
 export function unlink(owner: Model, destroyed: readonly Linked[]): void {
   for (const { association } of destroyed) {
-    const cleared = association.clearedAttributes.map((attribute) => ({ attribute, value: null }));
-    owner[state].writeKeys(cleared, association.name);
+    owner[state].writeKeys(association.clearedLinks, association.name);
     if (association.isPolymorphic) owner[state].write(association.type!.attribute, null);
     owner[state].autosaves.setBelongsTo(association.name, undefined);
   }

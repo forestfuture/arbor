@@ -157,13 +157,14 @@ async function prepareMarked(
   claimed: Claimed,
   planners: Planners,
 ): Promise<Ready | Refusal> {
+  const isPointedAt = association.definition.kind === "belongsTo";
+  if (isPointedAt) association.requireClearable();
   // A belongsTo's owner no longer points at the record, so its dependents leave the owner out.
-  const plan =
-    association.definition.kind === "belongsTo"
-      ? await prepareLeaving(record, { owner, foreignKey: association.definition.foreignKey }, () =>
-          planners.destroy(record, claimed),
-        )
-      : await planners.destroy(record, claimed);
+  const plan = isPointedAt
+    ? await prepareLeaving(record, { owner, foreignKey: association.definition.foreignKey }, () =>
+        planners.destroy(record, claimed),
+      )
+    : await planners.destroy(record, claimed);
   if (plan.status !== "ready") return { status: "notDestroyed", reason: plan.reason };
   const left = stageOf(record, [], () => [
     { statements: [], commit: () => forget(owner, association, record), after: async () => {} },

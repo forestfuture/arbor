@@ -436,9 +436,17 @@ export class ResolvedAssociation {
     return as === undefined ? cleared : [...cleared, foreignType!];
   }
 
-  /** The owner's attributes a belongsTo sets to null to point at nothing. */
-  get clearedAttributes(): readonly string[] {
-    return clearedIn(this.owner, this.ownerAttributes, this.label);
+  /** What a belongsTo writes to point at nothing: null, in each of its owner's attributes it clears. */
+  get clearedLinks(): { attribute: string; value: null }[] {
+    return clearedIn(this.owner, this.ownerAttributes, this.label).map((attribute) => ({
+      attribute,
+      value: null,
+    }));
+  }
+
+  /** Throws `InvalidModel` for a belongsTo that `clearedLinks` can't clear, before anything is written. */
+  requireClearable(): void {
+    clearedIn(this.owner, this.ownerAttributes, this.label);
   }
 
   /** `nullifiedAttributes`, each set to null: what a nullifying `updateAll` writes. */

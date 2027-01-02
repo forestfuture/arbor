@@ -105,10 +105,7 @@ export function pointOwnerAt(
   const { name } = association;
   requireSettable(association, record);
   // Read only for a record: a polymorphic belongsTo set to null has no one target (#60).
-  const links =
-    record === null
-      ? association.clearedAttributes.map((attribute) => ({ attribute, value: null }))
-      : association.linksTo(record);
+  const links = record === null ? association.clearedLinks : association.linksTo(record);
   owner[state].pointAt(association, links, record);
   owner[state].autosaves.setBelongsTo(
     name,
