@@ -1,0 +1,73 @@
+// A Model's primary key: one attribute, or several that tell its rows apart together (#650). The value a record or a row has for it, and the conditions that find a row by it.
+/**
+ * A Model's primary key: an attribute's name, or for a composite key, several in order.
+ * @unnamed
+ */
+export type PrimaryKey = string | readonly string[];
+
+/** What has a primary key: a Model. */
+interface Keyed {
+  readonly primaryKey: PrimaryKey;
+}
+
+/** The attributes of a Model's primary key, in order: one, unless it's composite. */
+export function keyNames({ primaryKey }: Keyed): readonly string[] {
+  return typeof primaryKey === "string" ? [primaryKey] : primaryKey;
+}
+
+/** Whether a Model's primary key spans several attributes. */
+export function isComposite({ primaryKey }: Keyed): boolean {
+  return typeof primaryKey !== "string";
+}
+
+/** `key`'s value for each of `keyNames`: a composite key is a tuple of them. */
+export function keyValues(model: Keyed, key: unknown): readonly unknown[] {
+  return isComposite(model) ? (key as readonly unknown[]) : [key];
+}
+
+/** A primary key's value, from what `read` gives for each of its attributes: a tuple for a composite key. */
+export function keyFrom({ primaryKey }: Keyed, read: (name: string) => unknown): unknown {
+  return typeof primaryKey === "string" ? read(primaryKey) : primaryKey.map(read);
+}
+
+/** The conditions that find the row whose primary key is `key`, one for each of its attributes. */
+export function keyConditions(model: Keyed, key: unknown): Record<string, unknown> {
+  const values = keyValues(model, key);
+  return Object.fromEntries(keyNames(model).map((name, index) => [name, values[index]]));
+}
+
+/** The one attribute of a Model's primary key; a composite key is refused, naming `what` needs one. */
+export function singleKeyOf({ primaryKey }: Keyed, what: string): string {
+  if (typeof primaryKey === "string") return primaryKey;
+  throw new TypeError(`${what} doesn't take a composite primary key (${primaryKey.join(", ")})`);
+}
+
+/** The composite keys a caller gave: one of them, or several. */
+export interface GivenTuples {
+  readonly isOne: boolean;
+  readonly keys: readonly (readonly unknown[])[];
+}
+
+/**
+ * The composite keys `args` give `method`, as `find` takes them: `[1, 2]` is one key, and
+ * `[[1, 2], [1, 3]]`, or a key for each argument, several. Anything else is a `TypeError`, since
+ * `1, 2` would otherwise read as two keys.
+ */
+export function givenTuples(
+  model: Keyed & { readonly name: string },
+  args: readonly unknown[],
+  method: string,
+): GivenTuples {
+  const names = keyNames(model);
+  const isTuple = (each: unknown): each is readonly unknown[] =>
+    Array.isArray(each) &&
+    each.length === names.length &&
+    !each.some((part) => Array.isArray(part));
+  const [only] = args;
+  if (args.length === 1 && isTuple(only)) return { isOne: true, keys: [only] };
+  const several = args.length === 1 ? only : args;
+  if (Array.isArray(several) && several.every(isTuple)) return { isOne: false, keys: several };
+  throw new TypeError(
+    `${method}() takes ${model.name}'s primary key as a list of its values, [${names.join(", ")}], or several of them`,
+  );
+}

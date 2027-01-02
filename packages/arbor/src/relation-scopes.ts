@@ -17,7 +17,10 @@ export type Scope<M extends Model> = (relation: Relation<M>, ...args: any[]) => 
 
 /** The scope methods a Model's scopes `S` add to its Relations: `active()`, `createdAfter(date)`. */
 export type ScopeMethods<M extends Model, S> = {
-  [K in keyof S]: S[K] extends (this: never, ...args: infer A) => unknown
+  [K in keyof S as K extends string ? K : never]: S[K] extends (
+    this: never,
+    ...args: infer A
+  ) => unknown
     ? (...args: A) => Scoped<M, S>
     : never;
 };

@@ -13,11 +13,12 @@ import {
   type QueryRunner,
   type RunnableQuery,
 } from "./load.ts";
-import { eachOnce, findByIds, findOne } from "./find.ts";
+import { eachOnce, findOne } from "./find.ts";
+import { KeyMethods, runnable, valueSource } from "./key-methods.ts";
 import { firstOf, lastOf, soleOf, takeOf, type OneRecordSource } from "./one-record.ts";
 import { listOrdered, type InOrderOfOptions } from "./list-order.ts";
 import { countSourceOf, exists, type CountSource } from "./record-counts.ts";
-import { CountQuestions, countSource } from "./count-questions.ts";
+import { countSource } from "./count-questions.ts";
 import {
   unscoped,
   withOnly,
@@ -87,15 +88,9 @@ import { applyScope, linkedToOwner, ofOwner } from "./relation-scopes.ts";
 import { counterSets, type CounterOptions, type Counters } from "./counters.ts";
 import { touchValues, type TouchArguments } from "./touch.ts";
 import { paginate, type CountlessPage, type Page, type PageOptions } from "./pagination.ts";
-import {
-  eachRecord,
-  recordBatches,
-  relationBatches,
-  type IterationOptions,
-} from "./batch-iteration.ts";
+import { relationBatches, type IterationOptions } from "./batch-iteration.ts";
 import {
   count,
-  ids,
   runCalculation,
   pick,
   pluck,
@@ -111,7 +106,7 @@ import type { PluckArgument, PluckList, PluckValue } from "./joined-values.ts";
 declare const scopeTypes: unique symbol;
 
 /** A lazy, immutable description of a query against one Model. */
-export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
+export class Relation<M extends Model, S = {}> extends KeyMethods<M, S> {
   /** Type-only: the Model's scopes, so chained calls keep their scope methods. */
   declare readonly [scopeTypes]?: S;
 
@@ -486,22 +481,6 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
     return createThrough(this.#state, attributes, { init, orThrow: true });
   }
 
-  /**
-   * The record with this primary key, keeping this Relation's conditions. With several ids,
-   * `find(1, 2)` or `find([1, 2])`, the records in the ids' order (or this Relation's order,
-   * if it has one); `RecordNotFound` if any is missing.
-   */
-  async find(id: string | number): Promise<M>;
-  async find(ids: readonly (string | number)[]): Promise<M[]>;
-  async find(
-    first: string | number,
-    second: string | number,
-    ...rest: (string | number)[]
-  ): Promise<M[]>;
-  async find(...args: (string | number | readonly (string | number)[])[]): Promise<M | M[]> {
-    return findByIds(this.#runnable, args);
-  }
-
   /** The first record matching `conditions` (in no particular order), or null. */
   async findBy(conditions: Conditions<M> | SafeSql): Promise<M | null>;
   async findBy(conditions: WhereConditions<M> | SafeSql): Promise<M | null>;
@@ -610,31 +589,31 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** The number of matching records, or of non-null values of `attribute`. */
   async count(attribute?: keyof AttributesOf<M> & string): Promise<number> {
-    return count(this.#valueSource(), attribute);
+    return count(this[valueSource](), attribute);
   }
 
   /** The total of `attribute`'s values over the records, leaving out NULLs; 0 with none. */
   async sum<K extends NumberAttribute<M> | SafeSql>(attribute: K): Promise<CalculatedValue<M, K>> {
-    return (await runCalculation(this.#valueSource(), "sum", attribute)) as never;
+    return (await runCalculation(this[valueSource](), "sum", attribute)) as never;
   }
 
   /** The mean of `attribute`'s values over the records, leaving out NULLs; null with none. */
   async average(attribute: NumberAttribute<M> | SafeSql): Promise<number | null> {
-    return (await runCalculation(this.#valueSource(), "average", attribute)) as number | null;
+    return (await runCalculation(this[valueSource](), "average", attribute)) as number | null;
   }
 
   /** The least of `attribute`'s values over the records, leaving out NULLs; null with none. */
   async minimum<K extends OrderedAttribute<M> | SafeSql>(
     attribute: K,
   ): Promise<CalculatedValue<M, K, unknown> | null> {
-    return (await runCalculation(this.#valueSource(), "minimum", attribute)) as never;
+    return (await runCalculation(this[valueSource](), "minimum", attribute)) as never;
   }
 
   /** The greatest of `attribute`'s values over the records, leaving out NULLs; null with none. */
   async maximum<K extends OrderedAttribute<M> | SafeSql>(
     attribute: K,
   ): Promise<CalculatedValue<M, K, unknown> | null> {
-    return (await runCalculation(this.#valueSource(), "maximum", attribute)) as never;
+    return (await runCalculation(this[valueSource](), "maximum", attribute)) as never;
   }
 
   /**
@@ -656,17 +635,17 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   ): Promise<CalculatedValue<M, K, unknown> | null>;
   async calculate(operation: Operation, attribute?: string | SafeSql): Promise<unknown> {
     const named = requireOperation(operation);
-    if (named === "count") return count(this.#valueSource(), attribute as string | undefined);
-    return runCalculation(this.#valueSource(), named, attribute as string | SafeSql);
+    if (named === "count") return count(this[valueSource](), attribute as string | undefined);
+    return runCalculation(this[valueSource](), named, attribute as string | SafeSql);
   }
 
   /** Groups the rows by attributes or `sql` fragments, for each group's calculations (#345). */
   group<const G extends GroupTerms<M>>(...terms: G): GroupedRelation<M, G> {
-    return grouped(this as Relation<M>, terms, (relation) => relation.#valueSource());
+    return grouped(this as Relation<M>, terms, (relation) => relation[valueSource]());
   }
 
-  /** What `count`, `pluck` and the calculations read values from: this Relation's. */
-  #valueSource(): ValueSource {
+  /** @internal What `count`, `pluck` and the calculations read values from: this Relation's. */
+  [valueSource](): ValueSource {
     return {
       query: this.#query,
       writer: () => this.#executor.writer,
@@ -677,14 +656,14 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** @internal What `size` and the questions about how many records there are read. */
   [countSource](): CountSource {
-    return countSourceOf(this.#valueSource(), this.#collection);
+    return countSourceOf(this[valueSource](), this.#collection);
   }
 
   /** Whether any record matches, optionally with extra conditions. */
   async exists(conditions?: Conditions<M> | SafeSql): Promise<boolean>;
   async exists(conditions: WhereConditions<M> | SafeSql): Promise<boolean>;
   async exists(conditions?: WhereConditions<M> | SafeSql): Promise<boolean> {
-    return exists((conditions === undefined ? this : this.where(conditions)).#valueSource());
+    return exists((conditions === undefined ? this : this.where(conditions))[valueSource]());
   }
 
   /**
@@ -698,7 +677,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
     ...attributes: PluckList<M, K>
   ): Promise<{ -readonly [I in keyof K]: PluckValue<M, K[I]> }[]>;
   async pluck(...attributes: string[]): Promise<unknown[]> {
-    return pluck(this.#valueSource(), attributes);
+    return pluck(this[valueSource](), attributes);
   }
 
   /**
@@ -712,15 +691,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
     ...attributes: PluckList<M, K>
   ): Promise<{ -readonly [I in keyof K]: PluckValue<M, K[I]> } | null>;
   async pick(...attributes: string[]): Promise<unknown> {
-    return pick(this.#valueSource(), attributes);
-  }
-
-  /**
-   * Each record's primary key, in this Relation's order: `pluck` of the primary key, so a loaded
-   * association's built records are left out.
-   */
-  async ids(): Promise<(string | number)[]> {
-    return ids(this.#valueSource());
+    return pick(this[valueSource](), attributes);
   }
 
   /**
@@ -731,20 +702,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   async paginate(options?: PageOptions & { count?: true }): Promise<Page<M>>;
   async paginate(options: PageOptions): Promise<Page<M> | CountlessPage<M>>;
   async paginate(options: PageOptions = {}): Promise<Page<M> | CountlessPage<M>> {
-    return paginate(this.#runnable, options);
-  }
-
-  /**
-   * Each record this Relation matches, in primary-key order, loaded a batch at a time (#347):
-   * `for await (const user of User.findEach())`.
-   */
-  findEach(options?: IterationOptions): AsyncIterable<M> {
-    return eachRecord(this.#runnable, options);
-  }
-
-  /** This Relation's records as arrays of up to `batchSize`, in primary-key order (#347). */
-  findInBatches(options?: IterationOptions): AsyncIterable<M[]> {
-    return recordBatches(this.#runnable, options);
+    return paginate(this[runnable](), options);
   }
 
   /**
@@ -752,7 +710,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
    * `for await (const posts of drafts.inBatches()) await posts.deleteAll()`.
    */
   inBatches(options?: IterationOptions): AsyncIterable<Scoped<M, S>> {
-    return relationBatches(this.#runnable, options ?? {}, (query) => this.#describing(query));
+    return relationBatches(this[runnable](), options ?? {}, (query) => this.#describing(query));
   }
 
   /**
@@ -770,7 +728,7 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
   }
 
   async toArray(): Promise<M[]> {
-    return recordsOf(this.#runnable, this.#collection);
+    return recordsOf(this[runnable](), this.#collection);
   }
 
   get #state(): RelationState<M> {
@@ -780,10 +738,11 @@ export class Relation<M extends Model, S = {}> extends CountQuestions<M> {
 
   /** What `first`, `last`, `take` and `sole` read. */
   get #oneRecord(): OneRecordSource<M> {
-    return { ...this.#runnable, cached: () => this.#cached() };
+    return { ...this[runnable](), cached: () => this.#cached() };
   }
 
-  get #runnable(): RunnableQuery<M> {
+  /** @internal */
+  [runnable](): RunnableQuery<M> {
     return { model: this.#model, query: this.#query, runner: this.#runner };
   }
 

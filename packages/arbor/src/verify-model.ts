@@ -10,6 +10,7 @@ import { declared, seal } from "./declarations.ts";
 import { refuseEncryptedKey, refuseIgnoredEncryption } from "./encryption-refusals.ts";
 import { InvalidModel } from "./errors.ts";
 import { Model, type ModelClass } from "./model.ts";
+import { isComposite, keyNames } from "./primary-key.ts";
 import { enumNameProblem } from "./enum-methods.ts";
 import { isReservedScopeName } from "./scoped-relation.ts";
 import { specProblem } from "./spec-keys.ts";
@@ -67,14 +68,24 @@ function rejectUnknownAssociated(model: ModelClass): void {
   }
 }
 
+/** Each attribute `primaryKey` names must be declared, and a composite key (#650) names two or more, each once. */
 function requirePrimaryKeyAttribute(model: ModelClass): void {
-  if (!model.attributeDefinitions.has(model.primaryKey)) {
+  const names = keyNames(model);
+  if (isComposite(model) && (names.length < 2 || new Set(names).size < names.length)) {
     throw new InvalidModel(
-      `${model.name}'s primaryKey "${model.primaryKey}" isn't a declared attribute; ` +
-        "declare it in Model.define({...}) or set `static primaryKey`",
+      `${model.name}'s primaryKey [${names.join(", ")}] must list two or more attributes, each once; ` +
+        "give a key of one attribute as its name",
     );
   }
-  refuseEncryptedKey(model, model.primaryKey, `${model.name}'s primaryKey "${model.primaryKey}"`);
+  for (const name of names) {
+    if (!model.attributeDefinitions.has(name)) {
+      throw new InvalidModel(
+        `${model.name}'s primaryKey "${name}" isn't a declared attribute; ` +
+          "declare it in Model.define({...}) or set `static primaryKey`",
+      );
+    }
+    refuseEncryptedKey(model, name, `${model.name}'s primaryKey "${name}"`);
+  }
 }
 
 function rejectReservedAttributeNames(model: ModelClass): void {

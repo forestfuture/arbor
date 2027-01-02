@@ -41,12 +41,13 @@ function writeRows(
  * row as it was, and the `ownedBy` columns last, so every assignment checks the owner it had.
  */
 function writeConflict(writer: MysqlWriter, insert: Insert, out: Out): string {
-  const { table, key, conflict } = insert;
+  const { table, keys, conflict } = insert;
   if (conflict === undefined) return "";
-  if (conflict.kind === "update") refuseTarget(writer, conflict, key);
+  if (conflict.kind === "update") refuseTarget(writer, conflict, keys);
   if (conflict.kind === "skip" || conflict.sets.length === 0) {
-    const own = writer.expr({ kind: "column", table, column: key }, out);
-    return ` ON DUPLICATE KEY UPDATE ${writer.quote(key)} = ${own}`;
+    const column = keys[0]!;
+    const own = writer.expr({ kind: "column", table, column }, out);
+    return ` ON DUPLICATE KEY UPDATE ${writer.quote(column)} = ${own}`;
   }
   const assignments: [string, string][] = [];
   if (conflict.touch !== undefined) {
@@ -68,8 +69,12 @@ function writeConflict(writer: MysqlWriter, insert: Insert, out: Out): string {
 }
 
 /** Refuses an upsert that names its conflict target, other than the primary key: MySQL can't. */
-function refuseTarget(writer: MysqlWriter, { target }: UpdateConflict, key: string): void {
-  if (target.length === 1 && target[0] === key) return;
+function refuseTarget(
+  writer: MysqlWriter,
+  { target }: UpdateConflict,
+  keys: readonly string[],
+): void {
+  if (target.length === keys.length && keys.every((key) => target.includes(key))) return;
   throw new TypeError(
     `${writer.databaseName} can't name the unique index an upsert matches on: it updates the row any unique ` +
       `index finds, so uniqueBy (${target.join(", ")}) can't be honored; leave uniqueBy out`,

@@ -28,6 +28,7 @@ import {
   type NoSecret,
   virtualNullProblem,
 } from "./metadata.ts";
+import { keyNames, type PrimaryKey } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import {
   applyOverride,
@@ -48,10 +49,10 @@ import {
   type SecurePasswordSpecs,
 } from "./secure-passwords.ts";
 
-/** One table in a generated schema: its attributes, and which is the primary key. */
+/** One table in a generated schema: its attributes, and which is the primary key, or are. */
 export interface TableSchema {
   readonly attributes: AttributeSpecs;
-  readonly primaryKey: string;
+  readonly primaryKey: PrimaryKey;
 }
 
 /** A generated schema's tables, by name (`tables` in `src/db/schema.ts`). */
@@ -334,14 +335,14 @@ interface GeneratedClass {
   schema?: DatabaseSchema;
   abstract?: boolean;
   table?: string;
-  primaryKey?: string;
+  primaryKey?: PrimaryKey;
   attributes?: Readonly<Record<string, unknown>>;
 }
 
 /** A generated Model's table, primary key and attributes, as found in its schema. */
 interface Generated {
   readonly table: string;
-  readonly primaryKey: string;
+  readonly primaryKey: PrimaryKey;
   readonly definitions: ReadonlyMap<string, AttributeDefinition>;
   readonly aliases: ReadonlyMap<string, string>;
   readonly isIgnoringColumns: boolean;
@@ -586,7 +587,7 @@ function specsFor(
     if (!Object.hasOwn(table.attributes, attribute)) {
       throw new InvalidModel(`${name} has no attribute ${attribute} to override`);
     }
-    if (override === false && attribute === table.primaryKey) {
+    if (override === false && keyNames(table).includes(attribute)) {
       throw new InvalidModel(`${name}.${attribute} is the primary key, so it can't be ignored`);
     }
     changes.set(attribute, checked(name, attribute, override));

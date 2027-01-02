@@ -18,6 +18,7 @@ import type {
   ScopesOf,
   SpecsOf,
 } from "./model.ts";
+import { singleKeyOf } from "./primary-key.ts";
 import { resetPurposeOf, type PasswordResetTokenArgument } from "./secure-passwords.ts";
 import type { PaginateStatic } from "./pagination.ts";
 import { destroyTogether } from "./records-together.ts";
@@ -39,6 +40,7 @@ import type { SafeSql } from "./sql.ts";
 import { amount, type CounterOptions, type Counters } from "./counters.ts";
 import type { NumberAttributeKey } from "./attribute-writes.ts";
 import type { InOrderOfOptions } from "./list-order.ts";
+import type { CompositeKeyOf, SingleKeyed } from "./key-types.ts";
 import type { Relation } from "./relation.ts";
 import type { OrderedName } from "./relation-checks.ts";
 import type { Scoped } from "./relation-scopes.ts";
@@ -48,6 +50,18 @@ import type { Scoped } from "./relation-scopes.ts";
  * @unnamed
  */
 type RelationOf<C extends ModelClass> = Scoped<InstanceType<C>, ScopesOf<C>>;
+
+/**
+ * A Model class's composite primary key (#650), as its finders and writes by key take it.
+ * @unnamed
+ */
+type CompositeKeyFor<C extends ModelClass> = CompositeKeyOf<InstanceType<C>, ScopesOf<C>>;
+
+/**
+ * A Model class whose key is one attribute.
+ * @unnamed
+ */
+type SingleKeyedClass = QueryableClass<SingleKeyed>;
 
 /** The Relation methods every Model has as statics (besides the overloaded ones). */
 const relationMethods = [
@@ -207,12 +221,23 @@ interface OverloadedStatics {
     ...terms: G
   ) => GroupedRelation<InstanceType<C>, G>;
   find: {
-    <C extends QueryableClass>(this: C, id: string | number): Promise<InstanceType<C>>;
+    <C extends QueryableClass>(this: C, key: CompositeKeyFor<C>): Promise<InstanceType<C>>;
     <C extends QueryableClass>(
+      this: C,
+      keys: readonly CompositeKeyFor<C>[],
+    ): Promise<InstanceType<C>[]>;
+    <C extends QueryableClass>(
+      this: C,
+      first: CompositeKeyFor<C>,
+      second: CompositeKeyFor<C>,
+      ...rest: CompositeKeyFor<C>[]
+    ): Promise<InstanceType<C>[]>;
+    <C extends SingleKeyedClass>(this: C, id: string | number): Promise<InstanceType<C>>;
+    <C extends SingleKeyedClass>(
       this: C,
       ids: readonly (string | number)[],
     ): Promise<InstanceType<C>[]>;
-    <C extends QueryableClass>(
+    <C extends SingleKeyedClass>(
       this: C,
       first: string | number,
       second: string | number,
@@ -575,7 +600,7 @@ function defineKeyedWrites(base: typeof Model): void {
   });
   defineStatic(base, "delete", async function (this: QueryableClass, ids: Keys) {
     // oxlint-disable-next-line arbor/stored-key-lookup -- the caller's ids, normalized as find's are
-    return this.all().deleteBy({ [this.primaryKey]: ids } as never);
+    return this.all().deleteBy({ [singleKeyOf(this, "a write by key")]: ids } as never);
   });
   defineStatic(
     base,
@@ -589,7 +614,7 @@ function defineKeyedWrites(base: typeof Model): void {
       return (
         this.unscoped()
           // oxlint-disable-next-line arbor/stored-key-lookup -- the caller's ids, normalized as find's are
-          .where({ [this.primaryKey]: ids } as never)
+          .where({ [singleKeyOf(this, "a write by key")]: ids } as never)
           .updateCounters(counters, options)
       );
     },

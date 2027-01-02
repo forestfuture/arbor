@@ -9,6 +9,7 @@ import type { EncryptedAs } from "./encrypted-attributes.ts";
 import { refuseEncryptedOrder } from "./encryption-refusals.ts";
 import type { EnumValues } from "./enum-values.ts";
 import type { AttributesOf, Model, SpecsOf } from "./model.ts";
+import { singleKeyOf } from "./primary-key.ts";
 import type { QueryDescription } from "./query.ts";
 import { checkFragment } from "./relation-checks.ts";
 import { atMostOne } from "./finder-order.ts";
@@ -114,7 +115,7 @@ async function ownValues(
  * key is a `string` or a `number`.
  */
 export async function ids(source: ValueSource): Promise<(string | number)[]> {
-  const keys = await pluck(source, [source.query.model.primaryKey], "ids");
+  const keys = await pluck(source, [singleKeyOf(source.query.model, "ids()")], "ids");
   return keys.filter((key): key is string | number => key !== null);
 }
 

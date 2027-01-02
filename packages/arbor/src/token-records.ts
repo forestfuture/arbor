@@ -6,6 +6,7 @@ import { foundOrThrow } from "./finder-order.ts";
 import type { Signer, VerifiedMessage } from "./message-signing.ts";
 import { asStored } from "./normalized-values.ts";
 import type { Model, ModelClass } from "./model.ts";
+import { keyConditions, singleKeyOf } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 
 /** A saved record's primary key, which a token holds; `RecordNotSaved` for a new record. */
@@ -16,7 +17,7 @@ export function signableIdOf(record: Model, method: string): string | number {
       `${model.name} record hasn't been saved, so ${method} has no id to sign`,
     );
   }
-  return record[state].read(model.primaryKey) as string | number;
+  return record[state].read(singleKeyOf(model, method)) as string | number;
 }
 
 /** What a Model's token is signed for: its table, then what else the token is for. */
@@ -58,7 +59,7 @@ export async function lookUpToken<M extends Model>(
 ): Promise<TokenLookup<M>> {
   const verified = typeof token === "string" ? await signer.verify(purpose, token) : undefined;
   if (verified === undefined) return { isValid: false, record: null };
-  const record = await finder.findBy(asStored({ [finder.model.primaryKey]: verified.id }) as never);
+  const record = await finder.findBy(asStored(keyConditions(finder.model, verified.id)) as never);
   const isFor =
     record !== null && (isStillFor === undefined || (await isStillFor(record, verified)));
   return { isValid: true, record: isFor ? record : null };

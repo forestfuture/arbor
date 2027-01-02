@@ -2,6 +2,7 @@
 import { DatetimeCell, datetimeText, type DatetimeText } from "./datetime-text.ts";
 import { attributeName } from "./attribute-aliases.ts";
 import type { ModelClass } from "./model.ts";
+import { isComposite, keyNames, keyValues } from "./primary-key.ts";
 import { underscore } from "./naming.ts";
 import { secretAttributeNames } from "./secure-passwords.ts";
 
@@ -117,9 +118,29 @@ export class Filtered {
   }
 }
 
-/** A primary key as an error shows it: "[FILTERED]" when the key is a filtered attribute. */
+/**
+ * A primary key as an error shows it, `"[FILTERED]"` for a filtered attribute's value: a composite
+ * key's as `(1, 2)` (#650).
+ */
 export function shownKey(model: ModelClass, key: unknown): string {
-  return isFiltered(model, model.primaryKey) ? FILTERED : String(key);
+  const shown = shownKeyValues(model, key);
+  return isComposite(model) ? `(${shown.join(", ")})` : shown[0]!;
+}
+
+/** A primary key with its attributes' names, as an error shows it: `id 5`, or `shopId 1 and id 2`. */
+export function shownNamedKey(model: ModelClass, key: unknown): string {
+  const shown = shownKeyValues(model, key);
+  return keyNames(model)
+    .map((name, index) => `${name} ${shown[index]}`)
+    .join(" and ");
+}
+
+/** Each of a primary key's values as an error shows it. */
+function shownKeyValues(model: ModelClass, key: unknown): string[] {
+  const values = keyValues(model, key);
+  return keyNames(model).map((name, index) =>
+    isFiltered(model, name) ? FILTERED : String(values[index]),
+  );
 }
 
 /**

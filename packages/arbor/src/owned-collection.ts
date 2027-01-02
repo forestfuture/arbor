@@ -3,6 +3,7 @@ import type { Attribute } from "./attribute.ts";
 import { countedOut, ownersCount } from "./owners-counter.ts";
 import { pointBackAtOwner } from "./point-back-at-owner.ts";
 import type { Model } from "./model.ts";
+import { singleKeyOf } from "./primary-key.ts";
 import type { QueryDescription } from "./query.ts";
 import { state } from "./record-state.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
@@ -171,7 +172,7 @@ function withKey(
       const loaded = collection.loaded();
       // Not loaded: nothing to add to, but a load already sent mustn't land without the record.
       if (loaded === undefined) return loadedAssociations.clear(name);
-      const { primaryKey } = association.target;
+      const primaryKey = singleKeyOf(association.target, "a collection");
       loadedAssociations.set(name, ownerAttribute, joined(loaded, record, primaryKey));
     },
     built(record) {
@@ -184,7 +185,7 @@ function withKey(
       const stored = loadedAssociations.get(name)?.value as Model[] | undefined;
       // Not loaded: a load already sent mustn't land with the records.
       if (stored === undefined) return loadedAssociations.clear(name);
-      const { primaryKey } = association.target;
+      const primaryKey = singleKeyOf(association.target, "a collection");
       loadedAssociations.set(name, ownerAttribute, without(stored, records, primaryKey));
     },
     emptied() {

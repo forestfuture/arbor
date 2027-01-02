@@ -23,7 +23,7 @@ import {
   type ValidationPass,
 } from "./validation-pass.ts";
 import { enumValidations } from "./enum-values.ts";
-import { filteredValues, shownKey } from "./filtering.ts";
+import { filteredValues, shownNamedKey } from "./filtering.ts";
 import { compileDelete, compileExists, compileSelect, compileUpdate } from "./compiler.ts";
 import { compileInsert } from "./insert-trees.ts";
 import { savingGroups } from "./autosave.ts";
@@ -40,6 +40,7 @@ import {
 import { pinBefore } from "./executor.ts";
 import { declared, type BeforeCallbackKind } from "./declarations.ts";
 import { modelOf, type Model } from "./model.ts";
+import { keyConditions } from "./primary-key.ts";
 import { validateRequiredAssociations } from "./required-associations.ts";
 import { Negated, type Condition } from "./query.ts";
 import { linksOf, state } from "./record-state.ts";
@@ -104,7 +105,7 @@ async function isTaken(
   ];
   if (!recordState.isNew) {
     recordState.requireKey("be checked for uniqueness");
-    conditions.push(new Negated({ [model.primaryKey]: recordState.storedKeyValue }));
+    conditions.push(new Negated(keyConditions(model, recordState.storedKeyValue)));
   }
   const { executor } = recordState;
   const query = compileExists(executor.writer, { model, conditions, order: [], limit: 1 });
@@ -459,14 +460,12 @@ export async function reloadRecord(record: Model): Promise<void> {
     );
   }
   const key = recordState.storedKeyValue;
-  const query = { model, conditions: [{ [model.primaryKey]: key }], order: [], limit: 1 };
+  const query = { model, conditions: [keyConditions(model, key)], order: [], limit: 1 };
   // A reload reads the database: every answer the request cached may be as old as this record (#218).
   clearRequestCaches();
   const [row] = await executor.all(compileSelect(executor.writer, query));
   if (row === undefined) {
-    throw new RecordNotFound(
-      `${model.name} with ${model.primaryKey} ${shownKey(model, key)} not found`,
-    );
+    throw new RecordNotFound(`${model.name} with ${shownNamedKey(model, key)} not found`);
   }
   recordState.clearAssociations();
   recordState.isMarkedForDestruction = false;

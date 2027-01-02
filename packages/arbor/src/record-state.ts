@@ -12,6 +12,7 @@ import { digestOf } from "./secure-passwords.ts";
 import { generateTokens } from "./secure-tokens.ts";
 import { attributeOf, initialValues, type AttributeDefinition } from "./metadata.ts";
 import type { ChangeOptions, Model, ModelClass } from "./model.ts";
+import { keyFrom, keyNames } from "./primary-key.ts";
 import type { ValidationContexts } from "./validation-context.ts";
 
 /** @internal The hidden slot where a Record keeps its `RecordState`. */
@@ -181,10 +182,11 @@ export class RecordState {
     this.requireKey(action);
   }
 
-  /** A persisted record needs its primary key to be found by; one from `distinct()` has none. */
+  /** A persisted record needs its primary key to be found by; one from `distinct()` has none, or only a part. */
   requireKey(action: string): void {
-    const { name, primaryKey } = this.#model;
-    if (this.#lifecycle === "persisted" && !this.#isInSnapshot(primaryKey)) {
+    const { name } = this.#model;
+    const isLoaded = keyNames(this.#model).every((each) => this.#isInSnapshot(each));
+    if (this.#lifecycle === "persisted" && !isLoaded) {
       throw new MissingAttribute(
         `${name} record has no primary key loaded (it came from select(...).distinct()); ` +
           `it can't ${action}`,
@@ -457,12 +459,12 @@ export class RecordState {
 
   /** The primary key as stored in D1: the row's key before any unsaved change to it. */
   get storedKey(): unknown {
-    return this.#snapshotOf(this.#model.primaryKey);
+    return keyFrom(this.#model, (name) => this.#snapshotOf(name));
   }
 
   /** The stored primary key as a JavaScript value, e.g. to find the row again. */
   get storedKeyValue(): unknown {
-    return this.#attribute(this.#model.primaryKey).readStored(this.storedKey);
+    return keyFrom(this.#model, (name) => this.#attribute(name).readStored(this.#snapshotOf(name)));
   }
 
   /**

@@ -11,6 +11,7 @@ import type { KeyAttributes } from "./loaded-associations.ts";
 import { associationOf } from "./association-fields.ts";
 import { schemaAdapter } from "./generated-model.ts";
 import type { Model, ModelClass } from "./model.ts";
+import { keyNames, singleKeyOf } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import { queryOf } from "./query.ts";
 import { applyScope, linkedToOwner } from "./relation-scopes.ts";
@@ -32,10 +33,10 @@ export function linkOf(
   return definition.kind === "belongsTo"
     ? {
         ownerAttribute: definition.foreignKey,
-        targetAttribute: definition.primaryKey ?? target.primaryKey,
+        targetAttribute: definition.primaryKey ?? singleKeyOf(target, "an association"),
       }
     : {
-        ownerAttribute: definition.primaryKey ?? owner.primaryKey,
+        ownerAttribute: definition.primaryKey ?? singleKeyOf(owner, "an association"),
         targetAttribute: definition.foreignKey,
       };
 }
@@ -343,7 +344,9 @@ export class ResolvedAssociation {
    * lazy reads, preloads and dependents agree, and a hasOne on its one record.
    */
   inOrder(relation: Scoped<Model>): Scoped<Model> {
-    return relation.order({ [this.target.primaryKey]: "asc" });
+    return relation.order(
+      Object.fromEntries(keyNames(this.target).map((name) => [name, "asc" as const])),
+    );
   }
 
   /** A hasOne's record for `key`: the first linked to it, in the association's order. */
