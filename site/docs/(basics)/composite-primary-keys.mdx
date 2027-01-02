@@ -2,7 +2,7 @@
 title: Composite primary keys
 description: "Use a table whose primary key spans several columns as a Model."
 seo:
-  description: "Composite primary keys in Arbor: find, create, save, and delete records by several columns, iterate in batches, and link join tables to their records."
+  description: "Composite primary keys in Arbor: find, create, save, and delete records by several columns, iterate in batches, and link records by every column."
 ---
 
 <DatabasePicker />
@@ -148,25 +148,28 @@ Pass `foreignKey` a list, in the order of the key it points at, as `Order` and `
 
 <include>/_excerpts/pages/composite-primary-keys/examples/link-by-several.mdx</include>
 
-- Every [association](./associations) option works the same way, and so do [joins](./joins) and through associations.
+- [Joins](./joins), through associations, and every [association](./associations) option but polymorphic ones work the same way.
 - A record with `NULL` in any of the columns points at nothing.
 - To point at other columns than the primary key, pass `primaryKey` a list too. The two pair in order, and lists of different lengths throw `InvalidModel`.
 
-Setting an association to `null`, or removing a record from one, clears only the columns that allow `NULL` and aren’t in the record’s own primary key. An item leaves its order and keeps its shop:
+- Without a list, an association to or from a Model with a composite key throws `InvalidModel`. You can also name one column, as in `belongsTo(Order, { primaryKey: "id" })`, if its values are unique by themselves.
 
-<include>/_excerpts/pages/composite-primary-keys/examples/unlink.mdx</include>
-
-If no column can be cleared, clearing throws `InvalidModel`, and `dependent: "nullify"` throws it when the Model is first used.
-
-:::note[Assigning a record writes every column]
+:::warning[Assigning a record writes every column]
 `item.order.set(order)` copies the order’s shop too, so an order from another shop moves the item there. Check whose order it is before you assign one that a request names.
 :::
-
-An association to or from a Model with a composite key throws `InvalidModel` until you give it a list. You can also name one column, as in `belongsTo(Order, { primaryKey: "id" })`, if its values are unique by themselves.
 
 :::warning[Only link by one column if it’s unique]
 If two shops each have an order 42, linking by `id` alone reaches both.
 :::
+
+## Clearing a link
+
+Set an association to `null`, or remove a record from one, and the item leaves its order but keeps its shop:
+
+<include>/_excerpts/pages/composite-primary-keys/examples/unlink.mdx</include>
+
+- Only the columns that allow `NULL` and aren’t in the record’s own primary key are cleared.
+- If no column can be cleared, clearing throws `InvalidModel`, and `dependent: "nullify"` throws it when the Model is first used.
 
 ## Signing ids
 
