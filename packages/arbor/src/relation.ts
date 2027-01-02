@@ -1,4 +1,5 @@
 // Relation: the chainable query (`where`, `order`, …), its finders, terminals, and bulk writes.
+import { lastByAttribute } from "./attribute-aliases.ts";
 import { jointly, type Executor } from "./executor.ts";
 import { querySql, type QuerySql } from "./compiler.ts";
 import { includeTree } from "./preload.ts";
@@ -304,7 +305,8 @@ export class Relation<M extends Model, S = {}> extends KeyMethods<M, S> {
   createWith(attributes: Partial<AttributesOf<M>> | null): Scoped<M, S> {
     if (attributes === null) return this.#with({ createWith: undefined });
     for (const name of Object.keys(attributes)) attributeOf(this.#model, name);
-    return this.#with({ createWith: { ...this.#query.createWith, ...attributes } });
+    const given = lastByAttribute(this.#model, attributes);
+    return this.#with({ createWith: { ...this.#query.createWith, ...given } });
   }
 
   /**

@@ -463,6 +463,7 @@ class User extends ApplicationRecord.define({
 - A record built or created from a Relation starts with that Relation's single equality values: `where({ role: "admin" }).build()` has `role: "admin"`.
   Arrays, `whereNot`, `or` and `sql` fragments carry nothing over.
   The Relation's `createWith` attributes (#346) win over them, and explicit attributes win over both, but an association's key wins over all three.
+  Each is taken by the attribute it names, so one given by an alias (#509) is the same value, and never wins over the association's key.
   A bulk write (`insert`, `insertAll`, `upsert`, `upsertAll`, and their batch forms) gives the Relation's values over the given ones instead, as Rails' `insert_all` merges `scope_for_create` over each row (#470): the given attributes, then the equality values, then `createWith`, then an association's key, quietly replacing a given value that differs.
   Those values, and a key copied from another record (a `hasMany` or `hasOne` build, an association's `insert`, `upsert` or `insertAll`, `belongsTo` `set()`, or the key autosave fills in once D1 generates it), are cast as a condition's value is, not as an assigned one (#94): `where({ label: 7 }).build()` has `label: "7"`, and an integer key written into a text foreign key becomes its digits.
   One that still can't be cast throws `TypeError`, naming the association it came through (`Counted: "abc" isn't an integer for "quantity", the key of code`).

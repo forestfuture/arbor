@@ -109,3 +109,16 @@ export function withAttributeNames(
   }
   return Object.fromEntries([...givenAs].map(([name, given]) => [name, values[given]]));
 }
+
+/**
+ * `values` keyed by attribute, as `withAttributeNames` keys them, but the last of an alias and its
+ * attribute wins: values a Relation gathers, each laid over the ones before it by attribute.
+ */
+export function lastByAttribute(
+  model: { readonly attributeAliases?: ReadonlyMap<string, string> },
+  values: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [attributeName(model, name), value]),
+  );
+}

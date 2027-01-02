@@ -8,6 +8,7 @@ import { planners } from "./lifecycle.ts";
 import { adoptReplacing, clearReplacing } from "./has-one-replacement.ts";
 import { pointBackAtOwner } from "./point-back-at-owner.ts";
 import { runBuiltCallbacks } from "./load-callbacks.ts";
+import { lastByAttribute } from "./attribute-aliases.ts";
 import type { Model } from "./model.ts";
 import { buildRecord } from "./new-records.ts";
 import { state } from "./record-state.ts";
@@ -242,7 +243,10 @@ function buildOne(
 ): Model {
   // The foreign key is the owner's, written as a key (#94): one given with the attributes is
   // ignored, as it always was, rather than cast and refused as an assigned value.
-  const { [association.definition.foreignKey]: _given, ...rest } = attributes;
+  const { [association.definition.foreignKey]: _given, ...rest } = lastByAttribute(
+    association.target,
+    attributes,
+  );
   // Built from the association's records, so it starts with its scope's equality values (#453),
   // pointing at its owner as `build`'s init, so its afterInitialize sees the key (#49). The owner
   // adopts it only once built: a callback that throws leaves the owner as it was. Adopting writes
