@@ -1,4 +1,6 @@
 // A Model's primary key: one attribute, or several that tell its rows apart together (#650). The value a record or a row has for it, and the conditions that find a row by it.
+import { isRangeOrText } from "./query.ts";
+
 /**
  * A Model's primary key: an attribute's name, or for a composite key, several in order.
  * @unnamed
@@ -42,6 +44,18 @@ export function singleKeyOf({ primaryKey }: Keyed, what: string): string {
   throw new TypeError(`${what} doesn't take a composite primary key (${primaryKey.join(", ")})`);
 }
 
+/**
+ * Whether `given` is one of a Model's composite keys: a list of a value for each of its
+ * attributes. A comparison such as `gt(0)` isn't a value, and would find other rows than one.
+ */
+export function isKeyTuple(model: Keyed, given: unknown): given is readonly unknown[] {
+  return (
+    Array.isArray(given) &&
+    given.length === keyNames(model).length &&
+    !given.some((part) => Array.isArray(part) || isRangeOrText(part))
+  );
+}
+
 /** The composite keys a caller gave: one of them, or several. */
 export interface GivenTuples {
   readonly isOne: boolean;
@@ -58,17 +72,13 @@ export function givenTuples(
   args: readonly unknown[],
   method: string,
 ): GivenTuples {
-  const names = keyNames(model);
-  const isTuple = (each: unknown): each is readonly unknown[] =>
-    Array.isArray(each) &&
-    each.length === names.length &&
-    !each.some((part) => Array.isArray(part));
+  const isTuple = (each: unknown) => isKeyTuple(model, each);
   const [only] = args;
   if (args.length === 1 && isTuple(only)) return { isOne: true, keys: [only] };
   const several = args.length === 1 ? only : args;
   if (Array.isArray(several) && several.every(isTuple)) return { isOne: false, keys: several };
   throw new TypeError(
-    `${method}() takes ${model.name}'s primary key as a list of its values, [${names.join(", ")}], or several of them`,
+    `${method}() takes ${model.name}'s primary key as a list of its values, [${keyNames(model).join(", ")}], or several of them`,
   );
 }
 
