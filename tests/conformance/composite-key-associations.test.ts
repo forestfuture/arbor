@@ -293,7 +293,7 @@ describe("an association linked by a composite primary key", () => {
 
     expect(() => Item.all()).toThrow(
       new InvalidModel(
-        'Item association "order" links by Order\'s primary key, which is several attributes (shopId, id); name the one it links by, as in primaryKey: "id", which must be unique by itself',
+        'Item association "order" links by Order\'s primary key, which is several attributes (shopId, id); pair each with one of its own, as in foreignKey: ["shopId", "orderId"], or name the one it links by, as in primaryKey: "id", which must be unique by itself',
       ),
     );
   });
@@ -306,7 +306,7 @@ describe("an association linked by a composite primary key", () => {
 
     expect(() => ListedOrder.all()).toThrow(
       new InvalidModel(
-        'ListedOrder association "items" links by ListedOrder\'s primary key, which is several attributes (shopId, id); name the one it links by, as in primaryKey: "id", which must be unique by itself',
+        'ListedOrder association "items" links by ListedOrder\'s primary key, which is several attributes (shopId, id); pair each with one of its own, as in foreignKey: ["shopId", "orderId"], or name the one it links by, as in primaryKey: "id", which must be unique by itself',
       ),
     );
   });

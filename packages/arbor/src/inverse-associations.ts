@@ -3,7 +3,13 @@ import { associationsOf } from "./association-fields.ts";
 import type { AssociationDefinition } from "./associations.ts";
 import { InvalidModel } from "./errors.ts";
 import type { Model, ModelClass } from "./model.ts";
-import { linkOf, resolveAssociation, type ResolvedAssociation } from "./resolved-association.ts";
+import { isSameNames } from "./primary-key.ts";
+import {
+  isOtherSide,
+  linkOf,
+  resolveAssociation,
+  type ResolvedAssociation,
+} from "./resolved-association.ts";
 
 /** One declared association: its Model, its name and its definition. */
 interface Declared {
@@ -33,7 +39,7 @@ export function inverseOf(
   for (const [name, candidate] of associationsOf(target)) {
     if (!isInferable(candidate, definition)) continue;
     const branch = resolveAssociation(target, name).branchForRecord(owner);
-    if (branch?.targetAttribute === association.ownerAttribute) return branch;
+    if (branch !== undefined && isOtherSide(branch, association)) return branch;
   }
   return undefined;
 }
@@ -44,7 +50,7 @@ function isInferable(candidate: AssociationDefinition, definition: AssociationDe
     candidate.kind === "belongsTo" &&
     candidate.scope === undefined &&
     candidate.inverseOf !== false &&
-    candidate.foreignKey === definition.foreignKey &&
+    isSameNames(candidate.foreignKey, definition.foreignKey) &&
     candidate.foreignType === definition.foreignType
   );
 }
@@ -76,7 +82,8 @@ export function inverseHasOne(
 function isSameAssociation(one: ResolvedAssociation | undefined, other: ResolvedAssociation) {
   if (one === undefined || one.name !== other.name) return false;
   return (
-    isOrExtends(other.owner, one.owner) && one.definition.foreignKey === other.definition.foreignKey
+    isOrExtends(other.owner, one.owner) &&
+    isSameNames(one.definition.foreignKey, other.definition.foreignKey)
   );
 }
 
@@ -129,13 +136,16 @@ function checkNamed(label: string, declared: Declared, named: Declared): void {
 function isInversePair(belongsTo: Declared, other: Declared): boolean {
   const { definition: pointing } = belongsTo;
   const { definition: pointedAt } = other;
-  if (pointedAt.through !== undefined || pointing.foreignKey !== pointedAt.foreignKey) return false;
+  if (pointedAt.through !== undefined) return false;
+  if (!isSameNames(pointing.foreignKey, pointedAt.foreignKey)) return false;
   if (pointing.foreignType !== pointedAt.foreignType) return false;
   const listed = pointing.targets?.() ?? [pointing.target()];
   if (!listed.some((each) => isOrExtends(other.model, each))) return false;
   if (!isOrExtends(belongsTo.model, pointedAt.target())) return false;
-  const key = linkOf(pointing, belongsTo.model, other.model).targetAttribute;
-  return key === linkOf(pointedAt, other.model, belongsTo.model).ownerAttribute;
+  return isOtherSide(
+    linkOf(pointing, belongsTo.model, other.model),
+    linkOf(pointedAt, other.model, belongsTo.model),
+  );
 }
 
 /** Whether `model` is `base` or one of its subclasses. */

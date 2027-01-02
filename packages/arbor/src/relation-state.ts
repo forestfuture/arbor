@@ -102,12 +102,12 @@ export function ownersValues({ model, collection }: RelationState<Model>): Recor
   const { link } = collection;
   if (link?.ownersKey === undefined) return {};
   const type = link.type === undefined ? {} : { [link.type.attribute]: link.type.value };
-  const key = attributeFor(model, link.attribute).keyFrom(
-    link.ownersKey.value,
-    link.ownersKey.attribute,
-    link.association,
-  );
-  return { [link.attribute]: key, ...type };
+  const { ownersKey, association } = link;
+  const key = ownersKey.map(({ attribute, value, from }) => [
+    attribute,
+    attributeFor(model, attribute).keyFrom(value, from, association),
+  ]);
+  return { ...Object.fromEntries(key), ...type };
 }
 
 /**

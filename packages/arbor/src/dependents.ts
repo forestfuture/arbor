@@ -7,7 +7,7 @@ import { humanAttributeName } from "./error-messages.ts";
 import { destroyingThrough } from "./destroyed-through.ts";
 import { refusalError, type Claimed, type Planners } from "./write-plans.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
-import { keyConditions } from "./primary-key.ts";
+import { isSameNames, keyConditions, type PrimaryKey } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import type { Scoped } from "./relation-scopes.ts";
 import { statementParts, type Statement } from "./statement.ts";
@@ -97,7 +97,7 @@ export function dependentsElsewhere(
  */
 interface Leaving {
   owner: Model;
-  foreignKey: string;
+  foreignKey: PrimaryKey;
 }
 
 /** Each destroy being prepared with a record leaving it. Not request state. */
@@ -138,7 +138,7 @@ function isLeftThrough({ owner, foreignKey }: Leaving, association: ResolvedAsso
   return (
     !owner[state].isNew &&
     modelOf(owner).table === association.target.table &&
-    association.definition.foreignKey === foreignKey
+    isSameNames(association.definition.foreignKey, foreignKey)
   );
 }
 

@@ -59,7 +59,7 @@ export function planHop(planner: HopPlanner, request: HopRequest): Hop | undefin
     ...request,
     association: via,
     base: via.all(planner.executor),
-    columns: [source.ownerAttribute],
+    columns: source.ownerAttributes,
     nested: {},
   });
   if (joins === undefined) return undefined;

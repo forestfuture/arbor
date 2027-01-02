@@ -223,9 +223,9 @@ async function nullify(
  * gives them back.
  */
 function unlinkInMemory(old: Model, association: ResolvedAssociation): () => void {
-  const { name, definition } = association;
+  const { name, targetAttributes } = association;
   const write = (attribute: string, value: unknown) =>
-    attribute === definition.foreignKey
+    targetAttributes.includes(attribute)
       ? old[state].writeKey(attribute, value, name)
       : old[state].write(attribute, value);
   const before = association.nullifiedAttributes.map(
@@ -247,7 +247,7 @@ function undoneOnFailure(
   association: ResolvedAssociation,
   restore: () => void,
 ): Ready {
-  const { name, definition } = association;
+  const { name, targetAttributes } = association;
   // The database doesn't say which statement failed, so in a `db.batch` that also writes a null
   // into this column, that write's violation reads as this one; the original is the `cause`.
   const failed = (error: unknown) => {
@@ -255,7 +255,7 @@ function undoneOnFailure(
     const refused =
       error instanceof NotNullViolation &&
       error.table === modelOf(old).table &&
-      error.attributes.includes(definition.foreignKey);
+      error.attributes.some((each) => targetAttributes.includes(each));
     return refused ? new RecordNotSaved(failedToRemove(name), { cause: error }) : undefined;
   };
   const stages = plan.stages.map((stage) => ({

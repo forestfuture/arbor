@@ -14,7 +14,27 @@ interface Keyed {
 
 /** The attributes of a Model's primary key, in order: one, unless it's composite. */
 export function keyNames({ primaryKey }: Keyed): readonly string[] {
-  return typeof primaryKey === "string" ? [primaryKey] : primaryKey;
+  return namesIn(primaryKey);
+}
+
+/** The attributes a key names, in order: a primary key's, or those an association links by (#1011). */
+export function namesIn(key: PrimaryKey): readonly string[] {
+  return typeof key === "string" ? [key] : key;
+}
+
+/** Whether two keys name the same attributes, in whatever order (#1011). */
+export function isSameNames(one: PrimaryKey, other: PrimaryKey): boolean {
+  const [names, others] = [namesIn(one), namesIn(other)];
+  return names.length === others.length && names.every((name) => others.includes(name));
+}
+
+/**
+ * A link's key, from the value of each attribute it links by (#1011): the value itself when it's
+ * one, else a tuple of them, or null when any is null, since that links to nothing.
+ */
+export function linkKey(values: readonly unknown[]): unknown {
+  if (values.length === 1) return values[0] ?? null;
+  return values.some((value) => value === null || value === undefined) ? null : values;
 }
 
 /** Whether a Model's primary key spans several attributes. */

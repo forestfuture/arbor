@@ -1,5 +1,4 @@
 // Writing through a through association (#434): the join records that link its owner to its records, created and removed.
-import { asStored } from "./normalized-values.ts";
 import type { HasOne, ThroughDependent } from "./associations.ts";
 import {
   hasOneAccessor,
@@ -28,7 +27,7 @@ import { preparedWrites } from "./prepared-writes.ts";
 import type { QueryDescription } from "./query.ts";
 import { countedOut } from "./owners-counter.ts";
 import { runAlone, Statement, statementParts } from "./statement.ts";
-import { linkedToRecords, type ResolvedAssociation } from "./resolved-association.ts";
+import { linkedToKeys, linkedToRecords, type ResolvedAssociation } from "./resolved-association.ts";
 import { insertError, requireWritableThrough } from "./through-associations.ts";
 
 /** An owner's through hasMany, as its collection methods use it. */
@@ -151,9 +150,9 @@ export function joinRecordsOf(owner: Model, association: ResolvedAssociation): S
   const joinRecords = via.linkedTo(executor, via.keyOf(owner));
   return linkedToRecords(
     joinRecords,
-    source.ownerAttribute,
+    source.ownerAttributes,
     reached[queryOf],
-    source.targetAttribute,
+    source.targetAttributes,
   );
 }
 
@@ -196,7 +195,7 @@ function deleteJoins(
 ): Statement {
   requireWritableThrough(association);
   const { source } = association.hops!;
-  const joins = linkedToRecords(via(), source.ownerAttribute, query, source.targetAttribute);
+  const joins = linkedToRecords(via(), source.ownerAttributes, query, source.targetAttributes);
   const { executor, queries, landed } = joins[preparedWrites].deleteAll()[statementParts];
   // What the owner has loaded through it is no longer known, as for any write through it (#187).
   collection.invalidate();
@@ -240,11 +239,9 @@ async function remove<M extends Model>(
   const stored = owner[state].isNew ? [] : records.filter((record) => !record[state].isNew);
   if (stored.length > 0) {
     // As the join records hold them, so a Unix time is its integer (#592).
-    const keys = stored.map((record) =>
-      source.asOwnerKey(record[state].read(source.targetAttribute)),
-    );
+    const keys = stored.map((record) => source.asOwnerKey(source.targetKeyOf(record)));
     // Narrowed from the association's Relation, so its deleteAll deletes rather than nullifying.
-    const joins = via().where(asStored({ [source.ownerAttribute]: keys }) as never);
+    const joins = linkedToKeys(via(), source.ownerAttributes, keys);
     if (removal === "deleteAll") {
       const statement = joins[preparedWrites].deleteAll();
       await runAlone(countedOutJoins(statement, hasMany, joins[queryOf]));
@@ -358,7 +355,7 @@ async function setThrough(
   association: ResolvedAssociation,
   record: Model | null,
 ): Promise<void> {
-  const { name, ownerAttribute } = association;
+  const { name, keyAttributes } = association;
   requireWritableThrough(association);
   requireSettable(association, record);
   const { via, source } = association.hops!;
@@ -376,7 +373,7 @@ async function setThrough(
       throw new RecordNotSaved(`Failed to save the new associated ${via.name}`);
     }
   }
-  owner[state].associations.set(name, ownerAttribute, record);
+  owner[state].associations.set(name, keyAttributes, record);
 }
 
 /** Destroys the owner's join record (one not saved yet is just forgotten). */

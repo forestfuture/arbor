@@ -18,7 +18,12 @@ import { type ColumnSet, type Expr, selectValue, type Update } from "./sql/tree.
 import type { QueryDescription } from "./query.ts";
 import { state } from "./record-state.ts";
 import { queryOf } from "./query.ts";
-import { resolveAssociation, type ResolvedAssociation } from "./resolved-association.ts";
+import { linkKey } from "./primary-key.ts";
+import {
+  isOtherSide,
+  resolveAssociation,
+  type ResolvedAssociation,
+} from "./resolved-association.ts";
 import type { StatementResult } from "./driver.ts";
 import { rowsAffectedOf, runAlone, Statement, statementParts } from "./statement.ts";
 
@@ -30,14 +35,13 @@ import { rowsAffectedOf, runAlone, Statement, statementParts } from "./statement
 function ownersCounters(association: ResolvedAssociation): readonly CounterCache[] {
   const known = countersByHasMany.get(association);
   if (known !== undefined) return known;
-  const { owner, target, definition, type, hops, ownerAttribute } = association;
+  const { owner, target, definition, type, hops } = association;
   const counters =
     definition.kind !== "hasMany" || hops !== undefined
       ? []
       : countersOf(target).filter(
           (each) =>
-            each.foreignKey === definition.foreignKey &&
-            each.targetKey === ownerAttribute &&
+            isOtherSide(each.link, association) &&
             (owner === each.target || owner.prototype instanceof each.target) &&
             each.type?.value === type?.value,
         );
@@ -99,7 +103,10 @@ export function countedOut(
   if (counters.length === 0) return statement;
   const { executor, queries, landed } = statement[statementParts];
   // Every counter is on the owner's row, found by the hasMany's key: one UPDATE changes them all.
-  const key = keyed(counters[0]!, owner[state].read(association.ownerAttribute));
+  const key = keyed(
+    counters[0]!,
+    linkKey(counters[0]!.targetKeys.map((name) => owner[state].read(name))),
+  );
   const decrement = (by: Expr) => compileCountersChange(counters, { change: "-", by }, key);
   const countOut = (removed: number) => {
     for (const { attribute } of counters) addToCount(owner, attribute, -removed);
@@ -147,11 +154,17 @@ function countedRemoval(
  * counts first. Should the row become its own parent after it was read, the removal still comes
  * first in the statement, and only the count is missed.
  */
-function isOwnRecord(owner: Model, { target, definition, ownerAttribute }: ResolvedAssociation) {
+function isOwnRecord(
+  owner: Model,
+  { target, targetAttributes, ownerAttributes }: ResolvedAssociation,
+) {
   if (target.table !== modelOf(owner).table) return false;
   const ownerState = owner[state];
-  if (!(definition.foreignKey in ownerState.attributes())) return true;
-  return ownerState.read(definition.foreignKey) === ownerState.read(ownerAttribute);
+  const loaded = ownerState.attributes();
+  if (!targetAttributes.every((name) => name in loaded)) return true;
+  return targetAttributes.every(
+    (name, index) => ownerState.read(name) === ownerState.read(ownerAttributes[index]!),
+  );
 }
 
 /**

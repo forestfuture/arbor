@@ -173,22 +173,14 @@ function refuseIndistinct(query: QueryDescription, names: readonly string[] = []
   );
 }
 
-/** Each joined table's `INNER JOIN` or `LEFT OUTER JOIN`, on its link and its scope's conditions. */
+/** Each joined table's `INNER JOIN` or `LEFT OUTER JOIN`, on each attribute of its link and its scope's conditions. */
 function joinsOf(context: Context): Join[] {
   return context.tables.joined.map(({ join, parent, source, alias }) => {
-    const sides = linkSides(
-      {
-        column: columnOf(parent, join.ownerAttribute),
-        attribute: attributeFor(parent.model, join.ownerAttribute),
-      },
-      {
-        column: columnOf(source, join.targetAttribute),
-        attribute: attributeFor(join.model, join.targetAttribute),
-      },
-    );
-    const on: Predicate[] = [
-      { kind: "compare", operator: "=", left: sides.linked, right: sides.key },
-    ];
+    const keys = comparedOf(source, join.targetAttributes);
+    const on: Predicate[] = comparedOf(parent, join.ownerAttributes).map((linked, index) => {
+      const sides = linkSides(linked, keys[index]!);
+      return { kind: "compare", operator: "=", left: sides.linked, right: sides.key };
+    });
     if (join.on.length > 0) on.push(allOf({ ...context, source }, join.on));
     const kind = join.kind === "inner" ? "inner" : "leftOuter";
     return { kind, table: join.model.table, ...(alias !== undefined && { alias }), on };

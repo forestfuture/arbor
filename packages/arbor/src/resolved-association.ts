@@ -3,7 +3,8 @@
 import { readyModel, type AssociationDefinition } from "./associations.ts";
 import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isMixedType } from "./linked-keys.ts";
-import { LinkedTo, type QueryDescription } from "./query.ts";
+import { asStored } from "./normalized-values.ts";
+import { AmongRows, LinkedTo, type QueryDescription } from "./query.ts";
 import { currentExecutorOf } from "./current-database.ts";
 import { InvalidModel, UnknownModelName } from "./errors.ts";
 import type { Executor } from "./executor.ts";
@@ -11,8 +12,8 @@ import type { KeyAttributes } from "./loaded-associations.ts";
 import { associationOf } from "./association-fields.ts";
 import { schemaAdapter } from "./generated-model.ts";
 import type { Model, ModelClass } from "./model.ts";
-import { keyNames } from "./primary-key.ts";
-import { state } from "./record-state.ts";
+import { isSameNames, keyIdentity, keyNames, linkKey, namesIn } from "./primary-key.ts";
+import { type LinkedValue, state } from "./record-state.ts";
 import { queryOf } from "./query.ts";
 import { applyScope, linkedToOwner } from "./relation-scopes.ts";
 import type { Scope, Scoped } from "./relation-scopes.ts";
@@ -20,37 +21,68 @@ import { relationFor } from "./scoped-relation.ts";
 import { sourceNameOf } from "./through-associations.ts";
 import { tableOwnerModelName } from "./table-names.ts";
 
+/** The attributes that link two Models' records: each of the owner's equals the target's in its place. */
+export interface LinkedAttributes {
+  readonly ownerAttributes: readonly string[];
+  readonly targetAttributes: readonly string[];
+}
+
 /**
- * How an association links records: the owner's `ownerAttribute` equals the target's
- * `targetAttribute`. For belongsTo that's owner.foreignKey = target.primaryKey; for
- * hasMany/hasOne it's owner.primaryKey = target.foreignKey. The one place this is decided.
+ * How an association links records: the owner's `ownerAttributes` equal the target's
+ * `targetAttributes`, one for most (#1011). For belongsTo that's owner.foreignKey =
+ * target.primaryKey; for hasMany/hasOne it's owner.primaryKey = target.foreignKey. The one place
+ * this is decided.
  */
 export function linkOf(
   definition: AssociationDefinition,
   owner: ModelClass,
   target: ModelClass,
   label = owner.name,
-): { ownerAttribute: string; targetAttribute: string } {
-  return definition.kind === "belongsTo"
-    ? {
-        ownerAttribute: definition.foreignKey,
-        targetAttribute: definition.primaryKey ?? linkedAttributeOf(target, label),
-      }
-    : {
-        ownerAttribute: definition.primaryKey ?? linkedAttributeOf(owner, label),
-        targetAttribute: definition.foreignKey,
-      };
+): LinkedAttributes {
+  const isOwners = definition.kind === "belongsTo";
+  const pointedAt = isOwners ? target : owner;
+  const foreignKey = namesIn(definition.foreignKey);
+  const key = namesIn(definition.primaryKey ?? pointedAt.primaryKey);
+  if (foreignKey.length !== key.length) {
+    throw new InvalidModel(`${label} ${unpaired(definition, pointedAt, key)}`);
+  }
+  return isOwners
+    ? { ownerAttributes: foreignKey, targetAttributes: key }
+    : { ownerAttributes: key, targetAttributes: foreignKey };
 }
 
 /**
- * The attribute `label` links `model` by when it names none: its primary key. A composite key (#650) is refused:
- * its `id` alone would link to every row that shares it, another shop's order among them.
+ * Why an association's foreign key doesn't pair with `key`, of the Model it points at (#1011). One
+ * attribute isn't paired with a composite key's `id`, which may be several owners' (#650).
  */
-function linkedAttributeOf(model: ModelClass, label: string): string {
-  const [key, ...others] = keyNames(model);
-  if (others.length === 0) return key!;
-  throw new InvalidModel(
-    `${label} links by ${model.name}'s primary key, which is several attributes (${keyNames(model).join(", ")}); name the one it links by, as in primaryKey: "${others.at(-1)}", which must be unique by itself`,
+function unpaired(
+  { foreignKey, primaryKey, targets, as }: AssociationDefinition,
+  { name }: ModelClass,
+  key: readonly string[],
+): string {
+  const listed = key.join(", ");
+  const names = namesIn(foreignKey);
+  if (names.length !== 1 || primaryKey !== undefined) {
+    return `links ${names.length} attribute${names.length === 1 ? "" : "s"} (${names.join(", ")}) to ${key.length} of ${name}'s (${listed}); foreignKey and primaryKey pair in order, so give as many of each`;
+  }
+  const byOne = `name the one it links by, as in primaryKey: "${key.at(-1)}", which must be unique by itself`;
+  // A polymorphic association links by one attribute alone.
+  const isPolymorphic = targets !== undefined || as !== undefined;
+  const paired = JSON.stringify([...key.slice(0, -1), ...names]).replaceAll(",", ", ");
+  const hint = isPolymorphic
+    ? byOne
+    : `pair each with one of its own, as in foreignKey: ${paired}, or ${byOne}`;
+  return `links by ${name}'s primary key, which is several attributes (${listed}); ${hint}`;
+}
+
+/** Whether `one` is the other side of `other`: linked by the same attributes of the same records. */
+export function isOtherSide(one: LinkedAttributes, other: LinkedAttributes): boolean {
+  return (
+    isSameNames(one.ownerAttributes, other.targetAttributes) &&
+    one.ownerAttributes.every((name, index) => {
+      const pair = other.targetAttributes.indexOf(name);
+      return other.ownerAttributes[pair] === one.targetAttributes[index];
+    })
   );
 }
 
@@ -73,8 +105,8 @@ export class ResolvedAssociation {
   readonly owner: ModelClass;
   readonly name: string;
   readonly definition: AssociationDefinition;
-  /** The owner's attribute holding the link (a foreign key for belongsTo, a key otherwise). */
-  readonly ownerAttribute: string;
+  /** The owner's attributes holding the link (a foreign key for belongsTo, a key otherwise). */
+  readonly ownerAttributes: readonly string[];
   /**
    * A polymorphic belongsTo's (#60): one association to each Model it lists, each linking the
    * records whose type names it. Any other association is its own one branch.
@@ -88,13 +120,16 @@ export class ResolvedAssociation {
   /** For a through association (#59), the associations it reaches its records by. */
   readonly hops: Hops | undefined;
   readonly #link: Link | undefined;
+  /** Its attributes, resolved once: a preload asks for them for each record. */
+  #ownerKeys: readonly Attribute[] | undefined;
+  #targetKeys: readonly Attribute[] | undefined;
 
   /** One association; for a polymorphic belongsTo, `target` is one of its Models (a branch). */
   constructor(owner: ModelClass, name: string, target?: ModelClass) {
     this.owner = owner;
     this.name = name;
     this.definition = associationOf(owner, name);
-    this.ownerAttribute = this.definition.foreignKey;
+    this.ownerAttributes = namesIn(this.definition.foreignKey);
     const listed = this.definition.targets?.();
     if (listed !== undefined && target === undefined) {
       this.branches = listed.map((each) => new ResolvedAssociation(owner, name, each));
@@ -108,7 +143,7 @@ export class ResolvedAssociation {
     readyModel(linked);
     this.hops = hopsOf(owner, name, this.definition);
     this.#link = linkFor(this.definition, owner, linked, this.hops);
-    this.ownerAttribute = this.#link.ownerAttribute;
+    this.ownerAttributes = this.#link.ownerAttributes;
     this.type = typeOf(this.definition, owner, this.#link.target);
     this.branches = [this];
   }
@@ -118,9 +153,12 @@ export class ResolvedAssociation {
     return this.#linked.target;
   }
 
-  /** The target's attribute the owner's links to. */
-  get targetAttribute(): string {
-    return this.#linked.targetAttribute;
+  /**
+   * The target's attributes the owner's link to, each the one in its place, but for an association
+   * through another (#59), whose two keys are its first hop's and its last's.
+   */
+  get targetAttributes(): readonly string[] {
+    return this.#linked.targetAttributes;
   }
 
   /**
@@ -144,9 +182,9 @@ export class ResolvedAssociation {
    */
   get keyAttributes(): KeyAttributes {
     const { kind, foreignType } = this.definition;
-    return kind === "belongsTo" && foreignType !== undefined
-      ? belongsToKeys(this.definition)
-      : this.ownerAttribute;
+    if (kind === "belongsTo" && foreignType !== undefined) return belongsToKeys(this.definition);
+    const [only, ...others] = this.ownerAttributes;
+    return others.length === 0 ? only! : this.ownerAttributes;
   }
 
   /**
@@ -221,7 +259,7 @@ export class ResolvedAssociation {
   }
 
   /**
-   * The target's records linked to `key` (one value, or a list), for an owner on `executor`,
+   * The target's records linked to `key` (an owner's, as `keyOf` gives it), for an owner on `executor`,
    * the key as the target holds it (`asTargetKey`): a uuid only in its one form, as a preload or
    * a join links it (#588), so a key in another form finds none, and a Unix time as its integer
    * (#592). A record built through it takes the owner's key, cast from the owner's attribute.
@@ -229,56 +267,100 @@ export class ResolvedAssociation {
   linkedTo(executor: Executor, key: unknown): Scoped<Model> {
     if (this.hops === undefined) {
       const linked = this.asTargetKey(key);
-      const relation = this.all(executor)[linkedToOwner]({ [this.targetAttribute]: linked });
-      return linked === noMatch ? relation.none() : relation;
+      const relation = this.all(executor)[linkedToOwner](this.holding(linked));
+      // A key of several attributes with a null links to nothing (#1011).
+      const isNothing = linked === noMatch || (linked === null && this.#isByMany);
+      return isNothing ? relation.none() : relation;
     }
     const { via, source } = this.hops;
     return source.narrowToLinked(executor, this.all(executor), via.linkedTo(executor, key));
   }
 
-  /**
-   * An owner's key (one value, or a list) as the target's attribute holds it, each one that
-   * can't be `noMatch`: a uuid only in its one form (#588), and a datetime kept as a Unix time
-   * linking as the integer it stores (#592).
-   */
-  asTargetKey(key: unknown): unknown {
-    const { targetKeyAttribute: target, ownerKeyAttribute: owner } = this;
-    if (!Array.isArray(key)) return target.conditionFrom(key, owner);
-    return key.map((each) => target.conditionFrom(each, owner));
+  /** Whether it links by several attributes (#1011), so its keys are tuples of their values. */
+  get #isByMany(): boolean {
+    return this.targetAttributes.length > 1;
+  }
+
+  /** The conditions that find the target's records holding `key`, as `asTargetKey` gives it. */
+  holding(key: unknown): Record<string, unknown> {
+    const isTuple = this.#isByMany && Array.isArray(key);
+    return Object.fromEntries(
+      this.targetAttributes.map((name, index) => [name, isTuple ? (key[index] as unknown) : key]),
+    );
   }
 
   /**
-   * A target's key as the owner's attribute holds it, or `noMatch`: the other way from
+   * An owner's key as the target's attributes hold it, or `noMatch` when they can't: a uuid only
+   * in its one form (#588), and a datetime kept as a Unix time linking as the integer it stores
+   * (#592).
+   */
+  asTargetKey(key: unknown): unknown {
+    return asHeldBy(this.targetKeyAttributes, key, this.ownerKeyAttributes);
+  }
+
+  /**
+   * A target's key as the owner's attributes hold it, or `noMatch`: the other way from
    * `asTargetKey`, for a query of owners by their targets' keys (#592).
    */
   asOwnerKey(key: unknown): unknown {
-    return this.ownerKeyAttribute.conditionFrom(key, this.targetKeyAttribute);
+    return asHeldBy(this.ownerKeyAttributes, key, this.targetKeyAttributes);
+  }
+
+  /** What `asTargetKey`'s keys are the same by, in a `Map`: as the target's records store them. */
+  targetLookup(key: unknown): unknown {
+    const [attribute, ...others] = this.targetKeyAttributes;
+    if (others.length === 0) return attribute!.lookupKey(key);
+    if (!Array.isArray(key)) return key;
+    const cells = this.targetKeyAttributes.map((each, index) => each.lookupKey(key[index]));
+    return cells.includes(noMatch) ? noMatch : keyIdentity(cells);
+  }
+
+  /** What each of the target's attributes takes from `owner`'s, for a hasMany's or hasOne's record. */
+  linksFrom(owner: Model): LinkedValue[] {
+    return this.targetAttributes.map((attribute, index) => ({
+      attribute,
+      value: owner[state].read(this.ownerAttributes[index]!),
+      from: this.ownerKeyAttributes[index]!,
+    }));
+  }
+
+  /** What each of the owner's attributes takes from `record`'s, for a belongsTo's owner. */
+  linksTo(record: Model): LinkedValue[] {
+    return this.ownerAttributes.map((attribute, index) => ({
+      attribute,
+      value: record[state].read(this.targetAttributes[index]!),
+      from: this.targetKeyAttributes[index]!,
+    }));
   }
 
   /**
-   * Writes the owner's `key` into a hasMany's or hasOne's `record`, cast from the owner's
-   * attribute, so a Unix time is written as its integer (#592).
+   * Writes `owner`'s key into a hasMany's or hasOne's `record`, cast from the owner's
+   * attributes, so a Unix time is written as its integer (#592).
    */
-  writeOwnersKey(record: Model, key: unknown): void {
-    record[state].writeKey(this.targetAttribute, key, this.name, this.ownerKeyAttribute);
+  writeOwnersKey(record: Model, owner: Model): void {
+    record[state].writeKeys(this.linksFrom(owner), this.name);
   }
 
-  /** The owner's attribute holding the link, resolved: what a key copied from it is cast from. */
-  get ownerKeyAttribute(): Attribute {
-    return attributeFor(this.owner, this.ownerAttribute);
+  /** The owner's attributes holding the link, resolved: what a key copied from it is cast from. */
+  get ownerKeyAttributes(): readonly Attribute[] {
+    return (this.#ownerKeys ??= this.ownerAttributes.map((name) => attributeFor(this.owner, name)));
   }
 
-  /** The target's attribute the owner's links to, resolved. */
-  get targetKeyAttribute(): Attribute {
-    return attributeFor(this.target, this.targetAttribute);
+  /** The target's attributes the owner's link to, resolved. */
+  get targetKeyAttributes(): readonly Attribute[] {
+    return (this.#targetKeys ??= this.targetAttributes.map((name) =>
+      attributeFor(this.target, name),
+    ));
   }
 
   /**
-   * Whether its two keys are of different kinds, text and an integer or a uuid (#596). Never for
-   * an association through another: its keys are two hops apart, and each hop links its own.
+   * Whether two keys it pairs are of different kinds, text and an integer or a uuid (#596). Never
+   * for an association through another: its keys are two hops apart, and each hop links its own.
    */
   get isMixedType(): boolean {
-    return this.hops === undefined && isMixedType(this.ownerKeyAttribute, this.targetKeyAttribute);
+    if (this.hops !== undefined) return false;
+    const targets = this.targetKeyAttributes;
+    return this.ownerKeyAttributes.some((each, index) => isMixedType(each, targets[index]!));
   }
 
   /**
@@ -291,8 +373,8 @@ export class ResolvedAssociation {
     owners: Scoped<Model>,
   ): Scoped<Model> {
     if (this.hops === undefined) {
-      const { targetAttribute, ownerAttribute } = this;
-      return linkedToRecords(relation, targetAttribute, owners[queryOf], ownerAttribute);
+      const { targetAttributes, ownerAttributes } = this;
+      return linkedToRecords(relation, targetAttributes, owners[queryOf], ownerAttributes);
     }
     const { via, source } = this.hops;
     const joined = via.narrowToLinked(executor, via.all(executor), owners);
@@ -304,7 +386,13 @@ export class ResolvedAssociation {
     const { name } = this.owner;
     return owner[state].isNew
       ? `the ${name} hasn't been saved; save the ${name} first`
-      : `the ${name} has no ${this.ownerAttribute}`;
+      : `the ${name} has no ${this.#missingFrom(owner)}`;
+  }
+
+  /** The first of `owner`'s attributes the association links by that's null. */
+  #missingFrom(owner: Model): string {
+    const missing = this.ownerAttributes.find((name) => owner[state].read(name) === null);
+    return missing ?? this.ownerAttributes[0]!;
   }
 
   /**
@@ -340,11 +428,17 @@ export class ResolvedAssociation {
 
   /**
    * The target's attributes a hasMany or hasOne sets to null to stop its records pointing at
-   * the owner: the foreign key, and with `as` the type too (#60).
+   * the owner: the foreign key, or what `clearedIn` says of several, and with `as` the type too (#60).
    */
   get nullifiedAttributes(): readonly string[] {
-    const { foreignKey, foreignType, as } = this.definition;
-    return as === undefined ? [foreignKey] : [foreignKey, foreignType!];
+    const { foreignType, as } = this.definition;
+    const cleared = clearedIn(this.target, this.targetAttributes, this.label);
+    return as === undefined ? cleared : [...cleared, foreignType!];
+  }
+
+  /** The owner's attributes a belongsTo sets to null to point at nothing. */
+  get clearedAttributes(): readonly string[] {
+    return clearedIn(this.owner, this.ownerAttributes, this.label);
   }
 
   /** `nullifiedAttributes`, each set to null: what a nullifying `updateAll` writes. */
@@ -368,19 +462,58 @@ export class ResolvedAssociation {
   }
 
   /**
-   * The owner's value its targets are linked by: a belongsTo's foreign key, or for a
-   * hasMany/hasOne the owner's key, null while the owner is new (it has no stored records).
+   * The owner's key its targets are linked by: a belongsTo's foreign key, or for a
+   * hasMany/hasOne the owner's key, null while the owner is new (it has no stored records). Of
+   * several attributes, it's a tuple, or null when any is (#1011).
    */
   keyOf(owner: Model): unknown {
     if (this.hops !== undefined) return this.hops.via.keyOf(owner);
     if (this.definition.kind !== "belongsTo") {
-      return owner[state].isNew ? null : owner[state].read(this.ownerAttribute);
+      return owner[state].isNew ? null : this.heldBy(owner);
     }
     // A polymorphic belongsTo with no type points at nothing (#60).
     const { foreignType } = this.definition;
     if (foreignType !== undefined && owner[state].read(foreignType) === null) return null;
-    return owner[state].read(this.ownerAttribute);
+    return this.heldBy(owner);
   }
+
+  /** The key `owner`'s attributes hold now, though it may be new: `keyOf` says what it links to. */
+  heldBy(owner: Model): unknown {
+    return linkKey(this.ownerAttributes.map((name) => owner[state].read(name)));
+  }
+
+  /** The key `record`, one of its targets, is linked by, as its attributes hold it. */
+  targetKeyOf(record: Model): unknown {
+    return linkKey(this.targetAttributes.map((name) => record[state].read(name)));
+  }
+}
+
+/** `key`, of the attributes `from`, as the attributes `to` hold it, or `noMatch` when one can't. */
+function asHeldBy(to: readonly Attribute[], key: unknown, from: readonly Attribute[]): unknown {
+  if (to.length === 1) return to[0]!.conditionFrom(key, from[0]!);
+  if (!Array.isArray(key)) return key;
+  const held = to.map((attribute, index) => attribute.conditionFrom(key[index], from[index]!));
+  return held.includes(noMatch) ? noMatch : held;
+}
+
+/**
+ * Which of `names`, the foreign key of a `holder` record, are set to null to unlink it: the one,
+ * or of several (#1011) those that allow null and aren't part of the record's own primary key, so
+ * a line item leaves its order but not its shop. `InvalidModel` when that leaves none.
+ */
+export function clearedIn(
+  holder: ModelClass,
+  names: readonly string[],
+  label: string,
+): readonly string[] {
+  if (names.length === 1) return names;
+  const cleared = names.filter(
+    (name) => attributeFor(holder, name).isNullable && !keyNames(holder).includes(name),
+  );
+  if (cleared.length > 0) return cleared;
+  throw new InvalidModel(
+    `${label} can't be cleared: ${holder.name}'s ${names.join(", ")} are each NOT NULL or part of its primary key; let one be null`,
+  );
 }
 
 /**
@@ -402,15 +535,17 @@ function hopsOf(
  * The owner's attributes a belongsTo links by, read from its declaration alone: its foreign key,
  * and a polymorphic one's type (#60).
  */
-export function belongsToKeys({ foreignKey, foreignType }: AssociationDefinition): string[] {
-  return foreignType === undefined ? [foreignKey] : [foreignKey, foreignType];
+export function belongsToKeys({
+  foreignKey,
+  foreignType,
+}: AssociationDefinition): readonly string[] {
+  const names = namesIn(foreignKey);
+  return foreignType === undefined ? names : [...names, foreignType];
 }
 
 /** How a resolved association links its owner to one target Model. */
-interface Link {
+interface Link extends LinkedAttributes {
   target: ModelClass;
-  ownerAttribute: string;
-  targetAttribute: string;
   isCrossDatabase: boolean;
 }
 
@@ -427,7 +562,10 @@ function linkFor(
   const attributes =
     hops === undefined
       ? linkOf(definition, owner, target)
-      : { ownerAttribute: hops.via.ownerAttribute, targetAttribute: hops.source.targetAttribute };
+      : {
+          ownerAttributes: hops.via.ownerAttributes,
+          targetAttributes: hops.source.targetAttributes,
+        };
   return { target, ...attributes, isCrossDatabase: isOnDifferentDatabases(owner, target) };
 }
 
@@ -470,15 +608,27 @@ export function resolveAssociation(owner: ModelClass, name: string): ResolvedAss
 }
 
 /**
- * `relation` narrowed to the records whose `attribute` is the `ownerKey` of a record `owners`
+ * `relation` narrowed to the records whose `attributes` are the `ownerKeys` of a record `owners`
  * finds, with a subquery, `attribute IN (SELECT ownerKey …)`: a link no rewrite drops (#350).
  */
 export function linkedToRecords<M extends Model>(
   relation: Scoped<M>,
-  attribute: string,
+  attributes: readonly string[],
   owners: QueryDescription,
-  ownerKey: string,
+  ownerKeys: readonly string[],
 ): Scoped<M> {
   if (owners.none) return relation.none();
-  return relation[linkedToOwner](new LinkedTo([attribute], owners, [ownerKey]));
+  return relation[linkedToOwner](new LinkedTo(attributes, owners, ownerKeys));
+}
+
+/** `relation` narrowed to the records whose `attributes` hold one of `keys`, a link's keys. */
+export function linkedToKeys(
+  relation: Scoped<Model>,
+  attributes: readonly string[],
+  keys: readonly unknown[],
+): Scoped<Model> {
+  const [attribute, ...others] = attributes;
+  if (others.length === 0) return relation.where(asStored({ [attribute!]: keys }) as never);
+  const tuples = keys.filter((key): key is readonly unknown[] => Array.isArray(key));
+  return relation[linkedToOwner](new AmongRows(attributes, tuples));
 }
