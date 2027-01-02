@@ -66,7 +66,7 @@ class Rotated extends ApplicationRecord {
 }
 interface Rotated extends TableAttributes<typeof members> {}
 
-// The default: the SECRET_KEY_BASE in the env.
+// The default: the ARBOR_SIGNING_SECRET in the env.
 abstract class PlainRecord extends Model {
   static override schema = schema;
 }
@@ -297,8 +297,8 @@ describe("a signed id", () => {
   });
 
   describe("its secret", () => {
-    test("is SECRET_KEY_BASE from the env unless the Model says otherwise", async () => {
-      vi.stubEnv("SECRET_KEY_BASE", secret);
+    test("is ARBOR_SIGNING_SECRET from the env unless the Model says otherwise", async () => {
+      vi.stubEnv("ARBOR_SIGNING_SECRET", secret);
       const jane = await create("jane@example.com");
       const signedId = await (await db().model(Unset).find(jane.id)).signedId();
 
@@ -306,19 +306,32 @@ describe("a signed id", () => {
     });
 
     test("must be set", async () => {
-      vi.stubEnv("SECRET_KEY_BASE", undefined);
+      vi.stubEnv("ARBOR_SIGNING_SECRET", undefined);
       const jane = await create("jane@example.com");
       const unset = await db().model(Unset).find(jane.id);
 
       await expect(unset.signedId()).rejects.toThrow(InvalidModel);
       await expect(unset.signedId()).rejects.toThrow(
-        "set the SECRET_KEY_BASE environment variable, or override signingSecret",
+        "set the ARBOR_SIGNING_SECRET environment variable, or override signingSecret",
       );
       await expect(db().model(Unset).findSigned("made.up")).rejects.toThrow(InvalidModel);
     });
 
+    test("isn't read from SECRET_KEY_BASE, its name before 0.20, and says so", async () => {
+      vi.stubEnv("ARBOR_SIGNING_SECRET", undefined);
+      vi.stubEnv("SECRET_KEY_BASE", secret);
+      const jane = await create("jane@example.com");
+      const unset = await db().model(Unset).find(jane.id);
+
+      await expect(unset.signedId()).rejects.toThrow(
+        new InvalidModel(
+          "Unset has no signing secret: SECRET_KEY_BASE is no longer read, so set the ARBOR_SIGNING_SECRET environment variable, to the same value so tokens already sent still work, or override signingSecret",
+        ),
+      );
+    });
+
     test("is at least 32 bytes", async () => {
-      vi.stubEnv("SECRET_KEY_BASE", "short");
+      vi.stubEnv("ARBOR_SIGNING_SECRET", "short");
       const jane = await create("jane@example.com");
       const unset = await db().model(Unset).find(jane.id);
 

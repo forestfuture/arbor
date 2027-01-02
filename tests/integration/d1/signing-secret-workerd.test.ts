@@ -12,7 +12,7 @@ const scratch = scratchDirs();
 const source = new URL("../../../packages/arbor/src/", import.meta.url).pathname;
 const secret = "the-worker-secret-of-at-least-32-bytes";
 
-/** A Worker that signs a note's id with SECRET_KEY_BASE, and finds it with secrets given outright. */
+/** A Worker that signs a note's id with ARBOR_SIGNING_SECRET, and finds it with secrets given outright. */
 const worker = `
 import { Model } from "${source}index.ts";
 import { connect } from "${source}adapters/d1/index.ts";
@@ -42,7 +42,7 @@ export default {
 `;
 
 describe("a signing secret in workerd", () => {
-  test("is SECRET_KEY_BASE from the Worker's env", async () => {
+  test("is ARBOR_SIGNING_SECRET from the Worker's env", async () => {
     const cwd = scratch("signing-");
     writeFileSync(join(cwd, "index.ts"), worker);
     const config = { name: "signing", main: "index.ts", compatibility_date: "2026-01-01" };
@@ -51,7 +51,7 @@ describe("a signing secret in workerd", () => {
     const mf = startMiniflare({
       main: join(cwd, ".bundle", "index.js"),
       d1: { DB: "DB" },
-      vars: { SECRET_KEY_BASE: secret },
+      vars: { ARBOR_SIGNING_SECRET: secret },
     });
 
     try {

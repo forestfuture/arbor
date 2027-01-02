@@ -1,5 +1,5 @@
 // The secrets a Model's tokens are signed with (#517): what its `signingSecret` returns from the
-// Worker's env, or else process.env (`SECRET_KEY_BASE` unless it says otherwise), newest first,
+// Worker's env, or else process.env (`ARBOR_SIGNING_SECRET` unless it says otherwise), newest first,
 // read when a token is made or checked; a missing one says how to set it there (#885).
 import { checkedSecrets, howToSetIn } from "./checked-secrets.ts";
 import { signerFor, type Signer, type SigningFeature } from "./message-signing.ts";
@@ -46,6 +46,13 @@ function secretsOf(model: SigningModel, source: SecretsSource): string[] {
   return checkedSecrets(model.signingSecret(source.env), {
     owner: model.name,
     kind: "signing secret",
-    howToSet: `${howToSetIn(source.readFrom, "SECRET_KEY_BASE")}, or override signingSecret`,
+    howToSet: `${howToSet(source)}, or override signingSecret`,
   });
+}
+
+/** How to set the secret, for an app that set it under its name before 0.20 too (#1007). */
+function howToSet({ env, readFrom }: SecretsSource): string {
+  const set = howToSetIn(readFrom, "ARBOR_SIGNING_SECRET");
+  if (env.SECRET_KEY_BASE === undefined) return set;
+  return `SECRET_KEY_BASE is no longer read, so ${set}, to the same value so tokens already sent still work`;
 }

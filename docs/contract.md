@@ -1060,8 +1060,9 @@ _Code:_ `arbor/src/secure-passwords.ts`, `arbor/src/password-algorithm.ts`, `arb
   The fingerprint is an HMAC of the purpose, the id and the value, so equal values in different records or purposes don't match.
   The signature is HMAC-SHA256 through WebCrypto over the quoted purpose and the payload, with a key HKDF-SHA256 derives from the secret, one for signed ids and one for tokens for a purpose, so neither verifies as the other.
   Tokens aren't Rails' format.
-- **The signing secret (#517)** is what the Model's static `signingSecret(env)` returns: `env.SECRET_KEY_BASE` unless overridden, where `env` is the Worker's, from `cloudflare:workers`, or else `process.env` (Node.js, Bun, tests, the console, scripts).
-  With none, making or checking a token throws `InvalidModel`, saying how to set `SECRET_KEY_BASE` where it was looked for: as a secret with `wrangler secret put` in a Worker, or as an environment variable elsewhere (#885).
+- **The signing secret (#517)** is what the Model's static `signingSecret(env)` returns: `env.ARBOR_SIGNING_SECRET` unless overridden, where `env` is the Worker's, from `cloudflare:workers`, or else `process.env` (Node.js, Bun, tests, the console, scripts).
+  With none, making or checking a token throws `InvalidModel`, saying how to set `ARBOR_SIGNING_SECRET` where it was looked for: as a secret with `wrangler secret put` in a Worker, or as an environment variable elsewhere (#885).
+  `SECRET_KEY_BASE`, its name before 0.20, isn't read, and the error says so when it's set (#1007).
   A token isn't signed for its database: with a database per tenant, a token made in one tenant finds the record with the same id in another unless its purpose or `dependsOn` names the tenant.
   It's read when a token is made or checked.
   A list rotates secrets, newest first: the first signs, and each verifies; `undefined` entries are skipped.

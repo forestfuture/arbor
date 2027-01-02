@@ -15,11 +15,11 @@ import { declareTokenFor, tokenFor, type TokenForOptions } from "./tokens-for.ts
 export abstract class RecordTokens extends ModelStatics {
   /**
    * The secret this Model's tokens are signed with, from the Worker's env (or `process.env`
-   * outside a Worker): `SECRET_KEY_BASE` unless overridden, on the app's base class. A list
+   * outside a Worker): `ARBOR_SIGNING_SECRET` unless overridden, on the app's base class. A list
    * rotates secrets: the first signs, and every one verifies. Each is at least 32 bytes.
    */
   static signingSecret(env: SigningEnv): SigningSecrets {
-    return env.SECRET_KEY_BASE;
+    return env.ARBOR_SIGNING_SECRET;
   }
 
   /**
