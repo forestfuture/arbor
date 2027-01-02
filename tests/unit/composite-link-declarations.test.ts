@@ -64,6 +64,16 @@ describe("an association that links by several attributes", () => {
     );
   });
 
+  test("is refused when it names none", () => {
+    class Linked extends Model.define(itemAttributes) {
+      order = belongsTo(Order, { foreignKey: [], primaryKey: [] });
+    }
+
+    expect(() => Linked.all()).toThrow(
+      new InvalidModel('Linked association "order" lists no attributes; name at least one'),
+    );
+  });
+
   test("names the one that isn't an attribute", () => {
     class Linked extends Model.define(itemAttributes) {
       order = belongsTo(Order, { foreignKey: ["storeId", "orderId"] });
