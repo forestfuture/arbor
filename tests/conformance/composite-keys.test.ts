@@ -7,48 +7,29 @@ import {
   RecordNotFound,
 } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
+import {
+  createCompositeTables,
+  Order,
+  orderRows,
+  seedOrders,
+} from "../support/composite-orders.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
-
-// Each shop numbers its orders from 1, so an id alone names several.
-class Order extends Model.define({
-  shopId: { type: "integer", null: false },
-  id: { type: "integer", null: false },
-  status: { type: "string", null: false, default: () => "open" },
-  itemCount: { type: "integer", null: false, default: () => 0 },
-}) {
-  static table = "orders";
-  static primaryKey = ["shopId", "id"] as const;
-}
 
 describe("a composite primary key", () => {
   let harness: Harness;
 
   beforeAll(async () => {
     harness = await openHarness({ schema: "empty" });
-    await harness.exec(
-      "CREATE TABLE orders (shop_id INTEGER NOT NULL, id INTEGER NOT NULL, status VARCHAR(20) NOT NULL, item_count INTEGER NOT NULL, PRIMARY KEY (shop_id, id))",
-    );
+    await createCompositeTables(harness);
     return () => harness.dispose();
   });
 
   const events: QueryEvent[] = [];
   const orders = () => harness.connect({ onQuery: (event) => events.push(event) }).model(Order);
-  const rows = () =>
-    harness.exec("SELECT shop_id, id, status, item_count FROM orders ORDER BY shop_id, id");
+  const rows = () => orderRows(harness);
 
   beforeEach(async () => {
-    await harness.reset("orders");
-    for (const [shopId, id, status] of [
-      [1, 1, "open"],
-      [1, 2, "paid"],
-      [2, 1, "sent"],
-      [2, 2, "open"],
-    ]) {
-      await harness.exec(
-        "INSERT INTO orders (shop_id, id, status, item_count) VALUES (?, ?, ?, 0)",
-        [shopId, id, status],
-      );
-    }
+    await seedOrders(harness);
     events.length = 0;
   });
 
@@ -108,7 +89,7 @@ describe("a composite primary key", () => {
 
       await order.update({ status: "paid" });
 
-      expect((await rows()).map((row) => row["status"])).toEqual(["paid", "paid", "sent", "open"]);
+      expect(await rows()).toEqual(["1:1 paid", "1:2 paid", "2:1 sent", "2:2 open"]);
     });
 
     test("moves its row when a part of its key changes", async () => {
@@ -116,12 +97,7 @@ describe("a composite primary key", () => {
 
       await order.update({ shopId: 3 });
 
-      expect((await rows()).map((row) => [Number(row["shop_id"]), Number(row["id"])])).toEqual([
-        [1, 2],
-        [2, 1],
-        [2, 2],
-        [3, 1],
-      ]);
+      expect(await rows()).toEqual(["1:2 paid", "2:1 sent", "2:2 open", "3:1 open"]);
     });
 
     test("writes its columns on its own row", async () => {
@@ -129,7 +105,8 @@ describe("a composite primary key", () => {
 
       await order.incrementColumn("itemCount", 3);
 
-      expect((await rows()).map((row) => Number(row["item_count"]))).toEqual([0, 0, 0, 3]);
+      const counted = await harness.exec("SELECT shop_id, id FROM orders WHERE item_count = 3");
+      expect(counted.map((row) => [Number(row["shop_id"]), Number(row["id"])])).toEqual([[2, 2]]);
     });
 
     test("reloads its own row", async () => {
@@ -155,11 +132,7 @@ describe("a composite primary key", () => {
 
       await order.destroy();
 
-      expect((await rows()).map((row) => [Number(row["shop_id"]), Number(row["id"])])).toEqual([
-        [1, 1],
-        [1, 2],
-        [2, 2],
-      ]);
+      expect(await rows()).toEqual(["1:1 open", "1:2 paid", "2:2 open"]);
     });
 
     test("keeps its whole key when select() leaves it out", async () => {
@@ -167,7 +140,7 @@ describe("a composite primary key", () => {
 
       await order!.update({ status: "sent" });
 
-      expect((await rows()).map((row) => row["status"])).toEqual(["open", "sent", "sent", "open"]);
+      expect(await rows()).toEqual(["1:1 open", "1:2 sent", "2:1 sent", "2:2 open"]);
     });
 
     test("can't be written with only a part of its key loaded", async () => {

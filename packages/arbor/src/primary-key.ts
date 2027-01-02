@@ -71,3 +71,11 @@ export function givenTuples(
     `${method}() takes ${model.name}'s primary key as a list of its values, [${names.join(", ")}], or several of them`,
   );
 }
+
+/**
+ * What a key is the same as another by, in a `Set` or a `Map`: itself, or a composite key's
+ * values as JSON, which tells `1` from `"1"` and reads a date as its time.
+ */
+export function keyIdentity(key: unknown): unknown {
+  return Array.isArray(key) ? JSON.stringify(key) : key;
+}

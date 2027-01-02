@@ -129,6 +129,7 @@ export type Condition =
   | Negated
   | Either
   | LinkedTo
+  | AmongRows
   | JoinedConditions
   | Conjunction;
 
@@ -161,6 +162,20 @@ export class LinkedTo {
     this.attribute = attribute;
     this.owners = owners;
     this.ownerKey = ownerKey;
+  }
+}
+
+/**
+ * A condition on several attributes together (#650): their values are one of `rows`, each a value
+ * for each of `attributes`, as a list of composite keys is.
+ */
+export class AmongRows {
+  readonly attributes: readonly string[];
+  readonly rows: readonly (readonly unknown[])[];
+
+  constructor(attributes: readonly string[], rows: readonly (readonly unknown[])[]) {
+    this.attributes = attributes;
+    this.rows = rows;
   }
 }
 
@@ -365,23 +380,18 @@ function unioned(a: QueryDescription, b: QueryDescription): Partial<QueryDescrip
 /** Whether a condition's value is a comparison or a text match, which match more than one value. */
 const isRangeOrText = (value: unknown) => value instanceof Comparison || value instanceof TextMatch;
 
+/** What a condition is when it isn't an object of attribute values. */
+const conditionClasses = [SafeSql, Negated, Either, LinkedTo, AmongRows, JoinedConditions] as const;
+
 /**
  * The single equality values of the conditions (a value or null), which a record built from a
  * Relation starts with. Arrays, comparisons, text matches, `whereNot`, `or`, fragments, the subqueries linking
- * records to others', and a joined Model's conditions carry nothing over.
+ * records to others', lists of composite keys, and a joined Model's conditions carry nothing over.
  */
 export function inheritedAttributes(conditions: readonly Condition[]): Record<string, unknown> {
   const inherited = new Map<string, unknown>();
   for (const condition of conditions) {
-    if (
-      condition instanceof SafeSql ||
-      condition instanceof Negated ||
-      condition instanceof Either ||
-      condition instanceof LinkedTo ||
-      condition instanceof JoinedConditions
-    ) {
-      continue;
-    }
+    if (conditionClasses.some((each) => condition instanceof each)) continue;
     for (const [name, value] of Object.entries(condition)) {
       if (!Array.isArray(value) && !isRangeOrText(value)) inherited.set(name, value);
     }

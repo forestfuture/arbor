@@ -163,6 +163,33 @@ function inList(
   return { kind: "inList", value: column, list: foldsCase ? { ...list, foldsCase } : list };
 }
 
+/**
+ * The columns hold one of `rows`, each a value for each of them, bound as one value (#650). A row
+ * with a value no cell can match (null, or one that can't be cast) matches nothing, so it's left out.
+ */
+export function amongRowsOf(
+  compared: readonly Compared[],
+  rows: readonly (readonly unknown[])[],
+): Predicate {
+  const cells = rows
+    .map((row) =>
+      compared.map(({ attribute }, index) => {
+        const value = row[index];
+        return value === null || value === undefined ? noMatch : attribute.conditionCell(value);
+      }),
+    )
+    .filter((row) => !row.includes(noMatch));
+  if (cells.length === 0) return NOTHING;
+  return {
+    kind: "inRows",
+    values: compared.map(({ column }) => column),
+    table: compared[0]!.attribute.table,
+    columns: compared.map(({ attribute }) => attribute),
+    rows: cells.map((row) => row.map((cell, index) => compared[index]!.attribute.toCell(cell))),
+    isFiltered: compared.some(({ attribute }) => attribute.isFiltered),
+  };
+}
+
 /** Cells as `attribute`'s column holds them, bound as one list, hidden from `onQuery` if it's filtered. */
 export function valueListOf(attribute: Attribute, cells: readonly unknown[]): ValueList {
   const { isBinary, isFiltered, storedType } = attribute;

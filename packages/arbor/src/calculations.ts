@@ -9,7 +9,7 @@ import type { EncryptedAs } from "./encrypted-attributes.ts";
 import { refuseEncryptedOrder } from "./encryption-refusals.ts";
 import type { EnumValues } from "./enum-values.ts";
 import type { AttributesOf, Model, SpecsOf } from "./model.ts";
-import { singleKeyOf } from "./primary-key.ts";
+import { keyNames, keyValues } from "./primary-key.ts";
 import type { QueryDescription } from "./query.ts";
 import { checkFragment } from "./relation-checks.ts";
 import { atMostOne } from "./finder-order.ts";
@@ -111,12 +111,13 @@ async function ownValues(
 
 /**
  * The primary keys, as `pluck` reads them: a loaded association's stored records only, so a built
- * record's key is left out even when it's a generated id. A `null` key is left out too, so every
- * key is a `string` or a `number`.
+ * record's key is left out even when it's a generated id. A `null` key, or a composite key with a
+ * `null`, is left out too, so every key finds its record.
  */
-export async function ids(source: ValueSource): Promise<(string | number)[]> {
-  const keys = await pluck(source, [singleKeyOf(source.query.model, "ids()")], "ids");
-  return keys.filter((key): key is string | number => key !== null);
+export async function ids(source: ValueSource): Promise<unknown[]> {
+  const { model } = source.query;
+  const keys = await pluck(source, keyNames(model), "ids");
+  return keys.filter((key) => keyValues(model, key).every((value) => value !== null));
 }
 
 /**
