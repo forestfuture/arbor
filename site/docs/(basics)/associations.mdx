@@ -274,6 +274,7 @@ Set what destroying the owner does to its records with `dependent`:
 
 - Everything a destroy does on the owner’s database, its DELETE included, is written in one atomic batch. Records on [another database](./several-databases#associating-models-on-different-databases) are written there separately.
 - Strategies run after the owner’s `beforeDestroy` callbacks, so an `abort()` leaves the records alone.
+- The records are those of the owner’s saved key. If you changed the key without saving, or the owner has none, no one else’s records are touched.
 - Without a strategy, it’s up to the database. If the table declares the foreign key with `REFERENCES`, destroying an owner whose records still point at it throws `InvalidForeignKey`.
 
 ## Writing many rows
@@ -297,6 +298,8 @@ These features aren’t in Arbor yet. The code shows the shape they’re likely 
 Rails requires a `belongs_to` record by default too, and `optional: true` works the same. As in Rails 7.1, an unchanged foreign key isn’t checked. There’s no setting to turn the check off for every association, like Rails’ `belongs_to_required_by_default`.
 
 `await user.profile.set(profile)` is Rails’ `user.profile = profile`. Rails removes the old record as soon as you build a new one, so a build that’s never saved still loses it. Here, `build` waits for the owner’s save.
+
+When an owner’s key has an unsaved change, Rails destroys its row by the saved key, but its dependent records by the new one, which may be another owner’s. Arbor uses the saved key for both.
 
 Rails declares `belongs_to :likeable, polymorphic: true` without a list, and finds the class from the stored name. Here you list the Models, so `await like.likeable()` is typed `Photo | Video | null`. Records built through `video.likes()` point back at the video without a query, which Rails doesn’t do for a polymorphic association.
 

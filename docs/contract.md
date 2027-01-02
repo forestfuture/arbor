@@ -1485,6 +1485,10 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
   `"destroyAsync"` waits for a job library (#35).
 - Strategies run when a persisted owner is destroyed, after its `beforeDestroy` callbacks and before its DELETE, so an abort leaves the records alone.
   (Rails runs them where the association is declared among the callbacks, so an abort declared later comes too late.)
+  Each reaches the records of the owner's saved key, as the owner's DELETE does, whatever unsaved change its key has, restrictions included (#1020): the associations themselves, such as `user.posts()`, still read by the key in memory.
+  (Rails follows the key in memory, so unless the owner's records were loaded before the change, it destroys another owner's and leaves the owner's.)
+  An owner whose saved key is `null`, as a `primaryKey: "slug"` may be, has no records, as the association reads: those whose foreign key is `null` belong to no owner, and stay (Rails' `delete_all` deletes them).
+  An owner whose key `select` left out throws `MissingAttribute`, with nothing written, though the key was assigned since: its saved value isn't known.
   Restrictions are checked first, so a restricted owner touches nothing:
   - `"restrictWithException"` throws `DeleteRestriction` ("Cannot delete record because of dependent posts") while there are records.
   - `"restrictWithError"` adds a `base` error instead ("Cannot delete record because dependent posts exist", or "…because a dependent profile exists"), so `destroy()` returns `false` and `destroyOrThrow()` throws `RecordNotDestroyed`.
@@ -1566,6 +1570,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
     One another entry of the same batch saves is touched, before or after its save, as Rails touches any persisted record, and a saved record isn't touched back by the records its own save touches.
     One the owner's `dependent: "destroy"` or `"delete"` removes isn't touched.
     With `"nullify"`, or no `dependent`, it's touched after it's let go, as in Rails.
+  - A destroyed owner touches the record of its saved key, whatever unsaved change its key has (#1020), as its `dependent:` strategies reach it.
 - **`noTouching` (#496)**, as Rails' `no_touching`: `Article.noTouching(fn)` runs `fn` with touches of Article's records turned off, and of the Models extending it; `Model.noTouching` (or the app's base class) covers every Model.
   It resolves to what `fn` returns, and covers the code `fn` runs and everything it awaits, held in an AsyncLocalStorage of its own (ADR-0012), so work outside it, such as another request, still touches; nested blocks add their Models, and it works with or without `withDatabase`.
   Without Node.js compatibility it rejects with an `ArborError` before `fn` runs.

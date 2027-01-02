@@ -190,7 +190,10 @@ export async function touchesOf(
   for (const [name, definition] of associationsOf(model)) {
     if (!isTouching(record, cause, definition)) continue;
     if (isEveryTargetCovered(model, name)) continue;
-    for (const target of await touchedRecords(record, name, definition, claimed)) {
+    const reached = await (definition.kind === "hasOne"
+      ? touchedOne(record, name, cause, claimed)
+      : touchedOwners(record, name, definition, claimed));
+    for (const target of reached) {
       writes.push(...(await touchOne(target, definition, claimed)));
     }
   }
@@ -225,31 +228,51 @@ function isEveryTargetCovered(model: ModelClass, name: string): boolean {
 }
 
 /**
- * The records `record`'s association `name` touches: the one it reaches, and, when a belongsTo's
- * key differs from the row's, the one the row's key reaches, as the association reads it; each
- * with a row to touch once the write is sent. A hasOne's record the write saves through an owner
- * is left to that save.
+ * The record `record`'s hasOne `name` touches, if it has one: by `record`'s saved key when it's
+ * destroyed, as its dependents are (#1020). One the write saves through an owner is left to that
+ * save.
  */
-async function touchedRecords(
+async function touchedOne(
+  record: Model,
+  name: string,
+  cause: TouchCause,
+  claimed: ReadonlySet<Model>,
+): Promise<Model[]> {
+  const association = resolveAssociation(modelOf(record), name);
+  // Otherwise read as the app reads it, which takes a loaded record with no query.
+  const isBySavedKey = cause === "destroy" && isAnyChanged(record, association.ownerAttributes);
+  const current = isBySavedKey
+    ? await association.inOrder(association.linkedToSaved(record)).first()
+    : await readAssociation(record, name);
+  const isAutosaved = current instanceof Model && sessionOf(claimed).autosaved.has(current);
+  return isTouchable(current, claimed) && !isAutosaved ? [current] : [];
+}
+
+/**
+ * The records `record`'s belongsTo `name` touches: the one it reaches, and, when its key differs
+ * from the row's, the one the row's key reaches, as the association reads it; each with a row to
+ * touch once the write is sent.
+ */
+async function touchedOwners(
   record: Model,
   name: string,
   definition: AssociationDefinition,
   claimed: ReadonlySet<Model>,
 ): Promise<Model[]> {
   const current = await readAssociation(record, name);
-  if (definition.kind === "hasOne") {
-    const isAutosaved = current instanceof Model && sessionOf(claimed).autosaved.has(current);
-    return isTouchable(current, claimed) && !isAutosaved ? [current] : [];
-  }
   const stored = isMoved(record, definition) ? await readStored(record, name) : null;
   return [current, stored].filter((each) => isTouchable(each, claimed));
 }
 
 /** Whether a saved record's belongsTo points elsewhere than its row does. */
 function isMoved(record: Model, definition: AssociationDefinition): boolean {
+  return isAnyChanged(record, belongsToKeys(definition));
+}
+
+/** Whether a saved record has an unsaved change to one of `names`. */
+function isAnyChanged(record: Model, names: readonly string[]): boolean {
   const recordState = record[state];
-  if (recordState.isNew) return false;
-  return belongsToKeys(definition).some((key) => recordState.isAttributeChanged(key));
+  return !recordState.isNew && names.some((name) => recordState.isAttributeChanged(name));
 }
 
 /**

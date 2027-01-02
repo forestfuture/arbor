@@ -371,6 +371,31 @@ describe("a hasOne's touch (#497)", () => {
       expect(await updatedAt(1)).not.toEqual(stale);
     });
 
+    test("with an unsaved change to its key, the saved key's record is touched", async () => {
+      const forum = await db().model(Forum).find(1);
+      forum.id = 2;
+
+      await forum.destroy();
+
+      expect(await updatedAt(1)).not.toEqual(stale);
+      expect(await updatedAt(2)).toEqual(stale);
+    });
+
+    test("with an unsaved change to its key, a hasOne through another touches the saved key's", async () => {
+      await harness.exec(
+        "INSERT INTO messages (id, discussion_id, updated_at) VALUES (1, 1, ?), (2, 2, ?)",
+        [stale.toISOString(), stale.toISOString()],
+      );
+      const forum = await db().model(ThroughForum).find(1);
+      forum.id = 2;
+
+      await forum.destroy();
+
+      const messages = db().model(Message);
+      expect((await messages.find(1)).updatedAt).not.toEqual(stale);
+      expect((await messages.find(2)).updatedAt).toEqual(stale);
+    });
+
     test("with nullify, its record is touched once it's let go", async () => {
       const forum = await db().model(NullifyingForum).find(1);
 
