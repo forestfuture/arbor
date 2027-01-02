@@ -347,7 +347,7 @@ function checkKeys(
     );
   }
   refusePolymorphicList(label, definition);
-  refuseRepeated(label, definition);
+  requireEachOnce(label, definition);
   const { ownerAttributes, targetAttributes } = linkOf(definition, model, target, label);
   const [ownerHint, targetHint] =
     definition.kind === "belongsTo"
@@ -366,9 +366,15 @@ function checkKeys(
   if (definition.dependent === "nullify") clearedIn(target, targetAttributes, label);
 }
 
-/** Each attribute of a list links once: a second pair would take its value from another column. */
-function refuseRepeated(label: string, { foreignKey, primaryKey }: AssociationDefinition): void {
-  for (const names of [namesIn(foreignKey), namesIn(primaryKey ?? [])]) {
+/**
+ * A list names at least one attribute, as a link by none reaches every record, and each of them
+ * once: a second pair would take its value from another column.
+ */
+function requireEachOnce(label: string, { foreignKey, primaryKey }: AssociationDefinition): void {
+  for (const names of [foreignKey, primaryKey ?? foreignKey].map(namesIn)) {
+    if (names.length === 0) {
+      throw new InvalidModel(`${label} lists no attributes; name at least one`);
+    }
     const repeated = names.find((name, index) => names.indexOf(name) !== index);
     if (repeated === undefined) continue;
     throw new InvalidModel(`${label} names ${repeated} twice; give each attribute once`);
