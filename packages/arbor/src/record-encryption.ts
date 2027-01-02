@@ -3,6 +3,7 @@ import { type Attribute, attributeFor } from "./attribute.ts";
 import { compileSelect, updateByKey } from "./compiler.ts";
 import { cellParam } from "./condition-values.ts";
 import type { Model, ModelClass } from "./model.ts";
+import { keyConditions } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import type { Compare } from "./sql/tree.ts";
 
@@ -61,7 +62,7 @@ async function storedCells(
 ): Promise<Record<string, unknown> | undefined> {
   const { executor, storedKeyValue } = record[state];
   const model = record.constructor as ModelClass;
-  const conditions = [{ [model.primaryKey]: storedKeyValue }];
+  const conditions = [keyConditions(model, storedKeyValue)];
   const names = attributes.map(({ name }) => name);
   const query = { model, conditions, order: [], limit: 1, select: names };
   const [row] = await executor.all(compileSelect(executor.writer, query));

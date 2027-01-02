@@ -7,6 +7,7 @@ import { compileUpdate } from "./compiler.ts";
 import { touchesOfTouch } from "./association-touch.ts";
 import { counterSets, touchAssignments } from "./counters.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
+import { keyFrom } from "./primary-key.ts";
 import { isCoveredByNoTouching } from "./no-touching.ts";
 import {
   lockedStatements,
@@ -101,8 +102,8 @@ export async function touchRecord(record: Model, args: readonly unknown[]): Prom
 function keyCells(record: Model): unknown {
   const recordState = record[state];
   if (!recordState.isNew) return recordState.storedKey;
-  const { primaryKey } = modelOf(record);
-  return attributeFor(modelOf(record), primaryKey).store(recordState.read(primaryKey));
+  const model = modelOf(record);
+  return keyFrom(model, (name) => attributeFor(model, name).store(recordState.read(name)));
 }
 
 /** `values`, and the record's lock version one past its own (#357). */

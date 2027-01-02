@@ -7,6 +7,7 @@ import { changeBy, compileCountersChange, keyed, typeCondition } from "./counter
 import { isDestroyedThrough } from "./destroyed-through.ts";
 import type { StatementResult } from "./driver.ts";
 import { Model, modelOf, type ModelClass } from "./model.ts";
+import { singleKeyOf } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import { type Expr, type Predicate, selectValue } from "./sql/tree.ts";
 
@@ -149,9 +150,11 @@ function changeThroughRow(
 ): Compiled {
   const owner = modelOf(record);
   const recordState = record[state];
-  const ownerKey = attributeFor(owner, owner.primaryKey);
+  const ownerKey = attributeFor(owner, singleKeyOf(owner, "a counter cache"));
   const rowKey =
-    when === "before" ? recordState.storedKey : ownerKey.store(recordState.read(owner.primaryKey));
+    when === "before"
+      ? recordState.storedKey
+      : ownerKey.store(recordState.read(singleKeyOf(owner, "a counter cache")));
   const row = [columnHolds(ownerKey, rowKey), ...typeConditions(owner, counter)];
   const { isMixedType } = counter.link;
   if (isMixedType && counter.foreignKey in recordState.attributes()) {

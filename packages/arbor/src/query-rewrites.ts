@@ -23,6 +23,7 @@ import {
 import { isPlainObject } from "./permit.ts";
 import { requireAttributeConditions } from "./relation-checks.ts";
 import { Model, primaryKeyOf, type ModelClass } from "./model.ts";
+import { singleKeyOf } from "./primary-key.ts";
 
 /** A part of a query `unscope` drops by name: `unscope("order")`. */
 export type QueryPart = Exclude<UnscopedPart, object>;
@@ -258,7 +259,7 @@ export function withoutRecords(
 ): QueryDescription {
   const keys = excludedKeys(query.model, records);
   if (keys.length === 0) return query;
-  const left = new Negated({ [query.model.primaryKey]: keys });
+  const left = new Negated({ [singleKeyOf(query.model, "excluding()")]: keys });
   return { ...query, conditions: [...query.conditions, left] };
 }
 

@@ -286,14 +286,14 @@ export type Returning = (
 };
 
 /**
- * `INSERT`: into `table`, its `columns` from `rows`, what a clash does, and what it returns. `key`
- * is the table's primary key column, by which a database without `RETURNING` reads its rows back.
+ * `INSERT`: into `table`, its `columns` from `rows`, what a clash does, and what it returns. `keys`
+ * are the table's primary key columns, by which a database without `RETURNING` reads its rows back.
  * @unnamed
  */
 export interface Insert {
   readonly kind: "insert";
   readonly table: string;
-  readonly key: string;
+  readonly keys: readonly string[];
   readonly columns: readonly string[];
   readonly rows: Rows;
   readonly conflict?: Conflict;

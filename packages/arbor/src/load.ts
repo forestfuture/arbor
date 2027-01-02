@@ -5,6 +5,7 @@ import { databaseNow, type Executor } from "./executor.ts";
 import { stableOrder, thenPrimaryKey } from "./finder-order.ts";
 import type { OwnedCollection } from "./owned-collection.ts";
 import type { Model, ModelClass } from "./model.ts";
+import { keyNames } from "./primary-key.ts";
 import { hydrate } from "./new-records.ts";
 import { state } from "./record-state.ts";
 import { keysForIncludes, planPreload } from "./preload.ts";
@@ -200,7 +201,13 @@ export function selectFor(
   // distinct(), where adding the key would make every row distinct.
   const loaded =
     query.select && !query.distinct
-      ? [...new Set([model.primaryKey, ...keysForIncludes(model, query.includes), ...query.select])]
+      ? [
+          ...new Set([
+            ...keyNames(model),
+            ...keysForIncludes(model, query.includes),
+            ...query.select,
+          ]),
+        ]
       : query.select;
   return compileSelect(writer, query, { attributes: loaded });
 }

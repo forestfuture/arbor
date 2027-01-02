@@ -5,6 +5,7 @@ import { eachOnce } from "./find.ts";
 import type { RunnableQuery } from "./load.ts";
 import { withoutRequestCache } from "./request-store.ts";
 import { primaryKeyOf, type Model } from "./model.ts";
+import { keyNames, singleKeyOf } from "./primary-key.ts";
 import type { Condition, QueryDescription } from "./query.ts";
 
 /** What `findEach`, `findInBatches` and `inBatches` take. */
@@ -31,7 +32,7 @@ export function recordBatches<M extends Model>(
   return batchesOf(iterated, {
     batchSize: batchSizeOf(options.batchSize),
     direction: directionOf(options.order),
-    bounds: boundsOf(iterated.model.primaryKey, options),
+    bounds: boundsOf(singleKeyOf(iterated.model, "a batch"), options),
   });
 }
 
@@ -47,7 +48,7 @@ async function* batchesOf<M extends Model>(
   { model, query, runner }: RunnableQuery<M>,
   { batchSize, direction, bounds }: Walk,
 ): AsyncGenerator<M[], void, undefined> {
-  const key = model.primaryKey;
+  const key = singleKeyOf(model, "a batch");
   let left = query.limit ?? Infinity;
   let pastLast: Condition[] = [];
   while (left > 0) {
@@ -83,7 +84,11 @@ function checkIterable({ model, query }: RunnableQuery<Model>): void {
       `${model.name}'s batches start from the primary key, not an offset; use start instead of offset()`,
     );
   }
-  if (query.distinct && query.select && !query.select.includes(model.primaryKey)) {
+  if (
+    query.distinct &&
+    query.select &&
+    !keyNames(model).every((name) => query.select!.includes(name))
+  ) {
     throw new IncompatibleRelation(
       `${model.name}'s batches follow the primary key, which distinct() with select() doesn't load; select it too`,
     );
@@ -140,11 +145,14 @@ export function relationBatches<M extends Model, R>(
 ): AsyncGenerator<R, void, undefined> {
   checkIterable(iterated);
   const { model, query } = iterated;
-  const keysOnly = { ...query, select: [model.primaryKey], includes: undefined };
+  const keysOnly = { ...query, select: keyNames(model), includes: undefined };
   return relationsOf(recordBatches({ ...iterated, query: keysOnly }, options), (keyed) =>
     relationOf({
       ...query,
-      conditions: [...query.conditions, { [model.primaryKey]: keyed.map(primaryKeyOf) }],
+      conditions: [
+        ...query.conditions,
+        { [singleKeyOf(model, "a batch")]: keyed.map(primaryKeyOf) },
+      ],
       limit: undefined,
     }),
   );

@@ -39,6 +39,8 @@ import {
   type DatabaseSchema,
   type OverriddenSpecs,
 } from "./generated-model.ts";
+import type { DeclaredKey, KeyBrand } from "./key-types.ts";
+import { keyFrom, type PrimaryKey } from "./primary-key.ts";
 import { RecordState, state, type Changes } from "./record-state.ts";
 import { inspectCustom, type Inspect, type InspectOptions } from "./inspect-support.ts";
 import { inspectRecord } from "./record-inspect.ts";
@@ -93,7 +95,7 @@ export type ScopesOf<C> = {
   [
     K in Exclude<keyof C, "prototype"> as C[K] extends { readonly [scopeBrand]: true } ? K : never
   ]: C[K];
-};
+} & DeclaredKey<C>;
 
 /**
  * What `loaded()` returns for an association accessor: its records, or its record or null. A
@@ -228,8 +230,11 @@ export class Model extends LocaleStatics {
    * "BlogPost"`), so names inferred from it survive a bundler that renames classes.
    */
   declare static modelName: string;
-  /** The primary key attribute: the generated table's, or `"id"` unless set. */
-  declare static primaryKey: string;
+  /**
+   * The primary key: an attribute, or a list of them for a composite key (`static primaryKey =
+   * ["shopId", "id"]`). The generated table's, or `"id"` unless set.
+   */
+  declare static primaryKey: PrimaryKey;
   declare static attributeDefinitions: ReadonlyMap<string, AttributeDefinition>;
 
   /**
@@ -828,12 +833,15 @@ useModelBase(Model, readyModel);
 
 /**
  * What a generated declaration adds to a Model's records: its table's attributes `A`, with the
- * Model's `static attributes` overrides `O` applied, typed, and its enums' methods (#340).
+ * Model's `static attributes` overrides `O` applied, typed, and its enums' methods (#340); and
+ * the attributes `K` of a composite primary key (#650).
  */
 export type TableAttributes<
   A extends AttributeSpecs,
   O extends CheckedOverrides<A, O> = {},
-> = AttributeProperties<AsSpecs<OverriddenSpecs<A, O>>> &
+  K extends PrimaryKey = string,
+> = KeyBrand<K> &
+  AttributeProperties<AsSpecs<OverriddenSpecs<A, O>>> &
   EnumMethods<OverriddenSpecs<A, O>> &
   SecurePasswordMethods<OverriddenSpecs<A, O>> &
   SecureTokenMethods<OverriddenSpecs<A, O>> & {
@@ -875,7 +883,7 @@ export function modelOf(record: Model): ModelClass {
   return record.constructor as ModelClass;
 }
 
-/** The record's primary key value. */
+/** The record's primary key value: a tuple for a composite key. */
 export function primaryKeyOf(record: Model): unknown {
-  return record[state].read(modelOf(record).primaryKey);
+  return keyFrom(modelOf(record), (name) => record[state].read(name));
 }

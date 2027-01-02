@@ -6,6 +6,7 @@ import type { SqlWriter } from "./sql/sql-writer.ts";
 import { databaseNow, type Executor } from "./executor.ts";
 import { selectFor, sendTogether, type Rows } from "./load.ts";
 import type { Model, ModelClass } from "./model.ts";
+import { singleKeyOf } from "./primary-key.ts";
 import { hydrate } from "./new-records.ts";
 import {
   hasPageOrDistinct,
@@ -414,13 +415,14 @@ function scopedQuery(
   const query = preloadable(relation, label);
   if (query.none) return undefined;
   const isSortedHere =
-    query.order.length === 0 && attributeFor(target, target.primaryKey).storedType === "integer";
+    query.order.length === 0 &&
+    attributeFor(target, singleKeyOf(target, "a preload")).storedType === "integer";
   return isSortedHere ? query : association.inOrder(relation)[queryOf];
 }
 
 /** A preload's rows, sorted by the integer primary key `query` left them to be sorted by. */
 function inKeyOrder(rows: Rows, { target }: ResolvedAssociation): Rows {
-  const { column } = attributeFor(target, target.primaryKey);
+  const { column } = attributeFor(target, singleKeyOf(target, "a preload"));
   // Each is a number, or a bigint past a safe integer, which compare with each other. The null
   // that SQLite lets an `INT PRIMARY KEY` hold compares as 0.
   const key = (row: Rows[number]) => row[column] as number | bigint;

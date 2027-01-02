@@ -2,6 +2,7 @@
 import { IrreversibleOrder, RecordNotFound, SoleRecordExceeded } from "./errors.ts";
 import type { QueryRunner } from "./load.ts";
 import type { Model, ModelClass } from "./model.ts";
+import { singleKeyOf } from "./primary-key.ts";
 import {
   JoinedOrder,
   type AttributeOrder,
@@ -45,7 +46,8 @@ export function atMostOne(limit: number | undefined): number {
  * loaded). Those already in the order aren't added again.
  */
 export function stableOrder(model: ModelClass, query: QueryDescription): readonly OrderTerm[] {
-  const unique = query.distinct && query.select ? query.select : [model.primaryKey];
+  const unique =
+    query.distinct && query.select ? query.select : [singleKeyOf(model, "a page's order")];
   const ordered = new Set(
     query.order.map(
       (term) => !(term instanceof SafeSql) && !(term instanceof JoinedOrder) && term.attribute,
@@ -59,13 +61,18 @@ export function stableOrder(model: ModelClass, query: QueryDescription): readonl
 
 /** `query`'s order, then the primary key ascending, so ties come back the same way. */
 export function thenPrimaryKey(model: ModelClass, query: QueryDescription): readonly OrderTerm[] {
-  return [...query.order, { attribute: model.primaryKey, direction: "asc" }];
+  return [
+    ...query.order,
+    { attribute: singleKeyOf(model, "ordering by the key"), direction: "asc" },
+  ];
 }
 
 /** `query`'s order, or the primary key ascending without one: what `first` and `last` use. */
 export function finderOrder(model: ModelClass, query: QueryDescription): readonly OrderTerm[] {
   const { order } = query;
-  return order.length > 0 ? order : [{ attribute: model.primaryKey, direction: "asc" }];
+  return order.length > 0
+    ? order
+    : [{ attribute: singleKeyOf(model, "ordering by the key"), direction: "asc" }];
 }
 
 /** The first record `query` gives in `order`, keeping its offset, or null: what `first`, `last` and `take` load. */

@@ -3,6 +3,7 @@ import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 import { refuseRandomDistinct, selectedOf } from "./encryption-refusals.ts";
 import type { Model, ModelClass } from "./model.ts";
+import { keyNames, keyValues, singleKeyOf } from "./primary-key.ts";
 import {
   attributeConditionOf,
   columnHolds,
@@ -362,10 +363,19 @@ function setsOf(model: ModelClass<Model>, changes: Changes): Tree.Update["sets"]
   });
 }
 
-/** The row whose primary key is `storedKey`, the key as stored, bound as-is. */
+/**
+ * The row whose primary key is `storedKey`, the key as stored, bound as-is: a composite key's
+ * every attribute (#650).
+ */
 function byKey(model: ModelClass<Model>, storedKey: unknown): KeyedTarget {
-  const key = columnHolds(attributeFor(model, model.primaryKey), storedKey);
-  return { kind: "matching", conditions: [key] };
+  const conditions = keyHolds(model, storedKey);
+  return { kind: "matching", conditions: conditions as [Predicate, ...Predicate[]] };
+}
+
+/** Each of the primary key's columns holding its part of `storedKey`, the key as stored. */
+export function keyHolds(model: ModelClass<Model>, storedKey: unknown): readonly Predicate[] {
+  const cells = keyValues(model, storedKey);
+  return keyNames(model).map((name, index) => columnHolds(attributeFor(model, name), cells[index]));
 }
 
 /**
@@ -384,7 +394,7 @@ function targetOf(query: QueryDescription): Tree.Target {
       conditions: [allOf({ tables, source: tables.own }, query.conditions)],
     };
   }
-  const { primaryKey } = query.model;
+  const primaryKey = singleKeyOf(query.model, "a bulk write with a limit or joins");
   const select = selectOf({ ...query, distinct: false }, [
     { value: columnOf(ownSource(query), primaryKey) },
   ]);

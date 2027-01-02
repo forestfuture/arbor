@@ -37,7 +37,8 @@ function misfit(
 function keyMisfit(table: ServedTable, options: BetterAuthOptions): string | undefined {
   const { model } = table;
   const id = table.attributeOf("id");
-  if (model.primaryKey !== id) return `its key is ${model.primaryKey}, not ${id}`;
+  if (model.primaryKey !== id)
+    return `its key is ${[model.primaryKey].flat().join(", ")}, not ${id}`;
   return misfit(model, id, keyTypes(options), `its key, ${id},`);
 }
 

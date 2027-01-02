@@ -6,6 +6,7 @@ import { writeUntypedValue } from "./conversion.ts";
 import { schemaDatetimeStorage } from "./schema-datetime-storage.ts";
 import type { Adapter } from "./adapter.ts";
 import type { Model, ModelClass } from "./model.ts";
+import { keyNames } from "./primary-key.ts";
 import type * as Tree from "./sql/tree.ts";
 import { param } from "./sql/tree.ts";
 import { ColumnReference, ColumnValue, incoming, IncomingReference, SafeSql } from "./sql.ts";
@@ -70,7 +71,7 @@ export function compileInsert(
   const tree: Tree.Insert = {
     kind: "insert",
     table: model.table,
-    key: keyColumn(model),
+    keys: keyColumns(model),
     columns: attributes.map(({ column }) => column),
     rows,
     ...returned,
@@ -94,7 +95,7 @@ export function compileInsertRows(
   const base = {
     kind: "insert" as const,
     table: model.table,
-    key: keyColumn(model),
+    keys: keyColumns(model),
     columns: attributes.map(({ column }) => column),
     ...(conflict === undefined ? {} : { conflict: conflictOf(model, conflict) }),
     ...returningOf(model, returning, isReturningDefault),
@@ -114,8 +115,9 @@ export function compileInsertRows(
   });
 }
 
-/** The column of `model`'s primary key. */
-const keyColumn = (model: ModelClass<Model>) => attributeFor(model, model.primaryKey).column;
+/** The columns of `model`'s primary key. */
+const keyColumns = (model: ModelClass<Model>) =>
+  keyNames(model).map((name) => attributeFor(model, name).column);
 
 /** Each of `values`, stored as its attribute's column holds it, bound as itself. */
 function boundRow(attributes: readonly Attribute[], values: readonly unknown[]): Tree.Param[] {

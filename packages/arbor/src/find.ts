@@ -2,9 +2,10 @@
 import { attributeFor } from "./attribute.ts";
 import { RecordNotFound } from "./errors.ts";
 import { normalizedConditions } from "./normalized-values.ts";
-import { shownKey } from "./filtering.ts";
+import { shownKey, shownNamedKey } from "./filtering.ts";
 import type { QueryRunner, RunnableQuery } from "./load.ts";
 import { primaryKeyOf, type Model, type ModelClass } from "./model.ts";
+import { givenTuples, isComposite, keyConditions, keyNames, singleKeyOf } from "./primary-key.ts";
 import { refuseReferenceValue } from "./sql.ts";
 import type { Condition, QueryDescription } from "./query.ts";
 
@@ -39,15 +40,13 @@ export async function findOne<M extends Model>(
 async function findById<M extends Model>(
   runner: QueryRunner<M>,
   query: QueryDescription,
-  id: string | number,
+  id: unknown,
 ): Promise<M> {
   const { model } = query;
-  const key = normalizedConditions(model, { [model.primaryKey]: id });
+  const key = normalizedConditions(model, keyConditions(model, id));
   const record = await findOne(runner, query, key);
   if (record === null) {
-    throw new RecordNotFound(
-      `${model.name} with ${model.primaryKey} ${shownKey(model, id)} not found`,
-    );
+    throw new RecordNotFound(`${model.name} with ${shownNamedKey(model, id)} not found`);
   }
   return record;
 }
@@ -63,14 +62,14 @@ async function findSome<M extends Model>(
 ): Promise<M[]> {
   const { model } = query;
   const loaded = await runner.load({
-    ...finderQuery(query, { [model.primaryKey]: ids }),
+    ...finderQuery(query, { [singleKeyOf(model, "find() with several ids")]: ids }),
     order: query.order,
   });
   // A hasMany join finds a record once for each linked record (#24): each is found once.
   const records = eachOnce(loaded);
   if (records.length < ids.length) {
     throw new RecordNotFound(
-      `Couldn't find all ${model.name} records with '${model.primaryKey}': ` +
+      `Couldn't find all ${model.name} records with '${keyNames(model).join(", ")}': ` +
         `(${ids.map((id) => shownKey(model, id)).join(", ")}) ` +
         `(found ${records.length} results, but was looking for ${ids.length})`,
     );
@@ -85,7 +84,7 @@ async function findSome<M extends Model>(
  * and is reported missing.
  */
 function keysToFind(model: ModelClass, ids: readonly unknown[]): (string | number)[] {
-  const key = attributeFor(model, model.primaryKey);
+  const key = attributeFor(model, singleKeyOf(model, "find() with several ids"));
   const keys = ids.map((id) => key.normalizedCondition(id) as string | number);
   return [...new Set(keys)];
 }
@@ -107,18 +106,28 @@ function inKeyOrder<M extends Model>(records: readonly M[], keys: readonly unkno
   return keys.map((key) => byKey.get(key) as M);
 }
 
+/** One of `find`'s arguments: a primary key, several, or a composite key's values (#650). */
+export type GivenKey =
+  | string
+  | number
+  | readonly (string | number | readonly (string | number)[])[];
+
 /**
  * What `find(...args)` finds: one record for one id, else an array, in the ids' or the query's
  * order. A `column()`, typed value or `incoming()` given as an id throws `TypeError` (#546).
  */
 export async function findByIds<M extends Model>(
   { model, query, runner }: RunnableQuery<M>,
-  args: readonly (string | number | readonly (string | number)[])[],
+  args: readonly GivenKey[],
 ): Promise<M | M[]> {
-  for (const id of args.flat())
-    refuseReferenceValue(id, `find() gives ${model.primaryKey}`, {
+  for (const id of args.flat(2))
+    refuseReferenceValue(id, `find() gives ${keyNames(model).join(", ")}`, {
       takesFragment: false,
     });
+  if (isComposite(model)) {
+    const { isOne, keys } = givenTuples(model, args, "find");
+    return isOne ? findById(runner, query, keys[0]) : findSome(runner, query, keys as never);
+  }
   const [only] = args;
   if (args.length === 1 && (typeof only === "string" || typeof only === "number")) {
     return findById(runner, query, only);

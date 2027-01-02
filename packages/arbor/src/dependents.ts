@@ -7,6 +7,7 @@ import { humanAttributeName } from "./error-messages.ts";
 import { destroyingThrough } from "./destroyed-through.ts";
 import { refusalError, type Claimed, type Planners } from "./write-plans.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
+import { keyConditions } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import type { Scoped } from "./relation-scopes.ts";
 import { statementParts, type Statement } from "./statement.ts";
@@ -125,9 +126,8 @@ function recordsOf(owner: Model, association: ResolvedAssociation): Scoped<Model
   let records = association.linkedTo(owner[state].executor, association.keyOf(owner));
   const left = leaving.get(owner);
   if (left !== undefined && isLeftThrough(left, association)) {
-    const { primaryKey } = association.target;
     records = records.whereNot(
-      asStored({ [primaryKey]: left.owner[state].storedKeyValue }) as never,
+      asStored(keyConditions(association.target, left.owner[state].storedKeyValue)) as never,
     );
   }
   return association.definition.kind === "hasOne" ? association.inOrder(records).limit(1) : records;
