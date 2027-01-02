@@ -6,6 +6,8 @@ import { addToCount, countersOf, type CounterCache } from "./counter-caches.ts";
 import { changeBy, compileCountersChange, keyed, typeCondition } from "./counter-sql.ts";
 import { isDestroyedThrough } from "./destroyed-through.ts";
 import type { StatementResult } from "./driver.ts";
+import { isMixedType } from "./linked-keys.ts";
+import { linkKey } from "./primary-key.ts";
 import { Model, modelOf, type ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
 import { type Expr, type Predicate, selectValue } from "./sql/tree.ts";
@@ -67,8 +69,8 @@ function changesAround(
  * stored row's link compares it when the record is counted out (#588), and a Unix time as its
  * integer (#592). Null for none, and `noMatch` for one no target can hold.
  */
-function targetsKey(record: Model, { link, foreignKey }: CounterCache): unknown {
-  return link.asTargetKey(record[state].read(foreignKey) ?? null);
+function targetsKey(record: Model, { link }: CounterCache): unknown {
+  return link.asTargetKey(link.heldBy(record));
 }
 
 /** A write that changes no counter. */
@@ -99,7 +101,7 @@ function countersOnDestroy(record: Model): CounterChanges {
   const recordState = record[state];
   const counted = countersOf(modelOf(record)).filter(
     (counter) =>
-      !isDestroyedThrough(record, counter.foreignKey) &&
+      !isDestroyedThrough(record, counter.foreignKeys) &&
       isTypeOfTarget(counter, (name) => recordState.valueInDatabase(name)),
   );
   const before = counted.map((counter) => changeThroughRow(record, counter, -1, "before"));
@@ -113,8 +115,8 @@ function countersOnDestroy(record: Model): CounterChanges {
  */
 function countersOnUpdate(record: Model): CounterChanges {
   const recordState = record[state];
-  const moved = countersOf(modelOf(record)).filter(({ foreignKey, type }) =>
-    [foreignKey, type?.attribute].some(
+  const moved = countersOf(modelOf(record)).filter(({ foreignKeys, type }) =>
+    [...foreignKeys, type?.attribute].some(
       (name) => name !== undefined && recordState.isAttributeChanged(name),
     ),
   );
@@ -151,23 +153,21 @@ function changeThroughRow(
   const recordState = record[state];
   const rowKey = when === "before" ? recordState.storedKey : recordState.keyToStore;
   const row = [...keyHolds(owner, rowKey), ...typeConditions(owner, counter)];
-  const { isMixedType } = counter.link;
-  if (isMixedType && counter.foreignKey in recordState.attributes()) {
+  const loaded = recordState.attributes();
+  if (counter.link.isMixedType && counter.foreignKeys.every((name) => name in loaded)) {
     return changeByOwnKey(record, counter, by, { when, row });
   }
-  const foreignKey = attributeFor(owner, counter.foreignKey);
-  const key = {
-    column: { kind: "column", column: foreignKey.column } as const,
-    attribute: foreignKey,
-  };
-  const selected = isMixedType
-    ? textOf(key)
-    : linkedKeyOf(key, attributeFor(counter.target, counter.targetKey));
-  const select = selectValue(selected, { from: owner.table, where: row });
-  const rowsKey: Expr = { kind: "subquery", select };
-  return compileCountersChange([counter], changeBy(counter, by), rowsKey, {
-    asTextKey: isMixedType,
+  const asTextKeys: string[] = [];
+  const rowsKey = counter.foreignKeys.map((name, index): Expr => {
+    const attribute = attributeFor(owner, name);
+    const key = { column: { kind: "column", column: attribute.column } as const, attribute };
+    const targetKey = attributeFor(counter.target, counter.targetKeys[index]!);
+    const isText = isMixedType(attribute, targetKey);
+    if (isText) asTextKeys.push(targetKey.name);
+    const selected = isText ? textOf(key) : linkedKeyOf(key, targetKey);
+    return { kind: "subquery", select: selectValue(selected, { from: owner.table, where: row }) };
   });
+  return compileCountersChange([counter], changeBy(counter, by), rowsKey, { asTextKeys });
 }
 
 /**
@@ -183,16 +183,21 @@ function changeByOwnKey(
   { when, row }: { when: "before" | "after"; row: readonly Predicate[] },
 ): Compiled {
   const recordState = record[state];
-  const value =
-    when === "before"
-      ? recordState.valueInDatabase(counter.foreignKey)
-      : recordState.read(counter.foreignKey);
-  const key = counter.link.asTargetKey(value ?? null);
+  const values = counter.foreignKeys.map((name) =>
+    when === "before" ? recordState.valueInDatabase(name) : recordState.read(name),
+  );
+  const key = counter.link.asTargetKey(linkKey(values));
   const change = changeBy(counter, by);
-  if (key === null || key === noMatch) return compileCountersChange([counter], change, nowhere);
+  if (key === null || key === noMatch) {
+    const none = counter.targetKeys.map(() => nowhere);
+    return compileCountersChange([counter], change, none);
+  }
   const owner = modelOf(record);
-  const foreignKey = attributeFor(owner, counter.foreignKey);
-  const withKey = [...row, columnHolds(foreignKey, foreignKey.store(value))];
+  const held = counter.foreignKeys.map((name, index) => {
+    const foreignKey = attributeFor(owner, name);
+    return columnHolds(foreignKey, foreignKey.store(values[index]));
+  });
+  const withKey = [...row, ...held];
   const one = { kind: "literal", value: 1 } as const;
   const select = selectValue(one, { from: owner.table, where: withKey });
   const rowExists = { kind: "exists", select } as const;

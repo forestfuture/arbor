@@ -267,6 +267,8 @@ export interface AttributeDefinition {
   /** The type `defineType` made, whose values it holds, kept as `type`'s (#20). */
   customType?: AnyCustomType;
   column: string;
+  /** Declared `null: false`, so it's never cleared to unlink a record (#1011). */
+  null?: false;
   default?: () => unknown;
   generateId?: true;
   storage?: EpochStorage;
@@ -348,6 +350,7 @@ export function define(name: string, spec: AttributeSpec): AttributeDefinition {
   return {
     ...resolvedType(spec.type),
     column: spec.column ?? underscore(name),
+    ...(spec.null === false && { null: false as const }),
     ...copiedKeys(spec),
   };
 }

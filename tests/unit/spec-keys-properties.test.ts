@@ -237,12 +237,13 @@ describe("a spec's keys", () => {
 
         expect(definition.column).toBe("foo_bar");
         expect(definition.type).toBe(given.type);
+        expect(definition.null).toBe(given.null === false ? false : undefined);
         expect(definition.default).toBe(given.default);
         expect(definition.generateId).toBe(given.generateId === true ? true : undefined);
         expect(definition.storage).toBe(given.storage);
         expect(
           Object.keys(definition).every(
-            (key) => key in copiedKeys(given) || key === "type" || key === "column",
+            (key) => key in copiedKeys(given) || ["type", "null", "column"].includes(key),
           ),
         ).toBe(true);
       }),

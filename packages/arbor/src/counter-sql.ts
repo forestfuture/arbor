@@ -12,10 +12,10 @@ export interface CounterChange {
   by: Expr;
 }
 
-/** A target's key, bound as the counter's target key. */
-export function keyed({ target, targetKey }: CounterCache, key: unknown): Expr {
-  const attribute = attributeFor(target, targetKey);
-  return storedParam(attribute, key);
+/** A target's key, each value of it bound as the counter's target key it's in the place of. */
+export function keyed({ targetKeys, target }: CounterCache, key: unknown): Expr[] {
+  const values = targetKeys.length === 1 ? [key] : (key as readonly unknown[]);
+  return targetKeys.map((name, index) => storedParam(attributeFor(target, name), values[index]));
 }
 
 /** Up by `by`, bound as the counter's value: hidden from `onQuery` if it's filtered. */
@@ -23,35 +23,38 @@ export function changeBy({ target, attribute }: CounterCache, by: number): Count
   return { change: "+", by: param(attributeFor(target, attribute).boundCell(by)) };
 }
 
-/** How the target's row is found: its key compared as text for a mixed-type link (#596), and a row that must exist. */
+/** How the target's row is found: its keys compared as text, over a mixed-type link (#596), and a row that must exist. */
 export interface TargetMatch {
-  asTextKey?: boolean;
+  asTextKeys?: readonly string[];
   rowExists?: Predicate;
 }
 
 /**
  * `UPDATE … SET counter = COALESCE(counter, 0) <change> WHERE key = <key>` for several counters
- * of one target, found by one key (compared as text when `asTextKey`, for a mixed-type link,
- * #596, and only while `rowExists` holds, when it's given), each changed by `change`, in one
- * UPDATE: Postgres changes a row once in one statement, so two UPDATEs of it in one would keep
- * only one change. `key` is the target's key or a subquery finding it.
+ * of one target, found by one key (an attribute of `asTextKeys` compared as text, for a
+ * mixed-type link, #596, and only while `rowExists` holds, when it's given), each changed by
+ * `change`, in one UPDATE: Postgres changes a row once in one statement, so two UPDATEs of it in
+ * one would keep only one change. `key` is a value, or a subquery finding it, for each of the
+ * target's keys.
  */
 export function compileCountersChange(
   counters: readonly CounterCache[],
   { change, by }: CounterChange,
-  key: Expr,
-  { asTextKey = false, rowExists }: TargetMatch = {},
+  key: readonly Expr[],
+  { asTextKeys = [], rowExists }: TargetMatch = {},
 ): CompiledTree<Update> {
-  const { target, targetKey } = counters[0]!;
+  const { target, targetKeys } = counters[0]!;
   const sets = counters.map(({ attribute }) => {
     const { column } = attributeFor(target, attribute);
     return { column, value: { kind: "counter", column, change, by } } as const;
   });
-  const keyAttribute = attributeFor(target, targetKey);
-  const column = { kind: "column", column: keyAttribute.column } as const;
-  const keyColumn = asTextKey ? textOf({ column, attribute: keyAttribute }) : column;
-  const keyMatch: Compare = { kind: "compare", operator: "=", left: keyColumn, right: key };
-  const conditions = rowExists === undefined ? [keyMatch] : [keyMatch, rowExists];
+  const keyMatches = targetKeys.map((name, index): Compare => {
+    const attribute = attributeFor(target, name);
+    const column = { kind: "column", column: attribute.column } as const;
+    const left = asTextKeys.includes(name) ? textOf({ column, attribute }) : column;
+    return { kind: "compare", operator: "=", left, right: key[index]! };
+  });
+  const conditions = rowExists === undefined ? keyMatches : [...keyMatches, rowExists];
   const tree: Update = {
     kind: "update",
     table: target.table,

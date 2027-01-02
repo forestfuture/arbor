@@ -1,6 +1,5 @@
 // `includes()`: preloading associations, the whole tree planned to go to D1 with its query (#217), and each level on another database to its own (#228).
-import { asStored } from "./normalized-values.ts";
-import { attributeFor, noMatch, type Attribute } from "./attribute.ts";
+import { attributeFor, noMatch } from "./attribute.ts";
 import type { CompiledSql } from "./compiler.ts";
 import type { SqlWriter } from "./sql/sql-writer.ts";
 import { databaseNow, type Executor } from "./executor.ts";
@@ -19,7 +18,11 @@ import { state } from "./record-state.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import { queryOf } from "./query.ts";
 import type { Scoped } from "./relation-scopes.ts";
-import { resolveAssociation, type ResolvedAssociation } from "./resolved-association.ts";
+import {
+  linkedToKeys,
+  resolveAssociation,
+  type ResolvedAssociation,
+} from "./resolved-association.ts";
 import { pointLoadedBack } from "./point-back-at-owner.ts";
 import { planHop, type Found, type Hop, type Owners, type HopRequest } from "./through-preload.ts";
 import { isOwnedThrough, ownersOfBranch, treeForBranch } from "./polymorphic-preload.ts";
@@ -326,7 +329,7 @@ function planHopStep(planning: Planning, request: HopRequest): Hop | undefined {
     position,
     includes,
     reached: (owner, found) => {
-      byKey ??= groupBy(found[position] ?? [], association.targetKeyAttribute);
+      byKey ??= groupByLink(found[position] ?? [], association);
       return targetsOfOwner(byKey, association, owner);
     },
   };
@@ -384,21 +387,18 @@ function linkedQuery(
   owners: Owners,
   base: Scoped<Model>,
 ): QueryDescription | undefined {
-  const { ownerAttribute, targetAttribute } = association;
+  const { ownerAttributes, targetAttributes } = association;
   if ("query" in owners) {
-    const linked = new LinkedTo([targetAttribute], owners.query, [ownerAttribute]);
+    const linked = new LinkedTo(targetAttributes, owners.query, ownerAttributes);
     const scoped = scopedQuery(association, base);
     return scoped && { ...scoped, conditions: [...scoped.conditions, linked] };
   }
   // Bound as the targets hold them, so a Unix time binds its integer (#592).
-  const keys = owners.records.map((record) =>
-    association.asTargetKey(record[state].read(ownerAttribute) ?? null),
-  );
+  const keys = owners.records.map((record) => association.asTargetKey(association.heldBy(record)));
   const linked = keys.filter((key) => key !== null && key !== noMatch);
-  const { targetKeyAttribute: targetKey } = association;
-  const distinct = [...new Map(linked.map((key) => [targetKey.lookupKey(key), key])).values()];
+  const distinct = [...new Map(linked.map((key) => [association.targetLookup(key), key])).values()];
   if (distinct.length === 0) return undefined;
-  return scopedQuery(association, base.where(asStored({ [targetAttribute]: distinct })));
+  return scopedQuery(association, linkedToKeys(base, targetAttributes, distinct));
 }
 
 /**
@@ -540,7 +540,7 @@ function targetsOf(
   const includes = mergeTrees(query.includes ?? {}, nested);
   // A scope's select keeps the key its records are matched to their owners by (#201), and
   // a through association's hop the key the next hop's are matched to it by (#59).
-  const columns = query.select && [...query.select, association.targetAttribute, ...needed];
+  const columns = query.select && [...query.select, ...association.targetAttributes, ...needed];
   // Given to the SELECT, so the keys the nested includes need are loaded too.
   const select = selectFor(writer, association.target, { ...query, select: columns, includes });
   return { select, includes, readonly: query.readonly, isUnordered: query.order.length === 0 };
@@ -556,7 +556,7 @@ function attach(
   association: ResolvedAssociation,
   targets: readonly Model[],
 ): void {
-  const byKey = groupBy(targets, association.targetKeyAttribute);
+  const byKey = groupByLink(targets, association);
   for (const record of records) {
     // A polymorphic branch's owners are those of its type, and those of none (#60). Another
     // listed Model's is left to its branch; a type none of them has throws UnknownModelName.
@@ -575,13 +575,11 @@ function targetsOfOwner(
   owner: Model,
 ): Model[] {
   // A polymorphic belongsTo's owner with no type has no key (#60).
-  const key = association.isPolymorphic
-    ? association.keyOf(owner)
-    : owner[state].read(association.ownerAttribute);
+  const key = association.isPolymorphic ? association.keyOf(owner) : association.heldBy(owner);
   // Looked up as the targets hold it: an integer key matches a text foreign key's digits (#94),
   // a uuid only its one form, as the query that found them compares it (#588), and a Unix
   // time its integer (#592).
-  const lookupKey = association.targetKeyAttribute.lookupKey(association.asTargetKey(key));
+  const lookupKey = association.targetLookup(association.asTargetKey(key));
   // A key that can't be cast or written as a target's is held by no target (#591).
   return lookupKey === noMatch ? [] : (byKey.get(lookupKey) ?? []);
 }
@@ -604,11 +602,14 @@ function gatherReached({ association, ownersAt, reached }: Gather, found: Found)
   for (const owner of found[ownersAt] ?? []) loadedAs(owner, association, reached(owner, found));
 }
 
-/** Records grouped by one attribute's `lookupKey`, in their order. */
-function groupBy(records: readonly Model[], attribute: Attribute): Map<unknown, Model[]> {
+/** An association's targets grouped by the key they're linked by, in their order. */
+function groupByLink(
+  records: readonly Model[],
+  association: ResolvedAssociation,
+): Map<unknown, Model[]> {
   const groups = new Map<unknown, Model[]>();
   for (const record of records) {
-    const key = attribute.lookupKey(record[state].read(attribute.name));
+    const key = association.targetLookup(association.targetKeyOf(record));
     const group = groups.get(key);
     if (group === undefined) groups.set(key, [record]);
     else group.push(record);

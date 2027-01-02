@@ -5,8 +5,11 @@ import { InvalidModel } from "./errors.ts";
 import { pluralize } from "./inflections.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { state } from "./record-state.ts";
+import { isSameNames, namesIn } from "./primary-key.ts";
 import {
   isOnDifferentDatabases,
+  isOtherSide,
+  linkOf,
   resolveAssociation,
   type ResolvedAssociation,
 } from "./resolved-association.ts";
@@ -82,12 +85,12 @@ function refuseCountingTwice(
       other !== definition &&
       other.kind === "belongsTo" &&
       other.counterCache !== undefined &&
-      other.foreignKey === definition.foreignKey &&
+      isSameNames(other.foreignKey, definition.foreignKey) &&
       counterAttribute(owner, other) === attribute &&
       (other.targets?.() ?? [other.target()]).some((target) => tables.has(target.table));
     if (isSameCounter) {
       throw new InvalidModel(
-        `${label}: ${name} keeps "${attribute}" on ${targets[0]!.name} by ${definition.foreignKey} too, so a record would count twice (name another counterCache)`,
+        `${label}: ${name} keeps "${attribute}" on ${targets[0]!.name} by ${namesIn(definition.foreignKey).join(", ")} too, so a record would count twice (name another counterCache)`,
       );
     }
   }
@@ -114,9 +117,10 @@ function requireCounter(label: string, target: ModelClass, attribute: string, hi
 function checkCollectionCounter(
   label: string,
   owner: ModelClass,
-  { kind, counterCache, foreignKey, primaryKey }: AssociationDefinition,
+  definition: AssociationDefinition,
   [target]: readonly ModelClass[],
 ): void {
+  const { kind, counterCache, foreignKey } = definition;
   // A hasMany or hasOne has its one target (checked as a Model before this).
   const records = target!;
   if (kind !== "hasMany") {
@@ -131,12 +135,12 @@ function checkCollectionCounter(
     (each) =>
       each.kind === "belongsTo" &&
       each.counterCache !== undefined &&
-      each.foreignKey === foreignKey &&
+      isSameNames(each.foreignKey, foreignKey) &&
       counterAttribute(records, each) === counterCache &&
       (each.targets?.() ?? [each.target()]).some(
         (pointed) =>
           (owner === pointed || owner.prototype instanceof pointed) &&
-          (each.primaryKey ?? pointed.primaryKey) === (primaryKey ?? owner.primaryKey),
+          isOtherSide(linkOf(each, records, pointed), linkOf(definition, owner, records)),
       ),
   );
   if (!kept) {
@@ -175,13 +179,13 @@ function checkCounterValue(label: string, counterCache: unknown, targets: readon
 export interface CounterCache {
   /** The belongsTo's name. */
   name: string;
-  /** The owner's foreign key. */
-  foreignKey: string;
+  /** The attributes of the owner's foreign key. */
+  foreignKeys: readonly string[];
   target: ModelClass;
   /** The target's attribute holding the count. */
   attribute: string;
-  /** The target's attribute the foreign key points at. */
-  targetKey: string;
+  /** The target's attributes the foreign key's point at, each the one in its place. */
+  targetKeys: readonly string[];
   /** A polymorphic belongsTo's type attribute, and the name it holds for this target. */
   type: { attribute: string; value: string } | undefined;
   /** Whether `size` reads it: not while it's declared `active: false`. */
@@ -195,14 +199,13 @@ export function countersOf(owner: ModelClass): CounterCache[] {
   return [...associationsOf(owner)].flatMap(([name, definition]) => {
     if (definition.kind !== "belongsTo" || definition.counterCache === undefined) return [];
     const attribute = counterAttribute(owner, definition);
-    const { foreignKey } = definition;
     const { isActive } = counterCacheOf(definition);
     return resolveAssociation(owner, name).branches.map((link) => ({
       name,
-      foreignKey,
+      foreignKeys: link.ownerAttributes,
       target: link.target,
       attribute,
-      targetKey: link.targetAttribute,
+      targetKeys: link.targetAttributes,
       type: link.type,
       isActive,
       link,

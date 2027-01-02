@@ -17,7 +17,7 @@ export function pointBackAtOwner(
 ): void {
   const inverse = inverseOf(owner, association);
   if (inverse === undefined || association.otherTypeOf(record) !== undefined) return;
-  if (!isOwnersKey(record[state].read(inverse.ownerAttribute), owner, association)) return;
+  if (!isOwnersKey(record, owner, association)) return;
   record[state].associations.set(inverse.name, inverse.keyAttributes, owner);
 }
 
@@ -53,11 +53,15 @@ export function pointLoadedBack(
  * included, points elsewhere. Only a pushed record can hold one: a record built or created
  * through the owner always gets the owner's key (#346).
  */
-export function isOwnersKey(key: unknown, owner: Model, association: ResolvedAssociation): boolean {
+export function isOwnersKey(
+  record: Model,
+  owner: Model,
+  association: ResolvedAssociation,
+): boolean {
+  const key = association.targetKeyOf(record);
   if (key === null) return association.keyOf(owner) === null;
-  const ownerKey = owner[state].read(association.ownerAttribute);
+  const ownerKey = association.heldBy(owner);
   if (ownerKey === null) return false;
   const linked = association.asTargetKey(ownerKey);
-  const { targetKeyAttribute: target } = association;
-  return linked !== noMatch && target.lookupKey(linked) === target.lookupKey(key);
+  return linked !== noMatch && association.targetLookup(linked) === association.targetLookup(key);
 }

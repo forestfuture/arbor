@@ -23,7 +23,7 @@ export function belongsToAccessor(owner: Model, association: ResolvedAssociation
     cachedRead(owner, association, (key) =>
       association
         .all(owner[state].executor)
-        .findBy(asStored({ [association.targetAttribute]: association.asTargetKey(key) })),
+        .findBy(asStored(association.holding(association.asTargetKey(key)))),
     );
   const set = (record: Model | null) => pointOwnerAt(owner, association, record);
   // On the target's database, which is the owner's unless the association crosses to another.
@@ -66,7 +66,7 @@ export function polymorphicBelongsToAccessor(
     cachedRead(owner, association, (key) => {
       const branch = association.branchForOwner(owner);
       if (branch === undefined) return Promise.resolve(null);
-      const linked = { [branch.targetAttribute]: branch.asTargetKey(key) };
+      const linked = branch.holding(branch.asTargetKey(key));
       return branch.all(owner[state].executor).findBy(asStored(linked));
     });
   return Object.assign(read, {
@@ -105,11 +105,11 @@ export function pointOwnerAt(
   const { name } = association;
   requireSettable(association, record);
   // Read only for a record: a polymorphic belongsTo set to null has no one target (#60).
-  if (record === null) owner[state].pointAt(association, null, null);
-  else {
-    const key = record[state].read(association.targetAttribute);
-    owner[state].pointAt(association, key, record, association.targetKeyAttribute);
-  }
+  const links =
+    record === null
+      ? association.clearedAttributes.map((attribute) => ({ attribute, value: null }))
+      : association.linksTo(record);
+  owner[state].pointAt(association, links, record);
   owner[state].autosaves.setBelongsTo(
     name,
     record !== null && record[state].isNew ? record : undefined,
@@ -121,16 +121,21 @@ export function pointOwnerAt(
  * record and pending save it changes, put back as they were.
  */
 export function undoPointing(owner: Model, association: ResolvedAssociation): () => void {
-  const { name, ownerAttribute } = association;
-  const key = owner[state].read(ownerAttribute);
+  const { name, ownerAttributes, keyAttributes } = association;
+  const held = valuesOf(owner, ownerAttributes);
   const loaded = owner[state].associations.get(name);
   const pending = owner[state].autosaves.allBelongsTo().find(([each]) => each === name)?.[1];
   return () => {
-    owner[state].writeKey(ownerAttribute, key, name);
+    owner[state].writeKeys(held, name);
     if (loaded === undefined) owner[state].associations.clear(name);
-    else owner[state].associations.set(name, ownerAttribute, loaded.value);
+    else owner[state].associations.set(name, keyAttributes, loaded.value);
     owner[state].autosaves.setBelongsTo(name, pending);
   };
+}
+
+/** What `names`, a link's attributes of `record`, hold now, to write back. */
+function valuesOf(record: Model, names: readonly string[]) {
+  return names.map((attribute) => ({ attribute, value: record[state].read(attribute) }));
 }
 
 /**
@@ -194,12 +199,12 @@ async function setOne(
  * foreign key as it was.
  */
 function undoAdopting(owner: Model, association: ResolvedAssociation, record: Model): () => void {
-  const { name, definition } = association;
+  const { name, targetAttributes } = association;
   const loaded = owner[state].associations.get(name);
   const [built] = owner[state].autosaves.built(name);
-  const key = record[state].read(definition.foreignKey);
+  const held = valuesOf(record, targetAttributes);
   return () => {
-    record[state].writeKey(definition.foreignKey, key, name);
+    record[state].writeKeys(held, name);
     owner[state].autosaves.clear(name);
     if (built !== undefined) owner[state].autosaves.setBuilt(name, built);
     if (loaded === undefined) owner[state].associations.clear(name);
@@ -243,9 +248,10 @@ function buildOne(
 ): Model {
   // The foreign key is the owner's, written as a key (#94): one given with the attributes is
   // ignored, as it always was, rather than cast and refused as an assigned value.
-  const { [association.definition.foreignKey]: _given, ...rest } = lastByAttribute(
-    association.target,
-    attributes,
+  const { targetAttributes } = association;
+  const given = lastByAttribute(association.target, attributes);
+  const rest = Object.fromEntries(
+    Object.entries(given).filter(([name]) => !targetAttributes.includes(name)),
   );
   // Built from the association's records, so it starts with its scope's equality values (#453),
   // pointing at its owner as `build`'s init, so its afterInitialize sees the key (#49). The owner
@@ -275,7 +281,7 @@ function adopt(owner: Model, association: ResolvedAssociation, record: Model): (
 
 /** Points a hasOne's `record` at `owner`: its foreign key, and its owner's type if polymorphic. */
 function pointAtOwner(owner: Model, association: ResolvedAssociation, record: Model): void {
-  association.writeOwnersKey(record, owner[state].read(association.ownerAttribute));
+  association.writeOwnersKey(record, owner);
   association.writeOwnersType(record);
 }
 

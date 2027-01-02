@@ -81,8 +81,9 @@ function withLinkChecks(
   const joined = withJoins(query, names, kind, executor);
   const checks = (joined.joins ?? [])
     .filter((join) => names.includes(join.association))
-    .map(({ association, targetAttribute }) => {
-      const isNull = { [targetAttribute]: null };
+    .map(({ association, targetAttributes }) => {
+      // One of them: a joined row has none null, and a row with no match has every one null.
+      const isNull = { [targetAttributes[0]!]: null };
       return new JoinedConditions(association, [kind === "left" ? isNull : new Negated(isNull)]);
     });
   return { ...joined, conditions: [...joined.conditions, ...checks] };
@@ -154,8 +155,8 @@ function linkOf(association: ResolvedAssociation, on: Condition[]): JoinLink {
   return {
     association: association.name,
     model: association.target,
-    ownerAttribute: association.ownerAttribute,
-    targetAttribute: association.targetAttribute,
+    ownerAttributes: association.ownerAttributes,
+    targetAttributes: association.targetAttributes,
     on,
   };
 }

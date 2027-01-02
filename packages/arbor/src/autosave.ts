@@ -88,7 +88,8 @@ function linkedThrough(model: ModelClass, name: string, record: Model): Linked {
  */
 export function unlink(owner: Model, destroyed: readonly Linked[]): void {
   for (const { association } of destroyed) {
-    owner[state].writeKey(association.ownerAttribute, null, association.name);
+    const cleared = association.clearedAttributes.map((attribute) => ({ attribute, value: null }));
+    owner[state].writeKeys(cleared, association.name);
     if (association.isPolymorphic) owner[state].write(association.type!.attribute, null);
     owner[state].autosaves.setBelongsTo(association.name, undefined);
   }
@@ -209,21 +210,18 @@ function isChangedForAutosave(record: Model, seen = new Set<Model>()): boolean {
 
 /** Whether every record's key is known before it's written (generated in code). */
 export function isEveryKeyKnown(pointedAt: readonly Linked[]): boolean {
-  return pointedAt.every(
-    ({ association, record }) => record[state].read(association.targetAttribute) !== null,
-  );
+  return pointedAt.every(({ association, record }) => association.targetKeyOf(record) !== null);
 }
 
 /** Whether the owner's key, which every record takes, is known before anything is written. */
 export function isOwnerKeyKnown(owner: Model, after: readonly Linked[]): boolean {
-  return after.every(({ association }) => owner[state].read(association.ownerAttribute) !== null);
+  return after.every(({ association }) => association.heldBy(owner) !== null);
 }
 
 /** Points the owner at the records it points at, now that their keys exist, keeping them loaded. */
 export function linkBefore(owner: Model, pointedAt: readonly Linked[]): void {
   for (const { association, record } of pointedAt) {
-    const key = record[state].read(association.targetAttribute);
-    owner[state].pointAt(association, key, record, association.targetKeyAttribute);
+    owner[state].pointAt(association, association.linksTo(record), record);
     owner[state].autosaves.setBelongsTo(association.name, undefined);
   }
 }
@@ -235,8 +233,8 @@ export function linkBefore(owner: Model, pointedAt: readonly Linked[]): void {
 export function linkAfter(owner: Model, after: readonly Linked[]): void {
   for (const { association, record, keepsKey, destroys } of after) {
     if (keepsKey || destroys) continue;
-    const { name, definition, ownerAttribute } = association;
-    association.writeOwnersKey(record, owner[state].read(ownerAttribute));
+    const { name, definition } = association;
+    association.writeOwnersKey(record, owner);
     association.writeOwnersType(record);
     pointBackAtOwner(owner, association, record);
     if (definition.kind === "hasOne") {

@@ -87,6 +87,11 @@ export class Attribute {
     return storedTypeOf(this.#definition);
   }
 
+  /** Whether its column may hold NULL, as it's declared (#1011). */
+  get isNullable(): boolean {
+    return this.#definition.null !== false;
+  }
+
   /** Whether it's a `binary` attribute, whose cells are bytes, which JSON can't hold (#20). */
   get isBinary(): boolean {
     return this.#definition.type === "binary";
@@ -511,12 +516,13 @@ export function castInherited(
 ): Record<string, unknown> {
   // The owner's key is left out: its condition holds it as the records hold it (#592), and
   // `ownersValues` sets it over every other value, cast from the owner's own attribute.
-  const fromOwner = link?.ownersKey === undefined ? undefined : link.attribute;
+  const linked = link?.attributes ?? [];
+  const fromOwner = link?.ownersKey === undefined ? [] : linked;
   return Object.fromEntries(
     Object.entries(inherited)
-      .filter(([attribute]) => attribute !== fromOwner)
+      .filter(([attribute]) => !fromOwner.includes(attribute))
       .map(([attribute, value]) => {
-        const association = attribute === link?.attribute ? link.association : undefined;
+        const association = linked.includes(attribute) ? link?.association : undefined;
         return [attribute, attributeFor(model, attribute).key(value, association)];
       }),
   );

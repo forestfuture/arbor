@@ -59,12 +59,21 @@ function rowAttributesOf(model: ModelClass): readonly RowAttribute[] {
   return attributes;
 }
 
-/** What `pointAt` needs of an association: its name, its foreign key, and what it's kept for. */
+/** What `pointAt` needs of an association: its name, and what it's kept for. */
 interface PointingAssociation {
   name: string;
-  ownerAttribute: string;
   keyAttributes: KeyAttributes;
 }
+
+/** A value one attribute of a link takes from the other record's attribute, `from` (#592). */
+export interface LinkedValue {
+  attribute: string;
+  value: unknown;
+  from: Attribute;
+}
+
+/** A value written to one attribute of a link: another record's, or one it held, or null. */
+type WrittenKey = Omit<LinkedValue, "from"> & Partial<Pick<LinkedValue, "from">>;
 
 /**
  * Everything one Record knows about itself: its attribute values, lifecycle, the attributes
@@ -237,18 +246,26 @@ export class RecordState {
 
   /**
    * Writes a key copied from another record through `association`, cast as a condition's value
-   * is (#94): an integer key into a text foreign key becomes its digits. Copied from `from`, it's
-   * cast as linked from that attribute, so a Unix time is written as its integer (#592).
+   * is (#94): an integer key into a text foreign key becomes its digits. In `writeKeys`, one copied
+   * `from` an attribute is cast as linked from it, so a Unix time is written as its integer (#592).
    */
-  writeKey(name: string, value: unknown, association: string, from?: Attribute): void {
+  writeKey(name: string, value: unknown, association: string): void {
+    this.writeKeys([{ attribute: name, value }], association);
+  }
+
+  /** `writeKey` for each attribute of a link (#1011): all of them, or none when one is refused. */
+  writeKeys(values: readonly WrittenKey[], association: string): void {
     this.#requireNotDestroyed("be changed");
-    const attribute = this.#attribute(name);
-    const key =
-      from === undefined
-        ? attribute.key(value, association)
-        : attribute.keyFrom(value, from, association);
-    this.#requireSameIfReadonly(name, key);
-    this.#store(name, key);
+    const keys = values.map(({ attribute: name, value, from }): [string, unknown] => {
+      const attribute = this.#attribute(name);
+      const key =
+        from === undefined
+          ? attribute.key(value, association)
+          : attribute.keyFrom(value, from, association);
+      this.#requireSameIfReadonly(name, key);
+      return [name, key];
+    });
+    for (const [name, key] of keys) this.#store(name, key);
   }
 
   /**
@@ -290,12 +307,13 @@ export class RecordState {
   }
 
   /**
-   * Points this record at `value` through `association`'s foreign key, keeping it loaded for its
-   * key attributes (a polymorphic belongsTo's type is written before, by its `set`; #60).
+   * Points this record at `value` through `association`, writing `links` to its foreign key and
+   * keeping it loaded for its key attributes (a polymorphic belongsTo's type is written before, by
+   * its `set`; #60).
    */
-  pointAt(association: PointingAssociation, key: unknown, value: unknown, from?: Attribute): void {
-    const { name, ownerAttribute, keyAttributes } = association;
-    this.writeKey(ownerAttribute, key, name, from);
+  pointAt(association: PointingAssociation, links: readonly WrittenKey[], value: unknown): void {
+    const { name, keyAttributes } = association;
+    this.writeKeys(links, name);
     // After the write, so the association is loaded for the key as the foreign key stores it.
     this.associations.set(name, keyAttributes, value);
   }

@@ -1,11 +1,10 @@
 // A hasMany's Relation as its owner sees it (records built through it join the owner), or no owner.
-import type { Attribute } from "./attribute.ts";
 import { countedOut, ownersCount } from "./owners-counter.ts";
 import { pointBackAtOwner } from "./point-back-at-owner.ts";
 import { modelOf, primaryKeyOf, type Model } from "./model.ts";
 import { isSameKey, isWholeKey } from "./primary-key.ts";
 import type { QueryDescription } from "./query.ts";
-import { state } from "./record-state.ts";
+import { type LinkedValue, state } from "./record-state.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
 import type { Statement } from "./statement.ts";
 
@@ -41,9 +40,10 @@ export interface OwnedCollection {
   readonly refusal: string | undefined;
   /**
    * The attributes `deleteAll()` sets to NULL rather than deleting, when its `dependent:` doesn't
-   * delete: the foreign key, and a type (#60); undefined when it deletes.
+   * delete: the foreign key, and a type (#60); undefined when it deletes. Asked only then, since
+   * a foreign key that can't be cleared throws (#1011).
    */
-  readonly nullifies: readonly string[] | undefined;
+  readonly nullifies: (() => readonly string[]) | undefined;
   /**
    * Its foreign key and association, which a key that can't be cast names (#94), and, unless it
    * goes through another association, the owner's key, and with `as` its type (#60), which a
@@ -83,10 +83,10 @@ export interface OwnedCollection {
 
 /** A collection's `link`: its foreign key and association, and what its records take from the owner. */
 export interface OwnersLink {
-  attribute: string;
+  attributes: readonly string[];
   association: string;
-  /** The owner's key, and its attribute, which a record's foreign key is cast from (#592). */
-  ownersKey?: { value: unknown; attribute: Attribute };
+  /** What each attribute of its foreign key takes from the owner (#592). */
+  ownersKey?: readonly LinkedValue[];
   type?: { attribute: string; value: string };
 }
 
@@ -133,11 +133,15 @@ export function ownedCollection(
  * The owner's key, and with `as` its type, as `link` holds them: none through another
  * association, whose records hold no key of the owner's (#434).
  */
-function ownersLink(association: ResolvedAssociation, key: unknown): Partial<OwnersLink> {
-  if (association.hops !== undefined) return {};
-  const { type, ownerKeyAttribute: attribute } = association;
-  const ownersKey = { value: key, attribute };
-  return type === undefined ? { ownersKey } : { ownersKey, type };
+function ownersLink(owner: Model, association: ResolvedAssociation, key: unknown): OwnersLink {
+  const { name, targetAttributes: attributes, type } = association;
+  const link = { attributes, association: name };
+  if (association.hops !== undefined) return link;
+  // An owner with no key yet gives null, which saving it fills in.
+  const ownersKey = association
+    .linksFrom(owner)
+    .map((link) => (key === null ? { ...link, value: null } : link));
+  return type === undefined ? { ...link, ownersKey } : { ...link, ownersKey, type };
 }
 
 /** An owner with a key: its loaded records live in its association cache. */
@@ -147,7 +151,7 @@ function withKey(
   key: unknown,
 ): AssociationCollection {
   const { associations: loadedAssociations, autosaves } = owner[state];
-  const { name, ownerAttribute, definition } = association;
+  const { name, keyAttributes } = association;
   const built = () => autosaves.built(name);
   // The stored records, then those built through it and not among them.
   const withBuilt = <M extends Model>(stored: readonly M[]): M[] => [
@@ -162,7 +166,7 @@ function withKey(
       return stored === undefined ? undefined : withBuilt(stored);
     },
     startFill<M extends Model>() {
-      const keep = loadedAssociations.startLoad(name, ownerAttribute, key);
+      const keep = loadedAssociations.startLoad(name, keyAttributes, key);
       return (records: readonly M[]) => {
         keep(records);
         return withBuilt(records);
@@ -172,7 +176,7 @@ function withKey(
       const loaded = collection.loaded();
       // Not loaded: nothing to add to, but a load already sent mustn't land without the record.
       if (loaded === undefined) return loadedAssociations.clear(name);
-      loadedAssociations.set(name, ownerAttribute, joined(loaded, record));
+      loadedAssociations.set(name, keyAttributes, joined(loaded, record));
     },
     built(record) {
       collection.pointBack(record);
@@ -184,19 +188,21 @@ function withKey(
       const stored = loadedAssociations.get(name)?.value as Model[] | undefined;
       // Not loaded: a load already sent mustn't land with the records.
       if (stored === undefined) return loadedAssociations.clear(name);
-      loadedAssociations.set(name, ownerAttribute, without(stored, records));
+      loadedAssociations.set(name, keyAttributes, without(stored, records));
     },
     emptied() {
       autosaves.clear(name);
-      loadedAssociations.set(name, ownerAttribute, []);
+      loadedAssociations.set(name, keyAttributes, []);
     },
     invalidate: () => loadedAssociations.clear(name),
     unsavedCount: () => built().filter((record) => record[state].isNew).length,
     refusal: undefined,
-    nullifies: association.isDeletingOnDeleteAll ? undefined : association.nullifiedAttributes,
+    nullifies: association.isDeletingOnDeleteAll
+      ? undefined
+      : () => association.nullifiedAttributes,
     countedOut: (statement, query) => countedOut(statement, owner, association, query),
     cachedCount: () => ownersCount(owner, association),
-    link: { attribute: definition.foreignKey, association: name, ...ownersLink(association, key) },
+    link: ownersLink(owner, association, key),
     narrowed: () => narrowedOf(collection),
   };
   return collection;
@@ -227,7 +233,7 @@ function isSameRow(one: Model, other: Model): boolean {
 
 /** An owner without a key: no stored records, just what was built through it. */
 function withoutKey(owner: Model, association: ResolvedAssociation): AssociationCollection {
-  const { name, definition } = association;
+  const { name } = association;
   const collection: AssociationCollection = {
     added: () => owner[state].autosaves.built(name),
     loaded: () => [...owner[state].autosaves.built(name)],
@@ -242,8 +248,8 @@ function withoutKey(owner: Model, association: ResolvedAssociation): Association
     invalidate: () => {},
     unsavedCount: () => 0,
     refusal: association.refusalFor(owner),
-    nullifies: association.nullifiedAttributes,
-    link: { attribute: definition.foreignKey, association: name, ...ownersLink(association, null) },
+    nullifies: () => association.nullifiedAttributes,
+    link: ownersLink(owner, association, null),
     narrowed: () => narrowedOf(collection),
   };
   return collection;

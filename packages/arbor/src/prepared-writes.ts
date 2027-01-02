@@ -140,14 +140,14 @@ function deleteAllStatement(relation: RelationState<Model>): Statement {
   const query = writableQuery(relation.query, "deleteAll");
   const own = collection.deleteAllOf?.(query);
   if (own !== undefined) return own;
+  const nullified = collection.nullifies?.();
   const landed = clearCollectionUntilWritten(relation);
-  const nullifies = collection.nullifies;
   const compiled =
-    nullifies === undefined
+    nullified === undefined
       ? compileDeleteAll(query)
       : compileUpdateAll(
           query,
-          nullifies.map((each) => [each, null]),
+          nullified.map((each) => [each, null]),
         );
   const statement = new Statement(executor, [compiled], landed);
   return collection.countedOut?.(statement, query) ?? statement;

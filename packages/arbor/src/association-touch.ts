@@ -8,6 +8,7 @@ import { touchAssignments } from "./counters.ts";
 import { InvalidModel } from "./errors.ts";
 import { isCoveredByNoTouching } from "./no-touching.ts";
 import { Model, modelOf, type ModelClass } from "./model.ts";
+import { linkKey } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import {
   belongsToKeys,
@@ -258,14 +259,14 @@ function isMoved(record: Model, definition: AssociationDefinition): boolean {
 async function readStored(record: Model, name: string): Promise<Model | null> {
   const recordState = record[state];
   const association = resolveAssociation(modelOf(record), name);
-  const { foreignKey, foreignType } = association.definition;
+  const { foreignType } = association.definition;
   const type = foreignType === undefined ? undefined : recordState.valueInDatabase(foreignType);
   const branch = association.branches.find((each) => each.type?.value === type);
-  const key = recordState.valueInDatabase(foreignKey);
-  if (branch === undefined || key === null || key === undefined) return null;
+  const key = linkKey(association.ownerAttributes.map((each) => recordState.valueInDatabase(each)));
+  if (branch === undefined || key === null) return null;
   const query = branch
     .all(recordState.executor)
-    .findBy(asStored({ [branch.targetAttribute]: branch.asTargetKey(key) }));
+    .findBy(asStored(branch.holding(branch.asTargetKey(key))));
   return (await query) as Model | null;
 }
 

@@ -117,10 +117,10 @@ export interface Join extends JoinLink {
 export interface JoinLink {
   readonly association: string;
   readonly model: ModelClass<Model>;
-  /** The attribute of the table it's joined to that links them. */
-  readonly ownerAttribute: string;
-  /** Its own attribute that links them. */
-  readonly targetAttribute: string;
+  /** The attributes of the table it's joined to that link them, each to the one in its place. */
+  readonly ownerAttributes: readonly string[];
+  /** Its own attributes that link them. */
+  readonly targetAttributes: readonly string[];
   /** Its scope's conditions, part of the join itself (`ON`). */
   readonly on: readonly Condition[];
 }

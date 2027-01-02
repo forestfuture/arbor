@@ -24,7 +24,7 @@ export class Reading extends Model.define({
 }
 
 /** The column type each adapter's table holds a datetime in. */
-function datetimeColumn(): string {
+export function datetimeColumn(): string {
   const adapter = providedAdapter();
   if (adapter === "pg") return "TIMESTAMPTZ";
   return adapter === "mysql" || adapter === "mariadb" ? "DATETIME(3)" : "TEXT";

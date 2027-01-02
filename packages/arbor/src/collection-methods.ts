@@ -115,9 +115,8 @@ async function push(hasMany: OwnersHasMany, records: Model[]): Promise<boolean> 
 
 /** Writes the owner's key into each record, which then has the owner loaded as its belongsTo. */
 function link({ owner, association, collection }: OwnersHasMany, records: readonly Model[]): void {
-  const key = association.keyOf(owner);
   for (const record of records) {
-    association.writeOwnersKey(record, key);
+    association.writeOwnersKey(record, owner);
     association.writeOwnersType(record);
     // So a required belongsTo passes without a query, as for a record created through it (#339).
     collection.pointBack(record);
@@ -186,9 +185,9 @@ function requireMembers(hasMany: OwnersHasMany, records: readonly Model[]): void
   const added = collection.added();
   for (const record of records) {
     if (added.includes(record)) continue;
-    const linked = record[state].read(association.targetAttribute);
+    const linked = association.targetKeyOf(record);
     const otherType = association.otherTypeOf(record);
-    if (linked !== null && otherType === undefined && isOwnersKey(linked, owner, association)) {
+    if (linked !== null && otherType === undefined && isOwnersKey(record, owner, association)) {
       continue;
     }
     throw new TypeError(

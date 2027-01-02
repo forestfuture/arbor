@@ -6,7 +6,7 @@ import { lockVersion } from "./lock-version.ts";
 import { resolveAssociation } from "./resolved-association.ts";
 import { ReadonlyAttribute, ReadonlyRecord, type ReadonlyAction } from "./errors.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
-import { state } from "./record-state.ts";
+import { type LinkedValue, state } from "./record-state.ts";
 
 /**
  * Refuses `action` on a read-only record, before its validation, callbacks or statements; and a
@@ -63,7 +63,10 @@ function requireLinksWritable(record: Model): void {
   if (record[state].isPersisted) {
     for (const [name, target] of record[state].autosaves.allBelongsTo()) {
       if (!target[state].isNew) continue;
-      requireWritableColumns(model, [resolveAssociation(model, name).ownerAttribute]);
+      requireWritableColumns(
+        model,
+        toFill(resolveAssociation(model, name).linksTo(target), record),
+      );
     }
   }
   if (!record[state].isNew) return;
@@ -72,6 +75,18 @@ function requireLinksWritable(record: Model): void {
     new Set(),
   )) {
     if (keepsKey || destroys || !linked[state].isPersisted) continue;
-    requireWritableColumns(modelOf(linked), [association.definition.foreignKey]);
+    requireWritableColumns(modelOf(linked), toFill(association.linksFrom(record), linked));
   }
+}
+
+/**
+ * The attributes of a link that `record` is given once the other record is inserted: the one it
+ * links by, or of several (#1011) those it doesn't hold already, as an item holds its shop.
+ */
+function toFill(links: readonly LinkedValue[], record: Model): string[] {
+  const filled = links.filter(
+    ({ attribute, value }) =>
+      links.length === 1 || value === null || value !== record[state].read(attribute),
+  );
+  return filled.map(({ attribute }) => attribute);
 }

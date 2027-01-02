@@ -17,6 +17,7 @@ import { checkThrough } from "./through-associations.ts";
 import { isModelClass } from "./model-class.ts";
 import { checkInverseOf } from "./inverse-associations.ts";
 import { throughCollection, throughCollectionMethods } from "./through-writes.ts";
+import { namesIn } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import { collectionMethods, type CollectionMethods } from "./collection-methods.ts";
 import { ownedCollection } from "./owned-collection.ts";
@@ -26,7 +27,12 @@ import { ofOwner } from "./relation-scopes.ts";
 import type { Scoped } from "./relation-scopes.ts";
 import { checkTouch } from "./association-touch.ts";
 import { checkCounterCache } from "./counter-caches.ts";
-import { linkOf, resolveAssociation, type ResolvedAssociation } from "./resolved-association.ts";
+import {
+  clearedIn,
+  linkOf,
+  resolveAssociation,
+  type ResolvedAssociation,
+} from "./resolved-association.ts";
 
 /**
  * An association's scope, such as `(q) => q.order({ createdAt: "asc" })`: it receives
@@ -42,11 +48,15 @@ export interface AssociationOptions<C extends ModelClass = ModelClass> {
   /**
    * The attribute holding the link: on the owner for belongsTo, on the target otherwise.
    * Inferred when left out: a belongsTo's name + `Id` (`author` → `authorId`),
-   * or for a hasMany/hasOne the owner's `modelName` + `Id` (`User` → `userId`).
+   * or for a hasMany/hasOne the owner's `modelName` + `Id` (`User` → `userId`). Several
+   * (`["shopId", "orderId"]`) link by all of them, paired in order with the key they point at.
    */
-  foreignKey?: string;
-  /** The attribute the foreign key points at; defaults to the pointed-at Model's primary key. */
-  primaryKey?: string;
+  foreignKey?: string | readonly string[];
+  /**
+   * The attribute the foreign key points at, or several in the foreign key's order; defaults to
+   * the pointed-at Model's primary key.
+   */
+  primaryKey?: string | readonly string[];
   /** Narrows or orders the target's records for this association: `(q) => q.order(…)`. */
   scope?: AssociationScope<C>;
   /** What destroying the owner does to this association's records (hasMany and hasOne). */
@@ -141,7 +151,7 @@ export interface AssociationDeclaration extends AssociationOptions, Partial<Thro
 
 /** One declared association, its foreign key given or inferred from the names (`associationsOf`). */
 export interface AssociationDefinition extends AssociationDeclaration {
-  foreignKey: string;
+  foreignKey: string | readonly string[];
   /** A polymorphic association's type attribute, given or inferred (`commentable` → `commentableType`). */
   foreignType?: string;
   /** The association name an inferred type attribute came from, for error messages. */
@@ -336,17 +346,49 @@ function checkKeys(
       `${label} has no class name to infer its foreign key from; pass foreignKey, or set static modelName`,
     );
   }
-  const { ownerAttribute, targetAttribute } = linkOf(definition, model, target, label);
+  refusePolymorphicList(label, definition);
+  refuseRepeated(label, definition);
+  const { ownerAttributes, targetAttributes } = linkOf(definition, model, target, label);
   const [ownerHint, targetHint] =
     definition.kind === "belongsTo"
       ? [keyHint(definition), "check primaryKey"]
       : ["check primaryKey", keyHint(definition)];
-  requireAttribute(label, model, ownerAttribute, ownerHint);
-  requireAttribute(label, target, targetAttribute, targetHint);
-  refuseEncryptedLink(label, model, ownerAttribute);
-  refuseEncryptedLink(label, target, targetAttribute);
   const isOwnersForeignKey = definition.kind === "belongsTo";
-  refuseUnlinkable(label, [model, ownerAttribute], [target, targetAttribute], isOwnersForeignKey);
+  for (const [index, ownerAttribute] of ownerAttributes.entries()) {
+    const targetAttribute = targetAttributes[index]!;
+    requireAttribute(label, model, ownerAttribute, ownerHint);
+    requireAttribute(label, target, targetAttribute, targetHint);
+    refuseEncryptedLink(label, model, ownerAttribute);
+    refuseEncryptedLink(label, target, targetAttribute);
+    refuseUnlinkable(label, [model, ownerAttribute], [target, targetAttribute], isOwnersForeignKey);
+  }
+  // Said as it's declared, not when an owner is destroyed.
+  if (definition.dependent === "nullify") clearedIn(target, targetAttributes, label);
+}
+
+/** Each attribute of a list links once: a second pair would take its value from another column. */
+function refuseRepeated(label: string, { foreignKey, primaryKey }: AssociationDefinition): void {
+  for (const names of [namesIn(foreignKey), namesIn(primaryKey ?? [])]) {
+    const repeated = names.find((name, index) => names.indexOf(name) !== index);
+    if (repeated === undefined) continue;
+    throw new InvalidModel(`${label} names ${repeated} twice; give each attribute once`);
+  }
+}
+
+/** A polymorphic association links by one attribute: its type names the Model, and its key the record. */
+function refusePolymorphicList(
+  label: string,
+  { targets, as, foreignKey, primaryKey }: AssociationDefinition,
+): void {
+  if (targets === undefined && as === undefined) return;
+  if (
+    typeof foreignKey === "string" &&
+    (primaryKey === undefined || typeof primaryKey === "string")
+  )
+    return;
+  throw new InvalidModel(
+    `${label}: a polymorphic association links by one attribute; name one in foreignKey and primaryKey`,
+  );
 }
 
 /** Neither of its keys is encrypted (#651): the database compares them as they're stored. */
@@ -496,8 +538,9 @@ export async function cachedRead(
   const cached = owner[state].associations.get(name);
   if (cached !== undefined) return cached.value as Model | null;
   const key = association.keyOf(owner);
-  // A polymorphic belongsTo's is kept for its type and key as they are (#60).
-  const loadedFor = association.isPolymorphic ? undefined : key;
+  // A belongsTo's is kept for its key's attributes as they are: a polymorphic one's type too
+  // (#60), and each of several, when one of them is null (#1011).
+  const loadedFor = association.definition.kind === "belongsTo" ? undefined : key;
   const keep = owner[state].associations.startLoad(name, keyAttributes, loadedFor);
   // No key: nothing to find, and nothing to query; that null is loaded like any result.
   const value = key === null ? null : await load(key);
