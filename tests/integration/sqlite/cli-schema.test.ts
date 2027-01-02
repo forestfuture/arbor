@@ -197,6 +197,24 @@ describe("arbor schema, on /sqlite", () => {
     expect(schema).toContain('  datetimeStorage: "unixMilliseconds",\n');
   });
 
+  test("with datetimeStorage, an INTEGER …_at column in a composite key is a datetime (#650)", async () => {
+    const createReadings = `CREATE TABLE readings (
+      device_id INTEGER NOT NULL, read_at INTEGER NOT NULL, PRIMARY KEY (device_id, read_at)
+    );`;
+    const cwd = writeSqliteProject(
+      scratch("sqlite-schema-", true),
+      { DATABASE_URL: { datetimeStorage: "unixMilliseconds" } },
+      { "migrations/20261108090503_create_readings.sql": createReadings },
+    );
+    migratedFile(cwd, "storage/development.sqlite3", createReadings, ["20261108090503"]);
+
+    await run(cwd);
+
+    expect(schemaOf(cwd)).toContain(
+      'readAt: { type: "datetime", null: false, storage: "unixMilliseconds" },',
+    );
+  });
+
   // The app's driver, named in its entry, is the one its Models open the file with.
   test("writes the entry's driver into the factory", async () => {
     const cwd = project({ DATABASE_URL: { driver: "better-sqlite3" } });

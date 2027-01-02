@@ -2,7 +2,7 @@
 import type { TableIndex, TablesResult } from "../adapter.ts";
 import { generatedSchema } from "../schema/tables.ts";
 import { checkedNames, withoutComments } from "./checks.ts";
-import { convert, type Column } from "./conventions.ts";
+import { convert, nullableKeyNote, type Column } from "./conventions.ts";
 
 /** A statement sent to the database with its bound values, and its rows. */
 export type SqliteQuery = (sql: string, ...values: unknown[]) => Promise<Record<string, unknown>[]>;
@@ -56,13 +56,16 @@ function jsonChecked(definition: string): Set<string> {
 
 /** The declared type of each column a foreign key references, by the referencing column. */
 async function referencedTypes(query: SqliteQuery, table: string): Promise<Map<string, string>> {
-  const keys = await query('SELECT "from", "table", "to" FROM pragma_foreign_key_list(?)', table);
+  const keys = await query(
+    'SELECT seq, "from", "table", "to" FROM pragma_foreign_key_list(?)',
+    table,
+  );
   const types = new Map<string, string>();
   for (const key of keys) {
     const columns = await query("SELECT name, type, pk FROM pragma_table_info(?)", key.table);
-    // A key that names no column points at the parent's primary key.
+    // A key that names no column points at the parent's primary key, column by column.
     const target = columns.find((column) =>
-      key.to === null ? Number(column.pk) > 0 : column.name === key.to,
+      key.to === null ? Number(column.pk) === Number(key.seq) + 1 : column.name === key.to,
     );
     if (target !== undefined) types.set(String(key.from), String(target.type));
   }
@@ -84,7 +87,7 @@ async function columnsOf(query: SqliteQuery, table: string, definition: string):
     declaredType: String(row.type),
     notNull: Number(row.notnull) === 1,
     defaultValue: row.dflt_value === null ? null : String(row.dflt_value as string),
-    primaryKey: Number(row.pk) > 0,
+    keyPosition: Number(row.pk) || null,
     jsonChecked: json.has(String(row.name)),
     referencedType: referenced.get(String(row.name)),
     restrictedTo: lists.get(String(row.name).toLowerCase()),
@@ -126,5 +129,9 @@ export async function sqliteSchema(
     const columns = await columnsOf(query, name, definition);
     tables.push({ name, columns, indexes: await indexesOf(query, name) });
   }
-  return generatedSchema(tables, { convert, missingKey: options.missingKey });
+  return generatedSchema(tables, {
+    convert,
+    missingKey: options.missingKey,
+    compositeKeyNote: nullableKeyNote,
+  });
 }

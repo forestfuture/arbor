@@ -184,7 +184,7 @@ function schemaValueSource(source: SchemaSource): string {
   const { adapter, tables, binding, models, datetimeStorage } = source;
   const entries = tables
     .map((table) => {
-      const primaryKey = JSON.stringify(table.primaryKey);
+      const primaryKey = valueSource(table.primaryKey);
       return `    ${keySource(table.name)}: { attributes: ${table.exportName}, primaryKey: ${primaryKey} },`;
     })
     .join("\n");
@@ -202,9 +202,11 @@ ${entries}
 }
 
 /** A Model's declaration: its class, with its table's attributes after its own overrides. */
-function interfaceSource(model: ListedModel, exportName: string): string {
+function interfaceSource(model: ListedModel, { exportName, primaryKey }: GeneratedTable): string {
   const name = model.className;
-  const heritage = `extends TableAttributes<typeof ${exportName}, (typeof ${name})["attributes"]> {}`;
+  // A composite key's attributes type `find([shopId, id])` (#650).
+  const key = typeof primaryKey === "string" ? "" : `, ${valueSource(primaryKey)}`;
+  const heritage = `extends TableAttributes<typeof ${exportName}, (typeof ${name})["attributes"]${key}> {}`;
   const line = `  interface ${name} ${heritage}`;
   return line.length <= 100 ? line : `  interface ${name}\n    ${heritage}`;
 }
@@ -219,7 +221,7 @@ function namespaceLines(model: ListedModel): string[] {
 
 /** One `declare module` block per Model file, adding each class's attributes to it. */
 function declarationsSource({ tables, models }: SchemaSource): string {
-  const exportNames = new Map(tables.map((table) => [table.name, table.exportName]));
+  const byTable = new Map(tables.map((table) => [table.name, table]));
   const modules = new Map<string, ListedModel[]>();
   for (const model of byName(models, (each) => each.className)) {
     modules.set(model.module, [...(modules.get(model.module) ?? []), model]);
@@ -227,7 +229,7 @@ function declarationsSource({ tables, models }: SchemaSource): string {
   return byName([...modules], ([module]) => module)
     .map(([module, inModule]) => {
       const lines = inModule.flatMap((model) => [
-        interfaceSource(model, exportNames.get(model.table)!),
+        interfaceSource(model, byTable.get(model.table)!),
         ...namespaceLines(model),
       ]);
       return `declare module ${stringLiteral(module)} {\n${lines.join("\n")}\n}`;

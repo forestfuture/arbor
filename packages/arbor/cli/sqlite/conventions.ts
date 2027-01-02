@@ -17,7 +17,7 @@ export interface Column {
   declaredType: string;
   notNull: boolean;
   defaultValue: string | null;
-  primaryKey: boolean;
+  keyPosition: number | null;
   /** Checked with `json_valid` in the table's definition. */
   jsonChecked: boolean;
   /** The declared type of the column a foreign key references, if it has one. */
@@ -104,7 +104,7 @@ function refinedByName(
 ): { type: AttributeType; note?: string } {
   if (type === "string" && column.name.endsWith("_at")) return { type: "datetime" };
   const prefix = /^(is|has)_/.exec(column.name)?.[1];
-  if (type === "integer" && prefix !== undefined && !column.primaryKey) {
+  if (type === "integer" && prefix !== undefined && column.keyPosition === null) {
     return { type: "boolean", note: `${where}: INTEGER read as boolean, from its ${prefix}_ name` };
   }
   return { type };
@@ -168,12 +168,12 @@ function hasDateTextDefault(column: Column, type: AttributeType): boolean {
 /** A column's spec: nullability, a mapped column name, and its default or generated key. */
 function specOf(column: Column, type: AttributeType, attribute: string): Spec {
   const spec: Spec = withSizeDigits({ type }, column.declaredType);
-  if (column.notNull || column.primaryKey) spec.null = false;
+  if (column.notNull || column.keyPosition !== null) spec.null = false;
   if (underscore(attribute) !== column.name) spec.column = column.name;
   // A key's own literal default wins; a TEXT key without one is generated in code.
   const defaultValue = literalDefault(column.defaultValue, spec);
   if (defaultValue !== undefined) spec.default = defaultValue;
-  else if (column.primaryKey && type === "string") spec.generateId = true;
+  else if (column.keyPosition !== null && type === "string") spec.generateId = true;
   return withGeneratedEnum(spec, column.restrictedTo);
 }
 
@@ -206,4 +206,17 @@ export function convert(column: Column): Converted {
     ...(note !== undefined && { note }),
     ...(hasDateTextDefault(column, type) && { textDate: true as const }),
   };
+}
+
+/**
+ * A note for a composite key whose columns allow NULL (#650): SQLite keeps rows with the same
+ * NULLs in it, which no lookup by key tells apart.
+ */
+export function nullableKeyNote(table: string, columns: readonly Column[]): string | undefined {
+  const nullable = columns.filter((column) => !column.notNull).map((column) => column.name);
+  if (nullable.length === 0) return undefined;
+  const last = nullable.pop()!;
+  const names = nullable.length === 0 ? last : `${nullable.join(", ")} and ${last}`;
+  const [allow, them] = nullable.length === 0 ? ["allows", "it"] : ["allow", "them"];
+  return `${table}: its primary key's ${names} ${allow} NULL, which SQLite doesn't keep unique; make ${them} NOT NULL`;
 }

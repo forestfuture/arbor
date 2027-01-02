@@ -43,7 +43,8 @@ export interface Column {
   scale: number | null;
   /** Its default as Postgres writes it back: `'it''s'::text`, `now()`. */
   defaultValue: string | null;
-  primaryKey: boolean;
+  /** Its place in the primary key, from 1, as the key lists its columns; null outside it. */
+  keyPosition: number | null;
 }
 
 /** The current schema's own tables: ordinary and partitioned ones, not a partition or a view. */
@@ -64,7 +65,7 @@ SELECT c.relname AS "table", a.attname AS "name",
   ${numericDigits("precision", "((m.typmod - 4) >> 16) & 65535")},
   ${numericDigits("scale", "(m.typmod - 4) & 65535")},
   a.attnotnull AS "notNull", pg_get_expr(d.adbin, d.adrelid) AS "defaultValue",
-  COALESCE(a.attnum = ANY (k.conkey), false) AS "primaryKey"
+  array_position(k.conkey, a.attnum) AS "keyPosition"
 FROM pg_class c
 JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
 JOIN pg_type t ON t.oid = a.atttypid

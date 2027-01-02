@@ -291,6 +291,12 @@ describe("a migrated D1's tables, read as table schemas", () => {
     expect(table!.primaryKey).toBe("code");
   });
 
+  test("the primary key is its attribute's name, where its column's is another", async () => {
+    const [table] = (await tables("CREATE TABLE things (thing_code TEXT PRIMARY KEY)")).tables;
+
+    expect(table!.primaryKey).toBe("thingCode");
+  });
+
   test("simple literal defaults are copied, so new records show them; expressions stay with D1", async () => {
     expect(
       await attributes(`CREATE TABLE things (
@@ -443,15 +449,58 @@ describe("a migrated D1's tables, read as table schemas", () => {
     ]);
   });
 
-  test("columns the library can't hold, and composite keys, are errors that say what to do", async () => {
-    const result = await read(["CREATE TABLE pairs (a INTEGER, b INTEGER, PRIMARY KEY (a, b));"]);
+  test("a composite primary key is its attributes, in the key's order", async () => {
+    const result = await tables(
+      "CREATE TABLE orders (id INTEGER NOT NULL, note TEXT, shop_id INTEGER NOT NULL, PRIMARY KEY (shop_id, id))",
+    );
 
-    expect(result).toEqual({
-      ok: false,
-      errors: [
-        "pairs: a composite primary key (a, b) isn't supported; give the table a single key",
-      ],
-      applied: [],
+    expect(result.tables[0]!.primaryKey).toEqual(["shopId", "id"]);
+    expect(result.tables[0]!.attributes).toEqual({
+      id: { type: "integer", null: false },
+      note: { type: "string" },
+      shopId: { type: "integer", null: false },
+    });
+    expect(result.notes).toEqual([]);
+  });
+
+  test("only a composite key's id is generated in code", async () => {
+    expect(
+      await attributes(
+        "CREATE TABLE orders (shop_id TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (shop_id, id))",
+      ),
+    ).toEqual({
+      shopId: { type: "string", null: false },
+      id: { type: "string", null: false, generateId: true },
+    });
+  });
+
+  test("a composite key's columns that allow NULL are noted, as SQLite keeps NULLs in them", async () => {
+    const { notes } = await tables(
+      "CREATE TABLE taggings (article_id TEXT, tag_id INTEGER, at DATE NOT NULL, PRIMARY KEY (article_id, tag_id, at))",
+    );
+
+    expect(notes).toEqual([
+      "taggings: its primary key's article_id and tag_id allow NULL, which SQLite doesn't keep unique; make them NOT NULL",
+    ]);
+  });
+
+  test("a composite key's columns in a table without rowids never allow NULL", async () => {
+    const { notes } = await tables(
+      "CREATE TABLE taggings (article_id TEXT, tag_id INTEGER, PRIMARY KEY (article_id, tag_id)) WITHOUT ROWID",
+    );
+
+    expect(notes).toEqual([]);
+  });
+
+  test("foreign keys that name no column take each of the parent's key's types", async () => {
+    const { tables: read } = await tables(
+      "CREATE TABLE orders (id INTEGER NOT NULL, shop_code TEXT NOT NULL, PRIMARY KEY (shop_code, id))",
+      "CREATE TABLE lines (id INTEGER PRIMARY KEY, shop_code, order_id, FOREIGN KEY (shop_code, order_id) REFERENCES orders)",
+    );
+
+    expect(read[0]!.attributes).toMatchObject({
+      shopCode: { type: "string" },
+      orderId: { type: "integer" },
     });
   });
 

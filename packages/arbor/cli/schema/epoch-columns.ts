@@ -8,7 +8,7 @@ export function isTimestampName(column: string): boolean {
   return underscore(column).endsWith("_at");
 }
 
-/** Whether an attribute is a timestamp kept as an integer: an integer named `…_at` that isn't the table's key. */
+/** Whether an attribute is a timestamp kept as an integer: an integer named `…_at` that isn't the table's key. In a composite key it's one: what tells a device's readings apart (#650). */
 function isIntegerTimestamp(table: GeneratedTable, attribute: string, spec: Spec): boolean {
   if (spec.type !== "integer" || attribute === table.primaryKey) return false;
   return isTimestampName(spec.column ?? underscore(attribute));

@@ -42,7 +42,7 @@ export async function schemaOn(query: Query, table: string): Promise<SchemaResul
   const tables = [...byTable]
     .filter(([name]) => name !== table)
     .map(([name, columns]) => {
-      const key = columns.find((column) => column.primaryKey);
+      const key = columns.find((column) => column.keyPosition === 1);
       const keyType = key === undefined ? {} : { keyType: keyTypeOf(key) };
       return { name, columns, indexes: indexes.get(name) ?? [], ...keyType };
     });

@@ -110,12 +110,13 @@ function defaultOf(
 /** A column's spec: nullability, a mapped column name, and its default or a key made in code. */
 function specOf(column: Column, type: AttributeType, attribute: string): Spec {
   const spec: Spec = withDigits({ type }, column.precision, column.scale);
-  if (column.notNull || column.primaryKey) spec.null = false;
+  if (column.notNull || column.keyPosition !== null) spec.null = false;
   if (underscore(attribute) !== column.name) spec.column = column.name;
   // A key's own literal default wins; any other string or uuid key is made in code (ADR-0013).
   const defaultValue = literalDefault(column.defaultValue, spec);
   if (defaultValue !== undefined) spec.default = defaultValue;
-  else if (column.primaryKey && (type === "string" || type === "uuid")) spec.generateId = true;
+  else if (column.keyPosition !== null && (type === "string" || type === "uuid"))
+    spec.generateId = true;
   return withGeneratedEnum(spec, column.restrictedTo);
 }
 

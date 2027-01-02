@@ -1,6 +1,6 @@
 // Finding several records by composite keys (#650), and the order and keys they're read in.
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
-import { RecordNotFound } from "../../packages/arbor/src/index.ts";
+import { Model, RecordNotFound } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import {
   createCompositeTables,
@@ -10,6 +10,15 @@ import {
   seedOrders,
 } from "../support/composite-orders.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
+
+/** Orders read by the second each shop opened, a Unix time in its key. */
+class TimedOrder extends Model.define({
+  openedAt: { type: "datetime", null: false, column: "shop_id", storage: "unixSeconds" },
+  id: { type: "integer", null: false },
+}) {
+  static override table = "orders";
+  static override primaryKey = ["openedAt", "id"] as const;
+}
 
 describe("with a composite primary key", () => {
   let harness: Harness;
@@ -27,6 +36,31 @@ describe("with a composite primary key", () => {
     await seedOrders(harness);
     await harness.exec("DELETE FROM readings");
     events.length = 0;
+  });
+
+  test("a Unix time in the key finds, lists and walks its rows as a Date", async () => {
+    const first = new Date(1000);
+    const second = new Date(2000);
+    const timed = () => db().model(TimedOrder);
+    const walked: unknown[] = [];
+
+    expect((await timed().find([second, 1])).openedAt).toEqual(second);
+    expect(
+      (
+        await timed().find([
+          [first, 2],
+          [second, 1],
+        ])
+      ).map(({ id }) => id),
+    ).toEqual([2, 1]);
+    for await (const order of timed().findEach({ batchSize: 1, start: [first, 2] })) {
+      walked.push([order.openedAt, order.id]);
+    }
+    expect(walked).toEqual([
+      [first, 2],
+      [second, 1],
+      [second, 2],
+    ]);
   });
 
   describe("find with several keys", () => {

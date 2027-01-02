@@ -220,10 +220,23 @@ describe("a migrated MySQL database's tables", () => {
     ]);
   });
 
-  test("a table without one primary key is an error", async () => {
+  test("a composite primary key is its attributes, in the key's order, and only its id is generated", async () => {
+    const { tables, notes } = await tablesOf(
+      "CREATE TABLE orders (id CHAR(36), note VARCHAR(40), shop_id CHAR(36), PRIMARY KEY (shop_id, id))",
+    );
+
+    expect(tables[0]!.primaryKey).toEqual(["shopId", "id"]);
+    expect(tables[0]!.attributes).toEqual({
+      id: { type: "string", null: false, generateId: true },
+      note: { type: "string" },
+      shopId: { type: "string", null: false },
+    });
+    expect(notes).toEqual([]);
+  });
+
+  test("a table without a primary key is an error", async () => {
     const result = await read(
       "CREATE TABLE logs (line VARCHAR(255))",
-      "CREATE TABLE pairs (a BIGINT, b BIGINT, PRIMARY KEY (a, b))",
       "CREATE TABLE seen (code VARCHAR(20) NOT NULL UNIQUE)",
     );
 
@@ -231,7 +244,6 @@ describe("a migrated MySQL database's tables", () => {
       ok: false,
       errors: [
         "logs: no primary key; Arbor needs one (id CHAR(36) PRIMARY KEY, or id BIGINT AUTO_INCREMENT PRIMARY KEY)",
-        "pairs: a composite primary key (a, b) isn't supported; give the table a single key",
         "seen: no primary key; Arbor needs one (id CHAR(36) PRIMARY KEY, or id BIGINT AUTO_INCREMENT PRIMARY KEY)",
       ],
       applied: [],

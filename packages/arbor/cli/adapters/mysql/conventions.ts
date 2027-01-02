@@ -121,13 +121,13 @@ function restrictedTo(column: Column): string[] | undefined {
 /** A column's spec: nullability, a mapped column name, and its default or a key made in code. */
 function specOf(column: Column, type: AttributeType, mariadb: boolean): Spec {
   const spec: Spec = withDigits({ type }, column.precision, column.scale);
-  if (column.notNull || column.primaryKey) spec.null = false;
+  if (column.notNull || column.keyPosition !== null) spec.null = false;
   if (underscore(attributeName(column.name)) !== column.name) spec.column = column.name;
   const text = literalOf(column, mariadb);
   const defaultValue = text === undefined ? undefined : defaultOf(text, spec);
   // A key's own literal default wins; any other string key is made in code (ADR-0013).
   if (defaultValue !== undefined) spec.default = defaultValue;
-  else if (column.primaryKey && type === "string") spec.generateId = true;
+  else if (column.keyPosition !== null && type === "string") spec.generateId = true;
   return withGeneratedEnum(spec, restrictedTo(column));
 }
 
