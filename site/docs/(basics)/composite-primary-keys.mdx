@@ -150,8 +150,8 @@ Pass `foreignKey` a list, in the order of the key it points at, as `Order` and `
 
 - [Joins](./joins), through associations, and every [association](./associations) option but polymorphic ones work the same way.
 - A record with `NULL` in any of the columns points at nothing.
+- When both links of a join Model use one column, as an item’s order and product would share `shopId`, writing through it throws `RecordNotSaved` for a record from another shop.
 - To point at other columns than the primary key, pass `primaryKey` a list too. The two pair in order, and lists of different lengths throw `InvalidModel`.
-
 - Without a list, an association to or from a Model with a composite key throws `InvalidModel`. You can also name one column, as in `belongsTo(Order, { primaryKey: "id" })`, if its values are unique by themselves.
 
 :::warning[Assigning a record writes every column]
@@ -191,6 +191,7 @@ If you change which columns are in the key, or their order, the signed ids and t
 - `record.id` is the `id` column’s value. In Rails it’s the whole key, and `id_value` reads the column.
 - An association to a Model with a composite key throws until you give it a `foreignKey` list, or the one column it links by. Rails links by `id` when the key has one, which can reach another owner’s rows.
 - `dependent: "nullify"`, and removing a record from an association, keep the columns that can’t be `NULL`. Rails clears every column of the foreign key, so a `NOT NULL` one fails.
+- Writing a record from another shop through a join Model throws `RecordNotSaved`. Rails writes the owner’s shop, so the item can point at a different product than the one you gave.
 - `where` takes attributes only. Rails also takes `where([:shop_id, :id] => [[1, 41], [1, 42]])`, which `find` covers here.
 
 </Callout>

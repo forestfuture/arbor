@@ -8,6 +8,7 @@ import {
 } from "./association-writers.ts";
 import { forget } from "./autosave.ts";
 import { RecordNotSaved } from "./errors.ts";
+import { rememberLink, requireSharedWhenLinked, undoLinking } from "./join-links.ts";
 import { requireTargets, saveTogether, type CollectionMethods } from "./collection-methods.ts";
 import { destroyTogether } from "./records-together.ts";
 import { saveLifecycle, type Outcome } from "./lifecycle.ts";
@@ -99,7 +100,10 @@ async function push(hasMany: OwnersHasManyThrough, records: Model[]): Promise<bo
   const { owner, association, collection } = hasMany;
   requireWritableThrough(association);
   requireTargets(association, records);
-  for (const record of records) record[state].requireLive("be saved");
+  for (const record of records) {
+    record[state].requireLive("be saved");
+    requireSharedWhenLinked({ owner, association, record });
+  }
   // A new owner saves them with it: their join records, each saving its record first.
   if (owner[state].isNew) {
     for (const record of records) collection.built(record);
@@ -328,10 +332,17 @@ function joinsHeldBy(owner: Model, association: ResolvedAssociation): Associatio
 
 /**
  * A new join record, built through the association it goes through, pointing at `record` as
- * `build`'s init, so its afterInitialize sees the key (#49).
+ * `build`'s init, so its afterInitialize sees the key (#49). `RecordNotSaved` when the two links
+ * share an attribute and the record's isn't the owner's (#1011).
  */
-function joinFor({ association, via }: ThroughOwner, record: Model): Model {
-  return via().build(undefined, (join) => pointOwnerAt(join, association.hops!.source, record));
+function joinFor({ owner, association, via }: ThroughOwner, record: Model): Model {
+  const link = { owner, association, record };
+  requireSharedWhenLinked(link);
+  const join = via().build(undefined, (built) =>
+    pointOwnerAt(built, association.hops!.source, record),
+  );
+  rememberLink(join, link);
+  return join;
 }
 
 /** A through hasOne's accessor (#434): it reads its record, and `set` links the owner to another. */
@@ -348,7 +359,8 @@ export function throughHasOne(
  * A through hasOne's `set`: points the owner's join record
  * at `record`, saving it, or builds one through the association it goes through (saved now, or
  * with a new owner); `null` destroys the join record. A join record that can't be saved throws
- * `RecordNotSaved`, and one built for it is forgotten.
+ * `RecordNotSaved`, and one built for it is forgotten; so does a record that can't share it with
+ * the owner (#1011), before anything changes.
  */
 async function setThrough(
   owner: Model,
@@ -358,6 +370,7 @@ async function setThrough(
   const { name, keyAttributes } = association;
   requireWritableThrough(association);
   requireSettable(association, record);
+  if (record !== null) requireSharedWhenLinked({ owner, association, record });
   const { via, source } = association.hops!;
   const viaOne = hasOneAccessor(owner, via) as HasOne<ModelClass>;
   const join = await viaOne();
@@ -367,8 +380,14 @@ async function setThrough(
     const linked = join ?? viaOne.build();
     // A refused save undoes the set: a join record built for it is forgotten, and an existing
     // one points where it did.
-    const undo = join === null ? () => forget(owner, via, linked) : undoPointing(linked, source);
+    const unpoint = join === null ? () => forget(owner, via, linked) : undoPointing(linked, source);
+    const unlink = undoLinking(linked);
+    const undo = () => {
+      unpoint();
+      unlink();
+    };
     pointOwnerAt(linked, source, record);
+    rememberLink(linked, { owner, association, record });
     if (!owner[state].isNew && !(await undoneUnless(() => linked.save(), isTrue, undo))) {
       throw new RecordNotSaved(`Failed to save the new associated ${via.name}`);
     }
