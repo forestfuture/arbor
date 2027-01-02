@@ -1488,6 +1488,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
   Each reaches the records of the owner's saved key, as the owner's DELETE does, whatever unsaved change its key has, restrictions included (#1020): the associations themselves, such as `user.posts()`, still read by the key in memory.
   (Rails follows the key in memory, so unless the owner's records were loaded before the change, it destroys another owner's and leaves the owner's.)
   An owner whose saved key is `null`, as a `primaryKey: "slug"` may be, has no records, as the association reads: those whose foreign key is `null` belong to no owner, and stay (Rails' `delete_all` deletes them).
+  An owner whose key `select` left out throws `MissingAttribute`, with nothing written, though the key was assigned since: its saved value isn't known.
   Restrictions are checked first, so a restricted owner touches nothing:
   - `"restrictWithException"` throws `DeleteRestriction` ("Cannot delete record because of dependent posts") while there are records.
   - `"restrictWithError"` adds a `base` error instead ("Cannot delete record because dependent posts exist", or "…because a dependent profile exists"), so `destroy()` returns `false` and `destroyOrThrow()` throws `RecordNotDestroyed`.

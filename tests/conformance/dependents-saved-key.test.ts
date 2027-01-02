@@ -2,9 +2,11 @@
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   belongsTo,
+  defineType,
   DeleteRestriction,
   hasMany,
   hasOne,
+  MissingAttribute,
   Model,
 } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
@@ -92,6 +94,25 @@ class SlugTaggingAuthor extends Model.define(authorAttributes) {
   static table = "authors";
   posts = hasMany(Post, bySlug);
   tags = hasMany(Tag, { through: "posts", dependent: "deleteAll" });
+}
+
+/** A slug this app no longer takes in capitals, though older rows have them. */
+const lowercaseSlug = defineType({
+  storedAs: "string",
+  cast: (input) => String(input),
+  serialize(slug) {
+    if (slug !== slug.toLowerCase()) throw new TypeError(`${slug} has capitals`);
+    return slug;
+  },
+  deserialize: (stored) => stored,
+});
+
+class LowercaseSlugAuthor extends Model.define({
+  id: { type: "integer", null: false },
+  slug: lowercaseSlug,
+}) {
+  static table = "authors";
+  posts = hasMany(Post, { ...bySlug, dependent: "deleteAll" });
 }
 
 describe("destroying an owner by its saved key", () => {
@@ -205,6 +226,35 @@ describe("destroying an owner by its saved key", () => {
     await author.destroyOrThrow();
 
     expect(await posts()).toEqual(["10:1", "20:2"]);
+  });
+
+  test.each([
+    ["dependent: destroy", SluggedAuthor],
+    ["dependent: deleteAll", SlugDeletingAuthor],
+    ["dependent: restrictWithException", SlugRestrictingAuthor],
+    ["a hasOne's dependent: delete", SlugOnePostAuthor],
+    ["a join Model's dependent: deleteAll", SlugTaggingAuthor],
+  ] as const)("throws for a key assigned but never loaded, with %s", async (_, model) => {
+    const partial = db()
+      .model<typeof Model>(model)
+      .select("id" as never);
+    const author = (await partial.first())!;
+    author.assign({ slug: "sam" } as never);
+
+    await expect(author.destroy()).rejects.toThrow(MissingAttribute);
+
+    expect(await authors()).toEqual([1, 2]);
+    expect(await posts()).toEqual(["10:1", "20:2"]);
+  });
+
+  test("takes a saved key its custom type would no longer store", async () => {
+    await harness.exec("UPDATE authors SET slug = 'Jane' WHERE id = 1");
+    await harness.exec("UPDATE posts SET author_slug = 'Jane' WHERE id = 10");
+    const author = await db().model(LowercaseSlugAuthor).find(1);
+
+    await author.destroyOrThrow();
+
+    expect(await posts()).toEqual(["20:2"]);
   });
 
   test("uses a key its beforeDestroy saved", async () => {

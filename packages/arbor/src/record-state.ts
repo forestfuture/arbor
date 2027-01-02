@@ -417,6 +417,23 @@ export class RecordState {
   }
 
   /**
+   * A saved record's attribute as its row holds it, for finding what belongs to the row (#1020).
+   * One never loaded throws `MissingAttribute`, though it may have been assigned since: its saved
+   * value isn't known. Read from the loaded row where it can be, so a custom type isn't asked to
+   * store a value it may no longer take.
+   */
+  savedValue(given: string): unknown {
+    const name = attributeName(this.#model, given);
+    if (!this.#isInSnapshot(name)) {
+      throw new MissingAttribute(
+        `${this.#model.name} record's saved "${name}" isn't loaded; it was left out of select(...)`,
+      );
+    }
+    if (this.#snapshot?.has(name)) return this.#snapshotValue(name);
+    return this.#attribute(name).read(this.#snapshotRow![this.#definition(name).column]);
+  }
+
+  /**
    * Whether the attribute has an unsaved change, optionally `from` and `to` given values
    * (compared as stored, so dates by time and json by content).
    */
