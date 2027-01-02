@@ -3,26 +3,40 @@
 // and default scopes kept, to resolve to null or throw.
 import { InvalidToken, RecordNotSaved } from "./errors.ts";
 import { foundOrThrow } from "./finder-order.ts";
-import type { Signer, VerifiedMessage } from "./message-signing.ts";
+import type { SignedKey, Signer, VerifiedMessage } from "./message-signing.ts";
 import { asStored } from "./normalized-values.ts";
-import type { Model, ModelClass } from "./model.ts";
-import { keyConditions, singleKeyOf } from "./primary-key.ts";
+import { primaryKeyOf, type Model, type ModelClass } from "./model.ts";
+import { isComposite, isWholeKey, keyConditions, keyNames } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 
-/** A saved record's primary key, which a token holds; `RecordNotSaved` for a new record. */
-export function signableIdOf(record: Model, method: string): string | number {
+/**
+ * A saved record's primary key, which a token holds; `RecordNotSaved` for a new record. A
+ * composite key with a NULL, which SQLite allows, may be several rows', so it isn't signed.
+ */
+export function signableIdOf(record: Model, method: string): SignedKey {
   const model = record.constructor as ModelClass;
   if (record[state].isNew) {
     throw new RecordNotSaved(
       `${model.name} record hasn't been saved, so ${method} has no id to sign`,
     );
   }
-  return record[state].read(singleKeyOf(model, method)) as string | number;
+  const key = primaryKeyOf(record);
+  if (isComposite(model) && !isWholeKey(model, key)) {
+    throw new TypeError(
+      `${method} signs ${model.name}'s whole primary key (${keyNames(model).join(", ")}), and this record's has a NULL`,
+    );
+  }
+  return key as SignedKey;
 }
 
-/** What a Model's token is signed for: its table, then what else the token is for. */
+/**
+ * What a Model's token is signed for: its table, then what else the token is for. A composite
+ * key's attributes are named with the table (#650), so once the key has others, or the same in
+ * another order, a token from before isn't valid, rather than finding another row.
+ */
 export function signedPurposeOf(model: ModelClass, ...parts: unknown[]): string {
-  return JSON.stringify([model.table, ...parts]);
+  const signedFor = isComposite(model) ? [model.table, ...keyNames(model)] : model.table;
+  return JSON.stringify([signedFor, ...parts]);
 }
 
 /** What finds a token's record: a Relation, its conditions and default scopes kept. */
