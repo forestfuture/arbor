@@ -462,6 +462,11 @@ export class RecordState {
     return keyFrom(this.#model, (name) => this.#snapshotOf(name));
   }
 
+  /** The primary key as it's stored once the record is saved, any unsaved change to it included. */
+  get keyToStore(): unknown {
+    return keyFrom(this.#model, (name) => this.#attribute(name).store(this.read(name)));
+  }
+
   /** The stored primary key as a JavaScript value, e.g. to find the row again. */
   get storedKeyValue(): unknown {
     return keyFrom(this.#model, (name) => this.#attribute(name).readStored(this.#snapshotOf(name)));

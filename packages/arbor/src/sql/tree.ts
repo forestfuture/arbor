@@ -427,13 +427,19 @@ export interface Compare {
 }
 
 /**
+ * How several values together are compared with as many others.
+ * @unnamed
+ */
+export type RowOperator = ">" | ">=" | "<" | "<=";
+
+/**
  * `left`'s values together compared with `right`'s, as many, the first that differs deciding
  * (#650): a composite key's columns with a key.
  * @unnamed
  */
 export interface CompareRows {
   readonly kind: "compareRows";
-  readonly operator: ">" | ">=" | "<" | "<=";
+  readonly operator: RowOperator;
   readonly left: readonly Expr[];
   readonly right: readonly Expr[];
 }
@@ -644,3 +650,8 @@ export const selectValue = (
   where,
   order: [],
 });
+
+/** What a writer reading a cell of `storedType` from JSON needs to know of it. */
+export function cellTypeOf(storedType: AttributeType): CellType {
+  return storedType === "binary" || storedType === "json" ? storedType : "plain";
+}

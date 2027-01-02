@@ -3,16 +3,15 @@ import type { StatementResult } from "../driver.ts";
 import { Filtered } from "../filtering.ts";
 import type { DatetimeText } from "../datetime-text.ts";
 import { cellInJson, type RealsInJson } from "../json-cells.ts";
-import type { AttributeType } from "../metadata.ts";
 import { writeInsert } from "./insert-writer.ts";
 import { quoteIdentifier } from "./quote.ts";
 import { likeEscape, likePattern } from "./text-patterns.ts";
 import { writeDelete, writeUpdate, writeCounterValue } from "./update-writer.ts";
 import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
 import {
+  cellTypeOf,
   keyOf,
   type AsText,
-  type CellType,
   type CompareRows,
   type ExactText,
   type CountedRemoval,
@@ -74,11 +73,6 @@ export interface Out {
 export interface RowsSource {
   select: string;
   from: string;
-}
-
-/** What a writer reading a cell of `storedType` from JSON needs to know of it. */
-function cellTypeOf(storedType: AttributeType): CellType {
-  return storedType === "binary" || storedType === "json" ? storedType : "plain";
 }
 
 /**

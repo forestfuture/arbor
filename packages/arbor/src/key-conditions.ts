@@ -10,7 +10,8 @@ import {
   singleKeyOf,
 } from "./primary-key.ts";
 import { gt, gte, lt, lte } from "./comparisons.ts";
-import { AmongRows, type Condition, RowComparison, type RowOperator } from "./query.ts";
+import { AmongRows, type Condition, RowComparison } from "./query.ts";
+import type { RowOperator } from "./sql/tree.ts";
 
 /** The rows with the composite keys a caller `gave` to `method`, one or several, as `find` takes them. */
 export function givenKeys(model: ModelClass, gave: unknown, method: string): Condition {
