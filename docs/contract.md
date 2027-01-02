@@ -1568,6 +1568,7 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
     One another entry of the same batch saves is touched, before or after its save, as Rails touches any persisted record, and a saved record isn't touched back by the records its own save touches.
     One the owner's `dependent: "destroy"` or `"delete"` removes isn't touched.
     With `"nullify"`, or no `dependent`, it's touched after it's let go, as in Rails.
+  - A destroyed owner touches the record of its saved key, whatever unsaved change its key has (#1020), as its `dependent:` strategies reach it.
 - **`noTouching` (#496)**, as Rails' `no_touching`: `Article.noTouching(fn)` runs `fn` with touches of Article's records turned off, and of the Models extending it; `Model.noTouching` (or the app's base class) covers every Model.
   It resolves to what `fn` returns, and covers the code `fn` runs and everything it awaits, held in an AsyncLocalStorage of its own (ADR-0012), so work outside it, such as another request, still touches; nested blocks add their Models, and it works with or without `withDatabase`.
   Without Node.js compatibility it rejects with an `ArborError` before `fn` runs.
