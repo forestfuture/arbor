@@ -15,6 +15,7 @@ seo:
 | encrypt one you can query                 | `email: { encrypted: { deterministic: true } }`                             |
 | set the key                               | `wrangler secret put ARBOR_ENCRYPTION_KEY`                                  |
 | rotate the key                            | `static encryptionKey(env)`, returning a list of keys, the one in use first |
+| give an attribute its own key             | `ssn: { encrypted: { context: "users.ssn" } }`                              |
 | read rows written before it was encrypted | `{ encrypted: { allowUnencrypted: true } }`                                 |
 | encrypt a row again                       | `await user.encrypt()`: `false` when there was nothing to do                |
 
@@ -31,6 +32,11 @@ seo:
       default: "false",
       description:
         "Reads and matches plain text already in the column, while you encrypt the rows that hold it. Without it, reading plain text throws `DecryptionFailed`.",
+    },
+    context: {
+      type: "string | (string | null)[]",
+      description:
+        "A name of yours that gives the attribute its own key, so a ciphertext copied from another column can’t be read in this one. Keep it when you rename the table or column. A list changes it: the first encrypts, each decrypts, and `null` is no context.",
     },
   }}
 />
@@ -147,6 +153,33 @@ To make an attribute deterministic once it has rows, declare it, deploy, and [en
 Anyone who can read the table can count how often each ciphertext appears. That says a lot about an attribute with few values, such as a country. Someone who can also save values in your app can save a guess, and see whether its ciphertext matches another row’s. Use it for values that are mostly unique, and only where you query by them.
 :::
 
+## Giving an attribute its own key
+
+Encrypted attributes share one key, so a ciphertext copied from one column can be read in another. Someone who can write to your database could copy a row’s `ssn` into an encrypted column your app shows them. To stop that, give each attribute a `context`, a name of your choosing:
+
+```ts
+static override attributes = {
+  ssn: { encrypted: { context: "users.ssn" } },
+  email: { encrypted: { deterministic: true, context: "users.email" } },
+} as const;
+```
+
+Each now has a key of its own, which Arbor derives from `ARBOR_ENCRYPTION_KEY` and the context. A ciphertext from anywhere else throws `DecryptionFailed`.
+
+- **Choose it before the attribute has rows.** Its rows depend on it from then on, so changing it takes [a few steps](#changing-a-context).
+- **Keep it when you rename the table or column.** It’s only a name, and nothing checks that it matches.
+- **Use a different one for each attribute.** Two with the same context share a key, so their ciphertexts can be swapped, and equal values of deterministic ones match, in a join for example.
+- **It doesn’t protect rows from each other.** One row’s `ssn` can still be copied over another’s.
+
+### Changing a context
+
+Do it as you would [rotate the key](#rotating-the-key), with a list where `null` stands for no context. To add one to an attribute that already has rows:
+
+1. **Deploy it second,** `context: [null, "users.ssn"]`, so every instance can read it.
+2. **Deploy it first,** `context: ["users.ssn", null]`, so new values use it.
+3. **Encrypt every row again,** as [below](#encrypting-existing-rows), until a pass finds nothing to do.
+4. **Leave only the new one,** `context: "users.ssn"`, and deploy. Until then, a ciphertext from an attribute with no context can still be read in this one.
+
 ## Sizing the column
 
 Ciphertext is longer than its value. For a value of `n` bytes, its column needs about `1.34 × n + 46` characters:
@@ -218,7 +251,7 @@ While that first deploy rolls out, instances still running the old code show `ar
 :::
 
 :::warning[Look for values that already start like ciphertext]
-Someone who has seen your database can save another row’s ciphertext as their own value, in a column that isn’t encrypted yet. Once it is, that value is decrypted and shown to them. So before you encrypt the column, deploy a [validation](./validations) that refuses values starting with `arbor` and a number, then change any the column already holds.
+Someone who has seen your database can save another row’s ciphertext as their own value, in a column that isn’t encrypted yet. Once it is, that value is decrypted and shown to them. So before you encrypt the column, deploy a [validation](./validations) that refuses values starting with `arbor` and a number, then change any the column already holds. A [context](#giving-an-attribute-its-own-key) of its own protects the column too: such a value then throws `DecryptionFailed` instead.
 
 Any other text that starts with `arbor`, a number, and a dot, such as `arbor1r.` or `arbor2.`, throws `DecryptionFailed` when it’s read. Arbor keeps those beginnings for its ciphertext, later versions’ included.
 :::

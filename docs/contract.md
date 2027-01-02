@@ -1098,7 +1098,13 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   `group` counts one value's rows under every key together, and throws `IncompatibleRelation` for another calculation of them, or a count of distinct values; `having`, a `limit` and `distinct()` see a value once for each key, until its records are encrypted again.
 - **It's always filtered**, whatever `filterAttributes` says: listeners, errors and a printed record show `[FILTERED]`.
   `toSql()` shows its ciphertext (and the value itself with `allowUnencrypted`, which matches both), and `toJSON()`, `attributes()` and `changes()` its plain text; `hiddenAttributes` leaves it out of `toJSON()`.
-- **Ciphertext isn't tied** to its table, column or row, so a cell copied to another decrypts there (ADR-0029).
+- **Ciphertext isn't tied** to its table, column or row, so a cell copied to another decrypts there (ADR-0029), unless the two attributes have different contexts.
+- **A context (#1005)**, `{ encrypted: { context: "users.ssn" } }`, gives an attribute keys of its own, derived from the encryption key and the context, in either mode.
+  It's a string of 1 to 200 characters that the app writes, never taken from the table or column, so a rename changes nothing.
+  A cell under another context, or none, throws `DecryptionFailed`.
+  Attributes with the same context share their keys, so equal deterministic values have equal ciphertext across them.
+  A list changes it, or adds one to an attribute that has rows: the first encrypts, each decrypts, and `null` is no context.
+  Conditions match a value under every key in every context, and what's said of an older key here goes for an older context: `encrypt()`, `uniqueness`, a unique index, `uniqueBy` and `group`.
 - **Every write binds ciphertext**: `create`, `update`, `insertAll`, `upsertAll`, `onDuplicate`, `updateAll`, and a fragment's `column("ssn").value(ssn)`, which is under the first key alone.
   A bare value in a fragment (``sql`${column("ssn")} = ${ssn}` ``) is bound as it's given, as for any attribute, so it's stored as plain text and isn't filtered.
   `typeForAttribute` converts to ciphertext and back.
@@ -1121,7 +1127,7 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   `updateAll` and the other writes take any value.
 - **Its declaration** is refused, with an `InvalidModel`, for a type that isn't a `"string"` or a custom type stored as one, with an enum, `virtual` or `securePassword`, and for the primary key, an association's key or a polymorphic type.
   `uniqueness` is refused too, by an attribute or a `scope` that isn't deterministic, and with `caseSensitive: false`.
-  So is `encrypted` in a `static attributes` that isn't read, a subclass's, one beside `Model.define`, or a base class's that the Model's own replaces without `encrypted: false`, unless the attribute is encrypted that way already, `allowUnencrypted` included.
+  So is `encrypted` in a `static attributes` that isn't read, a subclass's, one beside `Model.define`, or a base class's that the Model's own replaces without `encrypted: false`, unless the attribute is encrypted that way already, `allowUnencrypted` and `context` included.
 - A cell that no key decrypts, one that was changed, and plain text each throw `DecryptionFailed`, which names the Model and attribute and never shows the value.
 
 ## Change tracking
