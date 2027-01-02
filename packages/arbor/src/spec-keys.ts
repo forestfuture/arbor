@@ -182,7 +182,7 @@ const rules: { readonly [K in SpecKey]: KeyRule } = {
   encrypted: {
     isWellFormed: isEncryptedOption,
     describedAs: "encrypted",
-    wellFormedAs: "use true, or { deterministic?, allowUnencrypted? }",
+    wellFormedAs: "use true, or { deterministic?, allowUnencrypted?, context? }",
     isGiven: isGivenUnless(false),
     onlyFor: {
       types: ["string"],

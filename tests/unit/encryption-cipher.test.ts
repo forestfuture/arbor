@@ -4,8 +4,9 @@ import { describe, expect, test } from "vite-plus/test";
 import { decryptText, encryptText } from "../../packages/arbor/src/encryption-cipher.ts";
 import { SLOW_RUNS } from "../support/properties.ts";
 
-const key = "an-encryption-key-of-at-least-32-bytes";
-const otherKey = "a-newer-encryption-key-of-32-bytes-or-more";
+const key = { secret: "an-encryption-key-of-at-least-32-bytes", context: null };
+const otherKey = { secret: "a-newer-encryption-key-of-32-bytes-or-more", context: null };
+const keyInContext = { ...key, context: "users.email" };
 const modes = fc.constantFrom("random" as const, "deterministic" as const);
 const text = fc.oneof(fc.string({ unit: "grapheme" }), fc.string({ unit: "binary" }));
 
@@ -18,6 +19,19 @@ describe("a cell's ciphertext", () => {
     expect(encryptText("jane@example.com", key, "deterministic")).toBe(deterministic);
     expect(decryptText(deterministic, [key])).toBe("jane@example.com");
     expect(decryptText(random, [key])).toBe("jane@example.com");
+  });
+
+  test("keeps the form earlier rows hold in a context, whose keys are its own", () => {
+    const cells = [
+      "arbor1d.jGjsFMszUPvEeAvrRBTHGvfGRzWPen02SCFRaJe7Lzx7ASf6BMPLj5dKWSA",
+      "arbor1r.AAECAwQFBgcICQoLbTe8eTkDPIfv0BdEsg_gvPVuavpBoGPaS8zYjMqHwXs",
+    ] as const;
+
+    expect(encryptText("jane@example.com", keyInContext, "deterministic")).toBe(cells[0]);
+    for (const cell of cells) {
+      expect(decryptText(cell, [keyInContext])).toBe("jane@example.com");
+      expect(decryptText(cell, [key, { ...key, context: "users.ssn" }])).toBeUndefined();
+    }
   });
 
   test("gives back any text, under whichever key encrypted it", async () => {

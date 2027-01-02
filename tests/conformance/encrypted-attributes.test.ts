@@ -157,7 +157,7 @@ describe("an encrypted attribute", () => {
 
       await expect(reading).rejects.toThrow(DecryptionFailed);
       await expect(reading).rejects.toThrow(
-        'RetiredKeyContact: no encryption key decrypts "ssn"; was the key that encrypted it removed from encryptionKey?',
+        'RetiredKeyContact: no encryption key decrypts "ssn"; was the key that encrypted it removed from encryptionKey, or its context changed?',
       );
     });
   });

@@ -2,7 +2,11 @@
 import { ancestors } from "./ancestors.ts";
 import { type Attribute, attributeFor } from "./attribute.ts";
 import { Comparison } from "./comparisons.ts";
-import { type EncryptedOptions, encryptionModeOf } from "./encrypted-attributes.ts";
+import {
+  type EncryptedOptions,
+  encryptionContextsOf,
+  encryptionModeOf,
+} from "./encrypted-attributes.ts";
 import { InvalidModel } from "./errors.ts";
 import { attributeOwnerOf } from "./generated-model.ts";
 import { columnOf } from "./metadata.ts";
@@ -141,16 +145,19 @@ function encryptedOf(override: unknown): true | EncryptedOptions | undefined {
   return encrypted === false || encrypted === null ? undefined : encrypted;
 }
 
-/** Whether two declarations encrypt an attribute the same way, and read plain text alike. */
+/** Whether two declarations encrypt an attribute the same way, and read the same cells. */
 function isSameEncryption(
   one: true | EncryptedOptions,
   other: boolean | EncryptedOptions | undefined,
 ): boolean {
-  const isMaybePlain = (each: typeof other) =>
-    typeof each === "object" && each.allowUnencrypted === true;
-  return (
-    encryptionModeOf(one) === encryptionModeOf(other) && isMaybePlain(one) === isMaybePlain(other)
-  );
+  if (other === undefined || other === false) return false;
+  const settled = (each: true | EncryptedOptions) =>
+    JSON.stringify([
+      encryptionModeOf(each),
+      each !== true && each.allowUnencrypted === true,
+      encryptionContextsOf(each),
+    ]);
+  return settled(one) === settled(other);
 }
 
 /** Refuses an encrypted attribute as a key: one links or finds rows by its stored value. */

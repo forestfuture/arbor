@@ -1,5 +1,6 @@
 // Encrypted attributes (#651): `ssn: { encrypted: true }`, kept as ciphertext in its column and read as plain text.
 import {
+  type CipherKey,
   decryptText,
   type EncryptionMode,
   encryptText,
@@ -22,18 +23,53 @@ export interface EncryptedOptions {
    * `DecryptionFailed`. Writes are always encrypted.
    */
   readonly allowUnencrypted?: boolean;
+  /**
+   * A name of the app's own, such as `"users.ssn"`, that gives the attribute its own key (#1005), so
+   * a ciphertext copied from another column doesn't decrypt in its. Attributes with the same one
+   * share a key. Keep it when the table or column is renamed: rows depend on it.
+   *
+   * To change it, or to add one to an attribute that has rows, list the one in use first, then the
+   * older one, `null` for none, until `encrypt()` was called on each record.
+   */
+  readonly context?: string | readonly (string | null)[];
 }
 
-/** The options `encrypted` takes, each a boolean. */
-const optionNames: readonly string[] = ["deterministic", "allowUnencrypted"];
+/** Whether each of `encrypted`'s options is well formed. */
+const optionRules: Readonly<Record<keyof EncryptedOptions, (value: unknown) => boolean>> = {
+  deterministic: (value) => typeof value === "boolean",
+  allowUnencrypted: (value) => typeof value === "boolean",
+  context: (value) =>
+    isContext(value) ||
+    (Array.isArray(value) &&
+      value.length > 0 &&
+      value.every((each) => each === null || isContext(each))),
+};
+
+/** The longest context: HKDF takes 1,024 bytes of `info` in Node, and a character has up to 3. */
+const MAX_CONTEXT_LENGTH = 200;
+
+function isContext(value: unknown): boolean {
+  return typeof value === "string" && value !== "" && value.length <= MAX_CONTEXT_LENGTH;
+}
 
 /** Whether an attribute's `encrypted` is well formed: `true`, `false`, or its options. */
 export function isEncryptedOption(value: unknown): boolean {
   if (typeof value === "boolean") return true;
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   return Object.entries(value).every(
-    ([key, each]) => optionNames.includes(key) && (each === undefined || typeof each === "boolean"),
+    ([key, each]) =>
+      Object.hasOwn(optionRules, key) &&
+      (each === undefined || optionRules[key as keyof EncryptedOptions](each)),
   );
+}
+
+/** The contexts an attribute declared `encrypted` has, the one that encrypts first; null is none. */
+export function encryptionContextsOf(
+  encrypted: true | EncryptedOptions,
+): readonly (string | null)[] {
+  const context = encrypted === true ? undefined : encrypted.context;
+  if (context === undefined) return [null];
+  return typeof context === "string" ? [context] : context;
 }
 
 /**
@@ -63,6 +99,7 @@ export class AttributeEncryption {
   readonly #model: EncryptingModel;
   readonly #name: string;
   readonly #mode: EncryptionMode;
+  readonly #contexts: readonly (string | null)[];
   /** Whether the column may still hold plain text. */
   readonly allowsUnencrypted: boolean;
 
@@ -70,26 +107,32 @@ export class AttributeEncryption {
     this.#model = model;
     this.#name = name;
     this.#mode = encryptionModeOf(encrypted)!;
+    this.#contexts = encryptionContextsOf(encrypted);
     this.allowsUnencrypted = encrypted !== true && encrypted.allowUnencrypted === true;
+  }
+
+  /** Every key a cell may be under: each encryption key in each context, the pair that encrypts first. */
+  #keys(): readonly CipherKey[] {
+    return encryptionKeysOf(this.#model).flatMap((secret) =>
+      this.#contexts.map((context) => ({ secret, context })),
+    );
   }
 
   /** `stored`, the attribute's stored form, as its column holds it; NULL stays NULL. */
   encrypt(stored: unknown): unknown {
     if (stored === null) return null;
-    return encryptText(stored as string, encryptionKeysOf(this.#model)[0]!, this.#mode);
+    return encryptText(stored as string, this.#keys()[0]!, this.#mode);
   }
 
   /**
-   * The cells a row holding `stored` may have: its ciphertext under each key, so a condition finds
-   * the rows written before and after a rotation, and itself when the column may hold plain text.
+   * The cells a row holding `stored` may have: its ciphertext under each key and context, so a
+   * condition finds the rows written before and after either changed, and itself when the column may hold plain text.
    * Never itself when it starts as ciphertext does: it would match another value's cell, so
    * whoever read one could use it as the value.
    */
   cellsHolding(stored: unknown): readonly unknown[] {
     const text = stored as string;
-    const encrypted = encryptionKeysOf(this.#model).map((key) =>
-      encryptText(text, key, this.#mode),
-    );
+    const encrypted = this.#keys().map((key) => encryptText(text, key, this.#mode));
     return this.allowsUnencrypted && !isLikeCiphertext(text) ? [...encrypted, text] : encrypted;
   }
 
@@ -97,20 +140,20 @@ export class AttributeEncryption {
   decrypt(cell: unknown): unknown {
     if (cell === null || cell === undefined) return cell;
     if (typeof cell !== "string" || !isLikeCiphertext(cell)) return this.#unencrypted(cell);
-    const text = decryptText(cell, encryptionKeysOf(this.#model));
+    const text = decryptText(cell, this.#keys());
     if (text !== undefined) return text;
     throw new DecryptionFailed(
       modeOf(cell) === undefined
         ? `${this.#model.name}: "${this.#name}" starts as ciphertext does, in a form this version of Arbor can't read; did a later version write it?`
-        : `${this.#model.name}: no encryption key decrypts "${this.#name}"; was the key that encrypted it removed from encryptionKey?`,
+        : `${this.#model.name}: no encryption key decrypts "${this.#name}"; was the key that encrypted it removed from encryptionKey, or its context changed?`,
     );
   }
 
-  /** `cell` encrypted under the first key, or itself when it is already, in the attribute's mode. */
+  /** `cell` encrypted under the first key and context, or itself when it is already, in the attribute's mode. */
   renewed(cell: unknown): unknown {
     const text = this.decrypt(cell);
     if (text === null || text === undefined) return cell;
-    const first = encryptionKeysOf(this.#model)[0]!;
+    const first = this.#keys()[0]!;
     const isRandom = this.#mode === "random" && modeOf(cell as string) === "random";
     if (isRandom && decryptText(cell as string, [first]) !== undefined) return cell;
     return encryptText(text as string, first, this.#mode);

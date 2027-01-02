@@ -41,6 +41,8 @@ const schema = {
     ContactWithAddress: "contacts",
     MigratingContact: "contacts",
     RetiredKeyContact: "contacts",
+    LabeledContact: "contacts",
+    RelabelingContact: "contacts",
     Remark: "remarks",
   },
 } as const;
@@ -104,6 +106,40 @@ export interface MigratingContact extends TableAttributes<
   typeof contacts,
   (typeof MigratingContact)["attributes"]
 > {}
+
+/** A contact whose `ssn` and `email` each have a key of their own (#1005), and whose `name` shares `email`'s. */
+export class LabeledContact extends ApplicationRecord {
+  static override table = "contacts";
+  static override attributes = {
+    ssn: { encrypted: { context: "contacts.ssn" } },
+    email: { encrypted: { deterministic: true, context: "contacts.email" } },
+    name: { encrypted: { deterministic: true, context: "contacts.email" } },
+  } as const;
+}
+export interface LabeledContact extends TableAttributes<
+  typeof contacts,
+  (typeof LabeledContact)["attributes"]
+> {}
+
+/** A contact given contexts once it had rows: new values take them, and the older ones are still read. */
+export class RelabelingContact extends ApplicationRecord {
+  static override table = "contacts";
+  static override attributes = {
+    ssn: { encrypted: { context: ["contacts.ssn", null] } },
+    email: { encrypted: { deterministic: true, context: ["contacts.email", null] } },
+  } as const;
+}
+export interface RelabelingContact extends TableAttributes<
+  typeof contacts,
+  (typeof RelabelingContact)["attributes"]
+> {}
+
+/** The same, while its key is rotated too. */
+export class RelabelingRotatedContact extends RelabelingContact {
+  static override encryptionKey() {
+    return [newKey, encryptionKey];
+  }
+}
 
 /** An address, kept as JSON text. */
 const address = defineType({

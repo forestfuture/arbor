@@ -68,9 +68,22 @@ describe("an encrypted attribute's declaration", () => {
   test("refuses an option it doesn't know", () => {
     expect(problemOf({ ssn: { type: "string", encrypted: { key: "x" } } })).toThrow(
       new InvalidModel(
-        'Contact.ssn has encrypted {"key":"x"}; use true, or { deterministic?, allowUnencrypted? }',
+        'Contact.ssn has encrypted {"key":"x"}; use true, or { deterministic?, allowUnencrypted?, context? }',
       ),
     );
+  });
+
+  test("takes a context, or a list of them where null is none", () => {
+    const withContext = (context: unknown) =>
+      problemOf({ ssn: { type: "string", encrypted: { context } } });
+
+    for (const context of ["users.ssn", ["users.ssn", null], [null, "users.ssn"], undefined]) {
+      expect(withContext(context)).not.toThrow();
+    }
+    const tooLong = "x".repeat(201);
+    for (const context of ["", null, 1, tooLong, [], [""], [undefined], [["users.ssn"]]]) {
+      expect(withContext(context)).toThrow(InvalidModel);
+    }
   });
 
   test("refuses the primary key", () => {
@@ -185,6 +198,16 @@ describe("an encrypted attribute's declaration", () => {
       class Admin extends Contact {
         static override attributes: Record<string, { encrypted: any }> = {
           ssn: { encrypted: { allowUnencrypted: true } },
+        };
+      }
+
+      expect(() => db.model(Admin)).toThrow(refusal("Admin", "ssn"));
+    });
+
+    test("is refused when a subclass would give it another context", () => {
+      class Admin extends Contact {
+        static override attributes: Record<string, { encrypted: any }> = {
+          ssn: { encrypted: { context: "admins.ssn" } },
         };
       }
 
