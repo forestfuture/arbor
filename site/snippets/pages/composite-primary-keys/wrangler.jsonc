@@ -1,0 +1,6 @@
+{
+  "name": "composite-primary-keys",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "composite-primary-keys", "database_id": "…" },
+  ],
+}

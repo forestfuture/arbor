@@ -26,6 +26,23 @@ questions:
       - "every character of the text matches itself, so % and _ need no escaping"
       - "case is ignored unless { caseSensitive: true } is passed"
     routes: /conditions
+  - id: composite-key-find
+    question: "My orders table's primary key is (shop_id, id). How do I find shop 1's order 42, and several orders at once?"
+    expected:
+      - "Order.find([1, 42]) finds one record, its values in the order the key lists its columns"
+      - "Order.find([[1, 41], [1, 42]]) finds an array"
+    routes: /composite-primary-keys
+  - id: composite-key-generate
+    question: "How do I generate a join table whose primary key is its two foreign keys?"
+    expected:
+      - "pass --primary-key with both columns, as in arbor g model Tagging article:references tag:references --primary-key article_id,tag_id"
+    routes: /composite-primary-keys
+  - id: composite-key-association
+    question: "Why does a belongsTo to a Model with a composite primary key throw InvalidModel?"
+    expected:
+      - 'it must name the one attribute it links by, such as primaryKey: "id"'
+      - "linking by an attribute that isn't unique would reach other owners' records"
+    routes: /composite-primary-keys
   - id: many-to-many
     question: "How do I declare a many-to-many association between tags and articles?"
     expected:

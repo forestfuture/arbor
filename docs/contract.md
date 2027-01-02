@@ -240,7 +240,7 @@ class User extends ApplicationRecord.define({
   createdAt: "datetime",
   updatedAt: "datetime",
 }) {
-  static primaryKey = "id"; // default
+  static primaryKey = "id"; // default; several attributes for a composite key, ["shopId", "id"]
 
   static active = this.scope((q) => q.where({ isActive: true }));
   static createdAfter = this.scope((q, since: Date) => q.where(sql`created_at > ${since}`));
@@ -633,7 +633,11 @@ A column with no declared type, or one that matches none of these (`UUID`, `ANY`
 `NOT NULL` → `null: false`; a `DECIMAL(10, 2)` or `NUMERIC(6)` size gives a decimal's `precision` and `scale` (#398; a size that isn't whole numbers, a precision outside 1 to 1000, or a scale past the precision, gives neither), and its literal default is rounded to the scale, or left to D1 past the precision; literal defaults are copied (a decimal's, a date's and a time's cast to its one form, `1.50` → `"1.5"`, `'09:30'` → `"09:30:00"`; one the type can't hold, `CURRENT_DATE` and `CURRENT_TIME` stay with D1), and a `TEXT` primary key without a literal default gets `generateId: true`.
 A string column restricted to a list of text values is a generated enum (#64, ADR-0021): `enum: [...]`, each name once in the list's order, written with `scopes: false, instanceMethods: false`.
 It counts a column-level or table-level `CHECK (column IN ('a', …))`, with any quoting or case of the column's name, alone or as `column IS NULL OR …` (either side); `NOT IN`, `IN` with another condition, a list with a number in it, a string list on a non-string column, or a column two lists restrict leaves the attribute as it was.
-Composite or missing primary keys, and names that would collide are errors that say what to do, and the last good file is kept.
+A missing primary key, and names that would collide are errors that say what to do, and the last good file is kept.
+A composite primary key (#650) is `primaryKey: ["shopId", "id"]`, its attributes in the order the key lists its columns, and its Models' declarations name them too, which types `find([1, 42])`; a Model that declares `static primaryKey` itself is typed by that.
+Only a text or uuid key attribute named `id` gets `generateId: true` in one, since the others say whose row it is.
+(SQLite, D1) A note names a composite key's columns that allow `NULL`, which SQLite keeps, even in rows alike; a table without rowids never does.
+A foreign key that names no column takes the type of the parent's key column in its place.
 A `DATETIME` or `TIMESTAMP` column whose default is a number or an epoch function (`DEFAULT 0`, `unixepoch()`, `strftime('%s', …)`) gets a note naming the `storage` override, whatever tool wrote the migration.
 (D1, SQLite) With the entry's `datetimeStorage` set (#915), an `INTEGER` named `…_at`/`…At` that isn't the table's key is a `datetime` with that `storage` (its number default left to the database), so it gets no note; other columns read as before, and the generated schema writes `datetimeStorage` after its adapter, as part of its fingerprint.
 Migrations written by Drizzle or Prisma (recognized by `drizzle.config.*`, `schema.prisma`, `prisma/schema.prisma` or `prisma.config.ts` in the database's config's folder (on D1, its Wrangler config's) or a folder above it up to the repository's root, or by the `--> statement-breakpoint` and `-- CreateTable` lines they write) add more notes, since those tools can store values differently.
@@ -668,7 +672,7 @@ Types map by `DATA_TYPE`: `TINYINT(1)` → `boolean`; every other integer type, 
 An `ENUM(…)` is a generated enum of its names, in their order, and so is a column one `CHECK (column IN (…))` restricts to strings, read as each server writes it back (MySQL's with charset introducers, and escaped once more), with `IS NULL OR` either side, by the Postgres rule for a second list or a one-name list.
 `NOT NULL` → `null: false`.
 A literal default is copied: MySQL writes one as its text and marks an expression default `DEFAULT_GENERATED`, and MariaDB quotes a string's (`'it''s'`) and writes `NULL` for none, so the reader asks the server which it is (`VERSION()`); a `DATETIME`'s is read as UTC; an expression's (`CURRENT_TIMESTAMP(6)`, `(CURRENT_DATE)`) is left to the server, but a string's that MySQL keeps as an expression, as a `TEXT` column's `DEFAULT ('none')` or a JSON column's `DEFAULT ('[]')`, is read as that column's literal when it's plain ASCII (#679); MySQL's catalog garbles any other (`é` reads as `Ã©`), so that one is left to the server too, and a new record shows `null` for it until it's saved, which reads the row back.
-The key is the primary key's one column (never a `UNIQUE NOT NULL` one, which MySQL's `COLUMN_KEY` may call `PRI`); an `AUTO_INCREMENT` key is the database's, and a `CHAR` or `VARCHAR` key without a literal default gets `generateId: true`; its type, as a referencing column declares it (`BIGINT`, `CHAR(36)`, `INT UNSIGNED`), is what the generators give a column that references it.
+The key is the primary key's columns (never a `UNIQUE NOT NULL` one, which MySQL's `COLUMN_KEY` may call `PRI`); an `AUTO_INCREMENT` key is the database's, and a `CHAR` or `VARCHAR` key without a literal default gets `generateId: true`; its type, as a referencing column declares it (`BIGINT`, `CHAR(36)`, `INT UNSIGNED`), is what the generators give a column that references it.
 A table without one is an error naming MySQL's keys (`id CHAR(36) PRIMARY KEY, or id BIGINT AUTO_INCREMENT PRIMARY KEY`).
 
 ```ts
@@ -809,6 +813,10 @@ Both then print the next step (`npx arbor migrate`, which applies the migration 
   Names the database reserves are quoted.
 - **Past `arbor g`'s syntax**, the migration code an adapter's plugin writes with (`MigrationChange`, for the Better Auth entry; #746) also takes indexes on several columns, each named as the generators name an index with its columns joined by `_and_` (`index_memberships_on_team_id_and_user_id`), written after `CREATE TABLE` or an `Add…To…` migration's columns, and a reference's `ON DELETE` action (`cascade`, `set null`, `restrict` or `no action`), written after its `REFERENCES` on every database.
   It also takes a text key (`id TEXT PRIMARY KEY` on Postgres, `` `id` VARCHAR(64) COLLATE utf8mb4_bin PRIMARY KEY `` on MySQL; #747), a reference's key type when the referenced table isn't in the local database (`TEXT` or an integer, `VARCHAR(64) COLLATE utf8mb4_bin` or `BIGINT` on MySQL), `set default` as an `ON DELETE` action, a string column that compares case-sensitively (`COLLATE utf8mb4_bin` on MySQL, as every other database compares already), a string column of any length (`LONGTEXT` on MySQL, for one with no index; `arbor g`'s `text`), and the table a `Create…` migration creates where it isn't the plural of its name.
+- **`--primary-key shop_id,id` (#650)** makes the columns it names a new table's key together, in its order, as `PRIMARY KEY (shop_id, id)` after its columns, in place of an `id`; names may be written as attributes (`shopId`).
+  Each is `NOT NULL`, and the first one's reference gets no index of its own, which the key's serves.
+  It's refused with `--id`, in a migration that creates no table, and for fewer than two columns, one named twice, one the command doesn't give, and a `text`, `json` or `binary` one, which MySQL can't index.
+  A reference to a table whose key is composite is refused, as one column can't reference it, unless the migration removes it.
 - **Names** are letters, digits and `_`, starting with a letter; anything else is refused, so a file can only land in the migrations or Models folder.
   A Model's name is made singular, as Rails makes it (`g model line_items` writes `LineItem`, with a note), and a migration's table plural (`CreateWidget` creates `widgets`).
 - **`g model LineItem`** creates `line_items` with a key generated in code (D1: `id TEXT PRIMARY KEY NOT NULL`; Postgres: `id UUID PRIMARY KEY`, since `generateId` makes UUIDs; MySQL: `id CHAR(36) PRIMARY KEY`) or, with `--id integer`, one the database generates (D1: `INTEGER PRIMARY KEY`; Postgres: `BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY`; MySQL: `BIGINT AUTO_INCREMENT PRIMARY KEY`), the columns, and `created_at`/`updated_at NOT NULL` (`DATETIME` on D1, `TIMESTAMPTZ` on Postgres, `DATETIME(6)` on MySQL; `--no-timestamps` leaves them out).
@@ -1046,6 +1054,8 @@ _Code:_ `arbor/src/secure-passwords.ts`, `arbor/src/password-algorithm.ts`, `arb
 - **Signed ids (#517)**, as Rails' `signed_id`: `await record.signedId({ expiresIn?, expiresAt?, purpose? })` signs a saved record's primary key with its Model's signing secret; a new record throws `RecordNotSaved`; giving both `expiresIn` and `expiresAt`, an `expiresAt` that isn't a valid `Date`, or an id that makes a token longer than 1,024 characters (about 700) throws `TypeError`.
   `findSigned(signedId, { purpose? })`, on a Relation and as a static, resolves to the record it finds, or null for a value that isn't a string, a token changed or made up, one another secret signed, one for another purpose or table, and one expired; `findSignedOrThrow` throws `InvalidToken` for those, and `RecordNotFound` when the token is valid but no record matches.
   It finds by primary key through the Relation, so its conditions and default scopes apply, and a token can't reach a row past an association's owner key or a default scope.
+  A composite key's values are all signed, with its attributes' names, in order, as part of what the token is for (#650): once a Model's key has other attributes, or another order, a token from before isn't valid.
+  Signing a record whose composite key holds a `NULL` throws `TypeError`, since several rows may share it.
 - **Tokens for a purpose (#517)**, as Rails' `generates_token_for`: `this.generatesTokenFor(purpose, { expiresIn?, dependsOn? })` in `static {}` declares one, inherited; declaring a purpose again replaces it, except a secure password's reset token's (`passwordReset`), which is an `InvalidModel` when a token is made or found, since it would drop the reset token's dependency on the digest.
   A purpose that isn't a non-empty string, an unknown option, or a `dependsOn` that isn't a function is an `InvalidModel`, and an `expiresIn` that isn't a duration a `TypeError`.
   `await record.generateTokenFor(purpose)` makes one for a saved record (`RecordNotSaved` for a new one).
@@ -1188,6 +1198,9 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
   The `InvalidModel` message names the attribute it looked for and where it came from ("inferred from the modelName User") and suggests `foreignKey`, or setting `static modelName`.
 - `primaryKey` is the attribute the foreign key points at.
   It defaults to the target's primary key for `belongsTo`, and the owner's for `hasMany`/`hasOne`.
+  When that key is composite it must be given (`primaryKey: "id"`), or the Model is an `InvalidModel` when first used (#650): an `id` may be several owners', so Arbor doesn't pick it, where Rails does.
+  Linking by several attributes is #1011.
+  A Model with a composite key has associations of its own, and is a join Model, as any other: its records are preloaded, removed, replaced, destroyed and counted by their whole key.
   Keys aren't type-checked.
   They're checked when the Model is first used, as are an association named like an attribute or a record method/property, and a target that isn't a Model: all `InvalidModel`.
 - **Key types (#596).**
@@ -2048,6 +2061,12 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
 - Every modifier returns a new Relation.
   Building a Relation never queries D1.
 - `static primaryKey` (default `"id"`) must name a declared attribute, or `db.model(X)` throws `InvalidModel`.
+  A list of them, `["shopId", "id"]`, is a **composite primary key** (#650), declared `as const` in a hand-declared Model so its finders are typed: two attributes or more, each declared and none twice.
+  A key is then a list of their values, in that order, wherever one is taken: `find([1, 42])` resolves to a record, and `find([[1, 41], [1, 42]])` or `find([1, 41], [1, 42])` to an array; `destroy`, `delete`, `updateCounters` and the other writes by key take one or several alike.
+  Anything else, `find(1, 42)` and a list of the wrong length included, is a compile error and a `TypeError`.
+  Several are bound as one value, and compared together, `(shop_id, id) IN (SELECT …)`.
+  `record.id` and `where({ id })` are the `id` attribute alone, and `where` takes no lists of values for several attributes.
+  Everything that finds, orders or compares by the primary key goes by each of its attributes in turn.
   `find(id)` takes one id, a `string | number`, and resolves to a record.
   `find(1, 2)` or `find([1, 2])` resolves to an array in the ids' order, or in the Relation's order if it has one, as in Rails.
   It's one query, repeated ids are found once, `find([])` resolves to `[]`, and a missing id throws `RecordNotFound` saying how many were found.
@@ -2371,7 +2390,9 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/calculations.ts`, `arbor/src/joined-
     Breaking out of the loop sends no more queries.
     Each batch keeps the Relation's conditions and joins, and preloads its `includes`.
   - Options: `batchSize`, a whole number from 1 (else `TypeError`, with no cap); `start` and `finish`, primary keys bounding the walk, both included; and `order`, `"asc"` (default) or `"desc"` (else `TypeError`), where `start` is the largest key and `finish` the smallest, as in Rails.
-    The type is `IterationOptions`.
+    The type is `IterationOptions`, whose `start` and `finish` are a list of values for a composite key (#650).
+    Batches then go by its attributes in turn, each from past the last row's whole key: `(shop_id, id) > (?, ?)`, which seeks the key's index; (MySQL) `shop_id > ? OR (shop_id = ? AND id > ?)`, since MySQL reads the whole index for the other.
+    (SQLite, D1) A row whose composite key holds a `NULL` throws `IncompatibleRelation`, as the walk could skip others like it.
   - The Relation's `limit` caps the records across every batch: the last batch asks only for what's left, and no query follows once it's reached.
     A `hasMany` join's duplicate rows yield each record once, as `find` and `destroyAll` do, and the limit counts records.
     `none()` yields nothing without a query.
