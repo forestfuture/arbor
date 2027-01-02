@@ -60,8 +60,8 @@ export class MysqlWriter extends SqlWriter {
   /** A time travels as UTC text with no zone, which MySQL's `DATETIME` takes, where it refuses one. */
   override readonly datetimeText: DatetimeText = "zonelessUtc";
 
-  /** Whether the statement being written changes rows: an update or a delete. */
-  #isWriting = false;
+  /** The table whose rows the statement being written changes: an update's or a delete's. */
+  #written: string | undefined;
 
   /** Every placeholder is `?`, bound in order. */
   placeholder(): string {
@@ -97,11 +97,11 @@ export class MysqlWriter extends SqlWriter {
       const returned = this.isReturning(tree) ? super.returning(tree.returning) : "";
       return `${writeMysqlInsert(this, tree, out)}${returned}`;
     }
-    this.#isWriting = tree.kind === "update" || tree.kind === "delete";
+    this.#written = tree.kind === "update" || tree.kind === "delete" ? tree.table : undefined;
     try {
       return super.statement(tree, out);
     } finally {
-      this.#isWriting = false;
+      this.#written = undefined;
     }
   }
 
@@ -193,8 +193,15 @@ export class MysqlWriter extends SqlWriter {
    * table it writes, but takes both in a derived table, which it reads in full first.
    */
   override subquery(subquery: Select | Limited, out: Out): string {
-    if (subquery.kind === "select" && !this.#isWriting) return super.subquery(subquery, out);
+    if (subquery.kind === "select" && this.#written === undefined)
+      return super.subquery(subquery, out);
     return `SELECT * FROM (${super.subquery(subquery, out)}) AS chosen`;
+  }
+
+  /** One of the table the statement writes is read from a derived table, as `subquery` says. */
+  override readSelect(select: Select, out: Out): string {
+    const written = super.readSelect(select, out);
+    return select.from === this.#written ? `SELECT * FROM (${written}) AS chosen` : written;
   }
 
   /**
