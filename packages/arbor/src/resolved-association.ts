@@ -34,23 +34,23 @@ export function linkOf(
   return definition.kind === "belongsTo"
     ? {
         ownerAttribute: definition.foreignKey,
-        targetAttribute: definition.primaryKey ?? linkedKeyOf(target, label),
+        targetAttribute: definition.primaryKey ?? linkedAttributeOf(target, label),
       }
     : {
-        ownerAttribute: definition.primaryKey ?? linkedKeyOf(owner, label),
+        ownerAttribute: definition.primaryKey ?? linkedAttributeOf(owner, label),
         targetAttribute: definition.foreignKey,
       };
 }
 
 /**
- * The primary key `label` links `model` by when it names none. A composite key (#650) is refused:
+ * The attribute `label` links `model` by when it names none: its primary key. A composite key (#650) is refused:
  * its `id` alone would link to every row that shares it, another shop's order among them.
  */
-function linkedKeyOf(model: ModelClass, label: string): string {
+function linkedAttributeOf(model: ModelClass, label: string): string {
   const [key, ...others] = keyNames(model);
   if (others.length === 0) return key!;
   throw new InvalidModel(
-    `${label} links by ${model.name}'s primary key, which is several attributes (${keyNames(model).join(", ")}); name the one it links by, as in primaryKey: "${others.at(-1)}"`,
+    `${label} links by ${model.name}'s primary key, which is several attributes (${keyNames(model).join(", ")}); name the one it links by, as in primaryKey: "${others.at(-1)}", which must be unique by itself`,
   );
 }
 
