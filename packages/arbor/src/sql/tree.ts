@@ -389,6 +389,7 @@ export type Predicate =
   | Or
   | Not
   | Compare
+  | CompareRows
   | Between
   | IsNull
   | Nothing
@@ -423,6 +424,18 @@ export interface Compare {
   readonly operator: "=" | ">" | ">=" | "<" | "<=";
   readonly left: Expr;
   readonly right: Expr;
+}
+
+/**
+ * `left`'s values together compared with `right`'s, as many, the first that differs deciding
+ * (#650): a composite key's columns with a key.
+ * @unnamed
+ */
+export interface CompareRows {
+  readonly kind: "compareRows";
+  readonly operator: ">" | ">=" | "<" | "<=";
+  readonly left: readonly Expr[];
+  readonly right: readonly Expr[];
 }
 
 /** `value` from `low` to `high`, both included. */

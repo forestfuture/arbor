@@ -140,6 +140,7 @@ const predicateWriters: PredicateWriters = {
   not: (writer, { term }, out) => `(NOT ${writer.predicate(term, out)})`,
   compare: (writer, { operator, left, right }, out) =>
     `${writer.expr(left, out)} ${operator} ${writer.expr(right, out)}`,
+  compareRows: (writer, comparison, out) => writer.compareRows(comparison, out),
   between: (writer, { value, low, high }, out) =>
     `${writer.expr(value, out)} BETWEEN ${writer.expr(low, out)} AND ${writer.expr(high, out)}`,
   isNull: (writer, { value }, out) => `${writer.expr(value, out)} IS NULL`,

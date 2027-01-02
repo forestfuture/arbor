@@ -130,6 +130,7 @@ export type Condition =
   | Either
   | LinkedTo
   | AmongRows
+  | RowComparison
   | JoinedConditions
   | Conjunction;
 
@@ -178,6 +179,25 @@ export class AmongRows {
     this.rows = rows;
   }
 }
+
+/**
+ * Several attributes together compared with `values`, one for each, the first that differs
+ * deciding (#650): a composite key past the last one read, as `(a, b) > (1, 2)` is.
+ */
+export class RowComparison {
+  readonly attributes: readonly string[];
+  readonly operator: RowOperator;
+  readonly values: readonly unknown[];
+
+  constructor(attributes: readonly string[], operator: RowOperator, values: readonly unknown[]) {
+    this.attributes = attributes;
+    this.operator = operator;
+    this.values = values;
+  }
+}
+
+/** How a `RowComparison` compares. */
+export type RowOperator = ">" | ">=" | "<" | "<=";
 
 /** A condition from `or`: either side's conditions (each ANDed together) may match. */
 export class Either {
@@ -381,12 +401,20 @@ function unioned(a: QueryDescription, b: QueryDescription): Partial<QueryDescrip
 const isRangeOrText = (value: unknown) => value instanceof Comparison || value instanceof TextMatch;
 
 /** What a condition is when it isn't an object of attribute values. */
-const conditionClasses = [SafeSql, Negated, Either, LinkedTo, AmongRows, JoinedConditions] as const;
+const conditionClasses = [
+  SafeSql,
+  Negated,
+  Either,
+  LinkedTo,
+  AmongRows,
+  RowComparison,
+  JoinedConditions,
+] as const;
 
 /**
  * The single equality values of the conditions (a value or null), which a record built from a
  * Relation starts with. Arrays, comparisons, text matches, `whereNot`, `or`, fragments, the subqueries linking
- * records to others', lists of composite keys, and a joined Model's conditions carry nothing over.
+ * records to others', composite keys' lists and comparisons, and a joined Model's conditions carry nothing over.
  */
 export function inheritedAttributes(conditions: readonly Condition[]): Record<string, unknown> {
   const inherited = new Map<string, unknown>();

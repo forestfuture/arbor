@@ -16,6 +16,7 @@ import {
   JoinedOrder,
   LinkedTo,
   Negated,
+  RowComparison,
   type Condition,
   type JoinKind,
   type QueryDescription,
@@ -172,7 +173,7 @@ function attributesNamed(condition: Condition, path: string): Set<string> | unde
     return new Set(Object.keys(condition).map((name) => pathOf(path, name)));
   if (condition instanceof Negated) return attributesNamed(condition.condition, path);
   if (condition instanceof LinkedTo) return new Set([pathOf(path, condition.attribute)]);
-  if (condition instanceof AmongRows)
+  if (condition instanceof AmongRows || condition instanceof RowComparison)
     return new Set(condition.attributes.map((name) => pathOf(path, name)));
   if (condition instanceof Either) return namedByAll([...condition.left, ...condition.right], path);
   if (condition instanceof Conjunction) return namedByAll(condition.conditions, path);

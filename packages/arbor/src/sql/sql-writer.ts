@@ -13,6 +13,7 @@ import {
   keyOf,
   type AsText,
   type CellType,
+  type CompareRows,
   type ExactText,
   type CountedRemoval,
   type Expr,
@@ -275,6 +276,12 @@ export abstract class SqlWriter {
    */
   picked({ keys, select }: Picked, out: Out): string {
     return `${this.expr(keyOf(keys), out)} IN (${writeSelect(this, select, out)})`;
+  }
+
+  /** Several values together compared with as many others (#650): `(a, b) > (?, ?)`. */
+  compareRows({ operator, left, right }: CompareRows, out: Out): string {
+    const written = this.expr({ kind: "row", values: left }, out);
+    return `${written} ${operator} ${this.expr({ kind: "row", values: right }, out)}`;
   }
 
   /**
