@@ -90,7 +90,7 @@ export function writeReadValue(
 /** A subquery's select, or its aggregation. */
 function writeSubquery(writer: SqlWriter, select: Select | Aggregation, out: Out): string {
   return select.kind === "select"
-    ? writeSelect(writer, select, out)
+    ? writer.readSelect(select, out)
     : writeAggregation(writer, select, out);
 }
 
@@ -149,7 +149,7 @@ const predicateWriters: PredicateWriters = {
   inRows: (writer, inRows, out) => writer.inRows(inRows, out),
   in: (writer, { value, subquery }, out) =>
     `(${writer.expr(value, out)} IN (${writer.subquery(subquery, out)}))`,
-  exists: (writer, { select }, out) => `EXISTS (${writeSelect(writer, select, out)})`,
+  exists: (writer, { select }, out) => `EXISTS (${writer.readSelect(select, out)})`,
   textPattern: (writer, pattern, out) => writer.textPattern(pattern, out),
   raw: (writer, fragment, out) => `(${writer.expr(fragment, out)})`,
 };

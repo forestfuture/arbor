@@ -264,6 +264,11 @@ export abstract class SqlWriter {
     return writeSelect(this, subquery.kind === "limited" ? subquery.select : subquery, out);
   }
 
+  /** A subquery's select that a value or an `EXISTS` reads. */
+  readSelect(select: Select, out: Out): string {
+    return writeSelect(this, select, out);
+  }
+
   /**
    * The rows whose key's columns are among those a select picks, by its limit, offset or joins: an `IN`
    * subquery, its limit in the subquery.
