@@ -111,6 +111,15 @@ describe("with a composite primary key", () => {
       await expect(orders().find([1, 1], [1, "two"])).rejects.toThrow(RecordNotFound);
     });
 
+    test("tells infinities apart in the keys it can't find", async () => {
+      const found = orders().find([
+        [1, Infinity],
+        [1, -Infinity],
+      ]);
+
+      await expect(found).rejects.toThrow("looking for 2");
+    });
+
     test("binds no more values than the key has attributes, for any number of keys", async () => {
       const keys = Array.from({ length: 400 }, (_, index) => [9, index] as const);
 
