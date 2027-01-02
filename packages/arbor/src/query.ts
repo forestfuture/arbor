@@ -2,6 +2,7 @@
 import { Comparison } from "./comparisons.ts";
 import { TextMatch } from "./text-matches.ts";
 import { IncompatibleRelation } from "./errors.ts";
+import { attributeName } from "./attribute-aliases.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { ColumnReference, ColumnValue, SafeSql } from "./sql.ts";
 import type { RowOperator } from "./sql/tree.ts";
@@ -72,7 +73,7 @@ export interface QueryDescription {
   ownerLink?: readonly Condition[];
   /** From `unscope()` (#350): the parts it dropped, which `merge()` drops from the Relation merged into. */
   unscoped?: readonly UnscopedPart[];
-  /** From `createWith()`: attributes a record built or inserted through it gets, not conditions. */
+  /** From `createWith()`, by attribute: what a record built or inserted through it gets, not conditions. */
   createWith?: Readonly<Record<string, unknown>>;
   /** From `readonly()` (#358): whether the records it loads are read-only; `false` undoes it in a merge. */
   readonly?: boolean;
@@ -418,13 +419,18 @@ const conditionClasses = [
  * The single equality values of the conditions (a value or null), which a record built from a
  * Relation starts with. Arrays, comparisons, text matches, `whereNot`, `or`, fragments, the subqueries linking
  * records to others', composite keys' lists and comparisons, and a joined Model's conditions carry nothing over.
+ * Keyed by attribute, so a condition on an alias is one on the attribute it names.
  */
-export function inheritedAttributes(conditions: readonly Condition[]): Record<string, unknown> {
+export function inheritedAttributes(
+  model: ModelClass,
+  conditions: readonly Condition[],
+): Record<string, unknown> {
   const inherited = new Map<string, unknown>();
   for (const condition of conditions) {
     if (conditionClasses.some((each) => condition instanceof each)) continue;
     for (const [name, value] of Object.entries(condition)) {
-      if (!Array.isArray(value) && !isRangeOrText(value)) inherited.set(name, value);
+      if (!Array.isArray(value) && !isRangeOrText(value))
+        inherited.set(attributeName(model, name), value);
     }
   }
   return Object.fromEntries(inherited);

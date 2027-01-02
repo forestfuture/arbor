@@ -1,5 +1,6 @@
 // What a Relation is made of: its constructor's arguments, and its state for the modules that write through it, and what those writes take from it: its values for new rows, and whether its owner can have them.
 import { assignedValues } from "./normalized-values.ts";
+import { lastByAttribute } from "./attribute-aliases.ts";
 import { attributeFor, castInherited } from "./attribute.ts";
 import { RecordNotSaved } from "./errors.ts";
 import type { Executor } from "./executor.ts";
@@ -40,15 +41,20 @@ export interface BuiltValues {
  * conditions' equality values, then its `createWith` attributes, then the given ones, with its
  * owner's key over them all, set last: the owner's own, whatever the
  * conditions say, so a narrowed, merged or `or()`ed hasMany gives it too. Only the assigned ones
- * are normalized (#354): a condition's value already was, and the owner's key never is.
+ * are normalized (#354): a condition's value already was, and the owner's key never is. Each is
+ * named by its attribute, so one given by an alias is the same value.
  */
 export function builtRecordValues(
   relation: RelationState<Model>,
   given: Readonly<Record<string, unknown>>,
 ): BuiltValues {
   const { model, query, collection } = relation;
-  const inherited = castInherited(model, inheritedAttributes(query.conditions), collection.link);
-  const assigned = { ...query.createWith, ...given };
+  const inherited = castInherited(
+    model,
+    inheritedAttributes(model, query.conditions),
+    collection.link,
+  );
+  const assigned = { ...query.createWith, ...lastByAttribute(model, given) };
   const owners = ownersValues(relation);
   return {
     assigned: without(assigned, owners),
@@ -78,7 +84,11 @@ export function bulkRowValues(
 ): Record<string, unknown> {
   const { model, query, collection } = relation;
   // Normalized as assigned values are (#354); the conditions' values were when they were written.
-  const inherited = castInherited(model, inheritedAttributes(query.conditions), collection.link);
+  const inherited = castInherited(
+    model,
+    inheritedAttributes(model, query.conditions),
+    collection.link,
+  );
   const created = assignedValues(model, query.createWith ?? {});
   return { ...assignedValues(model, given), ...inherited, ...created, ...ownersValues(relation) };
 }
