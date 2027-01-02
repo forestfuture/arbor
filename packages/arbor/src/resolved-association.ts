@@ -154,8 +154,8 @@ export class ResolvedAssociation {
   }
 
   /**
-   * The target's attributes the owner's link to, each the one in its place, but for an association
-   * through another (#59), whose two keys are its first hop's and its last's.
+   * The target's attributes that `ownerAttributes` link to, in the same order. Those of an
+   * association through another (#59) aren't paired: they're its last hop's, and the owner's its first's.
    */
   get targetAttributes(): readonly string[] {
     return this.#linked.targetAttributes;

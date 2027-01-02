@@ -27,6 +27,9 @@ import { cellValue, jsonColumn, listCells, listColumn } from "./json-table.ts";
 import { incomingRow, writeMysqlInsert } from "./mysql-insert.ts";
 import { insertReadBack, updateReadBack } from "./read-back.ts";
 
+/** A subquery's rows from a derived table, which MySQL reads in full first. */
+const derived = (written: string) => `SELECT * FROM (${written}) AS chosen`;
+
 /** The most rows a `LIMIT` can take: an offset alone is written after it. */
 const allRows = "18446744073709551615";
 
@@ -195,13 +198,13 @@ export class MysqlWriter extends SqlWriter {
   override subquery(subquery: Select | Limited, out: Out): string {
     if (subquery.kind === "select" && this.#written === undefined)
       return super.subquery(subquery, out);
-    return `SELECT * FROM (${super.subquery(subquery, out)}) AS chosen`;
+    return derived(super.subquery(subquery, out));
   }
 
-  /** One of the table the statement writes is read from a derived table, as `subquery` says. */
+  /** A select of the table the statement writes goes in a derived table, for the reason `subquery` gives. */
   override readSelect(select: Select, out: Out): string {
     const written = super.readSelect(select, out);
-    return select.from === this.#written ? `SELECT * FROM (${written}) AS chosen` : written;
+    return select.from === this.#written ? derived(written) : written;
   }
 
   /**

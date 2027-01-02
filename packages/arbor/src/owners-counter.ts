@@ -105,7 +105,7 @@ export function countedOut(
   // Every counter is on the owner's row, found by the hasMany's key: one UPDATE changes them all.
   const key = keyed(
     counters[0]!,
-    linkKey(counters[0]!.targetKeys.map((name) => owner[state].read(name))),
+    linkKey(counters[0]!.targetKeyNames.map((name) => owner[state].read(name))),
   );
   const decrement = (by: Expr) => compileCountersChange(counters, { change: "-", by }, key);
   const countOut = (removed: number) => {

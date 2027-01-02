@@ -246,14 +246,17 @@ export class RecordState {
 
   /**
    * Writes a key copied from another record through `association`, cast as a condition's value
-   * is (#94): an integer key into a text foreign key becomes its digits. In `writeKeys`, one copied
-   * `from` an attribute is cast as linked from it, so a Unix time is written as its integer (#592).
+   * is (#94): an integer key into a text foreign key becomes its digits.
    */
   writeKey(name: string, value: unknown, association: string): void {
     this.writeKeys([{ attribute: name, value }], association);
   }
 
-  /** `writeKey` for each attribute of a link (#1011): all of them, or none when one is refused. */
+  /**
+   * `writeKey` for each attribute of a link (#1011): all of them, or none when one is refused. A
+   * value copied `from` an attribute is cast as linked from it, so a Unix time is written as its
+   * integer (#592).
+   */
   writeKeys(values: readonly WrittenKey[], association: string): void {
     this.#requireNotDestroyed("be changed");
     const keys = values.map(({ attribute: name, value, from }): [string, unknown] => {
