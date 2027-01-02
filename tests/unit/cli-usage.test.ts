@@ -28,6 +28,7 @@ Options for schema:
 
 Options for g:
   --id integer        Give the table an integer key the database generates (a key made in code by default)
+  --primary-key <a,b> Make the columns named the table's key together, in place of an id
   --no-timestamps     Leave out created_at and updated_at
   --models <path>     Write Models here (src/models), or append them to one file (src/models.ts);
                       ApplicationRecord is imported from the same folder

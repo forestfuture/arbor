@@ -6,6 +6,7 @@ import { runGenerate } from "./command.ts";
 export const generateSubcommand = defineSubcommand({
   options: {
     id: { type: "string" },
+    "primary-key": { type: "string" },
     "no-timestamps": { type: "boolean" },
     models: { type: "string" },
     database: { type: "string" },
@@ -18,6 +19,7 @@ boolean, datetime, json or references; then ! for NOT NULL, =value for a default
 or :index for an index. For example: email:string!:unique active:boolean!=false user:references`,
   flagHelp: `Options for g:
   --id integer        Give the table an integer key the database generates (a key made in code by default)
+  --primary-key <a,b> Make the columns named the table's key together, in place of an id
   --no-timestamps     Leave out created_at and updated_at
   --models <path>     Write Models here (src/models), or append them to one file (src/models.ts);
                       ApplicationRecord is imported from the same folder
@@ -25,7 +27,8 @@ or :index for an index. For example: email:string!:unique active:boolean!=false 
   --out <file>        The schema file to regenerate, when it isn't src/db/schema.ts`,
   action({ values, positionals }, print, fail) {
     const [kind, name, ...columns] = positionals;
-    const { id, "no-timestamps": noTimestamps, help: _, ...flags } = values;
+    const { id, "primary-key": primaryKey, "no-timestamps": noTimestamps, ...rest } = values;
+    const { help: _, ...flags } = rest;
     if ((kind !== "model" && kind !== "migration") || name === undefined) {
       return fail("Name what to generate: g model <Name> or g migration <Name>");
     }
@@ -34,7 +37,7 @@ or :index for an index. For example: email:string!:unique active:boolean!=false 
     }
     const timestamps = !noTimestamps;
     return runGenerate(
-      { ...flags, kind, name, columns, integerId: id === "integer", timestamps },
+      { ...flags, kind, name, columns, integerId: id === "integer", timestamps, primaryKey },
       print,
     );
   },

@@ -459,6 +459,7 @@ npx arbor g migration <Name> [columns] [options]
 | Option                 |                                                                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `--id integer\|text`   | `integer`: a key the database generates. `text` (the default): a key generated in code.                                |
+| `--primary-key <a,b>`  | Make the columns it names the table’s key together, in place of an `id`.                                               |
 | `--no-timestamps`      | Leave out `created_at` and `updated_at`.                                                                               |
 | `--models <path>`      | Write Models in this folder (importing `application-record.ts` from it), or append them to one file (`src/models.ts`). |
 | `--database <binding>` | The database to use. The config’s first by default.                                                                    |

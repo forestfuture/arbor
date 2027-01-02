@@ -19,11 +19,14 @@ import {
 } from "../project/snapshot.ts";
 import { defaultModels, isOneModelsFile } from "../project/targets.ts";
 import { chooseDatabase, loadForCommand } from "../project/databases.ts";
-import { keyTypesOf } from "../schema/tables.ts";
+import { compositeKeyColumns, keyTypesOf } from "../schema/tables.ts";
 import { baseWrites, schemaRefusal } from "../schema/writes.ts";
+import { underscore } from "../../src/naming.ts";
 import { parseColumns, type ColumnArg } from "./columns.ts";
+import { compositeKeyOf } from "./composite-key.ts";
 import { appendModel, modelFileName, modelSource, type ModelToWrite } from "./model-file.ts";
 import { migrationFileName, patternRefusal } from "./migration-file.ts";
+import { migrationPlan } from "./migration-plan.ts";
 import { migrationNameError, modelName, tableize } from "./names.ts";
 
 export interface GenerateOptions {
@@ -39,6 +42,8 @@ export interface GenerateOptions {
   columns: readonly string[];
   /** `--id integer`: a key the database generates, in place of a `TEXT` key made in code. */
   integerId?: boolean;
+  /** `--primary-key shop_id,id`: the columns that make the table's key together (#650). */
+  primaryKey?: string;
   /** `--no-timestamps` sets this false. */
   timestamps?: boolean;
   /** Where Model files go (`src/models`), or one file they're all appended to (`src/models.ts`). */
@@ -53,6 +58,8 @@ interface Request {
   db: DatabaseSnapshot;
   options: GenerateOptions;
   columns: readonly ColumnArg[];
+  /** The columns `--primary-key` names, in order. */
+  primaryKey?: readonly string[];
   /** The Model's class, for `g model`. */
   className?: string;
 }
@@ -142,19 +149,39 @@ function keyTypes({ db }: Request): Map<string, string> {
   return db.local?.ok === true ? keyTypesOf(db.local.tables) : new Map();
 }
 
+/** Why a reference can't be made: its table's key is several columns (#650), which one can't reference. */
+function compositeReferenceRefusal(
+  { db, options, columns }: Request,
+  migration: string,
+): string | undefined {
+  if (db.local?.ok !== true || migrationPlan(migration).kind === "remove") return undefined;
+  const composite = new Map(
+    db.local.tables.flatMap((table) =>
+      typeof table.primaryKey === "string" ? [] : [[table.name, compositeKeyColumns(table)]],
+    ),
+  );
+  const reference = columns.find(({ references = "" }) => composite.has(references));
+  if (reference === undefined) return undefined;
+  const { association, references } = reference;
+  return `${underscore(association!)}:references: the primary key of ${references} is several columns (${composite.get(references!)!.join(", ")}), which one column can't reference; give ${options.name} each as a column of its own`;
+}
+
 /** The migration: its SQL from the adapter, in a file named after the others; or why it was refused. */
 function plannedMigration(request: Request): { migration: FileToWrite; notes: string[] } | Plan {
-  const { db, options, columns } = request;
+  const { db, options, columns, primaryKey } = request;
   const { target } = db;
   const stem =
     request.className === undefined ? options.name : `create_${tableize(request.className)}`;
   const keys = keyTypes(request);
+  const refusal = compositeReferenceRefusal(request, stem);
+  if (refusal !== undefined) return refused(refusal);
   const { datetimeStorage } = target;
+  const { integerId, timestamps } = options;
   const change = {
     name: stem,
     columns,
     keys,
-    options,
+    options: { integerId, timestamps, ...(primaryKey !== undefined && { primaryKey }) },
     ...(datetimeStorage !== undefined && { datetimeStorage }),
   };
   const result = target.adapter.migration(change);
@@ -178,14 +205,35 @@ function requestFor(
   const parsed = parseColumns(options.columns);
   if (!parsed.ok) return refused(...parsed.errors);
   const request = { project, db, options, columns: parsed.columns, notes: [] as string[] };
+  const named = namedRequest(request);
+  if (isPlan(named) || options.primaryKey === undefined) return named;
+  const key = compositeKeyOf(options.primaryKey, {
+    columns: parsed.columns,
+    table: newTable(named),
+    hasId: options.integerId === true,
+    name: options.name,
+  });
+  return key.ok ? { ...named, primaryKey: key.columns } : refused(key.error);
+}
+
+/** The request with its Model's class, or its migration's name checked. */
+function namedRequest<R extends Request & { notes: string[] }>(request: R): R | Plan {
+  const { options, notes } = request;
   if (options.kind === "migration") {
     const error = migrationNameError(options.name);
     return error === undefined ? request : refused(error);
   }
   const model = modelName(options.name);
   if (!model.ok) return refused(model.error);
-  if (model.note !== undefined) request.notes.push(model.note);
+  if (model.note !== undefined) notes.push(model.note);
   return { ...request, className: model.className };
+}
+
+/** The table a generator creates, or undefined for a migration that changes one. */
+function newTable({ className, options }: Request): string | undefined {
+  if (className !== undefined) return tableize(className);
+  const plan = migrationPlan(options.name);
+  return plan.kind === "create" ? plan.table : undefined;
 }
 
 /** Checks everything a generator would write, before anything is written. */
