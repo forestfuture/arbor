@@ -26,7 +26,7 @@ import { isPlainObject } from "./permit.ts";
 import { requireAttributeConditions } from "./relation-checks.ts";
 import { Model, primaryKeyOf, type ModelClass } from "./model.ts";
 import { amongKeys } from "./key-conditions.ts";
-import { keyValues } from "./primary-key.ts";
+import { isWholeKey } from "./primary-key.ts";
 
 /** A part of a query `unscope` drops by name: `unscope("order")`. */
 export type QueryPart = Exclude<UnscopedPart, object>;
@@ -172,14 +172,24 @@ function attributesNamed(condition: Condition, path: string): Set<string> | unde
   if (isAttributeValues(condition))
     return new Set(Object.keys(condition).map((name) => pathOf(path, name)));
   if (condition instanceof Negated) return attributesNamed(condition.condition, path);
-  if (condition instanceof LinkedTo) return new Set([pathOf(path, condition.attribute)]);
-  if (condition instanceof AmongRows || condition instanceof RowComparison)
+  if (isNamingAttributes(condition))
     return new Set(condition.attributes.map((name) => pathOf(path, name)));
   if (condition instanceof Either) return namedByAll([...condition.left, ...condition.right], path);
   if (condition instanceof Conjunction) return namedByAll(condition.conditions, path);
   if (condition instanceof JoinedConditions)
     return namedByAll(condition.conditions, condition.path);
   return undefined;
+}
+
+/** Whether a condition lists the attributes it's on. */
+function isNamingAttributes(
+  condition: Condition,
+): condition is LinkedTo | AmongRows | RowComparison {
+  return (
+    condition instanceof LinkedTo ||
+    condition instanceof AmongRows ||
+    condition instanceof RowComparison
+  );
 }
 
 /** What's left of a joined Model's conditions once those on dropped attributes of its join go. */
@@ -280,8 +290,7 @@ function excludedKeys(model: ModelClass, records: readonly unknown[]): unknown[]
       );
     }
     const key = primaryKeyOf(record);
-    const isWhole = keyValues(model, key).every((value) => value !== null && value !== undefined);
-    return isWhole ? [key] : [];
+    return isWholeKey(model, key) ? [key] : [];
   });
 }
 

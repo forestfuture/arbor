@@ -1,11 +1,11 @@
 // A hasMany's collection methods on `user.posts()`: `push`, `delete`, `destroy`, `clear` and `destroyAll`, kept in step with what the owner holds.
-import { asStored } from "./normalized-values.ts";
+import { amongKeys } from "./key-conditions.ts";
 import { savingGroups } from "./autosave.ts";
 import { requireSavesWritable } from "./readonly-records.ts";
 import { RecordNotSaved } from "./errors.ts";
 import { pinBefore } from "./executor.ts";
-import { Model, modelOf } from "./model.ts";
-import { singleKeyOf } from "./primary-key.ts";
+import { Model, modelOf, primaryKeyOf } from "./model.ts";
+import { linkedToOwner } from "./relation-scopes.ts";
 import type { AssociationCollection } from "./owned-collection.ts";
 import { countedOut } from "./owners-counter.ts";
 import { isOwnersKey } from "./point-back-at-owner.ts";
@@ -151,13 +151,12 @@ async function removeRows(
   records: Model[],
   deletes: boolean,
 ) {
-  const { target } = association;
-  const keys = records.map((record) => record[state].read(singleKeyOf(target, "a collection")));
+  const keys = records.map(primaryKeyOf);
   // A plain query of the owner's records, not the association's own Relation: a Relation
   // narrowed from that deletes rather than nullifying, and clears what the owner has loaded.
   const rows = association
     .linkedTo(owner[state].executor, association.keyOf(owner))
-    .where(asStored({ [singleKeyOf(target, "a collection")]: keys }));
+    [linkedToOwner](amongKeys(association.target, keys));
   const writes = rows[preparedWrites];
   // The foreign key was checked as a target attribute when the Model was prepared.
   const statement = deletes ? writes.deleteAll() : writes.updateAll(association.nullified as never);

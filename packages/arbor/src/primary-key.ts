@@ -77,5 +77,19 @@ export function givenTuples(
  * values as JSON, which tells `1` from `"1"` and reads a date as its time.
  */
 export function keyIdentity(key: unknown): unknown {
-  return Array.isArray(key) ? JSON.stringify(key) : key;
+  return Array.isArray(key) ? JSON.stringify(key, withBigints) : key;
+}
+
+/** A replacer that writes a bigint, an integer past the safe ones, which JSON has no number for. */
+const withBigints = (_name: string, value: unknown) =>
+  typeof value === "bigint" ? `${value}n` : value;
+
+/** Whether two keys are the same: a composite key's, when each of their values is. */
+export function isSameKey(one: unknown, other: unknown): boolean {
+  return Object.is(keyIdentity(one), keyIdentity(other));
+}
+
+/** Whether `key` is set, each of a composite key's values: a record without one has no row yet. */
+export function isWholeKey(model: Keyed, key: unknown): boolean {
+  return keyValues(model, key).every((value) => value !== null && value !== undefined);
 }

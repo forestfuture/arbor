@@ -336,7 +336,7 @@ function checkKeys(
       `${label} has no class name to infer its foreign key from; pass foreignKey, or set static modelName`,
     );
   }
-  const { ownerAttribute, targetAttribute } = linkOf(definition, model, target);
+  const { ownerAttribute, targetAttribute } = linkOf(definition, model, target, label);
   const [ownerHint, targetHint] =
     definition.kind === "belongsTo"
       ? [keyHint(definition), "check primaryKey"]

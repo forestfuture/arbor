@@ -2,8 +2,8 @@
 import type { Attribute } from "./attribute.ts";
 import { countedOut, ownersCount } from "./owners-counter.ts";
 import { pointBackAtOwner } from "./point-back-at-owner.ts";
-import type { Model } from "./model.ts";
-import { singleKeyOf } from "./primary-key.ts";
+import { modelOf, primaryKeyOf, type Model } from "./model.ts";
+import { isSameKey, isWholeKey } from "./primary-key.ts";
 import type { QueryDescription } from "./query.ts";
 import { state } from "./record-state.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
@@ -172,8 +172,7 @@ function withKey(
       const loaded = collection.loaded();
       // Not loaded: nothing to add to, but a load already sent mustn't land without the record.
       if (loaded === undefined) return loadedAssociations.clear(name);
-      const primaryKey = singleKeyOf(association.target, "a collection");
-      loadedAssociations.set(name, ownerAttribute, joined(loaded, record, primaryKey));
+      loadedAssociations.set(name, ownerAttribute, joined(loaded, record));
     },
     built(record) {
       collection.pointBack(record);
@@ -185,8 +184,7 @@ function withKey(
       const stored = loadedAssociations.get(name)?.value as Model[] | undefined;
       // Not loaded: a load already sent mustn't land with the records.
       if (stored === undefined) return loadedAssociations.clear(name);
-      const primaryKey = singleKeyOf(association.target, "a collection");
-      loadedAssociations.set(name, ownerAttribute, without(stored, records, primaryKey));
+      loadedAssociations.set(name, ownerAttribute, without(stored, records));
     },
     emptied() {
       autosaves.clear(name);
@@ -209,21 +207,22 @@ function withKey(
  * to the record itself where it stood: a read sent after the record's INSERT and answered before
  * its create finished loaded its own copy of the row (#181).
  */
-function joined(loaded: readonly Model[], record: Model, primaryKey: string): Model[] {
-  const index = loaded.findIndex((each) => isSameRow(each, record, primaryKey));
+function joined(loaded: readonly Model[], record: Model): Model[] {
+  const index = loaded.findIndex((each) => isSameRow(each, record));
   if (index === -1) return [...loaded, record];
   return loaded.map((each, at) => (at === index ? record : each));
 }
 
 /** `stored` without the rows of `records`. */
-function without(stored: readonly Model[], records: readonly Model[], primaryKey: string) {
-  return stored.filter((each) => !records.some((record) => isSameRow(each, record, primaryKey)));
+function without(stored: readonly Model[], records: readonly Model[]) {
+  return stored.filter((each) => !records.some((record) => isSameRow(each, record)));
 }
 
 /** Whether two records hold the same row: the same primary key (a new record's none is no row). */
-function isSameRow(one: Model, other: Model, primaryKey: string): boolean {
-  const key = one[state].read(primaryKey);
-  return one === other || (key !== null && Object.is(key, other[state].read(primaryKey)));
+function isSameRow(one: Model, other: Model): boolean {
+  const key = primaryKeyOf(one);
+  if (one === other) return true;
+  return isWholeKey(modelOf(one), key) && isSameKey(key, primaryKeyOf(other));
 }
 
 /** An owner without a key: no stored records, just what was built through it. */

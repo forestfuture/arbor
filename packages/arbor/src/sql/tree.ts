@@ -615,7 +615,11 @@ export interface Join {
 
 /** A table's primary key as one value: its column, or a row of a composite key's. */
 export function keyOf(columns: readonly string[]): Expr {
-  const values = columns.map((column) => ({ kind: "column" as const, column }));
+  return rowOf(columns.map((column) => ({ kind: "column", column })));
+}
+
+/** `values` as one: the one there is, or several in a row. */
+export function rowOf(values: readonly Expr[]): Expr {
   return values.length === 1 ? values[0]! : { kind: "row", values };
 }
 

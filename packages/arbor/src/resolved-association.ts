@@ -5,13 +5,13 @@ import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isMixedType } from "./linked-keys.ts";
 import { LinkedTo, type QueryDescription } from "./query.ts";
 import { currentExecutorOf } from "./current-database.ts";
-import { UnknownModelName } from "./errors.ts";
+import { InvalidModel, UnknownModelName } from "./errors.ts";
 import type { Executor } from "./executor.ts";
 import type { KeyAttributes } from "./loaded-associations.ts";
 import { associationOf } from "./association-fields.ts";
 import { schemaAdapter } from "./generated-model.ts";
 import type { Model, ModelClass } from "./model.ts";
-import { keyNames, singleKeyOf } from "./primary-key.ts";
+import { keyNames } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import { queryOf } from "./query.ts";
 import { applyScope, linkedToOwner } from "./relation-scopes.ts";
@@ -29,16 +29,29 @@ export function linkOf(
   definition: AssociationDefinition,
   owner: ModelClass,
   target: ModelClass,
+  label = owner.name,
 ): { ownerAttribute: string; targetAttribute: string } {
   return definition.kind === "belongsTo"
     ? {
         ownerAttribute: definition.foreignKey,
-        targetAttribute: definition.primaryKey ?? singleKeyOf(target, "an association"),
+        targetAttribute: definition.primaryKey ?? linkedKeyOf(target, label),
       }
     : {
-        ownerAttribute: definition.primaryKey ?? singleKeyOf(owner, "an association"),
+        ownerAttribute: definition.primaryKey ?? linkedKeyOf(owner, label),
         targetAttribute: definition.foreignKey,
       };
+}
+
+/**
+ * The primary key `label` links `model` by when it names none. A composite key (#650) is refused:
+ * its `id` alone would link to every row that shares it, another shop's order among them.
+ */
+function linkedKeyOf(model: ModelClass, label: string): string {
+  const [key, ...others] = keyNames(model);
+  if (others.length === 0) return key!;
+  throw new InvalidModel(
+    `${label} links by ${model.name}'s primary key, which is several attributes (${keyNames(model).join(", ")}); name the one it links by, as in primaryKey: "${others.at(-1)}"`,
+  );
 }
 
 /**
@@ -467,5 +480,5 @@ export function linkedToRecords<M extends Model>(
   ownerKey: string,
 ): Scoped<M> {
   if (owners.none) return relation.none();
-  return relation[linkedToOwner](new LinkedTo(attribute, owners, ownerKey));
+  return relation[linkedToOwner](new LinkedTo([attribute], owners, [ownerKey]));
 }

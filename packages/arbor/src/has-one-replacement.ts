@@ -5,6 +5,7 @@ import { compileDelete } from "./compiler.ts";
 import { NotNullViolation, RecordNotSaved } from "./errors.ts";
 import { refusalError, type Claimed, type Planners } from "./write-plans.ts";
 import { modelOf, type Model } from "./model.ts";
+import { isSameKey } from "./primary-key.ts";
 import { state } from "./record-state.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
 import {
@@ -167,7 +168,7 @@ async function replacedRecord(
 
 /** Whether two saved records of one Model are the same row. */
 function isSameRow(one: Model, other: Model): boolean {
-  return modelOf(one) === modelOf(other) && Object.is(one[state].storedKey, other[state].storedKey);
+  return modelOf(one) === modelOf(other) && isSameKey(one[state].storedKey, other[state].storedKey);
 }
 
 /** The old record's removal: destroyed, deleted, or else nullified. */

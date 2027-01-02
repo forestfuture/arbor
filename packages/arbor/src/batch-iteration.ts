@@ -6,7 +6,7 @@ import { withoutRequestCache } from "./request-store.ts";
 import { keyOrder } from "./finder-order.ts";
 import { amongKeys, keyCompared } from "./key-conditions.ts";
 import { primaryKeyOf, type Model, type ModelClass } from "./model.ts";
-import { givenTuples, isComposite, keyNames, keyValues } from "./primary-key.ts";
+import { givenTuples, isComposite, isWholeKey, keyNames } from "./primary-key.ts";
 import type { Condition, QueryDescription } from "./query.ts";
 
 /**
@@ -140,7 +140,7 @@ function boundOf(model: ModelClass, name: "start" | "finish", key: unknown): unk
  * skip some.
  */
 function requireWholeKey(record: Model, model: ModelClass): void {
-  if (!isComposite(model) || !keyValues(model, primaryKeyOf(record)).includes(null)) return;
+  if (!isComposite(model) || isWholeKey(model, primaryKeyOf(record))) return;
   throw new IncompatibleRelation(
     `${model.name}'s batches follow the primary key, and a row's has a NULL; make its columns (${keyNames(model).join(", ")}) NOT NULL`,
   );

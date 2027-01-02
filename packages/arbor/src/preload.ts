@@ -6,7 +6,7 @@ import type { SqlWriter } from "./sql/sql-writer.ts";
 import { databaseNow, type Executor } from "./executor.ts";
 import { selectFor, sendTogether, type Rows } from "./load.ts";
 import type { Model, ModelClass } from "./model.ts";
-import { singleKeyOf } from "./primary-key.ts";
+import { keyNames } from "./primary-key.ts";
 import { hydrate } from "./new-records.ts";
 import {
   hasPageOrDistinct,
@@ -386,7 +386,7 @@ function linkedQuery(
 ): QueryDescription | undefined {
   const { ownerAttribute, targetAttribute } = association;
   if ("query" in owners) {
-    const linked = new LinkedTo(targetAttribute, owners.query, ownerAttribute);
+    const linked = new LinkedTo([targetAttribute], owners.query, [ownerAttribute]);
     const scoped = scopedQuery(association, base);
     return scoped && { ...scoped, conditions: [...scoped.conditions, linked] };
   }
@@ -416,17 +416,25 @@ function scopedQuery(
   if (query.none) return undefined;
   const isSortedHere =
     query.order.length === 0 &&
-    attributeFor(target, singleKeyOf(target, "a preload")).storedType === "integer";
+    keyNames(target).every((name) => attributeFor(target, name).storedType === "integer");
   return isSortedHere ? query : association.inOrder(relation)[queryOf];
 }
 
-/** A preload's rows, sorted by the integer primary key `query` left them to be sorted by. */
+/**
+ * A preload's rows, sorted by the integer primary key `query` left them to be sorted by: a
+ * composite key's attributes in turn.
+ */
 function inKeyOrder(rows: Rows, { target }: ResolvedAssociation): Rows {
-  const { column } = attributeFor(target, singleKeyOf(target, "a preload"));
+  const columns = keyNames(target).map((name) => attributeFor(target, name).column);
   // Each is a number, or a bigint past a safe integer, which compare with each other. The null
   // that SQLite lets an `INT PRIMARY KEY` hold compares as 0.
-  const key = (row: Rows[number]) => row[column] as number | bigint;
-  return rows.toSorted((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+  const key = (row: Rows[number], column: string) => row[column] as number | bigint;
+  const compared = (a: Rows[number], b: Rows[number], column: string) =>
+    key(a, column) < key(b, column) ? -1 : key(a, column) > key(b, column) ? 1 : 0;
+  return rows.toSorted((a, b) => {
+    const differing = columns.find((column) => compared(a, b, column) !== 0);
+    return differing === undefined ? 0 : compared(a, b, differing);
+  });
 }
 
 /**
