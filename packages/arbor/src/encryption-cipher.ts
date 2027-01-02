@@ -49,7 +49,13 @@ const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 const KEY_BYTES = 32;
 
-/** The keys one encryption key gives: one for each mode, and one that makes deterministic nonces. */
+/** What a value is encrypted under: one of the app's encryption keys, and its attribute's context (#1005), or null without one. */
+export interface CipherKey {
+  readonly secret: string;
+  readonly context: string | null;
+}
+
+/** The keys one encryption key gives in a context: one for each mode, and one that makes deterministic nonces. */
 interface DerivedKeys extends Record<EncryptionMode, Uint8Array> {
   readonly nonce: Uint8Array;
 }
@@ -66,37 +72,40 @@ function nodeCrypto(): NodeCrypto {
 }
 
 /**
- * Each encryption key's derived keys. Module-level, but not request state (ADR-0003): derived only
- * from the key, which every request shares.
+ * Each encryption key's derived keys, by context. Module-level, but not request state (ADR-0003):
+ * derived only from the key and the Models' contexts, which every request shares.
  */
-const derived = new Map<string, DerivedKeys>();
+const derived = new Map<string, Map<string | null, DerivedKeys>>();
 
-function keysFrom(key: string): DerivedKeys {
-  let keys = derived.get(key);
-  if (keys === undefined) {
-    const node = nodeCrypto();
-    const derive = (use: string) =>
-      new Uint8Array(
-        node.hkdfSync(
-          "sha256",
-          key,
-          "@forestfuture/arbor",
-          `encrypted attribute ${use}`,
-          KEY_BYTES,
-        ),
-      );
-    keys = {
-      random: derive("random"),
-      deterministic: derive("deterministic"),
-      nonce: derive("nonce"),
-    };
-    derived.set(key, keys);
-  }
+function keysFrom({ secret, context }: CipherKey): DerivedKeys {
+  let inContext = derived.get(secret);
+  if (inContext === undefined) derived.set(secret, (inContext = new Map()));
+  let keys = inContext.get(context);
+  if (keys === undefined) inContext.set(context, (keys = derivedKeys(secret, context)));
   return keys;
 }
 
+/**
+ * The context is part of what names each key, and not GCM's associated data: a deterministic nonce
+ * comes from the text alone, and one nonce for two contexts under one key would give away GCM's
+ * authentication key.
+ */
+function derivedKeys(secret: string, context: string | null): DerivedKeys {
+  const node = nodeCrypto();
+  const inContext = context === null ? "" : ` in ${context}`;
+  const derive = (use: string) => {
+    const info = `encrypted attribute ${use}${inContext}`;
+    return new Uint8Array(node.hkdfSync("sha256", secret, "@forestfuture/arbor", info, KEY_BYTES));
+  };
+  return {
+    random: derive("random"),
+    deterministic: derive("deterministic"),
+    nonce: derive("nonce"),
+  };
+}
+
 /** `text` encrypted under `key`, as a cell holds it. */
-export function encryptText(text: string, key: string, mode: EncryptionMode): string {
+export function encryptText(text: string, key: CipherKey, mode: EncryptionMode): string {
   const node = nodeCrypto();
   const keys = keysFrom(key);
   const plain = new TextEncoder().encode(text);
@@ -111,7 +120,7 @@ export function encryptText(text: string, key: string, mode: EncryptionMode): st
 }
 
 /** `cell`'s text, under the first of `keys` that decrypts it, or undefined when none does. */
-export function decryptText(cell: string, keys: readonly string[]): string | undefined {
+export function decryptText(cell: string, keys: readonly CipherKey[]): string | undefined {
   const mode = modeOf(cell);
   if (mode === undefined) return undefined;
   const written = cell.slice(prefixes[mode].length);
