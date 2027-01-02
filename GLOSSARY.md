@@ -128,6 +128,10 @@ _Avoid_: Secure attribute, secret attribute, hashed attribute
 What a Model's `encryptionKey` returns, `ARBOR_ENCRYPTION_KEY` by default: one, or a list, where the first encrypts and each decrypts. Apart from the **Signing secret**: losing it loses the data.
 _Avoid_: Master key, cipher key, encryption secret
 
+**Encryption context**:
+A name the app gives an **Encrypted attribute**, as its `context`, for keys of its own, derived from the **Encryption key**. Attributes with the same one share their keys. It's never the table's or column's name by itself, so a rename doesn't change it.
+_Avoid_: Scope, namespace, salt, associated data
+
 **Signing secret**:
 What a Model's tokens are signed with: what its `signingSecret(env)` returns, `SECRET_KEY_BASE` from the Worker's env, or else `process.env` on Node.js and Bun, unless overridden, at least 32 bytes. A list rotates secrets: the first signs, and every one verifies.
 _Avoid_: Secret key, master key, API secret
