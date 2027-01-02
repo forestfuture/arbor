@@ -633,13 +633,13 @@ A column with no declared type, or one that matches none of these (`UUID`, `ANY`
 `NOT NULL` → `null: false`; a `DECIMAL(10, 2)` or `NUMERIC(6)` size gives a decimal's `precision` and `scale` (#398; a size that isn't whole numbers, a precision outside 1 to 1000, or a scale past the precision, gives neither), and its literal default is rounded to the scale, or left to D1 past the precision; literal defaults are copied (a decimal's, a date's and a time's cast to its one form, `1.50` → `"1.5"`, `'09:30'` → `"09:30:00"`; one the type can't hold, `CURRENT_DATE` and `CURRENT_TIME` stay with D1), and a `TEXT` primary key without a literal default gets `generateId: true`.
 A string column restricted to a list of text values is a generated enum (#64, ADR-0021): `enum: [...]`, each name once in the list's order, written with `scopes: false, instanceMethods: false`.
 It counts a column-level or table-level `CHECK (column IN ('a', …))`, with any quoting or case of the column's name, alone or as `column IS NULL OR …` (either side); `NOT IN`, `IN` with another condition, a list with a number in it, a string list on a non-string column, or a column two lists restrict leaves the attribute as it was.
-A missing primary key, and names that would collide are errors that say what to do, and the last good file is kept.
+A missing primary key and names that would collide are errors that say what to do, and the last good file is kept.
 A composite primary key (#650) is `primaryKey: ["shopId", "id"]`, its attributes in the order the key lists its columns, and its Models' declarations name them too, which types `find([1, 42])`; a Model that declares `static primaryKey` itself is typed by that.
 Only a text or uuid key attribute named `id` gets `generateId: true` in one, since the others say whose row it is.
 (SQLite, D1) A note names a composite key's columns that allow `NULL`, which SQLite keeps, even in rows alike; a table without rowids never does.
 A foreign key that names no column takes the type of the parent's key column in its place.
 A `DATETIME` or `TIMESTAMP` column whose default is a number or an epoch function (`DEFAULT 0`, `unixepoch()`, `strftime('%s', …)`) gets a note naming the `storage` override, whatever tool wrote the migration.
-(D1, SQLite) With the entry's `datetimeStorage` set (#915), an `INTEGER` named `…_at`/`…At` that isn't the table's key is a `datetime` with that `storage` (its number default left to the database), so it gets no note; other columns read as before, and the generated schema writes `datetimeStorage` after its adapter, as part of its fingerprint.
+(D1, SQLite) With the entry's `datetimeStorage` set (#915), an `INTEGER` named `…_at`/`…At` that isn't the table's whole key (one of a composite key's may be) is a `datetime` with that `storage` (its number default left to the database), so it gets no note; other columns read as before, and the generated schema writes `datetimeStorage` after its adapter, as part of its fingerprint.
 Migrations written by Drizzle or Prisma (recognized by `drizzle.config.*`, `schema.prisma`, `prisma/schema.prisma` or `prisma.config.ts` in the database's config's folder (on D1, its Wrangler config's) or a folder above it up to the repository's root, or by the `--> statement-breakpoint` and `-- CreateTable` lines they write) add more notes, since those tools can store values differently.
 The first names the tool and links the section on checking the generated attributes on that tool's guide page, Migrate from Drizzle or Migrate from Prisma (#904, #909; it linked #73 before).
 Then each column worth checking gets one, whether it's named in snake_case or camelCase.
@@ -2063,7 +2063,8 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
 - `static primaryKey` (default `"id"`) must name a declared attribute, or `db.model(X)` throws `InvalidModel`.
   A list of them, `["shopId", "id"]`, is a **composite primary key** (#650), declared `as const` in a hand-declared Model so its finders are typed: two attributes or more, each declared and none twice.
   A key is then a list of their values, in that order, wherever one is taken: `find([1, 42])` resolves to a record, and `find([[1, 41], [1, 42]])` or `find([1, 41], [1, 42])` to an array; `destroy`, `delete`, `updateCounters` and the other writes by key take one or several alike.
-  Anything else, `find(1, 42)` and a list of the wrong length included, is a compile error and a `TypeError`.
+  Anything else, `find(1, 42)` and a list of the wrong length included, is a `TypeError`, and a compile error on a generated Model.
+  A hand-declared Model's types can't refuse it, since they'd refuse a function that takes any Model too.
   Several are compared together, `(shop_id, id) IN (SELECT …)`, and bound as one value, or on Postgres as an array for each attribute, as given: read into the table's own types, text would be cut and numbers rounded to fit, and match another row.
   A comparison such as `gt(0)` among a key's values is refused as any other shape is.
   `record.id` and `where({ id })` are the `id` attribute alone, and `where` takes no lists of values for several attributes.
@@ -2295,7 +2296,7 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/calculations.ts`, `arbor/src/joined-
   `pluck("id", "email")` resolves to tuples.
 - `pick("email")` (#349) is the first row's value, converted as `pluck`'s, in the Relation's order, or `null` with no rows: `pluck` with `LIMIT 1`, keeping the Relation's offset and `distinct`, and reading its own attributes in place of any `select`.
   `pick("id", "email")` resolves to a tuple, or `null`.
-  `ids()` is `pluck` of the primary key, in the Relation's order, leaving out any `null` key, typed `(string | number)[]` as `find` takes ids; on a loaded association it reads stored records only, as `pluck` does, so a built record's key is left out even when it's a generated id.
+  `ids()` is `pluck` of the primary key, in the Relation's order, leaving out any `null` key, typed `(string | number)[]` as `find` takes ids, or for a composite key a list of each attribute's value, leaving out a key that holds a `null` (#650); on a loaded association it reads stored records only, as `pluck` does, so a built record's key is left out even when it's a generated id.
 - `count()` counts over the whole query as a subquery, so it always equals the number of rows `toArray()` would return, including `limit`, `offset`, `select` and `distinct` (with `select("role").distinct()`, NULL counts as one distinct value).
   `count("role")` counts non-null values, and after `distinct()` without a `limit` or `offset` it compiles to `COUNT(DISTINCT "role")`, the distinct non-null values.
   After `distinct()` with a `limit` or `offset`, the limit and offset pick from the distinct values, as in Rails.

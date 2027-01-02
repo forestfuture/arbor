@@ -241,7 +241,7 @@ A table's primary key that spans several columns, and a **Model**'s `primaryKey`
 _Avoid_: Compound key, multi-column key
 
 **Generated id**:
-A string or uuid **Attribute** declared with `generateId: true`, whose value, when not given, comes from its **Model**'s `generateId` where a default would: a key made in code, before the row is written. A string or uuid primary key without a literal default in the **Generated schema** is one: `TEXT` (a string) on D1, `UUID` (a uuid) or `TEXT` on Postgres.
+A string or uuid **Attribute** declared with `generateId: true`, whose value, when not given, comes from its **Model**'s `generateId` where a default would: a key made in code, before the row is written. A string or uuid primary key without a literal default in the **Generated schema** is one, in a **Composite primary key** only if it's named `id`: `TEXT` (a string) on D1, `UUID` (a uuid) or `TEXT` on Postgres.
 _Avoid_: Generated attribute, auto id
 
 **Column**:
