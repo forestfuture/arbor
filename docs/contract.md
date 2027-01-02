@@ -1106,6 +1106,8 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
 - **Rows written before it was encrypted** are read as they are, and matched by a deterministic attribute's conditions, with `{ encrypted: { allowUnencrypted: true } }`; every write is encrypted.
   Plain text is matched exactly, whatever its column's collation ignores, and a value that starts as ciphertext does matches no row, so a cell read from the database can't be used as the value.
   Ciphertext no key decrypts still throws, as does plain text that starts as ciphertext does, which can't be told from it.
+  Every `arbor<number><letters>.` beginning is reserved, so a later form's cell is never read, matched or encrypted again as plain text.
+  Ciphertext saved as a value before its column was encrypted decrypts afterwards, so the guide says to look for it first.
 - **`record.encrypt()`** encrypts a row's encrypted attributes again under the first key, from an older key, plain text, or the other mode, and resolves to whether any needed it.
   It runs no validation or callback and leaves `updatedAt`, the lock version and the record's unsaved changes alone.
   It uses the cells the record was loaded with, or reads the row when it was saved since or loaded without them.
@@ -1119,7 +1121,7 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   `updateAll` and the other writes take any value.
 - **Its declaration** is refused, with an `InvalidModel`, for a type that isn't a `"string"` or a custom type stored as one, with an enum, `virtual` or `securePassword`, and for the primary key, an association's key or a polymorphic type.
   `uniqueness` is refused too, by an attribute or a `scope` that isn't deterministic, and with `caseSensitive: false`.
-  So is `encrypted` in a `static attributes` that isn't read, a subclass's, one beside `Model.define`, or a base class's that the Model's own replaces without `encrypted: false`, unless the attribute is encrypted that way already.
+  So is `encrypted` in a `static attributes` that isn't read, a subclass's, one beside `Model.define`, or a base class's that the Model's own replaces without `encrypted: false`, unless the attribute is encrypted that way already, `allowUnencrypted` included.
 - A cell that no key decrypts, one that was changed, and plain text each throw `DecryptionFailed`, which names the Model and attribute and never shows the value.
 
 ## Change tracking
