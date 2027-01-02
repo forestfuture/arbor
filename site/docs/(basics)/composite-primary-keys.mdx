@@ -108,9 +108,7 @@ Pass `find` a key as a list of its values, in the order the table’s key lists 
 - A key with no row throws `RecordNotFound`, as any `find` does.
 - `order.id` is only the `id` column, and `where({ id: 42 })` matches every shop’s order 42.
 
-TypeScript knows how many values a key has, and refuses anything else:
-
-<include>/_excerpts/pages/composite-primary-keys/examples/find-types.mdx</include>
+TypeScript knows how many values a key has. `Order.find([1])` has half a key and `Order.find(1, 42)` isn’t a list, so neither compiles.
 
 ## Creating records
 

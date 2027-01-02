@@ -41,6 +41,8 @@ describe("a generated Model's composite key", () => {
       await GeneratedOrder.find(1);
       // @ts-expect-error -- its values as arguments
       await GeneratedOrder.find(1, 2);
+      // @ts-expect-error -- a value too few
+      await GeneratedOrder.find([1]);
       // @ts-expect-error -- a value too many
       await GeneratedOrder.find([1, 2, 3]);
       // @ts-expect-error -- a value alone, on a Relation

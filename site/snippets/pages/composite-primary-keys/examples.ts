@@ -17,15 +17,6 @@ export async function finding() {
   return orders;
 }
 
-export async function findingTypes() {
-  // #region find-types
-  // @ts-expect-error -- two values, not a key
-  await Order.find(1, 42);
-  // @ts-expect-error -- half a key
-  await Order.find([1]);
-  // #endregion find-types
-}
-
 export async function creating() {
   // #region create
   const order = await Order.create({ shopId: 1, id: 43 });
