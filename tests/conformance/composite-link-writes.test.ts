@@ -16,6 +16,7 @@ import {
   lineItemRows,
   Order,
   orderCounts,
+  Product,
   seedLinks,
 } from "../support/composite-links.ts";
 
@@ -63,6 +64,15 @@ class Step extends Model.define({
   order = belongsTo(Order, byOrder);
 }
 
+// Its item must have a product, which it links to by the order's shop too.
+class StockedItem extends LineItem {
+  override product = belongsTo(Product, { foreignKey: ["shopId", "productCode"] });
+}
+
+class StockedOrder extends Order {
+  override lineItems = hasMany(StockedItem, byOrder);
+}
+
 describe("writing across a link of several attributes", () => {
   let harness: Harness;
   let connection: ReturnType<Harness["connect"]>;
@@ -96,6 +106,23 @@ describe("writing across a link of several attributes", () => {
     test("a new owner gives its built records every attribute of its key", async () => {
       const order = db().model(Order).build({ shopId: 2, id: 7 });
       order.lineItems().build({ name: "Cap" });
+
+      await order.saveOrThrow();
+
+      expect(await lineItemRows(harness)).toContain("Cap 2:7");
+    });
+
+    test("a record built for a new owner has what the owner has of its key", () => {
+      const order = db().model(Order).build({ shopId: 2 });
+
+      const item = order.lineItems().build({ name: "Cap" });
+
+      expect([item.shopId, item.orderId]).toEqual([2, null]);
+    });
+
+    test("a new owner saves a record whose other link shares its shop", async () => {
+      const order = db().model(StockedOrder).build({ shopId: 2, id: 7 });
+      order.lineItems().build({ name: "Cap", productCode: "a" });
 
       await order.saveOrThrow();
 

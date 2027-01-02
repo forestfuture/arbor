@@ -130,17 +130,18 @@ export function ownedCollection(
 }
 
 /**
- * The owner's key, and with `as` its type, as `link` holds them: none through another
- * association, whose records hold no key of the owner's (#434).
+ * The attributes of its records an association links by, with the owner's key and, with `as`, its
+ * type: neither through another association, whose records hold no key of the owner's (#434).
  */
 function ownersLink(owner: Model, association: ResolvedAssociation, key: unknown): OwnersLink {
   const { name, targetAttributes: attributes, type } = association;
   const link = { attributes, association: name };
   if (association.hops !== undefined) return link;
-  // An owner with no key yet gives null, which saving it fills in.
-  const ownersKey = association
-    .linksFrom(owner)
-    .map((link) => (key === null ? { ...link, value: null } : link));
+  const links = association.linksFrom(owner);
+  // An owner with no key yet gives null, which saving it fills in. Of several attributes it gives
+  // those it has (#1011): its records' other links may share one, as a line item's product does.
+  const ownersKey =
+    key === null && links.length === 1 ? links.map((each) => ({ ...each, value: null })) : links;
   return type === undefined ? { ...link, ownersKey } : { ...link, ownersKey, type };
 }
 
