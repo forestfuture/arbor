@@ -4,6 +4,7 @@ import { TextMatch } from "./text-matches.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { ColumnReference, ColumnValue, SafeSql } from "./sql.ts";
+import type { RowOperator } from "./sql/tree.ts";
 
 /** @internal The library's key for the query a Relation describes. */
 export const queryOf = Symbol("queryOf");
@@ -199,9 +200,6 @@ export class RowComparison {
     this.values = values;
   }
 }
-
-/** How a `RowComparison` compares. */
-export type RowOperator = ">" | ">=" | "<" | "<=";
 
 /** A condition from `or`: either side's conditions (each ANDed together) may match. */
 export class Either {

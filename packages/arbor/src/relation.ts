@@ -322,7 +322,7 @@ export class Relation<M extends Model, S = {}> extends KeyMethods<M, S> {
     return this.#query;
   }
 
-  /** @internal This Relation narrowed by conditions linking it to an owner, which no rewrite drops (#350). */
+  /** @internal This Relation narrowed by its link to an owner, or by given keys, which no rewrite drops (#350). */
   [linkedToOwner](condition: Condition): Scoped<M, S> {
     return this.#describing(withOwnerLink(this.#query, condition));
   }

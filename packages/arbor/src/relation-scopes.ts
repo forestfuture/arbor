@@ -2,7 +2,10 @@
 import type { Model } from "./model.ts";
 import type { Relation } from "./relation.ts";
 
-/** @internal The library's key for narrowing a Relation by its link to an association's owner (#350). */
+/**
+ * @internal The library's key for narrowing a Relation by what no rewrite drops: its link to an
+ * association's owner (#350), or the composite keys a write is given (#650).
+ */
 export const linkedToOwner = Symbol("linkedToOwner");
 
 /** @internal The library's key for making a hasMany Relation of an owner. */

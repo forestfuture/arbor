@@ -8,7 +8,7 @@ import type { Adapter } from "./adapter.ts";
 import type { Model, ModelClass } from "./model.ts";
 import { keyNames } from "./primary-key.ts";
 import type * as Tree from "./sql/tree.ts";
-import { param } from "./sql/tree.ts";
+import { cellTypeOf, param } from "./sql/tree.ts";
 import { ColumnReference, ColumnValue, incoming, IncomingReference, SafeSql } from "./sql.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 
@@ -106,7 +106,7 @@ export function compileInsertRows(
         ? {
             kind: "jsonRows",
             json: param(group.value),
-            cells: attributes.map(cellType),
+            cells: attributes.map(({ storedType }) => cellTypeOf(storedType)),
             storedTypes: attributes.map(({ storedType }) => storedType),
             count: group.count,
           }
@@ -127,12 +127,6 @@ function boundRow(attributes: readonly Attribute[], values: readonly unknown[]):
 /** A stored `cell` of `attribute`, bound: hidden from `onQuery` when it's filtered (#83). */
 function bound(attribute: Attribute, cell: unknown): Tree.Param {
   return param(attribute.boundCell(cell));
-}
-
-/** What a writer reading `attribute`'s cell from JSON needs to know of it. */
-function cellType({ isBinary, isJson }: Attribute): Tree.CellType {
-  if (isBinary) return "binary";
-  return isJson ? "json" : "plain";
 }
 
 /**

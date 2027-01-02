@@ -2,12 +2,10 @@
 import type { DatetimeAttributeKey } from "./attribute-writes.ts";
 import { requireWritableColumns } from "./readonly-records.ts";
 import { afterRollbackOf, runAfterCallbacks, runCommitCallbacks } from "./callbacks.ts";
-import { attributeFor } from "./attribute.ts";
 import { compileUpdate } from "./compiler.ts";
 import { touchesOfTouch } from "./association-touch.ts";
 import { counterSets, touchAssignments } from "./counters.ts";
 import { modelOf, type Model, type ModelClass } from "./model.ts";
-import { keyFrom } from "./primary-key.ts";
 import { isCoveredByNoTouching } from "./no-touching.ts";
 import {
   lockedStatements,
@@ -101,9 +99,7 @@ export async function touchRecord(record: Model, args: readonly unknown[]): Prom
  */
 function keyCells(record: Model): unknown {
   const recordState = record[state];
-  if (!recordState.isNew) return recordState.storedKey;
-  const model = modelOf(record);
-  return keyFrom(model, (name) => attributeFor(model, name).store(recordState.read(name)));
+  return recordState.isNew ? recordState.keyToStore : recordState.storedKey;
 }
 
 /** `values`, and the record's lock version one past its own (#357). */
