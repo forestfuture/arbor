@@ -18,3 +18,11 @@ CREATE TABLE orders (
   status TEXT NOT NULL DEFAULT 'open',
   PRIMARY KEY (shop_id, id)
 );
+CREATE TABLE line_items (
+  id TEXT PRIMARY KEY NOT NULL,
+  shop_id INTEGER NOT NULL,
+  order_id INTEGER,
+  name TEXT NOT NULL,
+  FOREIGN KEY (shop_id, order_id) REFERENCES orders (shop_id, id)
+);
+CREATE INDEX index_line_items_on_order ON line_items (shop_id, order_id);

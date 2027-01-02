@@ -1,4 +1,5 @@
 import { Article } from "./src/models/article";
+import { LineItem } from "./src/models/line-item";
 import { Order } from "./src/models/order";
 import { Tag } from "./src/models/tag";
 import { Tagging } from "./src/models/tagging";
@@ -62,6 +63,26 @@ export async function linking() {
   await article.tags().delete(news); // deletes only that tagging
   // #endregion link
   return tagging;
+}
+
+export async function linkingBySeveral() {
+  // #region link-by-several
+  const order = await Order.find([1, 42]);
+  const item = await order.lineItems().create({ name: "Ink" });
+  console.log(item.shopId, item.orderId); // 1 42
+
+  const items = await LineItem.includes("order").toArray(); // each with its own shop's order
+  // #endregion link-by-several
+  return items;
+}
+
+export async function unlinking() {
+  // #region unlink
+  const item = await LineItem.findByOrThrow({ name: "Ink" });
+  item.order.set(null);
+  await item.save();
+  console.log(item.shopId, item.orderId); // 1 null
+  // #endregion unlink
 }
 
 export async function signing() {

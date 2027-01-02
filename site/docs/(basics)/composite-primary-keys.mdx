@@ -9,23 +9,28 @@ seo:
 
 ## At a glance
 
-| To                        | Write                                            |
-| ------------------------- | ------------------------------------------------ |
-| find a record             | `Order.find([1, 42])`                            |
-| find several              | `Order.find([[1, 41], [1, 42]])`                 |
-| create a record           | `Order.create({ shopId: 1, id: 43 })`            |
-| delete by key             | `Order.delete([1, 42])`                          |
-| iterate from a key        | `Order.findEach({ start: [1, 42] })`             |
-| read the keys             | `Order.ids()`, such as `[[1, 41], [1, 42]]`      |
-| generate a table with one | `arbor g model Order … --primary-key shop_id,id` |
+| To                        | Write                                                     |
+| ------------------------- | --------------------------------------------------------- |
+| find a record             | `Order.find([1, 42])`                                     |
+| find several              | `Order.find([[1, 41], [1, 42]])`                          |
+| create a record           | `Order.create({ shopId: 1, id: 43 })`                     |
+| delete by key             | `Order.delete([1, 42])`                                   |
+| iterate from a key        | `Order.findEach({ start: [1, 42] })`                      |
+| read the keys             | `Order.ids()`, such as `[[1, 41], [1, 42]]`               |
+| link by several columns   | `belongsTo(Order, { foreignKey: ["shopId", "orderId"] })` |
+| generate a table with one | `arbor g model Order … --primary-key shop_id,id`          |
 
 ## The Models
 
-A `Tagging` is identified by the article and the tag it joins, and an `Order` by its shop and its number there:
+A `Tagging` is identified by the article and the tag it joins, and an `Order` by its shop and its number there. A `LineItem` points at its order by both:
 
 <CodeGroup>
 
 <include meta="order.ts">/_excerpts/pages/composite-primary-keys/src/models/order.ts</include>
+
+<include meta="line-item.ts">
+  /_excerpts/pages/composite-primary-keys/src/models/line-item.ts
+</include>
 
 <include meta="tagging.ts">/_excerpts/pages/composite-primary-keys/src/models/tagging.ts</include>
 
@@ -137,9 +142,29 @@ A join table whose key is its two foreign keys works as any join Model does, so 
 
 <include>/_excerpts/pages/composite-primary-keys/examples/link.mdx</include>
 
-A `belongsTo` that points at a Model with a composite key has to name the one attribute it links by, as in `belongsTo(Order, { primaryKey: "id" })`. So does a `hasMany` or `hasOne` declared on such a Model. Without it, the Model throws `InvalidModel` when it’s first used.
+## Linking by several columns
 
-:::warning[Only link by an attribute that’s unique]
+Pass `foreignKey` a list, in the order of the key it points at, as `Order` and `LineItem` do. Reading, creating, and preloading then use every column:
+
+<include>/_excerpts/pages/composite-primary-keys/examples/link-by-several.mdx</include>
+
+- Every [association](./associations) option works the same way, and so do [joins](./joins) and through associations.
+- A record with `NULL` in any of the columns points at nothing.
+- To point at other columns than the primary key, pass `primaryKey` a list too. The two pair in order, and lists of different lengths throw `InvalidModel`.
+
+Setting an association to `null`, or removing a record from one, clears only the columns that allow `NULL` and aren’t in the record’s own primary key. An item leaves its order and keeps its shop:
+
+<include>/_excerpts/pages/composite-primary-keys/examples/unlink.mdx</include>
+
+If no column can be cleared, clearing throws `InvalidModel`, and `dependent: "nullify"` throws it when the Model is first used.
+
+:::note[Assigning a record writes every column]
+`item.order.set(order)` copies the order’s shop too, so an order from another shop moves the item there. Check whose order it is before you assign one that a request names.
+:::
+
+An association to or from a Model with a composite key throws `InvalidModel` until you give it a list. You can also name one column, as in `belongsTo(Order, { primaryKey: "id" })`, if its values are unique by themselves.
+
+:::warning[Only link by one column if it’s unique]
 If two shops each have an order 42, linking by `id` alone reaches both.
 :::
 
@@ -153,14 +178,16 @@ If you change which columns are in the key, or their order, the signed ids and t
 
 ## Not built yet
 
-- Linking records by several columns, such as `foreignKey: ["shopId", "orderId"]` ([#1011](https://github.com/forestfuture/arbor/issues/1011))
+- Polymorphic associations that link by several columns ([#1017](https://github.com/forestfuture/arbor/issues/1017))
+- Generating a foreign key of several columns, as in `order:references` ([#1018](https://github.com/forestfuture/arbor/issues/1018)). Write the `FOREIGN KEY` in the migration yourself.
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">
 
 `find`, `destroy`, and batches take keys as Rails’ do. A few things differ:
 
 - `record.id` is the `id` column’s value. In Rails it’s the whole key, and `id_value` reads the column.
-- An association to a Model with a composite key throws until you name its `primaryKey`. Rails links by `id` when the key has one, which can reach another owner’s rows.
+- An association to a Model with a composite key throws until you give it a `foreignKey` list, or the one column it links by. Rails links by `id` when the key has one, which can reach another owner’s rows.
+- `dependent: "nullify"`, and removing a record from an association, keep the columns that can’t be `NULL`. Rails clears every column of the foreign key, so a `NOT NULL` one fails.
 - `where` takes attributes only. Rails also takes `where([:shop_id, :id] => [[1, 41], [1, 42]])`, which `find` covers here.
 
 </Callout>

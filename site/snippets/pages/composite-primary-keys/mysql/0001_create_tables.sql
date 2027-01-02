@@ -20,3 +20,10 @@ CREATE TABLE `orders` (
   `status` VARCHAR(255) NOT NULL DEFAULT 'open',
   PRIMARY KEY (`shop_id`, `id`)
 ) DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `line_items` (
+  `id` CHAR(36) PRIMARY KEY,
+  `shop_id` BIGINT NOT NULL,
+  `order_id` BIGINT,
+  `name` VARCHAR(255) NOT NULL,
+  CONSTRAINT `fk_line_items_order` FOREIGN KEY (`shop_id`, `order_id`) REFERENCES `orders` (`shop_id`, `id`)
+) DEFAULT CHARSET=utf8mb4;

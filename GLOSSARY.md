@@ -277,7 +277,7 @@ A **Scope** without a name, declared with `this.defaultScope(…)`, that every *
 _Avoid_: Global scope, base scope
 
 **Association**:
-A named link from one **Model** to another through a foreign-key **Attribute**, or through another association (a **Through association**): `belongsTo`, `hasMany` or `hasOne`. A `belongsTo` is **required** (saving checks that its record exists) unless it's **optional** (`optional: true`).
+A named link from one **Model** to another through a foreign-key **Attribute**, or several paired in order with the other side's key, or through another association (a **Through association**): `belongsTo`, `hasMany` or `hasOne`. A `belongsTo` is **required** (saving checks that its record exists) unless it's **optional** (`optional: true`).
 _Avoid_: Relationship, relation (a Relation is a query)
 
 **Through association**:

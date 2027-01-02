@@ -40,8 +40,14 @@ questions:
   - id: composite-key-association
     question: "Why does a belongsTo to a Model with a composite primary key throw InvalidModel?"
     expected:
-      - 'it must name the one attribute it links by, such as primaryKey: "id"'
+      - 'it must pair a foreignKey list with the key, such as foreignKey: ["shopId", "orderId"], or name the one attribute it links by, such as primaryKey: "id"'
       - "linking by an attribute that isn't unique would reach other owners' records"
+    routes: /composite-primary-keys
+  - id: composite-link-clear
+    question: "My line items link to an order by shop_id and order_id. What happens to shop_id when I remove an item from its order?"
+    expected:
+      - "only the columns that allow NULL and aren't in the record's own primary key are cleared"
+      - "a NOT NULL shop_id stays, and order_id becomes NULL"
     routes: /composite-primary-keys
   - id: many-to-many
     question: "How do I declare a many-to-many association between tags and articles?"
