@@ -133,8 +133,8 @@ A name the app gives an **Encrypted attribute**, as its `context`, for keys of i
 _Avoid_: Scope, namespace, salt, associated data
 
 **Signing secret**:
-What a Model's tokens are signed with: what its `signingSecret(env)` returns, `SECRET_KEY_BASE` from the Worker's env, or else `process.env` on Node.js and Bun, unless overridden, at least 32 bytes. A list rotates secrets: the first signs, and every one verifies.
-_Avoid_: Secret key, master key, API secret
+What a Model's tokens are signed with: what its `signingSecret(env)` returns, `ARBOR_SIGNING_SECRET` from the Worker's env, or else `process.env` on Node.js and Bun, unless overridden, at least 32 bytes. A list rotates secrets: the first signs, and every one verifies.
+_Avoid_: Secret key, secret key base, master key, API secret
 
 **Signed id**:
 A saved record's primary key, signed with its Model's **Signing secret** by `signedId()`, for an optional purpose and until an optional expiry; `findSigned` finds the record again by it. Readable, but not forgeable.

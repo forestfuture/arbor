@@ -35,12 +35,12 @@ describe("a signing secret in a Worker", () => {
   afterAll(() => dispose());
   afterEach(() => {
     vi.unstubAllEnvs();
-    delete workers.env.SECRET_KEY_BASE; // the env object stays: Arbor holds it once loaded
+    delete workers.env.ARBOR_SIGNING_SECRET; // the env object stays: Arbor holds it once loaded
   });
 
-  test("is SECRET_KEY_BASE from the Worker's env, not the process's", async () => {
-    workers.env.SECRET_KEY_BASE = workerSecret;
-    vi.stubEnv("SECRET_KEY_BASE", "the-process-secret-of-at-least-32-bytes");
+  test("is ARBOR_SIGNING_SECRET from the Worker's env, not the process's", async () => {
+    workers.env.ARBOR_SIGNING_SECRET = workerSecret;
+    vi.stubEnv("ARBOR_SIGNING_SECRET", "the-process-secret-of-at-least-32-bytes");
     const note = await db().model(Note).create({ body: "Hello" });
 
     const signedId = await note.signedId();
@@ -52,7 +52,7 @@ describe("a signing secret in a Worker", () => {
     const note = await db().model(Note).create({ body: "Hello" });
 
     await expect(note.signedId()).rejects.toThrow(
-      "set SECRET_KEY_BASE as a secret (wrangler secret put SECRET_KEY_BASE), or override signingSecret",
+      "set ARBOR_SIGNING_SECRET as a secret (wrangler secret put ARBOR_SIGNING_SECRET), or override signingSecret",
     );
   });
 });

@@ -2,7 +2,7 @@
 title: Upgrading
 description: "Move an app up one release at a time, starting from the release you’re on."
 seo:
-  description: "Upgrade an Arbor app one release at a time, from 0.10 to 0.19: the rename to Arbor, uuid attributes on Postgres, spaces and plus signs around numbers, the schema read from your local database, then a Model's defaultLocale."
+  description: "Upgrade an Arbor app one release at a time, from 0.10 to 0.20: the rename to Arbor, uuid attributes on Postgres, spaces and plus signs around numbers, the schema read from your local database, a Model's defaultLocale, then the signing secret's name."
 ---
 
 After every upgrade, sync the [agent skill](./ai-agents#installing-the-agent-skill) so it matches the version you’ve installed:
@@ -12,6 +12,37 @@ npx skills sync
 ```
 
 In a monorepo, run it from the workspace root with `--recursive`.
+
+## Upgrading from 0.19 to 0.20
+
+In 0.20, signed ids and tokens are signed with `ARBOR_SIGNING_SECRET`, and `SECRET_KEY_BASE` is no longer read. If your app makes either, upgrade in one step. An app that overrides `signingSecret` has nothing to change.
+
+### Renaming `SECRET_KEY_BASE` to `ARBOR_SIGNING_SECRET`
+
+Set `ARBOR_SIGNING_SECRET` to the value `SECRET_KEY_BASE` has, before you deploy 0.20. The links and tokens you’ve sent still work, because the secret is the same. In a Worker, paste the value when you’re asked for it:
+
+```sh
+npx wrangler secret put ARBOR_SIGNING_SECRET
+```
+
+Change the name in `.dev.vars` and your tests’ environment too. Until you do, making or checking a token throws `InvalidModel`, which says what to set.
+
+Cloudflare never shows you a secret again once it’s set. If you didn’t keep a copy, set `ARBOR_SIGNING_SECRET` to a new value, and list both on `ApplicationRecord`:
+
+```ts
+import { Model, type SigningEnv } from "@forestfuture/arbor";
+import { schema } from "../db/schema";
+
+export abstract class ApplicationRecord extends Model {
+  static override schema = schema;
+
+  static override signingSecret(env: SigningEnv) {
+    return [env.ARBOR_SIGNING_SECRET, env.SECRET_KEY_BASE]; // the first signs, and both verify
+  }
+}
+```
+
+Once the tokens the old secret signed have expired, remove the override and the old secret.
 
 ## Upgrading from 0.18 to 0.19
 
