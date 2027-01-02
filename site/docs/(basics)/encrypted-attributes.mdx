@@ -110,6 +110,7 @@ Declare `encrypted: true` in `static attributes`, as `User` does with `ssn`, and
 - **Every write encrypts it,** including `insertAll`, `upsertAll`, and `updateAll`. In an `sql` fragment, write `column("ssn").value(ssn)`, since a bare `${ssn}` is stored as plain text.
 - **The same value is encrypted differently each time,** so the table doesn’t show which rows hold equal values.
 - **`null` stays NULL.** An empty string is encrypted.
+- **Half a character is replaced.** A string cut through the middle of an emoji comes back with `�` there.
 - **Logs never show it.** `onQuery` listeners, error messages, and printed records show `[FILTERED]`.
 - **`toJSON()` sends it as plain text.** List it in [`hiddenAttributes`](./serialization#hiding-attributes) to leave it out, as `User` does.
 
@@ -159,6 +160,8 @@ Ciphertext is longer than its value. For a value of `n` bytes, its column needs 
 A character outside ASCII takes two to four bytes, so 255 of them can need 1,406 characters. `TEXT` holds any length. On MySQL, where a UNIQUE column needs a length, `VARCHAR(510)` holds 255 ASCII characters, such as an email. Change the column before you encrypt it.
 
 ## Rotating the key
+
+Rotate a key before it has encrypted about 4 billion (2³²) values, the safe limit for AES-256-GCM. Each write counts as one.
 
 Return a list from `encryptionKey` to change the key without losing what the old one encrypted. The first key encrypts, and every key decrypts. Add the new key as a secret of its own, and leave the old secret’s value alone, since rows still need it:
 
