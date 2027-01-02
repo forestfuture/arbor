@@ -27,6 +27,10 @@
     "title": "Bulk writes and batches",
     "description": "Write many rows in one statement, and send several writes that all succeed or all fail."
   },
+  "benchmarks": {
+    "title": "Benchmarks",
+    "description": "Arbor adds less than 0.2 ms to finding a record or loading a page of them, about as much as Drizzle and less than Prisma."
+  },
   "better-auth": {
     "title": "Use Better Auth",
     "description": "Store Better Auth’s users, sessions, and accounts in your Arbor database."
@@ -78,6 +82,10 @@
   "d1": {
     "title": "D1",
     "description": "Run your Models on Cloudflare D1."
+  },
+  "encrypted-attributes": {
+    "title": "Encrypted attributes",
+    "description": "Keep an attribute encrypted in the database and read it as plain text."
   },
   "enums": {
     "title": "Enums",
