@@ -155,7 +155,7 @@ Anyone who can read the table can count how often each ciphertext appears. That 
 
 ## Giving an attribute its own key
 
-Encrypted attributes share one key, so a ciphertext copied from one column can be read in another. Someone who can write to your database could copy a row’s `ssn` into an encrypted column your app shows them. To stop that, give each attribute a `context`, a name of your choosing:
+Encrypted attributes share one key, so a ciphertext copied from one column can be read in another. Someone who can write to your database could copy a row’s `ssn` into an encrypted column your app shows them. To stop that, give each attribute a `context`, a name of up to 200 characters:
 
 ```ts
 static override attributes = {
@@ -251,7 +251,7 @@ While that first deploy rolls out, instances still running the old code show `ar
 :::
 
 :::warning[Look for values that already start like ciphertext]
-Someone who has seen your database can save another row’s ciphertext as their own value, in a column that isn’t encrypted yet. Once it is, that value is decrypted and shown to them. So before you encrypt the column, deploy a [validation](./validations) that refuses values starting with `arbor` and a number, then change any the column already holds. A [context](#giving-an-attribute-its-own-key) of its own protects the column too: such a value then throws `DecryptionFailed` instead.
+Someone who has seen your database can save another row’s ciphertext as their own value, in a column that isn’t encrypted yet. Once it is, that value is decrypted and shown to them. So before you encrypt the column, deploy a [validation](./validations) that refuses values starting with `arbor` and a number, then change any the column already holds. A [context](#giving-an-attribute-its-own-key) of its own keeps such a value from being shown, since it throws `DecryptionFailed` instead. Change those values first all the same, because one of them stops the script that encrypts the rows.
 
 Any other text that starts with `arbor`, a number, and a dot, such as `arbor1r.` or `arbor2.`, throws `DecryptionFailed` when it’s read. Arbor keeps those beginnings for its ciphertext, later versions’ included.
 :::

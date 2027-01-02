@@ -1100,7 +1100,7 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   `toSql()` shows its ciphertext (and the value itself with `allowUnencrypted`, which matches both), and `toJSON()`, `attributes()` and `changes()` its plain text; `hiddenAttributes` leaves it out of `toJSON()`.
 - **Ciphertext isn't tied** to its table, column or row, so a cell copied to another decrypts there (ADR-0029), unless the two attributes have different contexts.
 - **A context (#1005)**, `{ encrypted: { context: "users.ssn" } }`, gives an attribute keys of its own, derived from the encryption key and the context, in either mode.
-  It's a string of 1 to 200 characters that the app writes, never taken from the table or column, so a rename changes nothing.
+  It's a string of 1 to 200 characters, none a lone surrogate, that the app writes, never taken from the table or column, so a rename changes nothing.
   A cell under another context, or none, throws `DecryptionFailed`.
   Attributes with the same context share their keys, so equal deterministic values have equal ciphertext across them.
   A list changes it, or adds one to an attribute that has rows: the first encrypts, each decrypts, and `null` is no context.
@@ -1113,7 +1113,7 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   Plain text is matched exactly, whatever its column's collation ignores, and a value that starts as ciphertext does matches no row, so a cell read from the database can't be used as the value.
   Ciphertext no key decrypts still throws, as does plain text that starts as ciphertext does, which can't be told from it.
   Every `arbor<number><letters>.` beginning is reserved, so a later form's cell is never read, matched or encrypted again as plain text.
-  Ciphertext saved as a value before its column was encrypted decrypts afterwards, so the guide says to look for it first.
+  Ciphertext saved as a value before its column was encrypted decrypts afterwards, unless the attribute has a context of its own, so the guide says to look for it first.
 - **`record.encrypt()`** encrypts a row's encrypted attributes again under the first key, from an older key, plain text, or the other mode, and resolves to whether any needed it.
   It runs no validation or callback and leaves `updatedAt`, the lock version and the record's unsaved changes alone.
   It uses the cells the record was loaded with, or reads the row when it was saved since or loaded without them.

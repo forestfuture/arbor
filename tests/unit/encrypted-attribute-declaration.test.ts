@@ -68,7 +68,7 @@ describe("an encrypted attribute's declaration", () => {
   test("refuses an option it doesn't know", () => {
     expect(problemOf({ ssn: { type: "string", encrypted: { key: "x" } } })).toThrow(
       new InvalidModel(
-        'Contact.ssn has encrypted {"key":"x"}; use true, or { deterministic?, allowUnencrypted?, context? }',
+        'Contact.ssn has encrypted {"key":"x"}; use true, or { deterministic?, allowUnencrypted?, context? }, whose context is a name of 1 to 200 characters, or a list of them and null',
       ),
     );
   });
@@ -77,11 +77,22 @@ describe("an encrypted attribute's declaration", () => {
     const withContext = (context: unknown) =>
       problemOf({ ssn: { type: "string", encrypted: { context } } });
 
-    for (const context of ["users.ssn", ["users.ssn", null], [null, "users.ssn"], undefined]) {
+    const longest = "😀".repeat(200);
+    for (const context of ["users.ssn", ["a", null], [null, "a"], longest, undefined]) {
       expect(withContext(context)).not.toThrow();
     }
-    const tooLong = "x".repeat(201);
-    for (const context of ["", null, 1, tooLong, [], [""], [undefined], [["users.ssn"]]]) {
+    const halfACharacter = "a\ud83d";
+    for (const context of [
+      "",
+      null,
+      1,
+      `${longest}x`,
+      halfACharacter,
+      [],
+      [""],
+      [undefined],
+      [["users.ssn"]],
+    ]) {
       expect(withContext(context)).toThrow(InvalidModel);
     }
   });

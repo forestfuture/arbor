@@ -24,7 +24,7 @@ export interface EncryptedOptions {
    */
   readonly allowUnencrypted?: boolean;
   /**
-   * A name of the app's own, such as `"users.ssn"`, that gives the attribute its own key (#1005), so
+   * A name of the app's own, such as `"users.ssn"`, of up to 200 characters, that gives the attribute its own key (#1005), so
    * a ciphertext copied from another column doesn't decrypt in its. Attributes with the same one
    * share a key. Keep it when the table or column is renamed: rows depend on it.
    *
@@ -45,11 +45,14 @@ const optionRules: Readonly<Record<keyof EncryptedOptions, (value: unknown) => b
       value.every((each) => each === null || isContext(each))),
 };
 
-/** The longest context: HKDF takes 1,024 bytes of `info` in Node, and a character has up to 3. */
-const MAX_CONTEXT_LENGTH = 200;
+/**
+ * 1 to 200 characters, as HKDF takes 1,024 bytes of `info` in Node. Not half of one (a lone
+ * surrogate): in UTF-8 they're all U+FFFD, so two contexts would give one key.
+ */
+const contextForm = /^\P{Surrogate}{1,200}$/u;
 
 function isContext(value: unknown): boolean {
-  return typeof value === "string" && value !== "" && value.length <= MAX_CONTEXT_LENGTH;
+  return typeof value === "string" && contextForm.test(value);
 }
 
 /** Whether an attribute's `encrypted` is well formed: `true`, `false`, or its options. */
