@@ -10,6 +10,7 @@ import {
   type Compared,
   columnHolds,
   conditionParam,
+  rowComparisonOf,
   storedParam,
   valueListOf,
 } from "./condition-values.ts";
@@ -25,6 +26,7 @@ import {
   type Condition,
   type OrderTerm,
   type QueryDescription,
+  RowComparison,
 } from "./query.ts";
 import {
   ColumnReference,
@@ -255,6 +257,9 @@ function conditionOf(context: Context, condition: Condition): Predicate {
   if (condition instanceof LinkedTo) return linkedToOf(context, condition);
   if (condition instanceof AmongRows) {
     return amongRowsOf(comparedOf(source, condition.attributes), condition.rows);
+  }
+  if (condition instanceof RowComparison) {
+    return rowComparisonOf(comparedOf(source, condition.attributes), condition);
   }
   if (condition instanceof JoinedConditions) {
     return allOf(

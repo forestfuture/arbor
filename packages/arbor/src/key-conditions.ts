@@ -1,4 +1,4 @@
-// Conditions on a Model's primary key that name several rows, for a key of one attribute or of several (#650): one of these keys.
+// Conditions on a Model's primary key that find several rows, for a key of one attribute or of several (#650): one of these keys, or one past a key.
 import { attributeFor } from "./attribute.ts";
 import type { ModelClass } from "./model.ts";
 import {
@@ -9,7 +9,8 @@ import {
   keyValues,
   singleKeyOf,
 } from "./primary-key.ts";
-import { AmongRows, type Condition } from "./query.ts";
+import { gt, gte, lt, lte } from "./comparisons.ts";
+import { AmongRows, type Condition, RowComparison, type RowOperator } from "./query.ts";
 
 /** The rows with the composite keys a caller `gave` to `method`, one or several, as `find` takes them. */
 export function givenKeys(model: ModelClass, gave: unknown, method: string): Condition {
@@ -30,4 +31,17 @@ export function amongKeys(model: ModelClass, keys: readonly unknown[]): Conditio
   return isComposite(model)
     ? new AmongRows(keyNames(model), keys as readonly (readonly unknown[])[])
     : { [singleKeyOf(model, "a list of keys")]: keys };
+}
+
+/** Each operator's comparison, for a key of one attribute. */
+const comparisons = { ">": gt, ">=": gte, "<": lt, "<=": lte } as const;
+
+/**
+ * The rows whose primary key is past `key`, as `operator` says: compared by its attributes in
+ * turn, for a composite key, as `keyOrder` sorts them.
+ */
+export function keyCompared(model: ModelClass, operator: RowOperator, key: unknown): Condition {
+  return isComposite(model)
+    ? new RowComparison(keyNames(model), operator, keyValues(model, key))
+    : { [singleKeyOf(model, "a comparison")]: comparisons[operator](key) };
 }

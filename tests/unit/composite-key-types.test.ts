@@ -6,8 +6,15 @@ import { Model, type Relation, type TableAttributes } from "../../packages/arbor
 import type { QueryableClass } from "../../packages/arbor/src/model.ts";
 import { User } from "../fixtures/models/user.ts";
 
-class Order extends Model.define({ shopId: "integer", id: "integer", status: "string" }) {
+class Order extends Model.define({ shopId: "integer", id: "integer", itemCount: "integer" }) {
   static primaryKey = ["shopId", "id"] as const;
+}
+
+class Reading extends Model.define({
+  device: { type: "string", null: false },
+  at: { type: "datetime", null: false },
+}) {
+  static primaryKey = ["device", "at"] as const;
 }
 
 const orders = { shopId: "integer", id: "integer" } as const;
@@ -51,6 +58,46 @@ describe("a hand-declared Model's composite key", () => {
       expectTypeOf(await Order.find([[1, 2]])).toEqualTypeOf<Order[]>();
       expectTypeOf(await Order.limit(1).find([1, 2])).toEqualTypeOf<Order>();
       expectTypeOf(await Order.limit(1).find([1, 2], [1, 3])).toEqualTypeOf<Order[]>();
+    });
+  });
+});
+
+describe("writes, ids and batches by a composite key", () => {
+  test("take a key, or several", () => {
+    typesOnly(async () => {
+      expectTypeOf(await GeneratedOrder.destroy([1, 2])).toEqualTypeOf<GeneratedOrder>();
+      expectTypeOf(await GeneratedOrder.destroy([[1, 2]])).toEqualTypeOf<GeneratedOrder[]>();
+      await GeneratedOrder.delete([1, 2]);
+      await GeneratedOrder.delete([[1, 2]]);
+      // @ts-expect-error -- a value alone
+      await GeneratedOrder.delete(1);
+      await Order.incrementCounter("itemCount", [1, 2]);
+      await Order.incrementCounter("itemCount", [
+        [1, 2],
+        [2, 1],
+      ]);
+    });
+  });
+
+  test("give each of the key's values in its attribute's type", () => {
+    typesOnly(async () => {
+      expectTypeOf(await Reading.ids()).toEqualTypeOf<[string, Date][]>();
+      expectTypeOf(await Reading.limit(1).ids()).toEqualTypeOf<[string, Date][]>();
+      expectTypeOf(await User.ids()).toEqualTypeOf<(string | number)[]>();
+      await Reading.find(["attic", new Date()]);
+      // @ts-expect-error -- a date where the device goes
+      await Reading.find([new Date(), "2027-01-01"]);
+    });
+  });
+
+  test("start and finish at one key", () => {
+    typesOnly(async () => {
+      Order.findEach({ start: [1, 2], finish: [2, 1] });
+      Order.limit(5).inBatches({ start: [1, 2] });
+      // @ts-expect-error -- a value alone
+      Order.findEach({ start: 1 });
+      // @ts-expect-error -- a list, for a key of one attribute
+      User.findEach({ start: [1, 2] });
     });
   });
 });

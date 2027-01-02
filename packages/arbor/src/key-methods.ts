@@ -3,7 +3,7 @@ import { eachRecord, recordBatches, type IterationOptions } from "./batch-iterat
 import { ids, type ValueSource } from "./calculations.ts";
 import { CountQuestions } from "./count-questions.ts";
 import { findByIds, type GivenKey } from "./find.ts";
-import type { CompositeKeyOf, IdOf, RelationOfSingleKeyed } from "./key-types.ts";
+import type { CompositeKeyOf, IdOf, OneKey, RelationOfSingleKeyed } from "./key-types.ts";
 import type { RunnableQuery } from "./load.ts";
 import type { Model } from "./model.ts";
 
@@ -62,12 +62,12 @@ export abstract class KeyMethods<M extends Model, S> extends CountQuestions<M> {
    * Each record this Relation matches, in primary-key order, loaded a batch at a time (#347):
    * `for await (const user of User.findEach())`.
    */
-  findEach(options?: IterationOptions): AsyncIterable<M> {
+  findEach(options?: IterationOptions<OneKey<M, S>>): AsyncIterable<M> {
     return eachRecord(this[runnable](), options);
   }
 
   /** This Relation's records as arrays of up to `batchSize`, in primary-key order (#347). */
-  findInBatches(options?: IterationOptions): AsyncIterable<M[]> {
+  findInBatches(options?: IterationOptions<OneKey<M, S>>): AsyncIterable<M[]> {
     return recordBatches(this[runnable](), options);
   }
 }

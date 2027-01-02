@@ -1,6 +1,7 @@
 // An attribute's condition as a SQL tree: equality with a value, NULL or a list, comparisons and text patterns (#745), their values converted as the attribute's and bound; and a value stored and bound as an attribute's.
 import { type Attribute, noMatch } from "./attribute.ts";
 import { Comparison, comparisonParts, type Operator } from "./comparisons.ts";
+import type { RowComparison } from "./query.ts";
 import { TextMatch, textMatchParts } from "./text-matches.ts";
 import {
   type Compare,
@@ -187,6 +188,24 @@ export function amongRowsOf(
     columns: compared.map(({ attribute }) => attribute),
     rows: cells.map((row) => row.map((cell, index) => compared[index]!.attribute.toCell(cell))),
     isFiltered: compared.some(({ attribute }) => attribute.isFiltered),
+  };
+}
+
+/**
+ * The columns together compared with a value for each of them (#650). A value no cell can match
+ * matches nothing, as in any other comparison.
+ */
+export function rowComparisonOf(
+  compared: readonly Compared[],
+  { operator, values }: RowComparison,
+): Predicate {
+  const cells = compared.map(({ attribute }, index) => attribute.conditionCell(values[index]));
+  if (cells.includes(noMatch)) return NOTHING;
+  return {
+    kind: "compareRows",
+    operator,
+    left: compared.map(({ column }) => column),
+    right: compared.map(({ attribute }, index) => conditionParam(attribute, cells[index])),
   };
 }
 

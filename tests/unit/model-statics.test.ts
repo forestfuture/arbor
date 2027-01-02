@@ -90,7 +90,9 @@ describe("destroying and deleting many records", () => {
       }
       // @ts-expect-error -- batches go "asc" or "desc"
       User.findEach({ order: "up" });
-      expectTypeOf(User.findEach).parameter(0).toEqualTypeOf<IterationOptions | undefined>();
+      expectTypeOf<Parameters<Relation<User>["findEach"]>[0]>().toEqualTypeOf<
+        IterationOptions | undefined
+      >();
     };
     void typed; // type-checked only
   });

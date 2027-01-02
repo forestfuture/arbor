@@ -1,21 +1,25 @@
 // Batch iteration (#347): `findEach`, `findInBatches` and `inBatches`, a Relation's records a batch at a time, each batch starting after the last one's primary key.
-import { gt, gte, lt, lte, type Comparison } from "./comparisons.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import { eachOnce } from "./find.ts";
 import type { RunnableQuery } from "./load.ts";
 import { withoutRequestCache } from "./request-store.ts";
-import { primaryKeyOf, type Model } from "./model.ts";
-import { keyNames, singleKeyOf } from "./primary-key.ts";
+import { keyOrder } from "./finder-order.ts";
+import { amongKeys, keyCompared } from "./key-conditions.ts";
+import { primaryKeyOf, type Model, type ModelClass } from "./model.ts";
+import { givenTuples, isComposite, keyNames, keyValues } from "./primary-key.ts";
 import type { Condition, QueryDescription } from "./query.ts";
 
-/** What `findEach`, `findInBatches` and `inBatches` take. */
-export interface IterationOptions {
+/**
+ * What `findEach`, `findInBatches` and `inBatches` take; `K` is a primary key, a list of its
+ * values for a composite one.
+ */
+export interface IterationOptions<K = string | number> {
   /** Records in each batch: each is one query. 1000 by default. */
   batchSize?: number;
   /** The primary key to start from, included: the smallest, or with `order: "desc"`, the largest. */
-  start?: string | number;
+  start?: K;
   /** The primary key to finish at, included: the largest, or with `order: "desc"`, the smallest. */
-  finish?: string | number;
+  finish?: K;
   /** `"asc"` (the default) from the smallest primary key up, or `"desc"` from the largest down. */
   order?: "asc" | "desc";
 }
@@ -26,13 +30,13 @@ export interface IterationOptions {
  */
 export function recordBatches<M extends Model>(
   iterated: RunnableQuery<M>,
-  options: IterationOptions = {},
+  options: IterationOptions<unknown> = {},
 ): AsyncGenerator<M[], void, undefined> {
   checkIterable(iterated);
   return batchesOf(iterated, {
     batchSize: batchSizeOf(options.batchSize),
     direction: directionOf(options.order),
-    bounds: boundsOf(singleKeyOf(iterated.model, "a batch"), options),
+    bounds: boundsOf(iterated.model, options),
   });
 }
 
@@ -48,7 +52,6 @@ async function* batchesOf<M extends Model>(
   { model, query, runner }: RunnableQuery<M>,
   { batchSize, direction, bounds }: Walk,
 ): AsyncGenerator<M[], void, undefined> {
-  const key = singleKeyOf(model, "a batch");
   let left = query.limit ?? Infinity;
   let pastLast: Condition[] = [];
   while (left > 0) {
@@ -58,17 +61,18 @@ async function* batchesOf<M extends Model>(
       runner.load({
         ...query,
         conditions: [...query.conditions, ...bounds, ...pastLast],
-        order: [{ attribute: key, direction }],
+        order: keyOrder(model, direction),
         limit,
       }),
     );
+    for (const row of rows) requireWholeKey(row, model);
     // A hasMany join gives a record once per linked row, next to each other in key order.
     const records = eachOnce(rows);
     if (records.length > 0) yield records;
     if (rows.length < limit) return;
     left -= records.length;
     const last = primaryKeyOf(rows.at(-1)!);
-    pastLast = [{ [key]: direction === "asc" ? gt(last) : lt(last) }];
+    pastLast = [keyCompared(model, direction === "asc" ? ">" : "<", last)];
   }
 }
 
@@ -110,25 +114,42 @@ function directionOf(order: string | undefined): "asc" | "desc" {
   throw new TypeError(`order must be "asc" or "desc", not ${JSON.stringify(order)}`);
 }
 
-/** The conditions `start` and `finish` put on the primary key, `key`, in `order`'s direction. */
-function boundsOf(key: string, { start, finish, order }: IterationOptions): Condition[] {
-  const [from, to] = order === "desc" ? [lte, gte] : [gte, lte];
-  return [bound(key, from, start), bound(key, to, finish)].filter((c) => c !== undefined);
+/** The conditions `start` and `finish` put on the primary key, in `order`'s direction. */
+function boundsOf(
+  model: ModelClass,
+  { start, finish, order }: IterationOptions<unknown>,
+): Condition[] {
+  const [from, to] = order === "desc" ? (["<=", ">="] as const) : ([">=", "<="] as const);
+  return [
+    ...(start === undefined ? [] : [keyCompared(model, from, boundOf(model, "start", start))]),
+    ...(finish === undefined ? [] : [keyCompared(model, to, boundOf(model, "finish", finish))]),
+  ];
 }
 
-/** `key` compared with `value` by `compare`, or nothing without a value. */
-function bound(
-  key: string,
-  compare: (value: string | number) => Comparison<string | number>,
-  value: string | number | undefined,
-): Condition | undefined {
-  return value === undefined ? undefined : { [key]: compare(value) };
+/** `start` or `finish`, checked: one key, a list of its values for a composite one. */
+function boundOf(model: ModelClass, name: "start" | "finish", key: unknown): unknown {
+  if (!isComposite(model)) return key;
+  const { isOne, keys } = givenTuples(model, [key], name);
+  if (isOne) return keys[0];
+  throw new TypeError(`${name} takes one primary key, not several`);
+}
+
+/**
+ * Refuses a record whose composite key holds a NULL, which SQLite's tables allow unless they say
+ * NOT NULL: no comparison finds it, and several rows may have the same one, so a batch could
+ * skip some.
+ */
+function requireWholeKey(record: Model, model: ModelClass): void {
+  if (!isComposite(model) || !keyValues(model, primaryKeyOf(record)).includes(null)) return;
+  throw new IncompatibleRelation(
+    `${model.name}'s batches follow the primary key, and a row's has a NULL; make its columns (${keyNames(model).join(", ")}) NOT NULL`,
+  );
 }
 
 /** The records `iterated` matches, one at a time, loaded in batches. */
 export function eachRecord<M extends Model>(
   iterated: RunnableQuery<M>,
-  options: IterationOptions = {},
+  options: IterationOptions<unknown> = {},
 ): AsyncGenerator<M, void, undefined> {
   return flattened(recordBatches(iterated, options));
 }
@@ -140,7 +161,7 @@ export function eachRecord<M extends Model>(
  */
 export function relationBatches<M extends Model, R>(
   iterated: RunnableQuery<M>,
-  options: IterationOptions,
+  options: IterationOptions<unknown>,
   relationOf: (query: QueryDescription) => R,
 ): AsyncGenerator<R, void, undefined> {
   checkIterable(iterated);
@@ -149,10 +170,7 @@ export function relationBatches<M extends Model, R>(
   return relationsOf(recordBatches({ ...iterated, query: keysOnly }, options), (keyed) =>
     relationOf({
       ...query,
-      conditions: [
-        ...query.conditions,
-        { [singleKeyOf(model, "a batch")]: keyed.map(primaryKeyOf) },
-      ],
+      conditions: [...query.conditions, amongKeys(model, keyed.map(primaryKeyOf))],
       limit: undefined,
     }),
   );

@@ -70,6 +70,14 @@ export type CompositeKeyOf<M, S = {}> = [KeyNames<M, S>] extends [never]
   : GivenValues<M, KeyNames<M, S>>;
 
 /**
+ * One primary key as a batch's `start` and `finish` take it.
+ * @unnamed
+ */
+export type OneKey<M, S = {}> = [KeyNames<M, S>] extends [never]
+  ? string | number
+  : GivenValues<M, KeyNames<M, S>>;
+
+/**
  * A record's primary key as `ids()` gives it: a list of its attributes' values for a composite key.
  * @unnamed
  */

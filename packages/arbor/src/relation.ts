@@ -15,6 +15,7 @@ import {
 } from "./load.ts";
 import { eachOnce, findOne } from "./find.ts";
 import { KeyMethods, runnable, valueSource } from "./key-methods.ts";
+import type { OneKey } from "./key-types.ts";
 import { firstOf, lastOf, soleOf, takeOf, type OneRecordSource } from "./one-record.ts";
 import { listOrdered, type InOrderOfOptions } from "./list-order.ts";
 import { countSourceOf, exists, type CountSource } from "./record-counts.ts";
@@ -709,7 +710,7 @@ export class Relation<M extends Model, S = {}> extends KeyMethods<M, S> {
    * A Relation of each batch's records, in primary-key order (#347), to write a batch at a time:
    * `for await (const posts of drafts.inBatches()) await posts.deleteAll()`.
    */
-  inBatches(options?: IterationOptions): AsyncIterable<Scoped<M, S>> {
+  inBatches(options?: IterationOptions<OneKey<M, S>>): AsyncIterable<Scoped<M, S>> {
     return relationBatches(this[runnable](), options ?? {}, (query) => this.#describing(query));
   }
 

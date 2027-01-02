@@ -6,6 +6,7 @@ import type { AttributeType } from "../../metadata.ts";
 import {
   keyOf,
   type AsText,
+  type CompareRows,
   type ExactText,
   type Expr,
   type GuardedWrite,
@@ -202,6 +203,21 @@ export class MysqlWriter extends SqlWriter {
    */
   override picked({ keys, select }: Picked, out: Out): string {
     return `${this.expr(keyOf(keys), out)} IN (${this.subquery({ kind: "limited", select }, out)})`;
+  }
+
+  /**
+   * MySQL finds rows past a row by reading every one, so each value is compared in turn, which its
+   * index on them serves (#650): `(a > ? OR (a = ? AND b > ?))`.
+   */
+  override compareRows({ operator, left, right }: CompareRows, out: Out): string {
+    const strict = operator.startsWith(">") ? ">" : "<";
+    const from = (index: number): string => {
+      const compared = (by: string) =>
+        `${this.expr(left[index]!, out)} ${by} ${this.expr(right[index]!, out)}`;
+      if (index === left.length - 1) return compared(operator);
+      return `(${compared(strict)} OR (${compared("=")} AND ${from(index + 1)}))`;
+    };
+    return from(0);
   }
 
   /** An offset alone is written after the most rows a limit takes. */
