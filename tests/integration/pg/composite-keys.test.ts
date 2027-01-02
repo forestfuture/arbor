@@ -11,6 +11,15 @@ class Price extends Model.define({
   static primaryKey = ["shop", "amount"] as const;
 }
 
+class Reading extends Model.define({
+  device: { type: "string", null: false },
+  at: { type: "datetime", null: false },
+  level: "integer",
+}) {
+  static table = "readings";
+  static primaryKey = ["device", "at"] as const;
+}
+
 // Postgres cuts text and rounds numbers converted to a column's own type, so a list of keys must be
 // compared as given, as one value is (#650).
 describe("keys past a composite key's column sizes on Postgres", () => {
@@ -57,5 +66,28 @@ describe("keys past a composite key's column sizes on Postgres", () => {
     ]);
 
     expect(found.map(({ amount }) => amount)).toEqual(["2.5", "1.5"]);
+  });
+});
+
+describe("batches over a composite key's times on Postgres", () => {
+  let schema: PgSchema;
+
+  beforeAll(async () => {
+    schema = await openPgSchema();
+    await schema.pool.query({
+      text: "CREATE TABLE readings (device TEXT, at TIMESTAMPTZ, level INT, PRIMARY KEY (device, at))",
+    });
+  });
+  afterAll(() => schema.dispose());
+
+  test("yield both rows whose times differ by less than a millisecond", async () => {
+    await schema.pool.query({
+      text: "INSERT INTO readings VALUES ('attic', '2027-01-01 00:00:00.000100Z', 1), ('attic', '2027-01-01 00:00:00.000200Z', 2)",
+    });
+    const levels: unknown[] = [];
+
+    for await (const { level } of connect(schema.url).model(Reading).findEach()) levels.push(level);
+
+    expect(levels).toEqual([1, 2]);
   });
 });

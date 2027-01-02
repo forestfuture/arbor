@@ -37,7 +37,7 @@ describe("a composite key whose columns can hold NULL", () => {
     async (batchSize) => {
       await expect(walked(batchSize)).rejects.toThrow(
         new IncompatibleRelation(
-          "Tagging's batches follow the primary key, and a row's has a NULL; make its columns (articleId, tagId) NOT NULL",
+          "Tagging's batches follow the primary key, and a row's has a NULL; make its columns (article_id, tag_id) NOT NULL",
         ),
       );
     },

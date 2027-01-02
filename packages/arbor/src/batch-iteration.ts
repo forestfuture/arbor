@@ -1,4 +1,5 @@
 // Batch iteration (#347): `findEach`, `findInBatches` and `inBatches`, a Relation's records a batch at a time, each batch starting after the last one's primary key.
+import { attributeFor } from "./attribute.ts";
 import { IncompatibleRelation } from "./errors.ts";
 import { eachOnce } from "./find.ts";
 import type { RunnableQuery } from "./load.ts";
@@ -66,8 +67,9 @@ async function* batchesOf<M extends Model>(
       }),
     );
     for (const row of rows) requireWholeKey(row, model);
-    // A hasMany join gives a record once per linked row, next to each other in key order.
-    const records = eachOnce(rows);
+    // A hasMany join gives a record once per linked row, next to each other in key order. Without
+    // one, rows that look the same differ by less than a Date holds.
+    const records = query.joins === undefined ? rows : eachOnce(rows);
     if (records.length > 0) yield records;
     if (rows.length < limit) return;
     left -= records.length;
@@ -142,8 +144,9 @@ function boundOf(model: ModelClass, name: "start" | "finish", key: unknown): unk
  */
 function requireWholeKey(record: Model, model: ModelClass): void {
   if (!isComposite(model) || isWholeKey(model, primaryKeyOf(record))) return;
+  const columns = keyNames(model).map((name) => attributeFor(model, name).column);
   throw new IncompatibleRelation(
-    `${model.name}'s batches follow the primary key, and a row's has a NULL; make its columns (${keyNames(model).join(", ")}) NOT NULL`,
+    `${model.name}'s batches follow the primary key, and a row's has a NULL; make its columns (${columns.join(", ")}) NOT NULL`,
   );
 }
 
