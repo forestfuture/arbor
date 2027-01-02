@@ -469,7 +469,7 @@ export interface InList {
 
 /**
  * `value`, a row of `table`'s `columns`, is one of `rows`, each a cell for each of them (#650): bound as
- * one value, read back as a bulk insert's rows are, and hidden from `onQuery` when `isFiltered`.
+ * one value, or one for each column, and hidden from `onQuery` when `isFiltered`.
  * @unnamed
  */
 export interface InRows {
@@ -482,12 +482,14 @@ export interface InRows {
 }
 
 /**
- * A column of `InRows`, as a writer reading its cells from JSON needs to know it.
+ * A column of `InRows`, as a writer binding its cells needs to know it.
  * @unnamed
  */
 export interface RowColumn {
   readonly column: string;
   readonly storedType: AttributeType;
+  readonly isBinary: boolean;
+  readonly isFiltered: boolean;
 }
 
 /**
