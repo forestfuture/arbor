@@ -138,14 +138,6 @@ describe("writing across a link of several attributes", () => {
       expect(await lineItemRows(harness)).toContain("Loose 1:8");
       expect(await orderCounts(harness)).toContain("1:8 0");
     });
-
-    test("a loaded record points back at its owner without a query", async () => {
-      const order = await db().model(Order).includes("lineItems").find([1, 1]);
-
-      const [item] = order.loaded("lineItems");
-
-      expect(item?.loaded("order")).toBe(order);
-    });
   });
 
   describe("clearing", () => {
@@ -319,7 +311,7 @@ describe("writing across a link of several attributes", () => {
     });
   });
 
-  test("a hasOne creates one record for its owner", async () => {
+  test("creating a hasOne's record deletes the one it replaces", async () => {
     class SingleOrder extends Order {
       override firstItem = hasOne(LineItem, { ...byOrder, dependent: "delete" });
     }

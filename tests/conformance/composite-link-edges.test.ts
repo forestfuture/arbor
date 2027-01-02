@@ -251,7 +251,7 @@ describe("a link of several attributes", () => {
     });
   });
 
-  test("set writes none of them when one is read-only", async () => {
+  test("is left whole by a set that one of them refuses", async () => {
     const note = await db().model(FixedNote).find(3);
 
     expect(() => note.folder.set(db().model(Folder).build({ shopId: 1, id: 7 }))).toThrow(
@@ -261,7 +261,7 @@ describe("a link of several attributes", () => {
     expect([note.shopRef, note.folderId]).toEqual(["2", 1]);
   });
 
-  test("set takes a record that changes only what may change", async () => {
+  test("is set when its read-only attribute keeps its value", async () => {
     const note = await db().model(FixedNote).find(3);
 
     note.folder.set(await folder(1, 1));
@@ -270,7 +270,7 @@ describe("a link of several attributes", () => {
     expect(await noteRows()).toContain("3 1:1");
   });
 
-  test("a record marked for destruction through a belongsTo is destroyed once it's unlinked", async () => {
+  test("is cleared before the record it points at, marked for destruction, is destroyed", async () => {
     const note = await db().model(Note).find(3);
     (await note.folder())!.markForDestruction();
 
@@ -280,7 +280,7 @@ describe("a link of several attributes", () => {
     expect(await noteRows()).toContain("3 2:none");
   });
 
-  test("a hasOne's record keeps all of them when one can't be cleared", async () => {
+  test("is left whole when a hasOne's record can't clear one of them", async () => {
     const owner = await db().model(LooseFolder).find([2, 1]);
     const cover = await owner.looseCover();
 
@@ -289,7 +289,7 @@ describe("a link of several attributes", () => {
     expect([cover?.shopRef, cover?.folderId]).toEqual(["2", 1]);
   });
 
-  test("a folder whose shelf can't leave it isn't destroyed with the shelf's save", async () => {
+  test("that can't be cleared keeps the record it points at from being destroyed", async () => {
     const shelf = db().model(Shelf).build({ shopId: 2, folderId: 2 });
     (await shelf.folder())!.markForDestruction();
 
@@ -298,7 +298,7 @@ describe("a link of several attributes", () => {
     expect(destroying).toEqual([]);
   });
 
-  test("a hasOne replaces its record in the same shop", async () => {
+  test("is cleared in the hasOne's record another replaces, but for its shop", async () => {
     const owner = await folder(2, 1);
 
     await owner.cover.create({ id: 9 });
