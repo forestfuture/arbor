@@ -117,13 +117,13 @@ export async function prepareLeaving<T>(record: Model, left: Leaving, prepare: (
 }
 
 /**
- * The association's records for this owner (a hasOne's first one only), with its scope, leaving
- * out a record that's leaving it (`prepareLeaving`); through another, its join records.
+ * The association's records for the owner's saved key (a hasOne's first one only), with its scope,
+ * leaving out a record that's leaving it (`prepareLeaving`); through another, its join records.
  */
 function recordsOf(owner: Model, association: ResolvedAssociation): Scoped<Model> {
   // A through association's dependent acts on its join records (#434).
   if (association.hops !== undefined) return joinRecordsOf(owner, association);
-  let records = association.linkedTo(owner[state].executor, association.keyOf(owner));
+  let records = association.linkedTo(owner[state].executor, association.savedKeyOf(owner));
   const left = leaving.get(owner);
   if (left !== undefined && isLeftThrough(left, association)) {
     records = records.whereNot(

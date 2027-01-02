@@ -485,6 +485,17 @@ export class ResolvedAssociation {
     return this.heldBy(owner);
   }
 
+  /**
+   * `keyOf` as the owner's row holds it, before any unsaved change, for a hasMany or hasOne: what
+   * destroying the owner follows, since its DELETE is by the saved key too (#1020).
+   */
+  savedKeyOf(owner: Model): unknown {
+    if (this.hops !== undefined) return this.hops.via.savedKeyOf(owner);
+    const recordState = owner[state];
+    if (recordState.isNew) return null;
+    return linkKey(this.ownerAttributes.map((name) => recordState.valueInDatabase(name)));
+  }
+
   /** The key `owner`'s attributes hold now, though it may be new: `keyOf` says what it links to. */
   heldBy(owner: Model): unknown {
     return linkKey(this.ownerAttributes.map((name) => owner[state].read(name)));

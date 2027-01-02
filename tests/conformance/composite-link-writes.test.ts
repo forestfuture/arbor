@@ -232,6 +232,15 @@ describe("writing across a link of several attributes", () => {
       expect(await (await db().model(RestrictingOrder).find([2, 1])).destroy()).toBe(false);
       expect(await (await db().model(RestrictingOrder).find([2, 2])).destroy()).not.toBe(false);
     });
+
+    test("destroys the saved key's records when one attribute has an unsaved change", async () => {
+      const order = await db().model(DestroyingOrder).find([1, 1]);
+      order.shopId = 2;
+
+      await order.destroyOrThrow();
+
+      expect(await lineItemRows(harness)).toEqual(["Loose 1:none", "Pen 2:1"]);
+    });
   });
 
   describe("a counter cache", () => {

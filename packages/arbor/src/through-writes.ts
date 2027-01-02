@@ -150,8 +150,8 @@ function removalOf({ definition: { dependent } }: ResolvedAssociation): ThroughD
 export function joinRecordsOf(owner: Model, association: ResolvedAssociation): Scoped<Model> {
   const { via, source } = association.hops!;
   const { executor } = owner[state];
-  const reached = association.linkedTo(executor, association.keyOf(owner));
-  const joinRecords = via.linkedTo(executor, via.keyOf(owner));
+  const reached = association.linkedTo(executor, association.savedKeyOf(owner));
+  const joinRecords = via.linkedTo(executor, via.savedKeyOf(owner));
   return linkedToRecords(
     joinRecords,
     source.ownerAttributes,
