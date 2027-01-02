@@ -1,5 +1,19 @@
 # @forestfuture/arbor
 
+## 0.21.0
+
+### Minor Changes
+
+- [#1016](https://github.com/forestfuture/arbor/pull/1016) [`865aa15`](https://github.com/forestfuture/arbor/commit/865aa156dd598fd8a2331d2adddf26cbecd35b95) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Use tables with composite primary keys. `arbor schema` reads them, where one used to stop the whole schema, and a key is a list of its values wherever one is taken: `Order.find([1, 42])`, `Order.delete([[1, 41], [1, 42]])`, and `Order.findEach({ start: [1, 42] })`. A join table keyed by its two foreign keys works as a Model, through associations included. `arbor g model Tagging article:references tag:references --primary-key article_id,tag_id` writes one.
+
+  The type of `Model.primaryKey` is now `string | readonly string[]`, so code that reads it as a string needs to check which it is. A single key whose column and attribute differ in name, such as `user_code`, is now written to the schema under its attribute’s name.
+
+### Patch Changes
+
+- [#1023](https://github.com/forestfuture/arbor/pull/1023) [`d23f3a0`](https://github.com/forestfuture/arbor/commit/d23f3a0aba7940330390cf10d21842ce7973b6d2) Thanks [@christopherstyles](https://github.com/christopherstyles)! - Security: keep an owner’s key on the records it makes when an alias of the foreign key is given. With `shop: { aliasOf: "shopId" }`, `shop.items().create({ shop: 2 })` made an item of shop 2. On D1 and SQLite, so did an alias in `where` or `createWith` before a `create`, `insert`, or `upsert`, and such an `upsert` could update shop 2’s rows; on Postgres and MySQL most of those failed. The owner’s key now wins, as it already did over `shopId` itself, and so does a polymorphic association’s type. Update if your app has an alias of a foreign key and takes its value from a request.
+
+  A value given by an alias now also replaces one given earlier by the attribute’s own name, and the other way around: `where({ title: "a" }).where({ name: "b" }).create()` stores “b” when `title` is an alias of `name`, where it stored “a”.
+
 ## 0.20.0
 
 ### Minor Changes
