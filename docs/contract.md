@@ -1203,11 +1203,12 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
   Keys aren't type-checked.
   They're checked when the Model is first used, as are an association named like an attribute or a record method/property, and a target that isn't a Model: all `InvalidModel`.
 - **Linking by several attributes (#1011)**: `foreignKey: ["shopId", "orderId"]` pairs in order with the key it points at, composite or a `primaryKey` list, and two records are linked when every pair matches.
-  Lists of different lengths, and an attribute named twice, are an `InvalidModel` when the Model is first used, as Rails' composite mismatch is.
+  Lists of different lengths or of none, and an attribute named twice, are an `InvalidModel` when the Model is first used, as Rails' composite mismatch is.
   An association to or from a composite key that gives neither a list nor one attribute (`primaryKey: "id"`) is one too (#650): an `id` may be several owners', so Arbor doesn't pick it, where Rails does.
   A polymorphic association links by one attribute, and a list is an `InvalidModel` (#1017).
   - A key with any `null` links to nothing, and isn't queried, as in Rails.
   - Everything that follows a link takes every pair: reads, preloads, joins, through associations, autosave, `dependent`, counter caches, touches and inverses; the two sides may list their pairs in different orders.
+  - A record built for an owner not saved yet takes the attributes of the key its owner has, since another of its links may share one, and the rest when the owner is saved; of a link by one attribute it takes none until then.
   - Pointing a record at another writes every attribute, so it can move the record to another shop, as in Rails; when one is refused (a read-only attribute), none is written.
   - Letting a record go (`set(null)`, `delete`, `deleteAll()`, a replaced hasOne, `dependent: "nullify"`) sets to `null` only the attributes not declared `null: false` nor part of the record's own primary key (Rails' nullify sets every one, which a `NOT NULL` column refuses).
     When that leaves none, `dependent: "nullify"` is an `InvalidModel` when the Model is first used, and any other way throws it when it's asked for, with nothing written.

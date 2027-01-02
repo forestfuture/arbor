@@ -4,12 +4,14 @@ import {
   belongsTo,
   hasMany,
   hasOne,
+  InvalidModel,
   Model,
   ReadonlyAttribute,
   withDatabase,
 } from "../../packages/arbor/src/index.ts";
 import { openHarness, type Harness } from "../support/harness.ts";
 
+const destroying: string[] = [];
 const destroyed: string[] = [];
 
 class Folder extends Model.define({
@@ -32,6 +34,9 @@ class Folder extends Model.define({
   cover = hasOne(Note, { foreignKey: ["shopRef", "folderId"] });
 
   static {
+    this.beforeDestroy((folder) => {
+      destroying.push(`${folder.shopId}:${folder.id}`);
+    });
     this.afterDestroy((folder) => destroyed.push(`${folder.shopId}:${folder.id}`));
   }
 }
@@ -62,6 +67,34 @@ class FixedNote extends Model.define({
   folder = belongsTo(Folder, { foreignKey: ["shopRef", "folderId"] });
 }
 
+// Its shop may be null, where its folder may only be set once.
+class LooseNote extends Model.define({
+  id: { type: "integer", null: false },
+  shopRef: "string",
+  folderId: { type: "integer", readonly: true },
+}) {
+  static table = "notes";
+}
+
+class LooseFolder extends Folder {
+  looseCover = hasOne(LooseNote, { foreignKey: ["shopRef", "folderId"] });
+}
+
+// Its links are all its key, so it can't leave its folder.
+class Shelf extends Model.define({
+  shopId: { type: "integer", null: false },
+  folderId: { type: "integer", null: false },
+}) {
+  static table = "shelves";
+  static primaryKey = ["shopId", "folderId"] as const;
+
+  folder = belongsTo(Folder, {
+    foreignKey: ["shopId", "folderId"],
+    autosave: true,
+    optional: true,
+  });
+}
+
 describe("a link of several attributes", () => {
   let harness: Harness;
   let connection: ReturnType<Harness["connect"]>;
@@ -86,6 +119,7 @@ describe("a link of several attributes", () => {
     for (const sql of [
       "CREATE TABLE folders (shop_id INTEGER NOT NULL, id INTEGER NOT NULL, parent_id INTEGER, children_count INTEGER NOT NULL, notes_count INTEGER NOT NULL, PRIMARY KEY (shop_id, id))",
       "CREATE TABLE notes (id INTEGER NOT NULL PRIMARY KEY, shop_ref VARCHAR(20) NOT NULL, folder_id INTEGER)",
+      "CREATE TABLE shelves (shop_id INTEGER NOT NULL, folder_id INTEGER NOT NULL, PRIMARY KEY (shop_id, folder_id))",
     ]) {
       await harness.exec(sql);
     }
@@ -111,6 +145,7 @@ describe("a link of several attributes", () => {
         { id: 3, shopRef: "2", folderId: 1 },
         { id: 4, shopRef: "01", folderId: 1 },
       ]);
+    destroying.length = 0;
     destroyed.length = 0;
   });
 
@@ -243,6 +278,24 @@ describe("a link of several attributes", () => {
 
     expect(destroyed).toEqual(["2:1"]);
     expect(await noteRows()).toContain("3 2:none");
+  });
+
+  test("a hasOne's record keeps all of them when one can't be cleared", async () => {
+    const owner = await db().model(LooseFolder).find([2, 1]);
+    const cover = await owner.looseCover();
+
+    await expect(owner.looseCover.set(null)).rejects.toThrow(ReadonlyAttribute);
+
+    expect([cover?.shopRef, cover?.folderId]).toEqual(["2", 1]);
+  });
+
+  test("a folder whose shelf can't leave it isn't destroyed with the shelf's save", async () => {
+    const shelf = db().model(Shelf).build({ shopId: 2, folderId: 2 });
+    (await shelf.folder())!.markForDestruction();
+
+    await expect(shelf.save()).rejects.toThrow(InvalidModel);
+
+    expect(destroying).toEqual([]);
   });
 
   test("a hasOne replaces its record in the same shop", async () => {

@@ -219,22 +219,20 @@ async function nullify(
 }
 
 /**
- * Sets the old record's foreign key, and with `as` its type (#60), to null, and returns what
- * gives them back.
+ * Sets the old record's foreign key, and with `as` its type (#60), to null, all or none of them,
+ * and returns what gives them back.
  */
 function unlinkInMemory(old: Model, association: ResolvedAssociation): () => void {
-  const { name, targetAttributes } = association;
-  const write = (attribute: string, value: unknown) =>
-    targetAttributes.includes(attribute)
-      ? old[state].writeKey(attribute, value, name)
-      : old[state].write(attribute, value);
-  const before = association.nullifiedAttributes.map(
-    (each): [attribute: string, value: unknown] => [each, old[state].read(each)],
+  const { name } = association;
+  const before = association.nullifiedAttributes.map((attribute) => ({
+    attribute,
+    value: old[state].read(attribute),
+  }));
+  old[state].writeKeys(
+    before.map(({ attribute }) => ({ attribute, value: null })),
+    name,
   );
-  for (const [attribute] of before) write(attribute, null);
-  return () => {
-    for (const [attribute, value] of before) write(attribute, value);
-  };
+  return () => old[state].writeKeys(before, name);
 }
 
 /**
