@@ -9,6 +9,7 @@ import { adoptReplacing, clearReplacing } from "./has-one-replacement.ts";
 import { pointBackAtOwner } from "./point-back-at-owner.ts";
 import { runBuiltCallbacks } from "./load-callbacks.ts";
 import { lastByAttribute } from "./attribute-aliases.ts";
+import { forgetLink } from "./join-links.ts";
 import type { Model } from "./model.ts";
 import { buildRecord } from "./new-records.ts";
 import { state } from "./record-state.ts";
@@ -107,6 +108,7 @@ export function pointOwnerAt(
   // Read only for a record: a polymorphic belongsTo set to null has no one target (#60).
   const links = record === null ? association.clearedLinks : association.linksTo(record);
   owner[state].pointAt(association, links, record);
+  forgetLink(owner, name);
   owner[state].autosaves.setBelongsTo(
     name,
     record !== null && record[state].isNew ? record : undefined,

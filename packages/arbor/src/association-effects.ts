@@ -2,6 +2,7 @@
 import { autosavedAfter } from "./autosave.ts";
 import { assemble, linkOwner, prepareAfter, prepareBefore } from "./autosave-plan.ts";
 import { prepareReplacement, withRemoval } from "./has-one-replacement.ts";
+import { forgetLinks, requireSharedBeforeSave, requireSharedWhenWritten } from "./join-links.ts";
 import { leaveToAutosaves, touchesOf, touchesOfSave } from "./association-touch.ts";
 import { noDependents, prepareDependents } from "./dependents.ts";
 import type { Model } from "./model.ts";
@@ -50,6 +51,8 @@ export async function saveEffects(
     status: "ready",
     isInsert,
     async plan(ownWrite) {
+      // Once its owner's callbacks, its record's and its own have run, which may change a key.
+      requireSharedBeforeSave(record);
       // A hasOne's new record removes the one it replaces in the batch that writes it, before it,
       // but after any new record whose key the database generates (#40).
       const removal = await prepareReplacement(record, claimed, planners);
@@ -59,7 +62,9 @@ export async function saveEffects(
       const own = stageOf(record, [record], () => {
         // Once nothing can refuse the save, just before its write is built.
         linkOwner(record, before);
-        return [ownWrite(), ...touches];
+        // Again, now that its owner and its records are linked and have any key the database gave.
+        requireSharedWhenWritten(record);
+        return [ownWrite(), ...touches, whenCommitted(() => forgetLinks(record))];
       });
       const after = await prepareAfter(record, claimed, planners);
       if (!Array.isArray(after)) return after;
@@ -104,4 +109,9 @@ export async function destroyEffects(
       return { status: "ready", stages, before: dependents.elsewhere, after: [] };
     },
   };
+}
+
+/** A write of no statements, whose `commit` is run with its batch's. */
+function whenCommitted(commit: () => void): PreparedWrite {
+  return { statements: [], commit, after: async () => {} };
 }
