@@ -87,12 +87,14 @@ export function givenTuples(
  * values as JSON, which tells `1` from `"1"` and reads a date as its time.
  */
 export function keyIdentity(key: unknown): unknown {
-  return Array.isArray(key) ? JSON.stringify(key, withBigints) : key;
+  return Array.isArray(key) ? JSON.stringify(key, withEveryNumber) : key;
 }
 
-/** A replacer that writes a bigint, an integer past the safe ones, which JSON has no number for. */
-const withBigints = (_name: string, value: unknown) =>
-  typeof value === "bigint" ? `${value}n` : value;
+/** A replacer that writes the numbers JSON has none for: a bigint, an integer past the safe ones, and an infinity. */
+const withEveryNumber = (_name: string, value: unknown) => {
+  if (typeof value === "bigint") return `${value}n`;
+  return typeof value === "number" && !Number.isFinite(value) ? String(value) : value;
+};
 
 /** Whether two keys are the same: a composite key's, when each of their values is. */
 export function isSameKey(one: unknown, other: unknown): boolean {
