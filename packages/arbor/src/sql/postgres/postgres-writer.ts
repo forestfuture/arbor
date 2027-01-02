@@ -5,6 +5,7 @@ import type {
   CountedRemoval,
   GuardedWrite,
   InList,
+  InRows,
   JsonRows,
   LinkedKey,
   PlaceInList,
@@ -42,6 +43,24 @@ export class PostgresWriter extends SqlWriter {
     const bound = this.bindList(list, [...list.cells], out);
     if (list.foldsCase !== true) return `${written} = ANY(${bound})`;
     return `${written} = ANY(ARRAY(SELECT lower(cell) FROM unnest(${bound}::text[]) AS cell))`;
+  }
+
+  /**
+   * The rows' cells bound as an array for each column, compared as given: read into the table's own
+   * row, as `jsonRows` does, text would be cut and numbers rounded to fit their columns, and match
+   * another row. `= ANY` gives each array its column's type without its size, and `OR TRUE` keeps
+   * it from being a condition.
+   */
+  override inRows({ value, columns, rows }: InRows, out: Out): string {
+    const lists = columns.map((column, index) => {
+      const cells = rows.map((row) => row[index]);
+      return this.bindList({ ...column, cells }, cells, out);
+    });
+    const typed = value.values.map(
+      (each, index) => `${this.expr(each, out)} = ANY(${lists[index]})`,
+    );
+    const row = this.expr(value, out);
+    return `((${typed.join(" OR ")} OR TRUE) AND ${row} IN (SELECT * FROM unnest(${lists.join(", ")})))`;
   }
 
   /** `array_position` finds a NULL too, and gives a value's first place. */

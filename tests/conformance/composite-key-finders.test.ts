@@ -111,12 +111,13 @@ describe("with a composite primary key", () => {
       await expect(orders().find([1, 1], [1, "two"])).rejects.toThrow(RecordNotFound);
     });
 
-    test("binds any number of keys as one value", async () => {
+    test("binds no more values than the key has attributes, for any number of keys", async () => {
       const keys = Array.from({ length: 400 }, (_, index) => [9, index] as const);
 
       await expect(orders().find(keys)).rejects.toThrow(RecordNotFound);
 
-      expect(events.map(({ params }) => params.length)).toEqual([1]);
+      expect(events).toHaveLength(1);
+      expect(events[0]!.params.length).toBeLessThanOrEqual(2);
     });
 
     test("matches text and datetimes as their attributes do", async () => {

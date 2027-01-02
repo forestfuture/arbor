@@ -2064,7 +2064,8 @@ _Code:_ `arbor/src/relation.ts`, `arbor/src/find-or-create.ts`, `arbor/src/recor
   A list of them, `["shopId", "id"]`, is a **composite primary key** (#650), declared `as const` in a hand-declared Model so its finders are typed: two attributes or more, each declared and none twice.
   A key is then a list of their values, in that order, wherever one is taken: `find([1, 42])` resolves to a record, and `find([[1, 41], [1, 42]])` or `find([1, 41], [1, 42])` to an array; `destroy`, `delete`, `updateCounters` and the other writes by key take one or several alike.
   Anything else, `find(1, 42)` and a list of the wrong length included, is a compile error and a `TypeError`.
-  Several are bound as one value, and compared together, `(shop_id, id) IN (SELECT …)`.
+  Several are compared together, `(shop_id, id) IN (SELECT …)`, and bound as one value, or on Postgres as an array for each attribute, as given: read into the table's own types, text would be cut and numbers rounded to fit, and match another row.
+  A comparison such as `gt(0)` among a key's values is refused as any other shape is.
   `record.id` and `where({ id })` are the `id` attribute alone, and `where` takes no lists of values for several attributes.
   Everything that finds, orders or compares by the primary key goes by each of its attributes in turn.
   `find(id)` takes one id, a `string | number`, and resolves to a record.
