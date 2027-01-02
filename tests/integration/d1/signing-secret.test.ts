@@ -15,6 +15,13 @@ class Note extends Model.define({ id: { type: "integer", null: false }, body: "s
   static override table = "notes";
 }
 
+// The same table, its secret under a name of the app's own, which isn't set.
+class CustomNote extends Note {
+  static override signingSecret() {
+    return undefined;
+  }
+}
+
 // The same table, its secret given outright.
 class SignedNote extends Model.define({ id: { type: "integer", null: false }, body: "string" }) {
   static override table = "notes";
@@ -35,6 +42,7 @@ describe("a signing secret in a Worker", () => {
   afterAll(() => dispose());
   afterEach(() => {
     vi.unstubAllEnvs();
+    delete workers.env.SECRET_KEY_BASE;
     delete workers.env.ARBOR_SIGNING_SECRET; // the env object stays: Arbor holds it once loaded
   });
 
@@ -54,5 +62,16 @@ describe("a signing secret in a Worker", () => {
     await expect(note.signedId()).rejects.toThrow(
       "set ARBOR_SIGNING_SECRET as a secret (wrangler secret put ARBOR_SIGNING_SECRET), or override signingSecret",
     );
+  });
+
+  test("says its old name isn't read only to an app that set no new one", async () => {
+    workers.env.SECRET_KEY_BASE = workerSecret;
+    const note = await db().model(CustomNote).create({ body: "Hello" });
+    const renamed = "SECRET_KEY_BASE is no longer read, so set ARBOR_SIGNING_SECRET as a secret";
+
+    await expect(note.signedId()).rejects.toThrow(renamed);
+
+    workers.env.ARBOR_SIGNING_SECRET = workerSecret;
+    await expect(note.signedId()).rejects.not.toThrow("SECRET_KEY_BASE");
   });
 });
