@@ -82,12 +82,15 @@ export function schemaAdapterOf(
 /** What a database's schema is rendered from: its adapter, tables and binding, and the Models found. */
 export function schemaSourceOf(db: DatabaseSnapshot, tables: SchemaSource["tables"]): SchemaSource {
   const { target } = db;
-  const models = db.models.map(({ className, modelName, table, file, enumScopes }) => ({
+  const keys = new Map(tables.map((table) => [table.name, table.primaryKey]));
+  const models = db.models.map(({ className, modelName, table, file, enumScopes, primaryKey }) => ({
     className,
     modelName,
     table,
     module: importPath(dirname(target.out), file),
     enumScopes,
+    // Only a composite key's types need it, so another Model's schema is as it was.
+    ...([primaryKey, keys.get(table)].some(Array.isArray) && { primaryKey }),
   }));
   const { datetimeStorage } = target;
   return {

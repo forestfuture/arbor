@@ -1,6 +1,7 @@
 // The generated `schema.ts` and `ApplicationRecord` files, and the schema's fingerprint.
 import { stringLiteral } from "../source.ts";
 import type { EpochStorage } from "../../src/epoch-storage.ts";
+import type { PrimaryKey } from "../../src/primary-key.ts";
 import { createHash } from "node:crypto";
 import type { Default, GeneratedTable, Spec } from "../adapter.ts";
 import { isIdentifier } from "../project/names.ts";
@@ -89,6 +90,8 @@ export interface ListedModel {
   module: string;
   /** Its enum scopes (#340), which the schema lists so they're statics from the start. */
   enumScopes?: readonly string[];
+  /** The key it declares, when it or its table's is composite (#650), which types its `find`. */
+  primaryKey?: PrimaryKey;
 }
 
 /**
@@ -125,12 +128,15 @@ export function fingerprintOf(source: SchemaSource): string {
   // In the order the file lists them, whichever order they were found in.
   // A modelName that's the class name is left out, so a schema from before it keeps its hash.
   const listed = byName(models, (model) => model.className).map((model) => {
-    const { className, table, module, enumScopes = [] } = model;
+    const { className, table, module, enumScopes = [], primaryKey } = model;
     const modelName = listedName(model);
-    const scopes = enumScopes.length === 0 ? {} : { enumScopes };
+    const statics = {
+      ...(enumScopes.length > 0 && { enumScopes }),
+      ...(primaryKey !== undefined && { primaryKey }),
+    };
     return modelName === className
-      ? { className, table, module, ...scopes }
-      : { className, modelName, table, module, ...scopes };
+      ? { className, table, module, ...statics }
+      : { className, modelName, table, module, ...statics };
   });
   const hash = createHash("sha256").update(
     // Left out when absent, so a schema from before the setting keeps its hash.
@@ -202,11 +208,11 @@ ${entries}
 }
 
 /** A Model's declaration: its class, with its table's attributes after its own overrides. */
-function interfaceSource(model: ListedModel, { exportName, primaryKey }: GeneratedTable): string {
-  const name = model.className;
+function interfaceSource(model: ListedModel, table: GeneratedTable): string {
+  const { className: name, primaryKey = table.primaryKey } = model;
   // A composite key's attributes type `find([shopId, id])` (#650).
   const key = typeof primaryKey === "string" ? "" : `, ${valueSource(primaryKey)}`;
-  const heritage = `extends TableAttributes<typeof ${exportName}, (typeof ${name})["attributes"]${key}> {}`;
+  const heritage = `extends TableAttributes<typeof ${table.exportName}, (typeof ${name})["attributes"]${key}> {}`;
   const line = `  interface ${name} ${heritage}`;
   return line.length <= 100 ? line : `  interface ${name}\n    ${heritage}`;
 }

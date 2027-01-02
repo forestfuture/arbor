@@ -7,6 +7,7 @@ import { enumNameProblem, enumScopeNames, type TakenNames } from "../../src/enum
 import { methodsOffFixes } from "../../src/enum-switch.ts";
 import { isBase, type DatabaseSchema } from "../../src/generated-model.ts";
 import type { AttributeDefinition } from "../../src/metadata.ts";
+import type { PrimaryKey } from "../../src/primary-key.ts";
 import {
   forgetProjectFiles,
   corePackage,
@@ -165,6 +166,14 @@ function enumScopesOf({ model, library }: Exported): string[] | string {
   }
 }
 
+/** A Model found in `file`, as it declares itself. */
+function foundModel({ model, library }: Exported, file: string): FoundModel {
+  const { name: className, modelName, table } = model;
+  const declared = staticBelow(model, library.Model, "primaryKey");
+  const key = declared && { primaryKey: declared.value as PrimaryKey };
+  return { className, modelName, table, file, ...key };
+}
+
 /** Adds a class from `file` if it's a Model directly below a base: one whose table it is. */
 function addModel(cwd: string, file: string, exported: Exported, found: Found): void {
   const { name, model } = exported;
@@ -197,11 +206,8 @@ function addModel(cwd: string, file: string, exported: Exported, found: Found): 
     return;
   }
   found.models.set(model, {
-    className: model.name,
-    modelName: model.modelName,
-    table: model.table,
-    file,
-    ...(enumScopes.length === 0 ? {} : { enumScopes }),
+    ...foundModel(exported, file),
+    ...(enumScopes.length > 0 && { enumScopes }),
   });
   found.databases.set(model, exported.database);
 }
