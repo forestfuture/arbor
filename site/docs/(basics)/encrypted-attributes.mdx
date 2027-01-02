@@ -144,7 +144,7 @@ To make an attribute deterministic once it has rows, declare it, deploy, and [en
 :::
 
 :::warning[Deterministic encryption shows which values are equal]
-Anyone who can read the table can count how often each ciphertext appears. That says a lot about an attribute with few values, such as a country. Use it for values that are mostly unique, and only where you query by them.
+Anyone who can read the table can count how often each ciphertext appears. That says a lot about an attribute with few values, such as a country. Someone who can also save values in your app can save a guess, and see whether its ciphertext matches another row’s. Use it for values that are mostly unique, and only where you query by them.
 :::
 
 ## Sizing the column
@@ -217,8 +217,10 @@ To encrypt an attribute whose column already holds plain text:
 While that first deploy rolls out, instances still running the old code show `arbor1…` as the value, and write plain text. Deploy when few people use the attribute. A UNIQUE index can’t tell plain text from its ciphertext either, so `upsert` can add a duplicate, as during a [rotation](#rotating-the-key).
 :::
 
-:::note
-A value that already starts with `arbor1r.` or `arbor1d.` can’t be told from ciphertext, so reading it throws `DecryptionFailed`. Change any such value before you start.
+:::warning[Look for values that already start like ciphertext]
+Someone who has seen your database can save another row’s ciphertext as their own value, in a column that isn’t encrypted yet. Once it is, that value is decrypted and shown to them. So before you encrypt the column, deploy a [validation](./validations) that refuses values starting with `arbor` and a number, then change any the column already holds.
+
+Any other text that starts with `arbor`, a number, and a dot, such as `arbor1r.` or `arbor2.`, throws `DecryptionFailed` when it’s read. Arbor keeps those beginnings for its ciphertext, later versions’ included.
 :::
 
 :::note
