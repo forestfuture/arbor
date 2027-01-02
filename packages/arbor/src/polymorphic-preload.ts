@@ -1,7 +1,7 @@
 // Preloading a polymorphic belongsTo (#60): each listed Model's branch, for the owners whose type names it, with the includes under it that its Model has.
 import { associationsOf } from "./association-fields.ts";
 import type { Model } from "./model.ts";
-import { singleKeyOf } from "./primary-key.ts";
+import { keyNames } from "./primary-key.ts";
 import { LinkedTo, type IncludeTree } from "./query.ts";
 import { state } from "./record-state.ts";
 import type { ResolvedAssociation } from "./resolved-association.ts";
@@ -37,7 +37,7 @@ export function ownersOfBranch(branch: ResolvedAssociation, owners: Owners): Own
   if (query.limit === undefined && query.offset === undefined) {
     return { query: { ...query, conditions: [...query.conditions, ofType] } };
   }
-  const primaryKey = singleKeyOf(query.model, "a polymorphic preload");
+  const primaryKey = keyNames(query.model);
   const among = new LinkedTo(primaryKey, query, primaryKey);
   return { query: { model: query.model, conditions: [ofType, among], order: [] } };
 }

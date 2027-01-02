@@ -56,6 +56,7 @@ import {
   type SelectItem,
   type SqlTree,
   type StoredColumn,
+  rowOf,
 } from "./sql/tree.ts";
 import {
   columnOf,
@@ -286,25 +287,32 @@ function comparedOf(source: Source, names: readonly string[]): Compared[] {
 }
 
 /**
- * `attr IN (SELECT key FROM … WHERE …)`: the keys of the records `owners` finds. With a limit
- * or offset, its order picks those records; without, it's left out, as it can't change them.
- * The key is selected so it compares with `attr` as a condition would, across key types.
+ * `attr IN (SELECT key FROM … WHERE …)`: the keys of the records `owners` finds, several compared
+ * together, `(a, b) IN (SELECT …)` (#650). With a limit or offset, its order picks those records;
+ * without, it's left out, as it can't change them. Each key is selected so it compares with its
+ * attribute as a condition would, across key types.
  */
-function linkedToOf({ source }: Context, { attribute, owners, ownerKey }: LinkedTo): Predicate {
-  const sides = linkSides(
-    { column: columnOf(source, attribute), attribute: attributeFor(source.model, attribute) },
-    {
-      column: columnOf(ownSource(owners), ownerKey),
-      attribute: attributeFor(owners.model, ownerKey),
-    },
+function linkedToOf({ source }: Context, { attributes, owners, ownerKeys }: LinkedTo): Predicate {
+  const ownersSource = ownSource(owners);
+  const sides = attributes.map((attribute, index) =>
+    linkSides(
+      { column: columnOf(source, attribute), attribute: attributeFor(source.model, attribute) },
+      {
+        column: columnOf(ownersSource, ownerKeys[index]!),
+        attribute: attributeFor(owners.model, ownerKeys[index]!),
+      },
+    ),
   );
   const limited = owners.limit !== undefined || owners.offset !== undefined;
   const order = limited ? owners.order : [];
   // A distinct() with includes selects every column (a distinct select() can't be preloaded),
   // so the primary key already makes each row distinct: left out, it changes nothing.
-  const select = selectOf({ ...owners, order, distinct: false }, [{ value: sides.key }]);
+  const select = selectOf(
+    { ...owners, order, distinct: false },
+    sides.map(({ key }) => ({ value: key })),
+  );
   const subquery: Tree.Limited | Select = limited ? { kind: "limited", select } : select;
-  return { kind: "in", value: sides.linked, subquery };
+  return { kind: "in", value: rowOf(sides.map(({ linked }) => linked)), subquery };
 }
 
 /** A fragment: its text kept as opaque parts, and what it interpolates as nodes. */

@@ -149,20 +149,24 @@ export class JoinedConditions {
 }
 
 /**
- * A condition from preloading (#217): `attribute` is the `ownerKey` of one of the records
- * `owners` finds, so a preload finds its owners' keys with a subquery, not with keys bound once
- * they're loaded.
+ * A condition from preloading (#217): `attributes` are the `ownerKeys` of one of the records
+ * `owners` finds, each the one in its place, so a preload finds its owners' keys with a subquery,
+ * not with keys bound once they're loaded. Several are compared together (#650).
  */
 export class LinkedTo {
-  readonly attribute: string;
+  readonly attributes: readonly string[];
   /** The owners' query. */
   readonly owners: QueryDescription;
-  readonly ownerKey: string;
+  readonly ownerKeys: readonly string[];
 
-  constructor(attribute: string, owners: QueryDescription, ownerKey: string) {
-    this.attribute = attribute;
+  constructor(
+    attributes: readonly string[],
+    owners: QueryDescription,
+    ownerKeys: readonly string[],
+  ) {
+    this.attributes = attributes;
     this.owners = owners;
-    this.ownerKey = ownerKey;
+    this.ownerKeys = ownerKeys;
   }
 }
 
