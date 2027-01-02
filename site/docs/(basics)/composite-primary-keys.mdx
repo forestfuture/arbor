@@ -1,0 +1,151 @@
+---
+title: Composite primary keys
+description: "Use a table whose primary key spans several columns as a Model."
+seo:
+  description: "Composite primary keys in Arbor: find, create, save, and delete records by several columns, iterate in batches, and link join tables to their records."
+---
+
+<DatabasePicker />
+
+## At a glance
+
+| To                        | Write                                            |
+| ------------------------- | ------------------------------------------------ |
+| find a record             | `Order.find([1, 42])`                            |
+| find several              | `Order.find([[1, 41], [1, 42]])`                 |
+| create a record           | `Order.create({ shopId: 1, id: 43 })`            |
+| delete by key             | `Order.delete([1, 42])`                          |
+| iterate from a key        | `Order.findEach({ start: [1, 42] })`             |
+| read the keys             | `Order.ids()`, such as `[[1, 41], [1, 42]]`      |
+| generate a table with one | `arbor g model Order … --primary-key shop_id,id` |
+
+## The Models
+
+A `Tagging` is identified by the article and the tag it joins, and an `Order` by its shop and its number there. `arbor schema` reads each key from its table, so the Models declare nothing for it:
+
+<CodeGroup>
+
+<include meta="order.ts">/_excerpts/pages/composite-primary-keys/src/models/order.ts</include>
+
+<include meta="tagging.ts">/_excerpts/pages/composite-primary-keys/src/models/tagging.ts</include>
+
+<include meta="article.ts">/_excerpts/pages/composite-primary-keys/src/models/article.ts</include>
+
+<include meta="tag.ts">/_excerpts/pages/composite-primary-keys/src/models/tag.ts</include>
+
+<include meta="schema.ts">/_excerpts/pages/composite-primary-keys/src/db/schema.ts</include>
+
+</CodeGroup>
+
+<View title="D1">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/composite-primary-keys/migrations/0001_create_tables.sql
+</include>
+
+:::warning[Make each key column NOT NULL]
+D1 lets a composite key’s columns hold `NULL`, and then keeps the same key twice. `arbor schema` prints a note for a column that allows it.
+:::
+
+</View>
+
+<View title="Postgres">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/composite-primary-keys/postgres/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="MySQL">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/composite-primary-keys/mysql/0001_create_tables.sql
+</include>
+
+</View>
+
+<View title="SQLite">
+
+<include meta="migrations/0001_create_tables.sql">
+  /_excerpts/pages/composite-primary-keys/migrations/0001_create_tables.sql
+</include>
+
+:::warning[Make each key column NOT NULL]
+SQLite lets a composite key’s columns hold `NULL`, and then keeps the same key twice. `arbor schema` prints a note for a column that allows it.
+:::
+
+</View>
+
+To write such a table’s migration, pass its key’s columns to `g model`:
+
+```sh
+npx arbor g model Tagging article:references tag:references --primary-key article_id,tag_id
+```
+
+## Finding records
+
+Pass `find` a key as a list of its values, in the order the table’s key lists its columns:
+
+<include>/_excerpts/pages/composite-primary-keys/examples/find.mdx</include>
+
+- One list is one key, so it finds one record. A list of lists, or several lists, finds an array.
+- A key with no row throws `RecordNotFound`, as any `find` does.
+- `order.id` is only the `id` column, and `where({ id: 42 })` matches every shop’s order 42.
+
+TypeScript knows how many values a key has, and refuses anything else:
+
+<include>/_excerpts/pages/composite-primary-keys/examples/find-types.mdx</include>
+
+## Creating records
+
+Give a new record each value of its key. A saved record is then updated, reloaded, and destroyed by its whole key:
+
+<include>/_excerpts/pages/composite-primary-keys/examples/create.mdx</include>
+
+- A `TEXT` or `UUID` key column named `id` still gets a generated value when you leave it out. The other columns say whose row it is, so they’re never generated.
+- `insertAll` and `upsertAll` write rows by their whole key too.
+
+## Writing by key
+
+`destroy`, `delete`, `updateCounters`, and the methods like them take the same keys as `find`:
+
+<include>/_excerpts/pages/composite-primary-keys/examples/write.mdx</include>
+
+## Iterating in batches
+
+`findEach`, `findInBatches`, and `inBatches` follow the key’s columns in turn, and `start` and `finish` each take a whole key:
+
+<include>/_excerpts/pages/composite-primary-keys/examples/iterate.mdx</include>
+
+To stay within one shop, add a condition: `Order.where({ shopId: 1 }).findEach()`.
+
+## Linking records
+
+A join table whose key is its two foreign keys works as any join Model does, so a [through association](./through-associations) writes and deletes its rows:
+
+<include>/_excerpts/pages/composite-primary-keys/examples/link.mdx</include>
+
+An association that points _at_ a Model with a composite key has to name the one attribute it links by, as in `belongsTo(Order, { primaryKey: "id" })`. Without it, the Model throws `InvalidModel` when it’s first used.
+
+:::warning[Only link by an attribute that’s unique]
+If two shops each have an order 42, linking by `id` alone reaches both.
+:::
+
+## Signing keys
+
+A [signed id](./passwords-and-tokens) holds the whole key, so `Order.findSigned(await order.signedId())` finds only that shop’s order. Changing which columns are in the key, or their order, ends the tokens made before.
+
+## Not built yet
+
+- Linking records by several columns, such as `foreignKey: ["shopId", "orderId"]` ([#1011](https://github.com/forestfuture/arbor/issues/1011))
+
+<Callout type="info" title="Compared with Rails" icon="/ruby.svg">
+
+`find`, `destroy`, and batches take keys as Rails’ do, and `start` and `finish` are Rails’ too. A few things differ:
+
+- `record.id` is the `id` column’s value. In Rails it’s the whole key, and `id_value` reads the column.
+- An association to a Model with a composite key throws until you name its `primaryKey`. Rails links by `id` when the key has one, which can reach another owner’s rows.
+- `where` takes attributes only. Rails also takes `where([:shop_id, :id] => [[1, 41], [1, 42]])`, which `find` covers here.
+
+</Callout>

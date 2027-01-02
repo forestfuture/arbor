@@ -40,6 +40,7 @@ export const standalonePages = [
   "calculations",
   "scopes",
   "joins",
+  "composite-primary-keys",
   "raw-statements",
   "better-auth",
 ];

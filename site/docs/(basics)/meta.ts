@@ -4,6 +4,7 @@ export default defineMeta({
   order: 2,
   pages: [
     "models",
+    "composite-primary-keys",
     "attribute-types",
     "enums",
     "change-tracking",

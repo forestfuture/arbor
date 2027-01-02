@@ -32,6 +32,7 @@ npx arbor migrate
 The table is `products`, with an `id` generated in code, `created_at`, and `updated_at`.
 
 - **`--id integer`** gives it a key the database generates instead.
+- **`--primary-key shop_id,id`** makes the columns it names the key together, in place of an `id`. See [Composite primary keys](./composite-primary-keys).
 - **`--no-timestamps`** leaves out the timestamps.
 
 <Callout type="info" title="Compared with Rails" icon="/ruby.svg">

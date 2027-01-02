@@ -121,7 +121,7 @@ Every method takes the same options:
 <include>/_excerpts/pages/batch-iteration/examples/options.mdx</include>
 
 - `batchSize` sets the records in each batch: a whole number from 1, or `TypeError`.
-- `start` and `finish` bound the primary key, both included. With `order: "desc"`, `start` is the largest key and `finish` the smallest.
+- `start` and `finish` bound the primary key, both included. With `order: "desc"`, `start` is the largest key and `finish` the smallest. For a [composite primary key](./composite-primary-keys#iterating-in-batches), each is a list of its values.
 - A `limit()` caps the records across every batch.
 - Batches follow the primary key, so a Relation with its own order throws `IncompatibleRelation`, a default scope’s order included. Remove it with `reorder()` first: `Post.reorder().findEach()`.
 - An `offset()` throws too, so bound the walk with `start` instead.

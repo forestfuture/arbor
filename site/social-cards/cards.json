@@ -59,6 +59,10 @@
     "title": "Command line",
     "description": "Generate your schema, write migrations and Models, and apply migrations from the command line."
   },
+  "composite-primary-keys": {
+    "title": "Composite primary keys",
+    "description": "Use a table whose primary key spans several columns as a Model."
+  },
   "conditions": {
     "title": "Conditions",
     "description": "Filter a query’s records by their attributes."
