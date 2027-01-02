@@ -1199,11 +1199,19 @@ class Post extends Model.define({ id: "integer", userId: "integer" }) {
   The `InvalidModel` message names the attribute it looked for and where it came from ("inferred from the modelName User") and suggests `foreignKey`, or setting `static modelName`.
 - `primaryKey` is the attribute the foreign key points at.
   It defaults to the target's primary key for `belongsTo`, and the owner's for `hasMany`/`hasOne`.
-  When that key is composite it must be given (`primaryKey: "id"`), or the Model is an `InvalidModel` when first used (#650): an `id` may be several owners', so Arbor doesn't pick it, where Rails does.
-  Linking by several attributes is #1011.
   A Model with a composite key has associations of its own, and is a join Model, as any other: its records are preloaded, removed, replaced, destroyed and counted by their whole key.
   Keys aren't type-checked.
   They're checked when the Model is first used, as are an association named like an attribute or a record method/property, and a target that isn't a Model: all `InvalidModel`.
+- **Linking by several attributes (#1011)**: `foreignKey: ["shopId", "orderId"]` pairs in order with the key it points at, composite or a `primaryKey` list, and two records are linked when every pair matches.
+  Lists of different lengths, and an attribute named twice, are an `InvalidModel` when the Model is first used, as Rails' composite mismatch is.
+  An association to or from a composite key that gives neither a list nor one attribute (`primaryKey: "id"`) is one too (#650): an `id` may be several owners', so Arbor doesn't pick it, where Rails does.
+  A polymorphic association links by one attribute, and a list is an `InvalidModel` (#1017).
+  - A key with any `null` links to nothing, and isn't queried, as in Rails.
+  - Everything that follows a link takes every pair: reads, preloads, joins, through associations, autosave, `dependent`, counter caches, touches and inverses; the two sides may list their pairs in different orders.
+  - Pointing a record at another writes every attribute, so it can move the record to another shop, as in Rails; when one is refused (a read-only attribute), none is written.
+  - Letting a record go (`set(null)`, `delete`, `deleteAll()`, a replaced hasOne, `dependent: "nullify"`) sets to `null` only the attributes not declared `null: false` nor part of the record's own primary key (Rails' nullify sets every one, which a `NOT NULL` column refuses).
+    When that leaves none, `dependent: "nullify"` is an `InvalidModel` when the Model is first used, and any other way throws it when it's asked for, with nothing written.
+  - (MySQL) A counter cache on the records' own table is read from a derived table, as MySQL refuses an update whose subquery reads the table it writes.
 - **Key types (#596).**
   A link's two keys are of one kind (text, a number of any type or width, a uuid, or another type alike, by the type each is stored as), or a **mixed-type link**: text and an `integer` (a `datetime` kept as a Unix time included) or a `uuid`, either way, ordinary or polymorphic.
   Any other pair is an `InvalidModel` when the Model is first used, naming both attributes, the types they're stored as, and the attribute to declare the foreign key like: text and a `real`, `decimal`, `date`, `time`, `datetime`, `boolean`, `json` or `binary`, an `integer` and a `uuid`, or a `datetime` kept as text and one kept as a Unix time (Rails accepts them; on Postgres their joins then fail).
