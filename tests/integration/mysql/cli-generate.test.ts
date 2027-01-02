@@ -25,7 +25,7 @@ const scratch = scratchDirs();
 async function generate(
   cwd: string,
   args: string[],
-  options: { integerId?: boolean; timestamps?: boolean } = {},
+  options: { integerId?: boolean; timestamps?: boolean; primaryKey?: string } = {},
 ) {
   const [kind, name, ...columns] = args as ["model" | "migration", string, ...string[]];
   const output: string[] = [];
@@ -110,6 +110,31 @@ describe("the generators, on /mysql", () => {
     expect(schema).toContain('price: { type: "decimal", precision: 65, scale: 30 },');
     expect(schema).toContain('order: "integer",');
     expect(schema).toContain('tags: "json",');
+  });
+
+  test("--primary-key makes the columns it names the key, with their foreign keys after it (#650)", async () => {
+    const cwd = project();
+    await generate(cwd, ["model", "Shop"], { integerId: true });
+    await migrate(cwd);
+
+    await generate(cwd, ["model", "Order", "code:string", "shop:references"], {
+      primaryKey: "shop_id,code",
+      timestamps: false,
+    });
+
+    expect(read(cwd, "migrations/20261108090504_create_orders.sql")).toBe(
+      [
+        "CREATE TABLE `orders` (",
+        "  `code` VARCHAR(255) NOT NULL,",
+        "  `shop_id` BIGINT NOT NULL,",
+        "  PRIMARY KEY (`shop_id`, `code`),",
+        "  CONSTRAINT `fk_orders_shop_id` FOREIGN KEY (`shop_id`) REFERENCES `shops` (`id`)",
+        ") DEFAULT CHARSET=utf8mb4;",
+        "",
+      ].join("\n"),
+    );
+    await migrate(cwd);
+    expect(read(cwd, "src/db/schema.ts")).toContain('primaryKey: ["shopId", "code"]');
   });
 
   test("a text column is LONGTEXT, holding text past TEXT's 64 KB, read as a string (#679)", async () => {

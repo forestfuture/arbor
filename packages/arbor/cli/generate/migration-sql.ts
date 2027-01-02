@@ -190,11 +190,23 @@ function indexes(
     .join("");
 }
 
+/** The columns a new table gets: a composite key's are NOT NULL, and its first needs no index but the key's. */
+function tableColumns({ columns, options }: MigrationChange): ColumnArg[] {
+  const key = options.primaryKey ?? [];
+  return columns.map((column) => {
+    if (!key.includes(column.name)) return column;
+    const isServedByKey = column.name === key[0] && column.index === "index";
+    return { ...column, notNull: true, ...(isServedByKey && { index: "none" as const }) };
+  });
+}
+
 /** `CREATE TABLE`, with its key, columns, timestamps and indexes. */
 function createTable(table: string, change: MigrationChange, writing: Writing): string {
   const { dialect } = writing;
-  const lines = [dialect.key(keyKind(change.options))];
-  for (const column of change.columns) {
+  const { primaryKey } = change.options;
+  const columns = tableColumns(change);
+  const lines = primaryKey === undefined ? [dialect.key(keyKind(change.options))] : [];
+  for (const column of columns) {
     lines.push(definition(table, column, writing, column.notNull));
   }
   if (change.options.timestamps !== false) {
@@ -203,10 +215,13 @@ function createTable(table: string, change: MigrationChange, writing: Writing): 
       lines.push(`${quotedName(dialect, name)} ${type} NOT NULL`);
     }
   }
-  lines.push(...foreignKeys(dialect, table, change.columns));
+  if (primaryKey !== undefined) {
+    lines.push(`PRIMARY KEY (${primaryKey.map((name) => quotedName(dialect, name)).join(", ")})`);
+  }
+  lines.push(...foreignKeys(dialect, table, columns));
   const body = lines.join(",\n  ");
   const options = dialect.tableOptions ?? "";
-  const indexed = indexes(dialect, table, change.columns, change.indexes);
+  const indexed = indexes(dialect, table, columns, change.indexes);
   return `CREATE TABLE ${quotedName(dialect, table)} (\n  ${body}\n)${options};\n${indexed}`;
 }
 
