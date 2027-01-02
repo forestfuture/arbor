@@ -48,4 +48,14 @@ describe("a composite key whose columns can hold NULL", () => {
 
     await expect(batches[Symbol.asyncIterator]().next()).rejects.toThrow(IncompatibleRelation);
   });
+
+  test("is refused by signedId, as several rows may share it", async () => {
+    const tagging = await taggings().findByOrThrow({ tagId: null });
+
+    await expect(tagging.signedId()).rejects.toThrow(
+      new TypeError(
+        "signedId signs Tagging's whole primary key (articleId, tagId), and this record's has a NULL",
+      ),
+    );
+  });
 });

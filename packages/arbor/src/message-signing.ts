@@ -6,9 +6,12 @@ import { decode, encode } from "./base64url.ts";
 /** What a token is for, so a key made for one never verifies another's. */
 export type SigningFeature = "signed id" | "token for";
 
+/** The id a token holds: a record's primary key, a list of its values for a composite one (#650). */
+export type SignedKey = string | number | readonly unknown[];
+
 /** What a token says: a record's primary key, until when, and a value it depends on. */
 interface SignedMessage {
-  readonly id: string | number;
+  readonly id: SignedKey;
   readonly expiresAt?: Date;
   /**
    * A value the token stays valid only while the record's is the same; only its fingerprint is
@@ -19,7 +22,7 @@ interface SignedMessage {
 
 /** A token, verified: the id it holds, and a check of the value it depends on. */
 export interface VerifiedMessage {
-  readonly id: string | number;
+  readonly id: SignedKey;
   /** Whether `value` is the one the token was made with, by its fingerprint. */
   isUnchanged(value: unknown): Promise<boolean>;
 }
@@ -179,7 +182,7 @@ function signedBytes(purpose: string, payload: string): Uint8Array {
 async function fingerprintOf(
   keys: Keys,
   purpose: string,
-  id: string | number,
+  id: SignedKey,
   value: unknown,
 ): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify([purpose, id, value ?? null]));
@@ -201,11 +204,16 @@ function hasExpired(expiry: unknown): boolean {
   return expiry * 1000 <= Date.now();
 }
 
+/** Whether a payload's id is a key: text or a safe integer, or a list of them. */
+function isSignedKey(id: unknown): id is SignedKey {
+  const isValue = (each: unknown) => typeof each === "string" || Number.isSafeInteger(each);
+  return Array.isArray(id) ? id.length > 0 && id.every(isValue) : isValue(id);
+}
+
 /** The message in a signed payload, unless it's expired or isn't one this module made. */
 function messageIn(keys: Keys, purpose: string, payload: string): VerifiedMessage | undefined {
   const [id, expiry = null, fingerprint = null] = parsedPayload(payload) ?? [];
-  const isId = typeof id === "string" || (typeof id === "number" && Number.isSafeInteger(id));
-  if (!isId || hasExpired(expiry)) return undefined;
+  if (!isSignedKey(id) || hasExpired(expiry)) return undefined;
   return {
     id,
     async isUnchanged(value) {
