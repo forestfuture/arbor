@@ -6,7 +6,7 @@ import { withoutRequestCache } from "./request-store.ts";
 import { keyOrder } from "./finder-order.ts";
 import { amongKeys, keyCompared } from "./key-conditions.ts";
 import { primaryKeyOf, type Model, type ModelClass } from "./model.ts";
-import { givenTuples, isComposite, isWholeKey, keyNames } from "./primary-key.ts";
+import { isKeyTuple, isComposite, isWholeKey, keyNames } from "./primary-key.ts";
 import type { Condition, QueryDescription } from "./query.ts";
 
 /**
@@ -129,9 +129,10 @@ function boundsOf(
 /** `start` or `finish`, checked: one key, a list of its values for a composite one. */
 function boundOf(model: ModelClass, name: "start" | "finish", key: unknown): unknown {
   if (!isComposite(model)) return key;
-  const { isOne, keys } = givenTuples(model, [key], name);
-  if (isOne) return keys[0];
-  throw new TypeError(`${name} takes one primary key, not several`);
+  if (isKeyTuple(model, key) && isWholeKey(model, key)) return key;
+  throw new TypeError(
+    `${name} takes one primary key of ${model.name}'s, a value for each of [${keyNames(model).join(", ")}]`,
+  );
 }
 
 /**

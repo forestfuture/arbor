@@ -5,6 +5,8 @@ import {
   MissingAttribute,
   Model,
   RecordNotFound,
+  gt,
+  startsWith,
 } from "../../packages/arbor/src/index.ts";
 import type { QueryEvent } from "../../packages/arbor/src/executor.ts";
 import {
@@ -58,6 +60,8 @@ describe("a composite primary key", () => {
       ["too few values", [[1]]],
       ["too many values", [[1, 2, 3]]],
       ["a value beside a key", [[1, [1, 2]]]],
+      ["a comparison among its values", [[1, gt(0)]]],
+      ["a text match among its values", [[1, startsWith("2")]]],
     ])("refuses %s, before any query", async (_shape, args) => {
       const relation = orders() as unknown as { find(...args: unknown[]): Promise<unknown> };
 

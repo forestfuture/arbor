@@ -402,7 +402,8 @@ function unioned(a: QueryDescription, b: QueryDescription): Partial<QueryDescrip
 }
 
 /** Whether a condition's value is a comparison or a text match, which match more than one value. */
-const isRangeOrText = (value: unknown) => value instanceof Comparison || value instanceof TextMatch;
+export const isRangeOrText = (value: unknown) =>
+  value instanceof Comparison || value instanceof TextMatch;
 
 /** What a condition is when it isn't an object of attribute values. */
 const conditionClasses = [

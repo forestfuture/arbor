@@ -113,6 +113,8 @@ describe("batches over a composite primary key", () => {
   test.each([
     ["a value alone", { start: 1 }],
     ["too few values", { finish: [1] }],
+    ["a list of keys", { start: [[1, 1]] }],
+    ["a key with a null", { finish: [2, null] }],
   ])("refuse %s as a key, before any query", (_shape, options) => {
     expect(() => orders().findEach(options as never)).toThrow(TypeError);
     expect(events).toEqual([]);

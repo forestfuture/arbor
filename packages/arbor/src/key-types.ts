@@ -26,7 +26,7 @@ export type DeclaredKey<C> = [C] extends [never]
  * A record of a Model whose generated key is one attribute, or whose class declares its key.
  * @unnamed
  */
-export type SingleKeyed = Model & { readonly [compositeKey]?: undefined };
+type SingleKeyed = Model & { readonly [compositeKey]?: undefined };
 
 /**
  * A Relation of records whose key is one attribute: what `find(1)` and `find(1, 2)` are called on.
