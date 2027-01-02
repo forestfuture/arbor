@@ -80,6 +80,30 @@ export class FeaturedPost extends Post {}
     );
   });
 
+  test("types a Model's find by the key it declares, where that isn't its table's (#650)", async () => {
+    const cwd = await withModels({
+      "order.ts": `${importBase}export class Order extends ApplicationRecord {}
+export class NumberedOrder extends ApplicationRecord {
+  static override table = "orders";
+  static override primaryKey = "id";
+}
+`,
+    });
+    writeMigration(
+      cwd,
+      "CREATE TABLE orders (shop_id INTEGER NOT NULL, id INTEGER NOT NULL, PRIMARY KEY (shop_id, id));",
+    );
+
+    await runMigrated(cwd);
+
+    expect(generatedSchema(cwd)).toContain(`declare module "../models/order" {
+  interface NumberedOrder
+    extends TableAttributes<typeof orders, (typeof NumberedOrder)["attributes"]> {}
+  interface Order
+    extends TableAttributes<typeof orders, (typeof Order)["attributes"], ["shopId", "id"]> {}
+}`);
+  });
+
   test("a modelName that isn't a string fails, and the last good file is kept", async () => {
     const cwd = await withModels({
       "writer.ts": `${importBase}export class Writer extends ApplicationRecord {

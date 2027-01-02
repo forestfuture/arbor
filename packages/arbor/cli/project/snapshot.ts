@@ -2,6 +2,7 @@
 // One per database. Commands plan from a snapshot, so what they decide is testable without a
 // folder on disk (#95).
 import { existsSync, readFileSync, statSync } from "node:fs";
+import type { PrimaryKey } from "../../src/primary-key.ts";
 import type { ChosenDatabase, SchemaResult } from "../adapter.ts";
 import type { LoadedProject } from "./databases.ts";
 import { withDatetimeStorage } from "../schema/epoch-columns.ts";
@@ -16,6 +17,8 @@ export interface FoundModel {
   modelName?: string;
   /** Its table: from its `modelName`, or its `static table`. */
   table: string;
+  /** Its `static primaryKey`, when it declares one: its key in place of its table's. */
+  primaryKey?: PrimaryKey;
   /** The file that declares it. */
   file: string;
   /** Its enum scopes (#340), which its schema lists so they're statics from the start. */
