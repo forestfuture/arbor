@@ -11,6 +11,7 @@ import { InvalidModel } from "./errors.ts";
 import { attributeOwnerOf } from "./generated-model.ts";
 import { columnOf } from "./metadata.ts";
 import type { ModelClass } from "./model.ts";
+import { keyNames } from "./primary-key.ts";
 import type { QueryDescription } from "./query.ts";
 import { ColumnValue, type SafeSql } from "./sql.ts";
 import { TextMatch } from "./text-matches.ts";
@@ -70,31 +71,33 @@ export function refuseRandomGroup(model: ModelClass, name: string): void {
   throw new TypeError(`group() can't group by "${name}", ${DIFFERENT_EACH_TIME}`);
 }
 
-/** A value a query lists: its attribute, and the path of the join whose table holds it ("" for own). */
+/** A value a query lists: its Model and attribute, and the path of the join whose table holds it ("" for own). */
 export interface Selected {
+  readonly model: ModelClass;
   readonly attribute: Attribute;
   readonly path: string;
-  readonly isPrimaryKey: boolean;
 }
 
 /** `model`'s attribute `name`, listed from the table at `path`. */
 export function selectedOf(model: ModelClass, name: string, path = ""): Selected {
-  const attribute = attributeFor(model, name);
-  return { attribute, path, isPrimaryKey: attribute.name === model.primaryKey };
+  return { model, attribute: attributeFor(model, name), path };
 }
 
 /**
  * Refuses `distinct()` over `selected`, when one is encrypted differently each time. Beside its
- * own table's primary key it's allowed: equal keys mean the same row, and so the same ciphertext.
+ * own table's whole primary key it's allowed: equal keys mean the same row, and so the same ciphertext.
  */
 export function refuseRandomDistinct(
   { distinct }: QueryDescription,
   selected: readonly Selected[],
 ): void {
   if (distinct !== true) return;
-  const keyed = selected.filter(({ isPrimaryKey }) => isPrimaryKey).map(({ path }) => path);
+  const isListed = (name: string, at: string) =>
+    selected.some(({ attribute, path }) => attribute.name === name && path === at);
   const random = selected.find(
-    ({ attribute, path }) => attribute.encryptionMode === "random" && !keyed.includes(path),
+    ({ model, attribute, path }) =>
+      attribute.encryptionMode === "random" &&
+      !keyNames(model).every((name) => isListed(name, path)),
   )?.attribute;
   if (random === undefined) return;
   throw new TypeError(`distinct() can't compare "${random.name}", ${DIFFERENT_EACH_TIME}`);

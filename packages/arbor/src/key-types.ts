@@ -1,5 +1,5 @@
 // The types of a primary key's values as `find` and the writes by key take them: a string or a number, or for a composite key (#650), a list with one for each of its attributes.
-import type { AttributesOf, Model } from "./model.ts";
+import type { AttributesOf, Model, ModelClass, QueryableClass, ScopesOf } from "./model.ts";
 
 /** Type-only key carrying the attributes of a composite primary key, in order; never set at runtime. */
 declare const compositeKey: unique symbol;
@@ -76,3 +76,15 @@ export type CompositeKeyOf<M, S = {}> = [KeyNames<M, S>] extends [never]
 export type IdOf<M, S = {}> = [KeyNames<M, S>] extends [never]
   ? string | number
   : KeyValues<M, KeyNames<M, S>>;
+
+/**
+ * A Model class's composite primary key (#650), as its finders and writes by key take it.
+ * @unnamed
+ */
+export type CompositeKeyFor<C extends ModelClass> = CompositeKeyOf<InstanceType<C>, ScopesOf<C>>;
+
+/**
+ * A Model class whose key is one attribute.
+ * @unnamed
+ */
+export type SingleKeyedClass = QueryableClass<SingleKeyed>;

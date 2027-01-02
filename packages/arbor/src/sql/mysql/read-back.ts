@@ -1,6 +1,15 @@
 // Reading back the rows a write would return, on MySQL, which has no RETURNING (ADR-0026, #697): by each row's key, the one it gives or the one the database generated, inside the write's transaction.
 import type { ReadBack, SqlWriter, Written } from "../sql-writer.ts";
-import type { Expr, Insert, JsonRows, Predicate, Returning, Select, Update } from "../tree.ts";
+import {
+  type Expr,
+  type Insert,
+  type JsonRows,
+  keyOf,
+  type Predicate,
+  type Returning,
+  type Select,
+  type Update,
+} from "../tree.ts";
 import { cellValue, jsonColumn } from "./json-table.ts";
 import type { MysqlWriter } from "./mysql-writer.ts";
 
@@ -137,7 +146,7 @@ export function updateReadBack(writer: SqlWriter, update: Update): ReadBack | un
       : [
           {
             kind: "in",
-            value: { kind: "column", column: target.key },
+            value: keyOf(target.keys),
             subquery: { kind: "limited", select: target.select },
           },
         ];

@@ -12,6 +12,7 @@ import type {
   OrderTerm,
   PlaceInList,
   Predicate,
+  Row,
   Select,
   SelectItem,
   Subquery,
@@ -58,15 +59,17 @@ function writeGroupBy(writer: SqlWriter, groupBy: GroupBy | undefined, out: Out)
 const AGGREGATES = { count: "COUNT", sum: "SUM", average: "AVG", minimum: "MIN", maximum: "MAX" };
 
 /**
- * A value a read has: a cast, a link's key, a place in a list, an aggregate, a number or NULL, or
+ * A value a read has: several in a row, a cast, a link's key, a place in a list, an aggregate, a number or NULL, or
  * a subquery's value.
  */
 export function writeReadValue(
   writer: SqlWriter,
-  value: AsText | ExactText | LinkedKey | PlaceInList | Aggregate | Literal | Subquery,
+  value: Row | AsText | ExactText | LinkedKey | PlaceInList | Aggregate | Literal | Subquery,
   out: Out,
 ): string {
   switch (value.kind) {
+    case "row":
+      return `(${value.values.map((each) => writer.expr(each, out)).join(", ")})`;
     case "asText":
       return writer.asText(value, out);
     case "exactText":

@@ -9,28 +9,29 @@ import { quoteIdentifier } from "./quote.ts";
 import { likeEscape, likePattern } from "./text-patterns.ts";
 import { writeDelete, writeUpdate, writeCounterValue } from "./update-writer.ts";
 import { writeAggregation, writePredicate, writeReadValue, writeSelect } from "./select-writer.ts";
-import type {
-  AsText,
-  CellType,
-  ExactText,
-  CountedRemoval,
-  Expr,
-  GuardedWrite,
-  InList,
-  InRows,
-  JsonRows,
-  Limited,
-  LinkedKey,
-  Ordered,
-  Picked,
-  PlaceInList,
-  Predicate,
-  Returning,
-  Select,
-  SqlTree,
-  TextPattern,
-  UpsertSet,
-  ValueList,
+import {
+  keyOf,
+  type AsText,
+  type CellType,
+  type ExactText,
+  type CountedRemoval,
+  type Expr,
+  type GuardedWrite,
+  type InList,
+  type InRows,
+  type JsonRows,
+  type Limited,
+  type LinkedKey,
+  type Ordered,
+  type Picked,
+  type PlaceInList,
+  type Predicate,
+  type Returning,
+  type Select,
+  type SqlTree,
+  type TextPattern,
+  type UpsertSet,
+  type ValueList,
 } from "./tree.ts";
 
 /** A statement's SQL text and its bound values, in their placeholders' order. */
@@ -269,24 +270,24 @@ export abstract class SqlWriter {
   }
 
   /**
-   * The rows whose key is among those a select picks, by its limit, offset or joins: an `IN`
+   * The rows whose key's columns are among those a select picks, by its limit, offset or joins: an `IN`
    * subquery, its limit in the subquery.
    */
-  picked({ key, select }: Picked, out: Out): string {
-    return `${this.quote(key)} IN (${writeSelect(this, select, out)})`;
+  picked({ keys, select }: Picked, out: Out): string {
+    return `${this.expr(keyOf(keys), out)} IN (${writeSelect(this, select, out)})`;
   }
 
   /**
    * The columns hold one of the rows (#650): the rows bound as one JSON value, read back as a
    * bulk insert's are (`jsonRows`).
    */
-  inRows({ values, table, columns, rows, isFiltered }: InRows, out: Out): string {
+  inRows({ value, table, columns, rows, isFiltered }: InRows, out: Out): string {
     const json = JSON.stringify(
       rows.map((row) =>
         row.map((cell, index) => cellInJson(columns[index]!.storedType, cell, this)),
       ),
     );
-    const written = values.map((value) => this.expr(value, out)).join(", ");
+    const written = this.expr(value, out);
     const { select, from } = this.jsonRows(
       this.quote(table),
       columns.map(({ column }) => column),
@@ -299,7 +300,7 @@ export abstract class SqlWriter {
       },
       out,
     );
-    return `(${written}) IN (SELECT ${select} FROM ${from})`;
+    return `${written} IN (SELECT ${select} FROM ${from})`;
   }
 
   /** ` RETURNING` the whole row, or these columns, or nothing. */

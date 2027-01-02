@@ -3,7 +3,7 @@ import { type Attribute, attributeFor, noMatch } from "./attribute.ts";
 import { isIgnoringColumns } from "./table-names.ts";
 import { refuseRandomDistinct, selectedOf } from "./encryption-refusals.ts";
 import type { Model, ModelClass } from "./model.ts";
-import { keyNames, keyValues, singleKeyOf } from "./primary-key.ts";
+import { keyNames, keyValues } from "./primary-key.ts";
 import {
   amongRowsOf,
   attributeConditionOf,
@@ -408,11 +408,14 @@ function targetOf(query: QueryDescription): Tree.Target {
       conditions: [allOf({ tables, source: tables.own }, query.conditions)],
     };
   }
-  const primaryKey = singleKeyOf(query.model, "a bulk write with a limit or joins");
-  const select = selectOf({ ...query, distinct: false }, [
-    { value: columnOf(ownSource(query), primaryKey) },
-  ]);
-  return { kind: "picked", key: attributeFor(query.model, primaryKey).column, select };
+  const names = keyNames(query.model);
+  const own = ownSource(query);
+  const select = selectOf(
+    { ...query, distinct: false },
+    names.map((name) => ({ value: columnOf(own, name) })),
+  );
+  const keys = names.map((name) => attributeFor(query.model, name).column);
+  return { kind: "picked", keys, select };
 }
 
 /** `UPDATE … SET … WHERE …` for every row `query` describes. */
