@@ -1080,6 +1080,7 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   A value is encrypted with AES-256-GCM as it's bound, and decrypted as its row is read, by Node's crypto, loaded when a value is first encrypted or decrypted.
   The same value is encrypted differently each time, unless it's declared `{ encrypted: { deterministic: true } }`, whose nonce is an HMAC-SHA256 of the value under a key of its own, so equal values have equal ciphertext.
   NULL stays NULL, and an empty string is encrypted.
+  A lone surrogate is encrypted as U+FFFD, as UTF-8 has no form for it.
   A record compares its changes as plain text, so a save that changes nothing else of it leaves the ciphertext as it is.
 - **The encryption key** is what the Model's static `encryptionKey(env)` returns: `env.ARBOR_ENCRYPTION_KEY` unless overridden, where `env` is the Worker's, or else `process.env`, as `signingSecret`'s is.
   It's read synchronously, through `process.getBuiltinModule`, so a Worker that encrypts needs Node.js compatibility (a `compatibility_date` of 2026-08-04 or later, or `nodejs_compat`); without it, encrypting or decrypting throws `ArborError` naming the setting.
@@ -1088,6 +1089,7 @@ _Code:_ `arbor/src/encrypted-attributes.ts`, `arbor/src/encrypted-groups.ts`, `a
   A rotation deploys the new key second, so every instance can read it, then first, then calls `encrypt()` on every record of every Model that uses it, and only then drops the older key.
   None set, or one that isn't a string of at least 32 bytes, is an `InvalidModel` that says how to set it, never the key.
   The keys used are derived from it with HKDF-SHA256, one for each use.
+  Nonces are 96 bits, so the guide says to rotate a key before it has encrypted about 2^32 values; nothing counts them.
 - **Conditions on a deterministic attribute** match its value, a list, `null` and `whereNot` as any attribute's do, letter case always counting, as do `findBy`, `findOrCreateBy`, joined conditions and `uniqueness`.
   Each value is matched under every key `encryptionKey` lists, so a rotation loses no row; Rails doesn't rotate deterministic keys.
   A unique index compares ciphertext, so it can't see a value written under two keys, or as plain text and ciphertext, as a duplicate, and `uniqueBy` doesn't clash with one under an older key or in plain text.

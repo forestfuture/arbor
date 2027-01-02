@@ -32,6 +32,10 @@ describe("a cell's ciphertext", () => {
     );
   });
 
+  test("replaces half a character, which UTF-8 can't hold", () => {
+    expect(decryptText(encryptText("a\ud83db", key, "random"), [key])).toBe("a\ufffdb");
+  });
+
   test("gives nothing once any character of it changes", async () => {
     await fc.assert(
       fc.property(text, modes, fc.nat(), fc.stringMatching(/^[\w-]$/), (plain, mode, at, to) => {
